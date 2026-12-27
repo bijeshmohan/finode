@@ -26,12 +26,12 @@ class SortingPages(private val ledger: Ledger, private val today: LocalDate, pri
     private fun signed(line: Line, kind: String) = if (line.debit == (kind == "expense")) line.amount else line.amount.negate()
 
     /** What waits for a category on each entry: its lines on Expenses or Income themselves. An entry that is part of
-     * what was done with a person waits for nothing, but for the owner's own share of a bill. */
+     * what was done with a contact waits for nothing, but for the owner's own share of a bill. */
     private val uncategorised: Map<String, Waits> by lazy {
         val found = linkedMapOf<String, Waits>()
         for (entry in ledger.entries) {
             val lines = ledger.linesOf(entry.id).filter { ledger.isCategoryLine(it) && ledger.categoryOf(it) == null }
-            if (lines.isEmpty() || ledger.ownedByPeople(entry.id, SHARED_BILL)) continue
+            if (lines.isEmpty() || ledger.ownedByContacts(entry.id, SHARED_BILL)) continue
             val amounts = lines.groupBy(::kindOf).mapValues { (kind, on) -> on.fold(ZERO) { sum, l -> sum + signed(l, kind) } }
             val expense = amounts["expense"]
             val kind = if ((expense != null && expense.signum() != 0) || "income" !in amounts) "expense" else "income"
@@ -131,8 +131,8 @@ class SortingPages(private val ledger: Ledger, private val today: LocalDate, pri
         val reason = when {
             kinds.size > 1 || lines.any { it.debit != (kind == "expense") } ->
                 "This entry mixes money in and out: change its categories on Edit."
-            ledger.ownedByPeople(entryId, SHARED_BILL) ->
-                "This is part of what you did with a person: change it from their page."
+            ledger.ownedByContacts(entryId, SHARED_BILL) ->
+                "This is part of what you did with a contact: change it from their page."
             else -> null
         }
         val amounts = lines.filter { kindOf(it) == kind }.groupBy { it.accountId }

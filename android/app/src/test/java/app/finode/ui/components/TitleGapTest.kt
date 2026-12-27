@@ -33,8 +33,8 @@ import app.finode.ui.categories.CategoriesScreen
 import app.finode.ui.categories.CategoryScreen
 import app.finode.ui.envelopes.EnvelopeScreen
 import app.finode.ui.envelopes.EnvelopesScreen
-import app.finode.ui.people.PeopleScreen
-import app.finode.ui.people.PersonScreen
+import app.finode.ui.contacts.ContactsScreen
+import app.finode.ui.contacts.ContactScreen
 import app.finode.ui.settings.SettingsScreen
 import app.finode.ui.tags.TagsScreen
 import app.finode.ui.transactions.ToSortScreen
@@ -128,9 +128,9 @@ class TitleGapTest {
         page("Transactions", "Transactions") { TransactionsScreen(api, books, 0, at, open, back) }
         page("To sort", "To sort") { ToSortScreen(api, books, 0, at, open, back) }
         page("To-do", "To-do") { TodoScreen(api, books, 0, at, open, back) }
-        page("People", "People") { PeopleScreen(api, books, 0, at, open, back, done) }
+        page("Contacts", "Contacts") { ContactsScreen(api, books, 0, at, open, back, done) }
         for (name in listOf("Alice", "Bob")) {
-            page("Person $name", name) { PersonScreen(api, books, id("/api/views/people/", name), 0, at, open, back, done) }
+            page("Contact $name", name) { ContactScreen(api, books, id("/api/views/contacts/", name), 0, at, open, back, done) }
         }
         for (name in listOf("HDFC", "Visa", "Home Loan")) {
             page("Account $name", name) { AccountScreen(api, books, id("/api/views/accounts/", name), 0, at, open, back, done) }

@@ -225,7 +225,7 @@ class BackupShare(BaseModel):
 
 
 class BackupSharedExpense(BaseModel):
-    """A bill shared with people. A file from before 2026-12-22 also says its category and who paid (`category`,
+    """A bill shared with contacts. A file from before 2026-12-22 also says its category and who paid (`category`,
     `contributions`): not read, since the entry's own lines and what is owed say both."""
 
     id: UUID

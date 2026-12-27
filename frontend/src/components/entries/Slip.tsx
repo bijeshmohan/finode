@@ -22,7 +22,7 @@ import type { Details, Row } from "./queries";
 import styles from "./Slip.module.css";
 
 type Line = Details["from_lines"][number];
-type Person = components["schemas"]["SharedWithRead"]["people"][number];
+type Contact = components["schemas"]["SharedWithRead"]["contacts"][number];
 
 const SIGNS: Record<string, Sign> = { expense: "−", income: "+" };
 /** The icon of the system account behind opening balances: it has no page of its own to open. */
@@ -76,7 +76,7 @@ function lineIcon(line: Line): ReactNode {
 
 function accountItem(line: Line, today: string): Item {
   let to: string | undefined;
-  if (line.contact_id) to = `/people/${line.contact_id}`;
+  if (line.contact_id) to = `/contacts/${line.contact_id}`;
   else if (line.account_id && line.icon !== OPENING) to = `/accounts/${line.account_id}`;
   return {
     key: `${line.account_id ?? line.name}-${line.amount}`,
@@ -88,8 +88,8 @@ function accountItem(line: Line, today: string): Item {
   };
 }
 
-/** Where a person's share stands: owes you / owes you ₹500 / paid 10 Nov. */
-function standing(p: Person, today: string, money: (amount: string) => string): string {
+/** Where a contact's share stands: owes you / owes you ₹500 / paid 10 Nov. */
+function standing(p: Contact, today: string, money: (amount: string) => string): string {
   if (positive(p.outstanding)) {
     const word = p.direction === "payable" ? "you owe them" : "owes you";
     return sameAmount(p.outstanding, p.share) ? word : `${word} ${money(p.outstanding)}`;
@@ -158,8 +158,8 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
   // A line without an account is a category's or what waits for one: the Category group says those.
   const from = d.from_lines.filter((line) => line.account_id);
   const to = d.to_lines.filter((line) => line.account_id);
-  const people = d.shared_with?.people ?? [];
-  const shared = new Set(people.map((p) => p.contact_id));
+  const contacts = d.shared_with?.contacts ?? [];
+  const shared = new Set(contacts.map((p) => p.contact_id));
   // On an expense the money's far side is what it was spent on, so a person there is one it was shared with.
   const far = row.kind === "expense" ? to : row.kind === "income" ? from : [];
   const alongside = far.filter((line) => line.contact_id && !shared.has(line.contact_id));
@@ -240,13 +240,13 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
     {
       label: "With",
       items: [
-        ...people.map((p) => ({
+        ...contacts.map((p) => ({
           key: p.contact_id,
           icon: tile("user"),
           name: p.name,
           sub: standing(p, today, money),
           amount: p.share,
-          to: `/people/${p.contact_id}`,
+          to: `/contacts/${p.contact_id}`,
         })),
         ...alongside.map((line) => accountItem(line, today)),
       ],

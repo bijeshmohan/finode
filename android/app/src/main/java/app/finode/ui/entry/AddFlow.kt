@@ -354,7 +354,7 @@ internal fun PayeeLine(
     payee: String,
     naming: Boolean,
     dense: Boolean,
-    /** The names paid before as they are typed, or after an "@" the people, each with what taking it does. */
+    /** The names paid before as they are typed, or after an "@" the contacts, each with what taking it does. */
     suggested: List<Pair<String, () -> Unit>>,
     onOpen: () -> Unit,
     onType: (String) -> Unit,

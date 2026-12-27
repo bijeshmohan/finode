@@ -93,7 +93,7 @@ struct KeptContact: Codable, Equatable {
     var archivedAt: String?
 }
 
-/// What an entry was with a person: a loan, a shared bill, a settlement…
+/// What an entry was with a contact: a loan, a shared bill, a settlement…
 struct KeptDealing: Codable, Equatable {
     let id: String
     var contactId: String
@@ -121,7 +121,7 @@ struct KeptSettlement: Codable, Equatable {
     let amount: String
 }
 
-/// A bill shared with people.
+/// A bill shared with contacts.
 struct KeptSplit: Codable, Equatable {
     let id: String
     let transactionId: String?
@@ -324,9 +324,9 @@ final class Ledger: @unchecked Sendable {
 
     func shares(of entryId: String) -> [KeptShare] { splits[entryId].flatMap { shares[$0.id] } ?? [] }
 
-    /// Whether what was done with a person is built on the entry, leaving out the purpose `but`. A gift is an ordinary
+    /// Whether what was done with a contact is built on the entry, leaving out the purpose `but`. A gift is an ordinary
     /// entry that only names the person.
-    func ownedByPeople(_ entryId: String, but: String) -> Bool {
+    func ownedByContacts(_ entryId: String, but: String) -> Bool {
         (dealingsOf[entryId] ?? []).contains { $0.purpose != "gift" && $0.purpose != but }
     }
 

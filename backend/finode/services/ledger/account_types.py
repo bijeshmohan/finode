@@ -26,7 +26,7 @@ TYPE_NAMES: dict[str, str] = {
     "assets.investment": "Reserve",
     "liabilities.loan": "Loan",
 }
-# The parent that holds people's accounts under each type (`accounts.system_key`), by the type's key.
+# The parent that holds contacts' accounts under each type (`accounts.system_key`), by the type's key.
 CONTACTS_NAME = "Contacts"
 CONTACT_PARENTS: dict[str, str] = {key: f"{key}.contacts" for key in TYPE_KEYS}
 CONTACT_PARENT_KEYS: frozenset[str] = frozenset(CONTACT_PARENTS.values())

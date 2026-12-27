@@ -45,14 +45,14 @@ function AccountRow({ card }: { card: AccountCardData }) {
 
 /** Under its type's heading an account is just its name and balance: the type's icon is on the heading, once (the
  * owner's choice, 2026-12-14).
- * `people`: what people owe you (or you owe them) on accounts of this type, one last row that opens People, so that the
+ * `contacts`: what contacts owe you (or you owe them) on accounts of this type, one last row that opens Contacts, so that the
  * rows add up to the type's total (the owner's choice, 2026-12-22). */
 export function AccountRows({
   cards,
-  people,
+  contacts,
 }: {
   cards: AccountCardData[];
-  people?: { amount: string; owed: boolean } | undefined;
+  contacts?: { amount: string; owed: boolean } | undefined;
 }) {
   return (
     <ul className={styles.list} data-list-card="">
@@ -61,13 +61,13 @@ export function AccountRows({
           <AccountRow card={c} />
         </li>
       ))}
-      {people && (
+      {contacts && (
         <li>
           <Row
-            to="/people"
+            to="/contacts"
             bare
-            title="People"
-            figure={<SignedAmount value={people.amount} sign={owedSign(people.amount, people.owed)} />}
+            title="Contacts"
+            figure={<SignedAmount value={contacts.amount} sign={owedSign(contacts.amount, contacts.owed)} />}
           />
         </li>
       )}

@@ -2,7 +2,7 @@ import XCTest
 @testable import Finode
 
 let cardGroups: [PickGroup] = [
-    ("Cash", ["bank"]), ("Credit", ["card"]), ("Reserve", ["fund"]), ("Loan", ["home-loan"]), ("People", ["asha"]),
+    ("Cash", ["bank"]), ("Credit", ["card"]), ("Reserve", ["fund"]), ("Loan", ["home-loan"]), ("Contacts", ["asha"]),
     ("Income", ["salary"]), ("Expenses", ["food", "emi"]),
 ].map { title, ids in PickGroup(title: title, options: ids.map { PickOption(id: $0, label: $0.capitalized, balance: nil) }) }
 
@@ -95,7 +95,7 @@ final class CardTests: XCTestCase {
         let bill = BillShare(mine: "1000.00", owed: "2000.00")
         XCTAssertEqual(sent(card, bill), ["bank credit 3000", "food debit 666.67", "emi debit 333.33", "fun 666.67", "home 333.33"])
         XCTAssertEqual(layOut(card, cardGroups, bill: bill).scaled, [.to, .envelopes])
-        // Taking the people off brings back what was typed.
+        // Taking the contacts off brings back what was typed.
         XCTAssertEqual(values(card, .to), ["food 2000", "emi 1000"])
         // One changed there is of the share, and grows back with the rest.
         var changed = card

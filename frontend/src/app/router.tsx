@@ -17,11 +17,11 @@ import { ComingUpPage } from "../features/budget/ComingUpPage";
 import { CategoriesPage } from "../features/categories/CategoriesPage";
 import { CategoryForm } from "../features/categories/CategoryForm";
 import { CategoryPage } from "../features/categories/CategoryPage";
-import { ForgiveForm } from "../features/people/ForgiveForm";
-import { OpeningForm } from "../features/people/OpeningForm";
-import { PeoplePage } from "../features/people/PeoplePage";
-import { PersonForm } from "../features/people/PersonForm";
-import { PersonPage } from "../features/people/PersonPage";
+import { ForgiveForm } from "../features/contacts/ForgiveForm";
+import { OpeningForm } from "../features/contacts/OpeningForm";
+import { ContactsPage } from "../features/contacts/ContactsPage";
+import { ContactForm } from "../features/contacts/ContactForm";
+import { ContactPage } from "../features/contacts/ContactPage";
 import { ConsentPage } from "../features/consent/ConsentPage";
 import { AssistantsPage } from "../features/settings/AssistantsPage";
 import { DataPage } from "../features/settings/DataPage";
@@ -44,6 +44,12 @@ import { ToastProvider } from "../hooks/toast";
 function MovedTo({ path }: { path: string }) {
   const { search } = useLocation();
   return <Navigate to={path + search} replace />;
+}
+
+/** Contacts were called People until 2026-12-27: an old /people address opens the same page under /contacts. */
+function PeopleMoved() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={pathname.replace(/^\/people/, "/contacts") + search} replace />;
 }
 
 /** "/" is where the app opens and where signing in leads: the first page, Envelopes (Home is put off for the first
@@ -123,18 +129,19 @@ export const routes: RouteObject[] = [
                   // the Envelopes page.
                   { path: "/budget/coming-up", element: <ComingUpPage />, handle: { title: "Coming up" } },
                   { path: "/tags", element: <TagsPage />, handle: { title: "Tags" } },
-                  { path: "/people", element: <PeoplePage />, handle: { title: "People" } },
-                  { path: "/people/new", element: <PersonForm />, handle: { title: "Add person" } },
-                  { path: "/people/:contactId", element: <PersonPage />, handle: { title: "People" } },
-                  { path: "/people/:contactId/edit", element: <PersonForm />, handle: { title: "Edit person" } },
+                  { path: "/people/*", element: <PeopleMoved /> },
+                  { path: "/contacts", element: <ContactsPage />, handle: { title: "Contacts" } },
+                  { path: "/contacts/new", element: <ContactForm />, handle: { title: "Add contact" } },
+                  { path: "/contacts/:contactId", element: <ContactPage />, handle: { title: "Contacts" } },
+                  { path: "/contacts/:contactId/edit", element: <ContactForm />, handle: { title: "Edit contact" } },
                   {
-                    path: "/people/:contactId/opening",
+                    path: "/contacts/:contactId/opening",
                     element: <OpeningForm />,
                     handle: { title: "Opening balance" },
                   },
-                  { path: "/people/:contactId/forgive", element: <ForgiveForm />, handle: { title: "Forgive" } },
+                  { path: "/contacts/:contactId/forgive", element: <ForgiveForm />, handle: { title: "Forgive" } },
                   {
-                    path: "/people/:contactId/opening/:transactionId/edit",
+                    path: "/contacts/:contactId/opening/:transactionId/edit",
                     element: <OpeningForm />,
                     handle: { title: "Edit opening balance" },
                   },

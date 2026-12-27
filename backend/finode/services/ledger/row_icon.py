@@ -2,15 +2,15 @@
 
 An opening balance or an adjustment is a flag. Otherwise the lines on Expenses or Income decide: one category is that
 category's icon; several (an uncategorised line counts as one) is the "several" mark; only uncategorised lines are the
-Uncategorised mark. An entry with no such lines and a person's account in it (a loan, a settlement) is a person;
+Uncategorised mark. An entry with no such lines and a contact's account in it (a loan, a settlement) is a person;
 anything else is a transfer, which shows the type of the account the money went into (paying the card from the bank is
-the credit card), or the transfer mark when that account has no type. A shared bill (a category plus a person's share) therefore shows its category."""
+the credit card), or the transfer mark when that account has no type. A shared bill (a category plus a contact's share) therefore shows its category."""
 
 from collections.abc import Collection, Mapping, Sequence
 from typing import Protocol
 from uuid import UUID
 
-from ...category_icons import DEFAULT, OPENING, PERSON, SEVERAL, TRANSFER, UNCATEGORISED
+from ...category_icons import CONTACT, DEFAULT, OPENING, SEVERAL, TRANSFER, UNCATEGORISED
 
 CATEGORY_ROOTS = ("Expenses", "Income")
 
@@ -33,7 +33,7 @@ def row_icon(
     types: Mapping[UUID, str],
 ) -> str:
     """`into` is the accounts on the entry's debit side (where the money went), `roots` names every account's root (a
-    root names itself), `icons` the categories' icons by id, `contacts` the people's accounts, `opening` the Opening
+    root names itself), `icons` the categories' icons by id, `contacts` the contacts' accounts, `opening` the Opening
     Balances account and `types` each typed account's type icon (services/ledger/account_types.TYPE_ICONS)."""
     if opening is not None and any(line.account_id == opening for line in lines):
         return OPENING
@@ -44,7 +44,7 @@ def row_icon(
         (only,) = labels
         return UNCATEGORISED if only is None else icons.get(only, DEFAULT)
     if any(line.account_id in contacts for line in lines):
-        return PERSON
+        return CONTACT
     return next((types[a] for a in into if a in types), TRANSFER)
 
 

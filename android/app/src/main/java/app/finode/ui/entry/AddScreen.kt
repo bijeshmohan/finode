@@ -62,7 +62,7 @@ import app.finode.data.api.EntryForm
 import app.finode.data.api.EntryFormView
 import app.finode.data.api.IncomePreview
 import app.finode.data.api.PayeeSuggestions
-import app.finode.data.api.PersonRef
+import app.finode.data.api.ContactRef
 import app.finode.data.api.PickGroup
 import app.finode.data.api.PickOption
 import app.finode.data.api.SharePreview
@@ -112,7 +112,7 @@ import app.finode.ui.components.Piece
 import app.finode.ui.components.pieceColors
 import app.finode.ui.components.pieceShapes
 import app.finode.ui.envelopes.EnvelopeFormSheet
-import app.finode.ui.people.PersonFormSheet
+import app.finode.ui.contacts.ContactFormSheet
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -159,7 +159,7 @@ fun AddScreen(
     }
     val reload: () -> Unit = { attempt++ }
     if (editId == null) {
-        // A person's page starts a bill shared with them: "mode=split&with=<person>".
+        // A contact's page starts a bill shared with them: "mode=split&with=<person>".
         val sharedWith = ask["with"]?.takeIf { ask["mode"] == "split" }
         EntryEditor(api, books, f, modifier, null, onBack, onSaved, reload, sharedWith = sharedWith, startKind = startKind)
         return
@@ -178,22 +178,22 @@ private fun EditElsewhere(why: String, form: EntryFormView, modifier: Modifier, 
         Column {
             Text(
                 when (why) {
-                    "person" -> "This entry is done with a person. Change it from their page: undo it there and record it again."
+                    "contact" -> "This entry is done with a contact. Change it from their page: undo it there and record it again."
                     else -> "This entry has more lines than this screen shows. Change it in finode on the web."
                 },
                 color = t.text,
                 modifier = Modifier.padding(16.dp),
             )
-            val person = form.personPage
-            if (why == "person" && person != null) {
-                Box(Modifier.padding(16.dp)) { ActionButtons(listOf(GroupButton("Open their page", primary = true) { open("person/$person") })) }
+            val contact = form.contactPage
+            if (why == "contact" && contact != null) {
+                Box(Modifier.padding(16.dp)) { ActionButtons(listOf(GroupButton("Open their page", primary = true) { open("contact/$contact") })) }
             }
         }
     }
 }
 
 /** What the form asks more about, a small sheet each. */
-private enum class Panel(val title: String) { POSTING("Posting day"), RELATED("Related entry"), INCOME("Split with people") }
+private enum class Panel(val title: String) { POSTING("Posting day"), RELATED("Related entry"), INCOME("Split with contacts") }
 
 /** A row being chosen: one there is, or the one still open ([row] null). */
 private data class Picking(val part: Part, val row: String?)
@@ -242,11 +242,11 @@ private fun EntryEditor(
     var payee by rememberSaveable { mutableStateOf(form.payee) }
     var note by rememberSaveable { mutableStateOf(form.comment) }
     var tags by rememberSaveable { mutableStateOf(form.tags.joinToString(", ")) }
-    // Money lent to or borrowed from a person kept outside the budget (a large loan): their Outside account.
+    // Money lent to or borrowed from a contact kept outside the budget (a large loan): their Outside account.
     var outside by rememberSaveable { mutableStateOf(form.outside) }
     var related by remember { mutableStateOf(form.related) }
     // A person named after "@" on an expense or an income: a gift to or from them, nothing owed.
-    var person by remember { mutableStateOf(form.payeePerson) }
+    var contact by remember { mutableStateOf(form.payeeContact) }
     var pickedName by remember { mutableStateOf<String?>(null) }
     var suggestions by remember { mutableStateOf(PayeeSuggestions()) }
     var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
@@ -256,7 +256,7 @@ private fun EntryEditor(
     // What was just made, until the form comes back with it.
     var made by remember { mutableStateOf<Making?>(null) }
     // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
-    var bill by remember { mutableStateOf(if (sharedWith != null) BillSplit(people = listOf(sharedWith)) else startBill(form)) }
+    var bill by remember { mutableStateOf(if (sharedWith != null) BillSplit(contacts = listOf(sharedWith)) else startBill(form)) }
     var splittingBill by remember { mutableStateOf(false) }
     // The first person is being added, from the split sheet; then whether they were, until the form comes back with them.
     var meeting by remember { mutableStateOf(false) }
@@ -267,10 +267,10 @@ private fun EntryEditor(
     var tagging by rememberSaveable { mutableStateOf(false) }
     // The note is being typed, in its own row.
     var noting by remember { mutableStateOf(false) }
-    // An income shared with people, set in its own sheet: each one's part, and what they received of it for you.
+    // An income shared with contacts, set in its own sheet: each one's part, and what they received of it for you.
     val income = remember { startIncome(form) }
-    var sharesIncome by rememberSaveable { mutableStateOf(income.people.isNotEmpty()) }
-    var people by remember { mutableStateOf(income.people) }
+    var sharesIncome by rememberSaveable { mutableStateOf(income.contacts.isNotEmpty()) }
+    var contacts by remember { mutableStateOf(income.contacts) }
     val values = remember { mutableStateMapOf<String, String>().apply { putAll(income.parts) } }
     val received = remember { mutableStateMapOf<String, String>().apply { putAll(income.received) } }
     var othersReceived by rememberSaveable { mutableStateOf(income.received.isNotEmpty()) }
@@ -283,18 +283,18 @@ private fun EntryEditor(
 
     val kind = card.kind
     val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
-    val peopleGroup = groups.firstOrNull { it.title == "People" }
-    val friends = peopleGroup?.options.orEmpty()
+    val contactsGroup = groups.firstOrNull { it.title == "Contacts" }
+    val friends = contactsGroup?.options.orEmpty()
     // Also before there is anyone to share with: the sheet then offers to add them.
     val canShare = kind != Kind.TRANSFER
-    val sharesBill = canShare && kind == Kind.EXPENSE && bill.people.isNotEmpty()
+    val sharesBill = canShare && kind == Kind.EXPENSE && bill.contacts.isNotEmpty()
     val sharedIncome = canShare && kind == Kind.INCOME && sharesIncome
     val isShared = sharesBill || sharedIncome
     val draftShare = if (kind == Kind.EXPENSE) {
         billShare(card.total, bill)
     } else {
         incomeShare(
-            card.total, card.from.firstOrNull()?.choice, card.to.firstOrNull()?.choice, people, values.toMap(),
+            card.total, card.from.firstOrNull()?.choice, card.to.firstOrNull()?.choice, contacts, values.toMap(),
             if (othersReceived) received.toMap() else emptyMap(),
         )
     }
@@ -303,7 +303,7 @@ private fun EntryEditor(
     val worked = preview.takeIf { previewOf == previewKey }
     // What is yours of a bill; empty until the server has said.
     val share = if (sharesBill) BillShare(worked?.expense?.userShare.orEmpty(), worked?.expense?.othersOwe.orEmpty()) else null
-    val laid = layOut(card, groups, share).let { if (sharedIncome) it.copy(way = null, person = true) else it }
+    val laid = layOut(card, groups, share).let { if (sharedIncome) it.copy(way = null, contact = true) else it }
     // Every account, category and envelope the form offers.
     val known = remember(form) { (groups.flatMap { it.options } + envelopes).map { it.id }.toSet() }
 
@@ -315,7 +315,7 @@ private fun EntryEditor(
         card = card.turned(next, groups)
     }
 
-    // An income shared with people has one category and one account.
+    // An income shared with contacts has one category and one account.
     fun shareIncome(on: Boolean) {
         sharesIncome = on
         if (!on) return
@@ -328,8 +328,8 @@ private fun EntryEditor(
     // The ones ticked become the part's rows; the number pad goes to the first that waits for its amount.
     fun choose(ids: List<String>, part: Part) {
         picking = null
-        if (ids.size > 1 && part != Part.ENVELOPES && ids.any { groupOf(it, groups) == "People" }) {
-            problem = "A person goes alone on their side."
+        if (ids.size > 1 && part != Part.ENVELOPES && ids.any { groupOf(it, groups) == "Contacts" }) {
+            problem = "A contact goes alone on their side."
             return
         }
         card = card.asDrawn(part, laid).ticked(ids, part)
@@ -343,7 +343,7 @@ private fun EntryEditor(
         met = false
         if (splittingBill && kind == Kind.INCOME) {
             splittingBill = false
-            people = friends.map { it.id }
+            contacts = friends.map { it.id }
             shareIncome(true)
         }
     }
@@ -358,11 +358,11 @@ private fun EntryEditor(
         made = null
     }
 
-    // The chips under the payee: names while typing, people after an "@" (an edit offers people only).
-    LaunchedEffect(payee, person) {
+    // The chips under the payee: names while typing, contacts after an "@" (an edit offers contacts only).
+    LaunchedEffect(payee, contact) {
         suggestions = PayeeSuggestions()
         val typed = payee.trim()
-        if (typed.isEmpty() || person != null || typed == pickedName) return@LaunchedEffect
+        if (typed.isEmpty() || contact != null || typed == pickedName) return@LaunchedEffect
         delay(250)
         suggestions = try {
             api.payeeSuggestions(typed, editId != null)
@@ -404,7 +404,7 @@ private fun EntryEditor(
             }
             if (kind == Kind.INCOME) return entry
         } else {
-            entry = entry.copy(payeeContact = if (canName) person?.id else null, outside = laid.person && outside)
+            entry = entry.copy(payeeContact = if (canName) contact?.id else null, outside = laid.contact && outside)
         }
         // Until your share of a bill is worked out, one category stands for all of it; a split and an
         // envelope need its figures.
@@ -440,11 +440,11 @@ private fun EntryEditor(
         }
     }
 
-    val canOutside = laid.person && !isShared
+    val canOutside = laid.contact && !isShared
     // The accounts chosen, which may post on a day of their own (a card that posts later).
     val postings = if (sharedIncome) emptyList() else {
         listOf(Part.FROM, Part.TO).filter { it != categoryPart(kind) }
-            .flatMap { part -> card[part].filter { groupOf(it.choice, groups) != "People" }.map { part to it } }
+            .flatMap { part -> card[part].filter { groupOf(it.choice, groups) != "Contacts" }.map { part to it } }
     }
     // The number pad and the keyboard are only for what is being typed: anything else puts them away.
     fun rest() {
@@ -527,11 +527,11 @@ private fun EntryEditor(
             )
         },
         payee = {
-            val someone = if (canName) suggestions.people else emptyList()
-            fun take(name: String, who: PersonRef?): () -> Unit = {
+            val someone = if (canName) suggestions.contacts else emptyList()
+            fun take(name: String, who: ContactRef?): () -> Unit = {
                 pickedName = name
                 payee = name
-                if (who != null) person = who
+                if (who != null) contact = who
                 naming = false
             }
             PayeeLine(
@@ -544,12 +544,12 @@ private fun EntryEditor(
                 onType = { payee = it },
                 onDone = { naming = false },
             )
-            person?.takeIf { canName && !naming }?.let { QuietLine("In ${it.name}'s activity, nothing owed", "close", action = "Take ${it.name} off") { person = null } }
+            contact?.takeIf { canName && !naming }?.let { QuietLine("In ${it.name}'s activity, nothing owed", "close", action = "Take ${it.name} off") { contact = null } }
         },
     ) {
         val shared = if (!canShare) null else if (!isShared) SharedWith(emptyList(), null, none = true) { shareWith() } else {
             val shares = worked?.expense?.shares.orEmpty().associate { it.contactId to it.shareAmount }
-            val chosen = friends.filter { it.id in (if (sharesBill) bill.people else people) }
+            val chosen = friends.filter { it.id in (if (sharesBill) bill.contacts else contacts) }
             SharedWith(chosen.map { it.label to shares[it.id] }, sharedNote(chosen.isEmpty(), worked, previewNote, draftShare, money), mine = worked?.expense?.userShare) { shareWith() }
         }
         EntryCardView(
@@ -611,14 +611,14 @@ private fun EntryEditor(
                             ) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Not related") }
                         }
                     }
-                    Panel.INCOME -> if (kind == Kind.INCOME && peopleGroup != null) {
-                        TickRow("Shared with people", sharesIncome) { shareIncome(!sharesIncome) }
+                    Panel.INCOME -> if (kind == Kind.INCOME && contactsGroup != null) {
+                        TickRow("Shared with contacts", sharesIncome) { shareIncome(!sharesIncome) }
                         if (sharesIncome) {
                             IncomeShareFields(
-                                peopleGroup.options, people, values, received, othersReceived, worked?.income, books,
-                                note = previewNote ?: (draftShare as? ShareDraft.Missing)?.what?.takeIf { people.isNotEmpty() }
-                                    ?: "Share an income you received with the people you choose.",
-                                onPeople = { people = it },
+                                contactsGroup.options, contacts, values, received, othersReceived, worked?.income, books,
+                                note = previewNote ?: (draftShare as? ShareDraft.Missing)?.what?.takeIf { contacts.isNotEmpty() }
+                                    ?: "Share an income you received with the contacts you choose.",
+                                onContacts = { contacts = it },
                                 onOthers = { othersReceived = !othersReceived },
                             )
                         }
@@ -633,14 +633,14 @@ private fun EntryEditor(
         NobodySheet(if (card.total.isEmpty()) "Split" else "Split ${money(card.total)}", onDismiss = { splittingBill = false }) { meeting = true }
     } else if (splittingBill && kind == Kind.EXPENSE) {
         // Whoever was just added is ticked right away.
-        val start = if (met) BillSplit(people = friends.map { it.id }) else bill
+        val start = if (met) BillSplit(contacts = friends.map { it.id }) else bill
         BillSplitSheet(api, books, friends, card.total, date, start, onDismiss = { splittingBill = false }) {
             bill = it
             splittingBill = false
         }
     }
     if (meeting) {
-        PersonFormSheet(api, books, null, onDismiss = { meeting = false }) {
+        ContactFormSheet(api, books, null, onDismiss = { meeting = false }) {
             met = true
             reload()
         }
@@ -717,7 +717,7 @@ private fun EntryEditor(
 
 private const val DAY_MS = 86_400_000L
 
-/** What a shared entry still asks for, or what an income shared with people leaves you; none once the shares say it all. */
+/** What a shared entry still asks for, or what an income shared with contacts leaves you; none once the shares say it all. */
 private fun sharedNote(nobody: Boolean, worked: SharePreview?, note: String?, draft: ShareDraft, money: (String) -> String): String? {
     val income = worked?.income
     return when {
@@ -754,29 +754,29 @@ private fun PostingDay(name: String, day: String?, books: Books, onChoose: () ->
     }
 }
 
-/** An income shared with people: who, each one's part, who received some of it for you, and what the server makes of it. */
+/** An income shared with contacts: who, each one's part, who received some of it for you, and what the server makes of it. */
 @Composable
 private fun IncomeShareFields(
     options: List<PickOption>,
-    people: List<String>,
+    contacts: List<String>,
     values: MutableMap<String, String>,
     received: MutableMap<String, String>,
     othersReceived: Boolean,
     income: IncomePreview?,
     books: Books,
     note: String,
-    onPeople: (List<String>) -> Unit,
+    onContacts: (List<String>) -> Unit,
     onOthers: () -> Unit,
 ) {
     val t = LocalTokens.current
     val names = options.associate { it.id to it.label }
-    PeopleField(options, people, onPeople)
-    people.forEach { id -> ShareValueField(names[id].orEmpty(), values[id].orEmpty(), "Amount") { values[id] = it } }
-    if (people.isNotEmpty()) {
-        Text("Each person's part of the income", color = t.muted, style = MaterialTheme.typography.bodyMedium)
+    ContactsField(options, contacts, onContacts)
+    contacts.forEach { id -> ShareValueField(names[id].orEmpty(), values[id].orEmpty(), "Amount") { values[id] = it } }
+    if (contacts.isNotEmpty()) {
+        Text("Each contact's part of the income", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         TickRow("Someone else received some of it for you", othersReceived, onOthers)
         if (othersReceived) {
-            people.forEach { id -> ShareValueField(names[id].orEmpty() + " received", received[id].orEmpty(), "Amount") { received[id] = it } }
+            contacts.forEach { id -> ShareValueField(names[id].orEmpty() + " received", received[id].orEmpty(), "Amount") { received[id] = it } }
         }
     }
     if (income == null) {
@@ -819,7 +819,7 @@ private fun PreviewLine(label: String, amount: String, strong: Boolean, books: B
 /** Who shares a bill: the person's own list, each ticked on or off. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PeopleField(options: List<PickOption>, chosen: List<String>, onChange: (List<String>) -> Unit) {
+private fun ContactsField(options: List<PickOption>, chosen: List<String>, onChange: (List<String>) -> Unit) {
     val t = LocalTokens.current
     var open by remember { mutableStateOf(false) }
     val names = options.filter { it.id in chosen }.joinToString(", ") { it.label }

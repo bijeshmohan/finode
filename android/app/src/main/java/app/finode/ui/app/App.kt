@@ -59,8 +59,8 @@ import app.finode.ui.entry.AddMenu
 import app.finode.ui.entry.AddScreen
 import app.finode.ui.envelopes.EnvelopeScreen
 import app.finode.ui.envelopes.EnvelopesScreen
-import app.finode.ui.people.PeopleScreen
-import app.finode.ui.people.PersonScreen
+import app.finode.ui.contacts.ContactsScreen
+import app.finode.ui.contacts.ContactScreen
 import app.finode.ui.settings.SettingsScreen
 import app.finode.ui.settings.SyncScreen
 import app.finode.ui.tags.TagsScreen
@@ -150,7 +150,7 @@ private data class Who(val email: String?)
 @Composable
 private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileChanged: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.BUDGETS) }
-    // Pages opened over the tab, newest last ("people", "account/<id>"…), joined by "|" so they survive a rotation.
+    // Pages opened over the tab, newest last ("contacts", "account/<id>"…), joined by "|" so they survive a rotation.
     var stack by rememberSaveable { mutableStateOf("") }
     val pages = stack.split("|").filter { it.isNotEmpty() }
     val page = pages.lastOrNull()
@@ -330,15 +330,15 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
                 "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)
                 "category" -> CategoryScreen(api, books, id, changes, modifier, open, back, done)
                 "envelope" -> EnvelopeScreen(api, books, id, changes, modifier, open, back, done)
-                "people" -> PeopleScreen(api, books, changes, modifier, open, back, done)
-                "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
+                "contacts" -> ContactsScreen(api, books, changes, modifier, open, back, done)
+                "contact" -> ContactScreen(api, books, id, changes, modifier, open, back, done)
                 "todo" -> TodoScreen(api, books, changes, modifier, open, back)
                 "to-sort" -> ToSortScreen(api, books, changes, modifier, open, back)
                 Tab.BUDGETS.name -> main { EnvelopesScreen(api, books, changes, modifier, open, done) }
                 Tab.ACCOUNTS.name -> main { AccountsScreen(api, books, changes, modifier, open, done) }
                 Tab.TRANSACTIONS.name -> main { TransactionsScreen(api, books, changes, modifier, open, onBack = null) }
                 Tab.CATEGORIES.name -> main { CategoriesScreen(api, changes, modifier, open, done) }
-                Tab.PEOPLE.name -> main { PeopleScreen(api, books, changes, modifier, open, onBack = null, done) }
+                Tab.CONTACTS.name -> main { ContactsScreen(api, books, changes, modifier, open, onBack = null, done) }
                 Tab.TAGS.name -> main { TagsScreen(api, books, changes, modifier, open, done) }
             }
         }

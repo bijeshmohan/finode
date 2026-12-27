@@ -42,7 +42,7 @@ def test_the_currencies_are_the_iso_list_with_their_decimals():
 # ---- the person's currency -------------------------------------------------------------------------------------------
 
 
-def test_a_new_person_is_in_rupees(client, session):
+def test_a_new_contact_is_in_rupees(client, session):
     assert client.get("/api/profile/").json()["default_currency"] == "INR"
     assert services(session).reports.summary().currency == "INR"
 

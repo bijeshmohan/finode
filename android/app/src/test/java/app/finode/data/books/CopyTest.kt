@@ -170,8 +170,8 @@ internal class Server(example: JsonObject) : Feed {
             val going = action is DeleteAccount || action is RemoveCategory || action is RemoveEnvelope || action is MergeEnvelope || action is DeleteTag
             return SyncSent(if (going) "done" else "gone", latest)
         }
-        if (action is OnPeople && action !is OnEntry && !action.adds && all("contacts").none { text(it, "id") == action.id }) {
-            return SyncSent(if (action is RemovePerson) "done" else "gone", latest)
+        if (action is OnContacts && action !is OnEntry && !action.adds && all("contacts").none { text(it, "id") == action.id }) {
+            return SyncSent(if (action is RemoveContact) "done" else "gone", latest)
         }
         val before = latest
         try {

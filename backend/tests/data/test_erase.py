@@ -50,7 +50,7 @@ def both(client, session, rich):
     return mine
 
 
-def test_erasing_the_books_empties_them_and_keeps_the_person(client, session, both):
+def test_erasing_the_books_empties_them_and_keeps_the_contact(client, session, both):
     before_b = books_of(client, B_USER)
     removed = EraseService(session, TEST_USER_ID).erase_books()
     assert {
@@ -167,7 +167,7 @@ def test_a_phone_that_starts_books_meanwhile_does_not_keep_the_login(client, ses
     assert len(asked) == 2 and rows(session, Account) == [] and rows(session, Profile) == []
 
 
-def test_a_deleted_person_is_signed_out_instead_of_starting_again(client, session):
+def test_a_deleted_contact_is_signed_out_instead_of_starting_again(client, session):
     """SQLite has no Supabase users to check against, so the refusal Postgres gives is made here."""
 
     def refuse(db, *_):
@@ -183,7 +183,7 @@ def test_a_deleted_person_is_signed_out_instead_of_starting_again(client, sessio
     assert rows(session, Account) == [] and rows(session, Profile) == []
 
 
-def test_if_the_login_cannot_be_removed_the_person_is_told(client, session, both, monkeypatch):
+def test_if_the_login_cannot_be_removed_the_contact_is_told(client, session, both, monkeypatch):
     monkeypatch.setattr(settings, "supabase_service_role_key", "sb_secret_x")
     monkeypatch.setattr(settings, "supabase_url", "https://proj.supabase.co")
 
@@ -193,7 +193,7 @@ def test_if_the_login_cannot_be_removed_the_person_is_told(client, session, both
     monkeypatch.setattr(data_router, "delete_user", broken)
     told = client.post("/api/delete-account", json={"confirm": "test@example.com"})
     assert told.status_code == 503 and "Your data was erased, but removing your login failed" in told.json()["detail"]
-    assert rows(session, Account) == [], "the books are gone; the person can try again"
+    assert rows(session, Account) == [], "the books are gone; the contact can try again"
 
 
 def test_without_the_service_key_nothing_is_erased_by_deleting(client, session, both, monkeypatch):
@@ -203,7 +203,7 @@ def test_without_the_service_key_nothing_is_erased_by_deleting(client, session, 
     assert rows(session, Account), "nothing was erased: the option is unavailable"
 
 
-def test_deleting_an_account_frees_a_place_for_the_next_person(client, session, both, monkeypatch):
+def test_deleting_an_account_frees_a_place_for_the_next_contact(client, session, both, monkeypatch):
     monkeypatch.setattr(settings, "max_users", 2)
     count = lambda: len(session.exec(select(Profile)).all())
     assert count() == 2

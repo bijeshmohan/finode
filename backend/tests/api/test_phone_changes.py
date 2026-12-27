@@ -452,7 +452,7 @@ def test_the_same_one_added_on_two_phones_is_one(client, session, books, what):
     assert services(session).reports.trial_balance().balanced
 
 
-def test_a_second_account_with_money_in_it_is_the_persons_to_sort_out(client, books):
+def test_a_second_account_with_money_in_it_is_the_contacts_to_sort_out(client, books):
     phone = pulled(client)
     again = account_action("add_account", str(uuid4()), account={"name": "HDFC", "type": "assets.cash", "balance": "5"})
     sent = send(client, phone, again)
@@ -471,7 +471,7 @@ def test_a_balance_is_what_the_phone_said_on_its_day(client, books):
     assert Decimal(client.get(f"/api/accounts/{books['hdfc']}").json()["balance"]) == 3900
 
 
-def test_only_what_the_person_changed_is_changed(client, books):
+def test_only_what_the_contact_changed_is_changed(client, books):
     phone = pulled(client)
     client.patch(f"/api/accounts/{books['hdfc']}", json={"details": "from the web"})
     assert (

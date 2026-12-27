@@ -88,15 +88,15 @@ struct AccountsScreen: View {
                 // The type's SF Symbol leads its heading, once, blue for the budget's types and grey for the rest
                 // (the owner's choice, 2026-12-14); the accounts under it are just names and balances.
                 let cards = kind.cards.filter { showClosed || !$0.closed }
-                // What people owe you (or you owe them) counts in the total: one last row that opens People, so the
+                // What your contacts owe you (or you owe them) counts in the total: one last row that opens Contacts, so the
                 // rows add up (the owner's choice, 2026-12-22).
-                let people = kind.people.flatMap { sign(of: $0) == .none ? nil : $0 }
+                let contacts = kind.contacts.flatMap { sign(of: $0) == .none ? nil : $0 }
                 Section {
                     ForEach(cards) { accountRow($0) }
-                    if let people {
-                        NavigationLink(value: Page.people) {
-                            ListRow(icon: nil, title: "People", line: nil,
-                                    figure: signedMoney(people, books.grouping, books.currency, owedSign(people, owed: kind.owed)))
+                    if let contacts {
+                        NavigationLink(value: Page.contacts) {
+                            ListRow(icon: nil, title: "Contacts", line: nil,
+                                    figure: signedMoney(contacts, books.grouping, books.currency, owedSign(contacts, owed: kind.owed)))
                         }
                     }
                 } header: {
@@ -150,8 +150,8 @@ private let typeSays = [
 ]
 
 extension AccountsView {
-    /// No account at all, closed ones and people's included.
-    var isNew: Bool { kinds.allSatisfy { $0.cards.isEmpty && sign(of: $0.people ?? "0") == .none } }
+    /// No account at all, closed ones and contacts' included.
+    var isNew: Bool { kinds.allSatisfy { $0.cards.isEmpty && sign(of: $0.contacts ?? "0") == .none } }
 }
 
 /// A line of the key under net worth: a small dot in its colour, then what it stands for and its total.
@@ -180,7 +180,7 @@ private struct NetWorthSheet: View {
                                        value: signedMoney(line.amount, books.grouping, books.currency, line.owed ? .outgoing : sign(of: line.amount)))
                     }
                 } footer: {
-                    Text("Every account at what was paid, Reserve, Loan and people included.")
+                    Text("Every account at what was paid, Reserve, Loan and contacts included.")
                 }
                 LabeledContent("Net worth", value: signedMoney(v.netWorth, books.grouping, books.currency, sign(of: v.netWorth)))
                     .fontWeight(.semibold)

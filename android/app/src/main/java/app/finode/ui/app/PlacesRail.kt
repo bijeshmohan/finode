@@ -38,7 +38,7 @@ internal enum class Tab(val label: String, val icon: String?, val inBar: Boolean
     ACCOUNTS("Accounts", "accounts"),
     TRANSACTIONS("Transactions", "list"),
     CATEGORIES("Categories", "tag"),
-    PEOPLE("People", "user", inBar = false),
+    CONTACTS("Contacts", "user", inBar = false),
     TAGS("Tags", null, inBar = false),
 }
 

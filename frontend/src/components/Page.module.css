@@ -17,7 +17,7 @@
   margin-bottom: var(--title-gap);
 }
 /* The hero: the page's one card (look A, the owner's choice, 2026-11-24), its figure and what explains it; the lists
-   under it stay plain. `.heroCard` is the same card around an account's, a category's or a person's balance. */
+   under it stay plain. `.heroCard` is the same card around an account's, a category's or a contact's balance. */
 .hero,
 .heroCard {
   display: flex;

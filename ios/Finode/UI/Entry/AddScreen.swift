@@ -63,7 +63,7 @@ extension AddScreen {
                 ContentUnavailableView {
                     Label("Edit this entry on the web", systemImage: "globe")
                 } description: {
-                    Text(why == "person" ? "This entry is done with a person. Change it from their page: undo it there and record it again."
+                    Text(why == "contact" ? "This entry is done with a contact. Change it from their page: undo it there and record it again."
                          : "This entry has more lines than this screen shows. Change it in finode on the web.")
                 }
             }
@@ -82,7 +82,7 @@ private enum Panel: String, Identifiable {
         switch self {
         case .posting: "Posting day"
         case .related: "Related entry"
-        case .income: "Split with people"
+        case .income: "Split with contacts"
         }
     }
 }
@@ -115,12 +115,12 @@ private struct EntryEditor: View {
         _tags = State(initialValue: form.tags ?? [])
         _outside = State(initialValue: form.outside ?? false)
         _related = State(initialValue: form.related)
-        _person = State(initialValue: form.payeePerson)
-        // A person's page starts a bill shared with them.
-        _bill = State(initialValue: sharedWith.map { BillSplit(people: [$0]) } ?? startBill(form))
+        _contact = State(initialValue: form.payeeContact)
+        // A contact's page starts a bill shared with them.
+        _bill = State(initialValue: sharedWith.map { BillSplit(contacts: [$0]) } ?? startBill(form))
         let income = startIncome(form)
-        _sharesIncome = State(initialValue: !income.people.isEmpty)
-        _people = State(initialValue: income.people)
+        _sharesIncome = State(initialValue: !income.contacts.isEmpty)
+        _contacts = State(initialValue: income.contacts)
         _values = State(initialValue: income.parts)
         _received = State(initialValue: income.received)
         _othersReceived = State(initialValue: !income.received.isEmpty)
@@ -142,9 +142,9 @@ private struct EntryEditor: View {
     @State private var splittingBill = false
     /// The first person was added to share an income: its own sheet opens once the one they were added from is gone.
     @State private var sharingNext = false
-    // An income shared with people, set in its own sheet: each one's part, and what they received of it for you.
+    // An income shared with contacts, set in its own sheet: each one's part, and what they received of it for you.
     @State private var sharesIncome: Bool
-    @State private var people: [String]
+    @State private var contacts: [String]
     @State private var values: [String: String]
     @State private var othersReceived: Bool
     @State private var received: [String: String]
@@ -154,10 +154,10 @@ private struct EntryEditor: View {
     @State private var previewNote: String?
     @State private var related: DetailRow?
     // A person named after "@" on an expense or an income: a gift to or from them, nothing owed.
-    @State private var person: PersonRef?
+    @State private var contact: ContactRef?
     @State private var pickedName: String?
     @State private var suggestions = PayeeSuggestions()
-    // Money lent to or borrowed from a person kept outside the budget (a large loan).
+    // Money lent to or borrowed from a contact kept outside the budget (a large loan).
     @State private var outside: Bool
     @State private var panel: Panel?
     /// The payee is being typed, in its place under the amount.
@@ -178,15 +178,15 @@ private struct EntryEditor: View {
     private var envelopes: [PickOption] { form.envelopes ?? [] }
     private var day: String { Day(local: date).iso }
 
-    private var peopleGroup: PickGroup? { groups.first { $0.title == "People" } }
-    private var friends: [PickOption] { peopleGroup?.options ?? [] }
+    private var contactsGroup: PickGroup? { groups.first { $0.title == "Contacts" } }
+    private var friends: [PickOption] { contactsGroup?.options ?? [] }
     /// Also before there is anyone to share with: the sheet then offers to add them.
     private var canShare: Bool { kind != .transfer }
-    private var sharesBill: Bool { canShare && kind == .expense && !bill.people.isEmpty }
+    private var sharesBill: Bool { canShare && kind == .expense && !bill.contacts.isEmpty }
     private var isShared: Bool { sharesBill || (canShare && kind == .income && sharesIncome) }
     private var draftShare: ShareDraft {
         kind == .expense ? billShare(card.total, bill)
-            : incomeShare(card.total, from: card.from.first?.choice, to: card.to.first?.choice, people: people, values: values,
+            : incomeShare(card.total, from: card.from.first?.choice, to: card.to.first?.choice, contacts: contacts, values: values,
                           received: othersReceived ? received : [:])
     }
     private var canName: Bool { !isShared && kind != .transfer }
@@ -202,7 +202,7 @@ private struct EntryEditor: View {
     }
     private var laid: CardLayout {
         let all = layOut(card, groups, bill: share)
-        return isShared && kind == .income ? CardLayout(rows: all.rows, whole: all.whole, way: nil, person: true) : all
+        return isShared && kind == .income ? CardLayout(rows: all.rows, whole: all.whole, way: nil, contact: true) : all
     }
     /// Every account, category and envelope the form offers.
     private var known: Set<String> { Set((groups.flatMap(\.options) + envelopes).map(\.id)) }
@@ -219,11 +219,11 @@ private struct EntryEditor: View {
             }
             .onChange(of: known) { _, _ in takeMade() }
             .task(id: previewKey) { await askPreview() }
-            .task(id: "\(payee)|\(person?.id ?? "")") { await askSuggestions() }
+            .task(id: "\(payee)|\(contact?.id ?? "")") { await askSuggestions() }
             .navigationDestination(item: $picking) { picker($0) }
             .onChange(of: friends.map(\.id)) { before, now in
                 guard before.isEmpty, !now.isEmpty, splittingBill, kind == .income else { return }
-                people = now
+                contacts = now
                 sharingNext = true
                 splittingBill = false
             }
@@ -232,7 +232,7 @@ private struct EntryEditor: View {
                 sharingNext = false
                 shareIncome(true)
             }) {
-                WhoSharesSheet(api: api, books: books, people: friends, bill: kind == .expense, total: card.total, date: day, split: bill,
+                WhoSharesSheet(api: api, books: books, contacts: friends, bill: kind == .expense, total: card.total, date: day, split: bill,
                                added: reload) { bill = $0 }
             }
             .sheet(item: $making) { maker($0) }
@@ -361,7 +361,7 @@ private struct EntryEditor: View {
         }
     }
 
-    private var canOutside: Bool { laid.person && !isShared }
+    private var canOutside: Bool { laid.contact && !isShared }
 
     /// The first account still to choose: where Next goes from the amount.
     private var openAccount: Part? { [Part.from, .to].first { $0 != categoryPart(kind) && card[$0].isEmpty } }
@@ -404,13 +404,13 @@ private struct EntryEditor: View {
             .contentShape(Rectangle())
             .onTapGesture { writing = "amount" }
             payeeLine(small)
-            if let person, canName, !naming {
-                Button { self.person = nil } label: {
-                    Label("In \(person.name)'s activity, nothing owed", systemImage: "xmark.circle").font(.subheadline).foregroundStyle(Tokens.muted)
+            if let contact, canName, !naming {
+                Button { self.contact = nil } label: {
+                    Label("In \(contact.name)'s activity, nothing owed", systemImage: "xmark.circle").font(.subheadline).foregroundStyle(Tokens.muted)
                         .frame(minHeight: 32)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Take \(person.name) off")
+                .accessibilityLabel("Take \(contact.name) off")
             }
             if let problem {
                 Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.danger).multilineTextAlignment(.center).padding(.top, 4)
@@ -527,10 +527,10 @@ private struct EntryEditor: View {
     private var dateLabel: String { day == books.today ? "Today" : shortDate(day, today: books.today) }
 
     /// Who shares the entry, and what is still asked for or what an income leaves you.
-    private var shared: WithPeople? {
+    private var shared: WithContacts? {
         guard canShare else { return nil }
-        guard isShared else { return WithPeople(none: true) { shareWith() } }
-        let chosen = friends.filter { (sharesBill ? bill.people : people).contains($0.id) }
+        guard isShared else { return WithContacts(none: true) { shareWith() } }
+        let chosen = friends.filter { (sharesBill ? bill.contacts : contacts).contains($0.id) }
         let shares = worked?.expense?.shares ?? []
         var note: String?
         if chosen.isEmpty {
@@ -540,7 +540,7 @@ private struct EntryEditor: View {
         } else if worked?.expense == nil {
             if let previewNote { note = previewNote } else if case .missing(let what) = draftShare { note = what }
         }
-        return WithPeople(people: chosen.map { one in (one.label, shares.first { $0.contactId == one.id }?.shareAmount) }, note: note,
+        return WithContacts(contacts: chosen.map { one in (one.label, shares.first { $0.contactId == one.id }?.shareAmount) }, note: note,
                           mine: worked?.expense?.userShare) { shareWith() }
     }
 
@@ -565,7 +565,7 @@ private struct EntryEditor: View {
         card.turn(next, groups)
     }
 
-    /// An income shared with people has one category and one account.
+    /// An income shared with contacts has one category and one account.
     private func shareIncome(_ on: Bool) {
         sharesIncome = on
         guard on else { return }
@@ -605,8 +605,8 @@ private struct EntryEditor: View {
     /// The ones ticked become the part's rows; the number pad goes to the first that waits for its amount.
     private func choose(_ ids: [String], _ part: Part) {
         picking = nil
-        if ids.count > 1, part != .envelopes, ids.contains(where: { groupOf($0, groups) == "People" }) {
-            problem = "A person goes alone on their side."
+        if ids.count > 1, part != .envelopes, ids.contains(where: { groupOf($0, groups) == "Contacts" }) {
+            problem = "A contact goes alone on their side."
             return
         }
         card.takeDrawn(part, laid)
@@ -657,7 +657,7 @@ private struct EntryEditor: View {
         .presentationDetents(which == .income ? [.large] : [.medium, .large])
     }
 
-    /// The payee being typed, where its name will stand, and under it the names paid before, or after an "@" the people.
+    /// The payee being typed, where its name will stand, and under it the names paid before, or after an "@" the contacts.
     private var payeeField: some View {
         VStack(spacing: 12) {
             TextField("Payee", text: $payee, prompt: Text("Payee").foregroundStyle(Tokens.faint))
@@ -670,12 +670,12 @@ private struct EntryEditor: View {
                 .frame(minHeight: 38)
                 .padding(.horizontal, 20)
                 .onAppear { writing = "payee" }
-            let offeredPeople = canName ? suggestions.people : []
-            if !suggestions.names.isEmpty || !offeredPeople.isEmpty {
+            let offeredContacts = canName ? suggestions.contacts : []
+            if !suggestions.names.isEmpty || !offeredContacts.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(suggestions.names, id: \.self) { name in payeeChip(name) { take(name, nil) } }
-                        ForEach(offeredPeople, id: \.id) { p in payeeChip("@" + p.name) { take(p.name, p) } }
+                        ForEach(offeredContacts, id: \.id) { p in payeeChip("@" + p.name) { take(p.name, p) } }
                     }
                     .padding(.horizontal, 16)
                 }
@@ -693,10 +693,10 @@ private struct EntryEditor: View {
             .foregroundStyle(Tokens.text)
     }
 
-    private func take(_ name: String, _ someone: PersonRef?) {
+    private func take(_ name: String, _ someone: ContactRef?) {
         pickedName = name
         payee = name
-        if let someone { person = someone }
+        if let someone { contact = someone }
         naming = false
     }
 
@@ -704,10 +704,10 @@ private struct EntryEditor: View {
     private func moreForm(_ which: Panel) -> some View {
         Form {
             Group {
-                if which == .income, kind == .income, canShare, let peopleGroup {
+                if which == .income, kind == .income, canShare, let contactsGroup {
                     Section {
-                        Toggle("Shared with people", isOn: Binding(get: { sharesIncome }, set: { shareIncome($0) })).switchGreen()
-                        if sharesIncome { incomeRows(peopleGroup.options) }
+                        Toggle("Shared with contacts", isOn: Binding(get: { sharesIncome }, set: { shareIncome($0) })).switchGreen()
+                        if sharesIncome { incomeRows(contactsGroup.options) }
                     } footer: {
                         Text(sharesIncome ? shareFooter : "").foregroundStyle(Tokens.muted)
                     }
@@ -740,7 +740,7 @@ private struct EntryEditor: View {
     private var postings: [RowAt] {
         if isShared && kind == .income { return [] }
         return [Part.from, .to].filter { $0 != categoryPart(kind) }.flatMap { part in
-            card[part].filter { groupOf($0.choice, groups) != "People" }.map { RowAt(part: part, id: $0.id) }
+            card[part].filter { groupOf($0.choice, groups) != "Contacts" }.map { RowAt(part: part, id: $0.id) }
         }
     }
 
@@ -767,14 +767,14 @@ private struct EntryEditor: View {
 
     @ViewBuilder private func incomeRows(_ options: [PickOption]) -> some View {
         let names = Dictionary(uniqueKeysWithValues: options.map { ($0.id, $0.label) })
-        PeopleRow(options: options, chosen: $people)
-        ForEach(people, id: \.self) { id in
+        ContactsRow(options: options, chosen: $contacts)
+        ForEach(contacts, id: \.self) { id in
             amountRow(names[id] ?? "", text: Binding(get: { values[id] ?? "" }, set: { values[id] = $0 }))
         }
-        if !people.isEmpty {
+        if !contacts.isEmpty {
             Toggle("Someone else received some of it for you", isOn: $othersReceived).switchGreen()
             if othersReceived {
-                ForEach(people, id: \.self) { id in
+                ForEach(contacts, id: \.self) { id in
                     amountRow((names[id] ?? "") + " received", text: Binding(get: { received[id] ?? "" }, set: { received[id] = $0 }))
                 }
             }
@@ -809,8 +809,8 @@ private struct EntryEditor: View {
     private var shareFooter: String {
         if worked?.income != nil { return "" }
         if let previewNote { return previewNote }
-        if case .missing(let what) = draftShare, !people.isEmpty { return what }
-        return "Share an income you received with the people you choose."
+        if case .missing(let what) = draftShare, !contacts.isEmpty { return what }
+        return "Share an income you received with the contacts you choose."
     }
 
     private func previewLine(_ label: String, _ amount: String, strong: Bool) -> some View {
@@ -823,16 +823,16 @@ private struct EntryEditor: View {
 
     // MARK: Asking the server
 
-    /// The chips under the payee: names while typing, people after an "@" (an edit offers people only).
+    /// The chips under the payee: names while typing, contacts after an "@" (an edit offers contacts only).
     private func askSuggestions() async {
         let typed = payee.trimmingCharacters(in: .whitespaces)
-        if typed.isEmpty || person != nil || typed == pickedName {
+        if typed.isEmpty || contact != nil || typed == pickedName {
             suggestions = PayeeSuggestions()
             return
         }
         try? await Task.sleep(for: .milliseconds(250))
         if Task.isCancelled { return }
-        suggestions = (try? await api.payeeSuggestions(typed, peopleOnly: editId != nil)) ?? PayeeSuggestions()
+        suggestions = (try? await api.payeeSuggestions(typed, contactsOnly: editId != nil)) ?? PayeeSuggestions()
     }
 
     /// What sharing the bill or income would do, as finode works it out, once there is enough to ask about.
@@ -869,8 +869,8 @@ private struct EntryEditor: View {
             entry.total = card.total
             if kind == .income { return entry }
         } else {
-            entry.payeeContact = canName ? person?.id : nil
-            entry.outside = laid.person && outside
+            entry.payeeContact = canName ? contact?.id : nil
+            entry.outside = laid.contact && outside
         }
         // Until your share of a bill is worked out, one category stands for all of it; a split and an
         // envelope need its figures.
@@ -915,7 +915,7 @@ private struct EntryEditor: View {
 }
 
 /// Who shares an income: the person's own list, each ticked on or off.
-private struct PeopleRow: View {
+private struct ContactsRow: View {
     let options: [PickOption]
     @Binding var chosen: [String]
     @State private var open = false

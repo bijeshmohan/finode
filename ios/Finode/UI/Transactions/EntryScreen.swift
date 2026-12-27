@@ -33,16 +33,16 @@ struct EntryScreen: View {
             .background(Tokens.bg)
             .contentMargins(.bottom, 32, for: .scrollContent)
             .toolbar {
-                // What was done with a person is changed and reversed from their page; only the bill itself is edited here.
-                if let p = d.person, d.loanLike != true {
+                // What was done with a contact is changed and reversed from their page; only the bill itself is edited here.
+                if let p = d.contact, d.loanLike != true {
                     ToolbarItem(placement: .topBarTrailing) {
-                        NavigationLink("Open \(p.name)", value: Page.person(p.id))
+                        NavigationLink("Open \(p.name)", value: Page.contact(p.id))
                     }
                 } else {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Edit") { editing = true }
                     }
-                    if d.person == nil {
+                    if d.contact == nil {
                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
                         ToolbarItem(placement: .topBarTrailing) {
                             Menu {

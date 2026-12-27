@@ -106,7 +106,7 @@ struct StuckBar: View {
                 var there = "The entry itself was deleted somewhere else."
                 if case .change = change.action { again = "Save it again" }
                 switch change.action {
-                case .books, .people: there = "It was deleted, or merged into another, somewhere else."
+                case .books, .contacts: there = "It was deleted, or merged into another, somewhere else."
                 default: break
                 }
                 asking = Question(change: change, title: "Deleted somewhere else",

@@ -45,7 +45,7 @@ export function details(overrides: Partial<Details> = {}): Details {
     tags: [],
     related_to: null,
     related: [],
-    person: null,
+    contact: null,
     loan_like: false,
     with_names: [],
     shared_with: null,

@@ -13,7 +13,7 @@ class EntryRows(private val ledger: Ledger) {
         val account = ledger.accounts[line.accountId] ?: return "?" to null
         return when {
             ledger.isCategoryLine(line) -> (if (account.parentId == null) UNCATEGORISED_NAME else account.name) to null
-            account.contactId != null -> account.name to PERSON
+            account.contactId != null -> account.name to CONTACT
             else -> account.name to TYPE_ICONS[account.type]
         }
     }
@@ -32,7 +32,7 @@ class EntryRows(private val ledger: Ledger) {
         return LinePart(joint, if (totals.size > 1) "$top (+${totals.size - 1})" else top, icons[top])
     }
 
-    private fun isPerson(line: Line) = ledger.accounts[line.accountId]?.contactId != null
+    private fun isContact(line: Line) = ledger.accounts[line.accountId]?.contactId != null
 
     /** What a row is called without a payee, and its second line. */
     fun words(lines: List<Line>, payee: Boolean, note: String?): Pair<String, List<LinePart>> {
@@ -53,8 +53,8 @@ class EntryRows(private val ledger: Ledger) {
                 val categories = side.filter(ledger::isCategoryLine)
                 val category = piece(categories)
                 val several = category.takeIf { categories.map { label(it).first }.distinct().size > 1 }
-                val paidBy = piece(other.filter(::isPerson), " · paid by ")
-                val shared = piece(side.filter(::isPerson), " · with ")
+                val paidBy = piece(other.filter(::isContact), " · paid by ")
+                val shared = piece(side.filter(::isContact), " · with ")
                 into = if (spending) category else piece(other.filterNot(ledger::isCategoryLine))
                 pieces = when {
                     payee -> listOf(several, paidBy, shared)
@@ -91,7 +91,7 @@ class EntryRows(private val ledger: Ledger) {
         return when {
             labels.size > 1 -> SEVERAL
             labels.size == 1 -> labels.single().let { if (it == null) UNCATEGORISED else it.icon ?: UNCATEGORISED }
-            lines.any(::isPerson) -> PERSON
+            lines.any(::isContact) -> CONTACT
             else -> lines.filter { it.debit }.firstNotNullOfOrNull { TYPE_ICONS[ledger.accounts[it.accountId]?.type] } ?: TRANSFER
         }
     }
@@ -121,7 +121,7 @@ class EntryRows(private val ledger: Ledger) {
 
     companion object {
         const val OPENING = "flag"
-        const val PERSON = "user"
+        const val CONTACT = "user"
         const val SEVERAL = "layers"
         const val TRANSFER = "arrow-left-right"
         const val UNCATEGORISED = "circle-dashed"

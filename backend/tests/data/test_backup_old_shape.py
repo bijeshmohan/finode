@@ -189,7 +189,7 @@ def test_a_version_6_file_restores_flat(client, rich):
             else a["parent_id"] in roots | parents
             for a in accounts
             if a["parent_id"]
-        ), "a typed account under its type, a person's under that type's Contacts"
+        ), "a typed account under its type, a contact's under that type's Contacts"
         assert {a["name"]: a["type"] for a in accounts if a["type"] and not a["contact_account"]} == types, (
             "a version 6 file's investments and loans become categories, as they always have"
         )

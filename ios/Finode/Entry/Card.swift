@@ -33,7 +33,7 @@ struct EntryCard: Equatable {
     var envelopes: [CardRow] = []
     /// What a part's amounts were typed for, where that was one's own share of a bill; else they were for the whole entry.
     /// A bill shared (or no longer) after its rows were filled in shows them scaled from it, and keeps what was typed, so
-    /// that taking the people off brings it back.
+    /// that taking the contacts off brings it back.
     var typedFor: [Part: String] = [:]
 
     subscript(part: Part) -> [CardRow] {
@@ -136,7 +136,7 @@ struct CardLayout {
     let whole: [Part: String]
     let way: Way?
     /// With a person on it, an entry's envelopes are chosen on its own page.
-    let person: Bool
+    let contact: Bool
     /// Whether nothing of a shared bill is yours (the others owe all of it): there is nothing to sort.
     var theirs = false
     /// The parts whose amounts are what was typed, scaled to another total.
@@ -224,7 +224,7 @@ func layOut(_ card: EntryCard, _ groups: [PickGroup], bill: BillShare? = nil) ->
     }
     func side(_ part: Part) -> [LaidRow] { part == category ? rows(part, whole(part), card.total) : laid(card[part], card.total) }
     let from = side(.from), to = side(.to)
-    let person = (card.from + card.to).contains { groupOf($0.choice, groups) == "People" }
+    let contact = (card.from + card.to).contains { groupOf($0.choice, groups) == "Contacts" }
     func budget(_ rows: [LaidRow]) -> [LaidRow] { rows.filter { budgetGroups.contains(groupOf($0.choice, groups) ?? "") } }
     let gave = budget(from), given = budget(to)
 
@@ -232,7 +232,7 @@ func layOut(_ card: EntryCard, _ groups: [PickGroup], bill: BillShare? = nil) ->
     var covers = ""
     var entire = ""
     let account = card.kind == .expense ? card.from : card.to
-    if person || card.kind == .transfer && (card.from.isEmpty || card.to.isEmpty) {
+    if contact || card.kind == .transfer && (card.from.isEmpty || card.to.isEmpty) {
         way = nil
     } else if card.kind != .transfer && account.isEmpty {
         // No account yet: most entries are paid from the budget, so the row is there from the start.
@@ -252,7 +252,7 @@ func layOut(_ card: EntryCard, _ groups: [PickGroup], bill: BillShare? = nil) ->
     var typesFor: [Part: String] = [:]
     if let bill, let category { typesFor = [category: bill.mine, .envelopes: covers] }
     return CardLayout(rows: [.from: from, .to: to, .envelopes: paid],
-                      whole: [.from: whole(.from), .to: whole(.to), .envelopes: covers], way: way, person: person,
+                      whole: [.from: whole(.from), .to: whole(.to), .envelopes: covers], way: way, contact: contact,
                       theirs: bill.map { !$0.mine.isEmpty && figure($0.mine) == 0 } ?? false,
                       scaled: moved, typesFor: typesFor)
 }
@@ -266,7 +266,7 @@ func partsShown(_ kind: Kind, _ card: CardLayout) -> [Part] {
 
 /// An entry ready to be sent, or what is missing.
 enum Draft: Equatable {
-    /// `envelopes` nil: nothing is said of them (an entry with a person).
+    /// `envelopes` nil: nothing is said of them (an entry with a contact).
     case ready([EntryRow], envelopes: [EnvelopePartBody]?)
     case missing(String)
 }
@@ -294,7 +294,7 @@ func draft(_ card: EntryCard, _ laid: CardLayout, _ groups: [PickGroup], envelop
     }
     let ids = rows.compactMap(\.choice)
     if Set(ids).count != ids.count { return .missing("Choose two different accounts") }
-    if laid.person { return .ready(rows, envelopes: nil) }
+    if laid.contact { return .ready(rows, envelopes: nil) }
     var parts: [EnvelopePartBody] = []
     for row in laid.way == nil ? [] : laid.rows[.envelopes] ?? [] {
         guard let choice = row.choice else { continue }

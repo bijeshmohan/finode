@@ -6,11 +6,11 @@ import app.finode.data.api.EntryFormView
 import app.finode.data.api.EnvelopePartBody
 import app.finode.data.api.FormRow
 import app.finode.data.api.PayeeSuggestions
-import app.finode.data.api.PersonRef
+import app.finode.data.api.ContactRef
 import app.finode.data.api.PickGroup
 import app.finode.data.api.PickOption
 import app.finode.data.api.Share
-import app.finode.data.api.SharePerson
+import app.finode.data.api.ShareContact
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -23,7 +23,7 @@ class FormPages(
     private val ledger: Ledger,
     private val today: LocalDate,
     private val lists: ListPages,
-    private val people: PeoplePages,
+    private val contacts: ContactsPages,
     private val entries: EntryPages,
 ) {
     /** An entry to edit, or a new one: blank, or opened from somewhere ([ask], the address of `/api/views/entry-form`).
@@ -54,7 +54,7 @@ class FormPages(
     private fun sum(lines: List<Line>) = lines.filter { it.debit }.sum().toPlainString()
 
     /** One side of an entry: a person's account shows as the person. A repeat ([again]) is a new entry: it keeps no
-     * posting day, and people are chosen anew. */
+     * posting day, and contacts are chosen anew. */
     private fun side(lines: List<Line>, debit: Boolean, again: Boolean = false): List<FormRow> =
         lines.filter { it.debit == debit }.map { line ->
             FormRow(
@@ -91,7 +91,7 @@ class FormPages(
             kind = "other",
         )
         if (party.isNotEmpty() && ((bill && paidByOthers(entry.id)) || (!bill && !income && !LENT.containsAll(purposes)))) {
-            return form.copy(personPage = party.first().contactId)
+            return form.copy(contactPage = party.first().contactId)
         }
         val theirs = lines.filter { ledger.accounts[it.accountId]?.contactId != null }
         val named = made.firstOrNull { it.purpose == "gift" }?.let { ledger.contacts[it.contactId] }
@@ -102,7 +102,7 @@ class FormPages(
             comment = entry.comment.orEmpty(),
             tags = ledger.tagsOf(entry.id),
             related = related(entry.relatedId),
-            payeePerson = named?.let { PersonRef(it.id, it.name) },
+            payeeContact = named?.let { ContactRef(it.id, it.name) },
             fromRows = if (income) BLANK else side(lines, debit = false),
             toRows = if (income) BLANK else side(if (bill) lines - theirs.toSet() else lines, debit = true),
             mode = if (bill || income) "split" else "simple",
@@ -117,7 +117,7 @@ class FormPages(
         fun typed(share: ShareRow?) = share?.value.takeIf { method != "equal" }
         return Share(
             "expense", method = method, selfValue = typed(shares.firstOrNull { it.contactId == null }),
-            people = shares.mapNotNull { one -> one.contactId?.let { SharePerson(it, value = typed(one)) } },
+            contacts = shares.mapNotNull { one -> one.contactId?.let { ShareContact(it, value = typed(one)) } },
         )
     }
 
@@ -131,7 +131,7 @@ class FormPages(
             "income",
             categoryId = lines.firstOrNull { !it.debit && ledger.accounts[it.accountId]?.let(ledger::isCategory) == true }?.accountId,
             accountId = lines.firstOrNull { it.debit && ledger.accounts[it.accountId]?.contactId == null }?.accountId,
-            people = (theirs.keys + received.keys).map { SharePerson(it, theirs = theirs[it], received = received[it]) },
+            contacts = (theirs.keys + received.keys).map { ShareContact(it, theirs = theirs[it], received = received[it]) },
         )
     }
 
@@ -174,14 +174,14 @@ class FormPages(
         val move = ask["move"].takeIf { it in MOVES && ask["with"] != null }
         val outside = ask["outside"] in setOf("1", "true")
         if (move != null) {
-            val person = people.person(ledger.contacts[ask["with"]] ?: return null)
-            val receivable = if (outside) person.receivableOutside else person.receivable
-            val payable = if (outside) person.payableOutside else person.payable
+            val contact = contacts.contact(ledger.contacts[ask["with"]] ?: return null)
+            val receivable = if (outside) contact.receivableOutside else contact.receivable
+            val payable = if (outside) contact.payableOutside else contact.payable
             // Settling: they pay you what they owe, or you pay what you owe them.
             val paysYou = move == "borrow" || (move == "settle" && receivable.signum() > 0)
             kind = "transfer"
-            from = person.contact.id.takeIf { paysYou }
-            to = person.contact.id.takeIf { !paysYou }
+            from = contact.contact.id.takeIf { paysYou }
+            to = contact.contact.id.takeIf { !paysYou }
             if (move == "settle") total = (if (paysYou) receivable else payable).toPlainString()
         }
         ask["category"]?.let(ledger.accounts::get)?.takeIf(ledger::isCategory)?.let {
@@ -200,12 +200,12 @@ class FormPages(
             fromRows = listOf(FormRow(from)),
             toRows = listOf(FormRow(to)),
             mode = if (split) "split" else "simple",
-            expenseShare = Share("expense", method = "equal", people = listOfNotNull(ask["with"]?.takeIf { split }).map { SharePerson(it) }),
+            expenseShare = Share("expense", method = "equal", contacts = listOfNotNull(ask["with"]?.takeIf { split }).map { ShareContact(it) }),
             outside = outside && move != null,
         )
     }
 
-    /** What the pickers offer: the accounts by type in the person's order, Opening Balances, the people, the categories.
+    /** What the pickers offer: the accounts by type in the person's order, Opening Balances, the contacts, the categories.
      * What is closed or archived is left out, unless the entry being edited is on it. */
     private fun groups(used: List<Line> = emptyList(), keep: Set<String> = emptySet()): List<PickGroup> {
         val on = used.mapTo(mutableSetOf()) { it.accountId }
@@ -216,9 +216,9 @@ class FormPages(
         val typed = ledger.typeOrder.map { type -> PickGroup(TYPE_NAMES.getValue(type), open.filter { it.type == type }.map(::account)) }
         val equity = open.filter { it.parentId != null && ledger.root(it.id) == "Equity" && it.id !in ledger.children }.map(::account)
         val everyone = ledger.contacts.values.filter { it.archivedAt == null || it.id in keep }
-            .map { PickOption(it.id, it.name, balance = people.person(it).net.toPlainString()) }.sortedBy { it.label.lowercase() }
+            .map { PickOption(it.id, it.name, balance = contacts.contact(it).net.toPlainString()) }.sortedBy { it.label.lowercase() }
         val categories = CATEGORY_KINDS.map { (kind, root) -> PickGroup(root, categories(kind, on)) }
-        return (typed + PickGroup("Equity", equity) + PickGroup("People", everyone) + categories).filter { it.options.isNotEmpty() }
+        return (typed + PickGroup("Equity", equity) + PickGroup("Contacts", everyone) + categories).filter { it.options.isNotEmpty() }
     }
 
     /** The categories of a kind (`expense` or `income`) an entry can go to, A to Z. */
@@ -227,16 +227,16 @@ class FormPages(
         .sortedBy { it.name.lowercase() }
         .map { PickOption(it.id, it.name, icon = it.icon, tint = it.tint) }
 
-    /** The chips under the payee as it is typed: names paid before, most used first, or after an "@" the people. */
-    fun suggestions(payee: String, peopleOnly: Boolean): PayeeSuggestions {
+    /** The chips under the payee as it is typed: names paid before, most used first, or after an "@" the contacts. */
+    fun suggestions(payee: String, contactsOnly: Boolean): PayeeSuggestions {
         if (payee.startsWith("@")) {
             val wanted = payee.drop(1).trim().lowercase()
             val found = ledger.contacts.values.filter { it.archivedAt == null && wanted in it.name.lowercase() }
                 .sortedWith(compareBy({ !it.name.lowercase().startsWith(wanted) }, { it.name.lowercase() }))
-            return PayeeSuggestions(people = found.take(MOST_PEOPLE).map { PersonRef(it.id, it.name) })
+            return PayeeSuggestions(contacts = found.take(MOST_CONTACTS).map { ContactRef(it.id, it.name) })
         }
         val wanted = payee.trim().lowercase()
-        if (peopleOnly || wanted.isEmpty()) return PayeeSuggestions()
+        if (contactsOnly || wanted.isEmpty()) return PayeeSuggestions()
         val names = lists.payees().filter { wanted in it.lowercase() }
         fun place(name: String) = if (name.lowercase() == wanted) 0 else if (name.lowercase().startsWith(wanted)) 1 else 2
         return PayeeSuggestions(names = names.sortedBy(::place).take(MOST_NAMES))
@@ -254,7 +254,7 @@ class FormPages(
         fun parts(what: String, names: List<String?>) = Said(if (names.isEmpty()) "$what: none" else "$what: ${names.joinToString(", ") { it ?: "?" }}")
         fun envelope(id: String?) = if (id == null) "Unallocated" else ledger.envelopes[id]?.name ?: "?"
         fun account(id: String) = ledger.accounts[id]?.name
-        fun person(id: String) = ledger.contacts[id]?.name
+        fun contact(id: String) = ledger.contacts[id]?.name
         return when (action) {
             is Record -> form("New entry", action.form)
             is ChangeEntry -> form("Changed", action.form)
@@ -278,21 +278,21 @@ class FormPages(
             is RenameTag -> Said("Renamed tag", "${action.tag} to ${action.name}")
             is DeleteTag -> Said("Deleted tag", action.tag)
             is ChangeSettings -> Said("Changed settings")
-            is AddPerson -> Said("New person", action.person.name)
-            is ChangePerson -> Said("Changed person", action.change.name ?: person(action.id))
-            is ArchivePerson -> Said("Archived person", person(action.id))
-            is RestorePerson -> Said("Restored person", person(action.id))
-            is RemovePerson -> Said("Removed person", person(action.id))
-            is OpenBalance -> with(action.opening) { Said("Owed before finode", person(action.personId), amount, date = date) }
+            is AddContact -> Said("New contact", action.contact.name)
+            is ChangeContact -> Said("Changed contact", action.change.name ?: contact(action.id))
+            is ArchiveContact -> Said("Archived contact", contact(action.id))
+            is RestoreContact -> Said("Restored contact", contact(action.id))
+            is RemoveContact -> Said("Removed contact", contact(action.id))
+            is OpenBalance -> with(action.opening) { Said("Owed before finode", contact(action.contactId), amount, date = date) }
             is ChangeOpening -> Said("Changed what was owed before finode", amount = action.change.amount, date = action.change.date)
-            is Settle -> with(action.settlement) { Said("Settled up", person(action.personId), amount, date = date) }
-            is LetGo -> with(action.forgive) { Said("Forgiven", person(action.personId), amount, date = date) }
+            is Settle -> with(action.settlement) { Said("Settled up", contact(action.contactId), amount, date = date) }
+            is LetGo -> with(action.forgive) { Said("Forgiven", contact(action.contactId), amount, date = date) }
         }
     }
 
     private companion object {
         const val MOST_NAMES = 6
-        const val MOST_PEOPLE = 8
+        const val MOST_CONTACTS = 8
         val BLANK = listOf(FormRow())
         val OWN = setOf("Assets", "Liabilities")
         val LENT = setOf("loan", "borrowing")

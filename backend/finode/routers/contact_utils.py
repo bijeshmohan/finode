@@ -1,11 +1,11 @@
-"""What the routes for people share (contacts, shared expenses, shared income): the retry header and how a refusal is
+"""What the routes for contacts share (contacts, shared expenses, shared income): the retry header and how a refusal is
 answered."""
 
 from typing import Annotated
 
 from fastapi import Header, HTTPException
 
-from ..services.people.contact_errors import ConflictError, NotFoundError
+from ..services.contacts.contact_errors import ConflictError, NotFoundError
 
 IdempotencyKey = Annotated[
     str | None,

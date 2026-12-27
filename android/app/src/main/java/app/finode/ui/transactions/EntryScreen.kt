@@ -48,14 +48,14 @@ fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: 
             "",
             onBack = onBack,
             actions = {
-                // What was done with a person is changed and reversed from their page; only the bill itself is
+                // What was done with a contact is changed and reversed from their page; only the bill itself is
                 // edited here.
-                val person = d.person
-                if (person != null && !d.loanLike) {
-                    TextButton(onClick = { open("person/${person.id}") }) { Text("Open ${person.name}") }
+                val contact = d.contact
+                if (contact != null && !d.loanLike) {
+                    TextButton(onClick = { open("contact/${contact.id}") }) { Text("Open ${contact.name}") }
                 } else {
                     TextButton(onClick = { open("edit/$id") }) { Text("Edit") }
-                    if (person == null) Box {
+                    if (contact == null) Box {
                         ActionButton("more", "More") { menu = true }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             // Repeat starts a new entry from this one; Related one that names it (a refund of a purchase).

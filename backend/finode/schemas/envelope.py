@@ -47,7 +47,7 @@ class EnvelopesRead(BaseModel):
     # The day the balances are counted to (today by default).
     as_of: Date
     currency: str
-    # Money in the budget's accounts (Cash less Credit, people's accounts of those types included).
+    # Money in the budget's accounts (Cash less Credit, contacts' accounts of those types included).
     cash: Decimal = Money
     # What is in all the envelopes together (short ones count below zero), with what Credit Dues holds above what is
     # owed (below zero: what it is short).

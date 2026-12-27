@@ -172,7 +172,7 @@ def _account_place_error(key: Key) -> str | None:
     if key[0] not in ("Assets", "Liabilities") or len(key) == 1:
         return None
     if key[1] == CONTACTS_NAME or (len(key) > 2 and key[1] in TYPE_ROOT_OF and key[2] == CONTACTS_NAME):
-        return "a person's accounts come back only with the person, by restoring a backup"
+        return "a contact's accounts come back only with the contact, by restoring a backup"
     if TYPE_ROOT_OF.get(key[1]) != key[0] or len(key) > 3:
         return NOT_A_TYPE
     return None

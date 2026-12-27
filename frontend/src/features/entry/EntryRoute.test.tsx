@@ -20,7 +20,7 @@ describe("the Add and Edit addresses", () => {
     expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/envelopes");
   });
 
-  it("?mode=split&with= asks for a Split with the person", async () => {
+  it("?mode=split&with= asks for a Split with the contact", async () => {
     const asked: string[] = [];
     renderApp(`/transactions/new?mode=split&with=${ids.ada}`, {
       ...SIGNED_IN,
@@ -30,12 +30,12 @@ describe("the Add and Edit addresses", () => {
           200,
           view({
             mode: "split",
-            people: [{ id: ids.ada, name: "Ada" }],
+            contacts: [{ id: ids.ada, name: "Ada" }],
             expense_share: {
               kind: "expense",
               method: "equal",
               self_value: null,
-              people: [{ contact_id: ids.ada, value: null }],
+              contacts: [{ contact_id: ids.ada, value: null }],
             },
           }),
         ];
@@ -48,7 +48,7 @@ describe("the Add and Edit addresses", () => {
   it("a shared bill opens in Split", async () => {
     renderApp(`/transactions/t9/edit`, {
       ...SIGNED_IN,
-      "/api/views/entry-form": [200, view({ editing: true, mode: "split", people: [{ id: ids.ada, name: "Ada" }] })],
+      "/api/views/entry-form": [200, view({ editing: true, mode: "split", contacts: [{ id: ids.ada, name: "Ada" }] })],
     });
     expect(await screen.findByRole("button", { name: /^With/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
@@ -84,13 +84,13 @@ describe("the Add and Edit addresses", () => {
     expect(asked[0]).toBe("?transaction_id=t9");
   });
 
-  it("an entry a person's page looks after opens that page", async () => {
+  it("an entry a contact's page looks after opens that page", async () => {
     const { router } = renderApp(`/transactions/t9/edit`, {
       ...SIGNED_IN,
-      "/api/views/entry-form": [200, view({ editing: true, person_page: ids.ada })],
+      "/api/views/entry-form": [200, view({ editing: true, contact_page: ids.ada })],
     });
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/people/${ids.ada}`);
+      expect(router.state.location.pathname).toBe(`/contacts/${ids.ada}`);
     });
   });
 

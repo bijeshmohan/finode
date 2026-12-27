@@ -78,8 +78,8 @@ finode is the user's personal double-entry ledger.
   themselves, so never fill an envelope for a card's bill.
   A person the user deals with has accounts under Contacts: Assets:Cash:Contacts:Asha (what Asha owes the user) and
   Liabilities:Credit:Contacts:Asha (what the user owes Asha), part of the budget, and the same under Assets:Reserve
-  and Liabilities:Loan for a large loan kept outside it. Only the app's People screens write to them: never post to them.
-- get_net_worth gives net worth: every account at what was paid, Reserve, Loan and people included.
+  and Liabilities:Loan for a large loan kept outside it. Only the app's Contacts screens write to them: never post to them.
+- get_net_worth gives net worth: every account at what was paid, Reserve, Loan and contacts included.
 - Every account has an id (list_accounts, get_account). An id survives renames and moves, a path does not: keep
   ids when you remember an account, and give either to any tool that takes an account.
 - Call get_status first when unsure what this connection may do, how much room is left today, or when the books
@@ -363,8 +363,8 @@ def get_net_worth(
     as_of: Annotated[date | None, Field(description="The day (YYYY-MM-DD); today when left out")] = None,
 ) -> dict[str, Any]:
     """Net worth: everything the user owns less everything they owe, inside the budget or not, at what was paid (no
-    market value), with the sum behind it: Cash, Reserve and what people owe the user, less Credit, Loan and what
-    the user owes people."""
+    market value), with the sum behind it: Cash, Reserve and what contacts owe the user, less Credit, Loan and what
+    the user owes contacts."""
     with services() as s:
         found = s.reports.net_worth(as_of)
         return {

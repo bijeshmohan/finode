@@ -1,5 +1,5 @@
 """Where the Add screen starts: the rows, the kind and the amount of a new entry (blank, from an account or a category, a
-repeat, a related entry, a card bill to pay, money to or from a person) or of one being edited. The finode app's form
+repeat, a related entry, a card bill to pay, money to or from a contact) or of one being edited. The finode app's form
 view (/api/views/entry-form) starts from here."""
 
 from collections.abc import Iterable, Mapping
@@ -12,15 +12,15 @@ from ...models.transaction import PostingSide
 from ...schemas.shared_expense import SharedExpenseRead
 from ...schemas.shared_income import SharedIncomeRead
 from ...schemas.transaction import PostingBase, PostingCreate, TransactionRead
+from ..contacts.contact import ContactService
+from ..contacts.expense_sharing import ExpenseSharingService
+from ..contacts.income_sharing import IncomeSharingService
+from ..contacts.transfer import TransferService
 from ..ledger.account import AccountService
 from ..ledger.account_tree import build_tree
 from ..ledger.category import CategoryService
 from ..ledger.transaction import TransactionService
 from ..pages.transaction_rows import AccountIndex, TransactionRow, related_info
-from ..people.contact import ContactService
-from ..people.expense_sharing import ExpenseSharingService
-from ..people.income_sharing import IncomeSharingService
-from ..people.transfer import TransferService
 from .entry import infer_kind, root_of
 
 
@@ -29,7 +29,7 @@ def form_rows(
     side: PostingSide,
     account_id: UUID | None = None,
     roots: dict[UUID, str] | None = None,
-    person_of: Mapping[UUID, UUID] | None = None,
+    contact_of: Mapping[UUID, UUID] | None = None,
 ) -> list[dict]:
     """The rows of one side of the form: the transaction's own postings, or one blank row (maybe with an account).
     A line on Expenses or Income is picked by its category, which is what the row shows; one with none (interest added
@@ -39,7 +39,7 @@ def form_rows(
             "posting": p,
             "account": p.category_id
             if roots and root_of(roots, p.account_id) in ("Expenses", "Income")
-            else (person_of or {}).get(p.account_id, p.account_id)  # a person's account shows as the person
+            else (contact_of or {}).get(p.account_id, p.account_id)  # a person's account shows as the person
             if p.account_id is not None
             else None,
         }
@@ -62,7 +62,7 @@ class EntryStart:
     comment: str = ""
     tags: list[str] = field(default_factory=list)
     related: TransactionRow | None = None
-    # Money with a person kept outside the budget (their Outside account).
+    # Money with a contact kept outside the budget (their Outside account).
     outside: bool = False
 
 
@@ -85,11 +85,11 @@ def new_start(
     pay: UUID | None = None,
     amount: str = "",
     move: str = "",
-    with_person: UUID | None = None,
+    with_contact: UUID | None = None,
     outside: bool = False,
 ) -> EntryStart:
     """A new entry: blank, or opened from an account or a category, as a repeat of an entry (dated today), related to
-    one, to pay a card or loan, or to lend, borrow or settle with a person (inside the budget, or `outside` it).
+    one, to pay a card or loan, or to lend, borrow or settle with a contact (inside the budget, or `outside` it).
     LookupError for what is not the person's."""
     all_accounts = accounts.list()
     roots = {n.account.id: r.account.name for r in build_tree(all_accounts) for n in r.walk()}
@@ -122,16 +122,16 @@ def new_start(
     total = ""
     if pay is not None and roots.get(pay) == "Liabilities":
         to_id, kind, total = pay, "transfer", _amount(amount)
-    if move in ("lend", "borrow", "settle") and with_person is not None:
-        person = contacts.read(with_person)
-        if person is None:
-            raise LookupError("person not found")
+    if move in ("lend", "borrow", "settle") and with_contact is not None:
+        contact = contacts.read(with_contact)
+        if contact is None:
+            raise LookupError("contact not found")
         kind = "transfer"
-        receivable = person.receivable_outside if outside else person.receivable
-        payable = person.payable_outside if outside else person.payable
+        receivable = contact.receivable_outside if outside else contact.receivable
+        payable = contact.payable_outside if outside else contact.payable
         # Settle: they pay you what they owe, or you pay what you owe them.
         pays_you = move == "borrow" or (move == "settle" and receivable > 0)
-        from_id, to_id = (person.id, None) if pays_you else (None, person.id)
+        from_id, to_id = (contact.id, None) if pays_you else (None, contact.id)
         if move == "settle":
             total = str(receivable if pays_you else payable)
     chosen = categories.read(category) if category is not None else None
@@ -146,22 +146,22 @@ def new_start(
         from_rows=form_rows([], PostingSide.CREDIT, from_id),
         to_rows=form_rows([], PostingSide.DEBIT, to_id),
         related=linked,
-        outside=outside and move in ("lend", "borrow", "settle") and with_person is not None,
+        outside=outside and move in ("lend", "borrow", "settle") and with_contact is not None,
     )
 
 
 @dataclass
 class EditStart(EntryStart):
-    """An entry being edited, with what the people services made of it."""
+    """An entry being edited, with what the contacts services made of it."""
 
     transaction: TransactionRead | None = None
-    mode: str = "simple"  # "split": a bill or income shared with people
+    mode: str = "simple"  # "split": a bill or income shared with contacts
     bill: SharedExpenseRead | None = None
     shared_income: SharedIncomeRead | None = None
-    payee_person: Contact | None = None
-    # An entry another way of recording looks after (a settlement, an opening balance with a person): their page.
-    person_page: UUID | None = None
-    keep_people: set[UUID] = field(default_factory=set)
+    payee_contact: Contact | None = None
+    # An entry another way of recording looks after (a settlement, an opening balance with a contact): their page.
+    contact_page: UUID | None = None
+    keep_contacts: set[UUID] = field(default_factory=set)
 
 
 def edit_start(
@@ -175,12 +175,12 @@ def edit_start(
     incomes: IncomeSharingService,
 ) -> EditStart:
     """An entry being edited. A loan or borrowing is edited here (the person shows on its side) and so is a bill or income
-    shared with people (its shares, as entered); anything else a person made says whose page looks after it. A gift is an
+    shared with contacts (its shares, as entered); anything else a person made says whose page looks after it. A gift is an
     ordinary entry that names the person as its payee. LookupError for an entry that is not the person's."""
     transaction = transactions.read(transaction_id)
     if transaction is None:
         raise LookupError("transaction not found")
-    person_of: dict[UUID, UUID] = {}
+    contact_of: dict[UUID, UUID] = {}
     party = contacts.made_of(transaction_id)
     purposes = {r.purpose for r in party}
     bill = shared_income = None
@@ -198,15 +198,15 @@ def edit_start(
                 from_rows=[],
                 to_rows=[],
                 transaction=transaction,
-                person_page=party[0].contact_id,
+                contact_page=party[0].contact_id,
             )
-        person_of = contacts.person_by_account()
+        contact_of = contacts.contact_by_account()
     roots = {n.account.id: r.account.name for r in build_tree(accounts.list()) for n in r.walk()}
     start = EditStart(
         kind=infer_kind(transaction.postings, roots),
         total=sum((p.amount for p in transaction.postings if p.side == PostingSide.DEBIT), Decimal(0)),
-        from_rows=form_rows(transaction.postings, PostingSide.CREDIT, roots=roots, person_of=person_of),
-        to_rows=form_rows(transaction.postings, PostingSide.DEBIT, roots=roots, person_of=person_of),
+        from_rows=form_rows(transaction.postings, PostingSide.CREDIT, roots=roots, contact_of=contact_of),
+        to_rows=form_rows(transaction.postings, PostingSide.DEBIT, roots=roots, contact_of=contact_of),
         payee=transaction.payee or "",
         comment=transaction.comment or "",
         tags=list(transaction.tags or []),
@@ -216,7 +216,7 @@ def edit_start(
             transaction.related_id,
         ),
         transaction=transaction,
-        keep_people={r.contact_id for r in party},
+        keep_contacts={r.contact_id for r in party},
         outside=bool(party) and any(p.account_id in contacts.outside_accounts() for p in transaction.postings),
     )
     if bill is not None:
@@ -228,13 +228,13 @@ def edit_start(
             "income",
             shared_income,
         )
-    if bill is not None:  # the accounts you paid from, and your own share on its categories: people are in the share
-        theirs = set(person_of)
+    if bill is not None:  # the accounts you paid from, and your own share on its categories: contacts are in the share
+        theirs = set(contact_of)
         start.to_rows = form_rows(
             [p for p in transaction.postings if p.account_id not in theirs], PostingSide.DEBIT, roots=roots
         )
     elif shared_income is not None:
         start.from_rows, start.to_rows = form_rows([], PostingSide.CREDIT), form_rows([], PostingSide.DEBIT)
     named = transfers.gift_of(transaction_id)
-    start.payee_person = contacts.get(named) if named else None
+    start.payee_contact = contacts.get(named) if named else None
     return start

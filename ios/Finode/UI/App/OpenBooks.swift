@@ -76,7 +76,7 @@ private func opened(_ s: SessionRead, _ p: ProfileRead, saved: Bool) -> (Books, 
     return (Books(today: today, currency: p.defaultCurrency), Who(email: s.email))
 }
 
-/// The tabs in the owner's order (2026-12-27: Transactions has its own, and Tags is in the side panel, with People); Home is
+/// The tabs in the owner's order (2026-12-27: Transactions has its own, and Tags is in the side panel, with Contacts); Home is
 /// put off for the first release.
 enum AppTab: Hashable {
     // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the case stays `budgets` for the quick action.
@@ -105,18 +105,18 @@ enum AppTab: Hashable {
 
 /// The pages pushed onto a tab's stack.
 enum Page: Hashable {
-    case settings, sync, people, todo, toSort
-    /// People and Tags as picked from the side panel: main pages, with the ≡ where another page has Back.
-    case mainPeople, mainTags
+    case settings, sync, contacts, todo, toSort
+    /// Contacts and Tags as picked from the side panel: main pages, with the ≡ where another page has Back.
+    case mainContacts, mainTags
     /// Turning sync on; `new` begins with a new account.
     case signIn(new: Bool)
     case tag(String)
-    case entry(String), account(String), category(String), person(String), envelope(String)
+    case entry(String), account(String), category(String), contact(String), envelope(String)
 }
 
 /// Which tab is on screen, and the pages opened over each.
 ///
-/// People and Tags have no tab, and iOS 27 may crash when a hidden one is chosen, so the side panel puts them over the tab
+/// Contacts and Tags have no tab, and iOS 27 may crash when a hidden one is chosen, so the side panel puts them over the tab
 /// on screen, which stays lit. They are gone once another place is chosen.
 struct Whereabouts: Equatable {
     var tab = AppTab.budgets
@@ -124,7 +124,7 @@ struct Whereabouts: Equatable {
 
     var place: Place {
         switch paths[tab]?.first {
-        case .mainPeople: .people
+        case .mainContacts: .contacts
         case .mainTags: .tags
         default: .tab(tab)
         }
@@ -133,12 +133,12 @@ struct Whereabouts: Equatable {
     /// Whether a main page is on screen, not one opened from it.
     var onMainPage: Bool {
         let path = paths[tab] ?? []
-        return path.isEmpty || path == [.mainPeople] || path == [.mainTags]
+        return path.isEmpty || path == [.mainContacts] || path == [.mainTags]
     }
 
     mutating func go(_ place: Place) {
         switch place {
-        case .people: paths[tab] = [.mainPeople]
+        case .contacts: paths[tab] = [.mainContacts]
         case .tags: paths[tab] = [.mainTags]
         case .tab(let next):
             leave(tab)
@@ -148,13 +148,13 @@ struct Whereabouts: Equatable {
 
     /// Choosing another tab: back on this one, it shows its own page again.
     mutating func leave(_ tab: AppTab) {
-        if let first = paths[tab]?.first, first == .mainPeople || first == .mainTags { paths[tab] = [] }
+        if let first = paths[tab]?.first, first == .mainContacts || first == .mainTags { paths[tab] = [] }
     }
 }
 
 /// The iOS design (Liquid Glass, approved 2026-12-07): the tab bar floats on glass over the content with the four
 /// places, and Add sits in its own glass button at the bar's trailing end (the owner's choice: beside the bar, not in
-/// it). The bar shrinks while scrolling down. The ≡ on a main page opens the side panel, which lists the tabs, People,
+/// it). The bar shrinks while scrolling down. The ≡ on a main page opens the side panel, which lists the tabs, Contacts,
 /// Tags and Settings (2026-12-27).
 struct Tabs: View {
     let api: Api
@@ -346,8 +346,8 @@ private struct Stack<Root: View>: View {
                     case .settings: SettingsScreen(api: api, books: books, who: who, changes: changes, changed: changed)
                     case .sync: SyncScreen(api: api, who: who)
                     case .signIn(let new): SignInScreen(api: api, new: new)
-                    case .people: PeopleScreen(api: api, books: books, changes: changes, changed: changed)
-                    case .mainPeople: PeopleScreen(api: api, books: books, changes: changes, changed: changed).mainPage()
+                    case .contacts: ContactsScreen(api: api, books: books, changes: changes, changed: changed)
+                    case .mainContacts: ContactsScreen(api: api, books: books, changes: changes, changed: changed).mainPage()
                     case .mainTags: TagsScreen(api: api, changes: changes, changed: changed).mainPage()
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
                     case .toSort: ToSortScreen(api: api, books: books, changes: changes)
@@ -355,7 +355,7 @@ private struct Stack<Root: View>: View {
                     case .entry(let id): EntryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .account(let id): AccountScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .category(let id): CategoryScreen(api: api, books: books, id: id, changes: changes, changed: changed)
-                    case .person(let id): PersonScreen(api: api, books: books, id: id, changes: changes, changed: changed)
+                    case .contact(let id): ContactScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     case .envelope(let id): EnvelopeScreen(api: api, books: books, id: id, changes: changes, changed: changed)
                     }
                 }

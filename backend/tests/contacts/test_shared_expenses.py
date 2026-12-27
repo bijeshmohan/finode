@@ -1,0 +1,266 @@
+"""Expenses shared with contacts: the shares, the ledger entry, who owes whom and what the budget sees."""
+
+import pytest
+
+from tests.books import category, fill, new_envelope, post_account
+from tests.contacts.sharing import sharing
+from tests.svc import balanced, month, report
+
+MISSING = "00000000-0000-4000-8000-0000000000aa"
+
+
+@pytest.fixture
+def bank(client, root_accounts):
+    return post_account(client, {"name": "HDFC", "parent_id": root_accounts["Assets"], "balance": "10000"}).json()
+
+
+@pytest.fixture
+def dining(client):
+    return category(client, "Dining")
+
+
+@pytest.fixture
+def contacts(client):
+    return {name: client.post("/api/contacts/", json={"name": name}).json() for name in ("Alice", "Bob")}
+
+
+def balance(client, account_id):
+    return float(client.get(f"/api/accounts/{account_id}").json()["balance"])
+
+
+def dinner(bank, dining, contacts, **extra):
+    body = {
+        "description": "Dinner",
+        "total_amount": "1500.00",
+        "category_id": dining["id"],
+        "split_method": "equal",
+        "participants": [
+            {"is_self": True},
+            {"contact_id": contacts["Alice"]["id"]},
+            {"contact_id": contacts["Bob"]["id"]},
+        ],
+        "payments": [{"account_id": bank["id"], "amount": "1500.00"}],
+    }
+    body.update(extra)
+    return body
+
+
+def spent(client, name="Dining"):
+    lines = report(client, "breakdown")["lines"]
+    return next((float(l["amount"]) for l in lines if l["account"] == name), 0.0)
+
+
+def test_you_pay_for_everyone(client, bank, dining, contacts):
+    made = sharing(client).record(dinner(bank, dining, contacts))
+    assert made.status_code == 201, made.text
+    body = made.json()
+    assert body["status"] == "confirmed" and body["transaction_id"]
+    assert [float(s["share_amount"]) for s in body["shares"]] == [500, 500, 500]
+    assert balance(client, bank["id"]) == 8500
+    assert balance(client, contacts["Alice"]["receivable_account_id"]) == 500
+    assert balance(client, contacts["Bob"]["receivable_account_id"]) == 500
+    assert spent(client) == 500, "only your share counts as spending"
+    owed = {o["name"]: (o["direction"], float(o["amount"])) for o in body["owed"]}
+    assert owed == {"Alice": ("receivable", 500), "Bob": ("receivable", 500)}
+    entry = client.get(f"/api/transactions/{body['transaction_id']}").json()
+    assert entry["payee"] == "Dinner" and len(entry["postings"]) == 4
+    assert balanced(client)
+    alice = client.get(f"/api/contacts/{contacts['Alice']['id']}/obligations").json()
+    assert [(o["source_type"], o["direction"], float(o["outstanding_amount"])) for o in alice] == [
+        ("shared_expense", "receivable", 500)
+    ]
+
+
+def test_a_bill_a_friend_paid_before_reads_as_it_was(client, bank, dining, contacts):
+    """2026-12-22: the owner always pays now; what a friend paid shows in what is owed."""
+    bill = sharing(client).old_bill(
+        contact_id=contacts["Alice"]["id"], total="1500", paid="1000", category_id=dining["id"], account_id=bank["id"]
+    )
+    assert bill["paid_by_others"] is True
+    assert [(o["direction"], float(o["amount"])) for o in bill["owed"]] == [("payable", 250)]
+    assert balance(client, bank["id"]) == 9500 and balanced(client)
+    assert sharing(client).cancel(bill["id"]).status_code == 204
+    assert balance(client, bank["id"]) == 10000
+
+
+@pytest.mark.parametrize(
+    ("method", "values", "expected"),
+    [
+        ("equal", [None, None, None], [500, 500, 500]),
+        ("percentage", ["50", "30", "20"], [750, 450, 300]),
+        ("shares", ["1", "2", "2"], [300, 600, 600]),
+        ("exact", ["100", "400", "1000"], [100, 400, 1000]),
+    ],
+)
+def test_every_way_of_splitting(client, bank, dining, contacts, method, values, expected):
+    ids = [{"is_self": True}, {"contact_id": contacts["Alice"]["id"]}, {"contact_id": contacts["Bob"]["id"]}]
+    participants = [{**p, "value": v} for p, v in zip(ids, values, strict=True)]
+    made = sharing(client).record(dinner(bank, dining, contacts, split_method=method, participants=participants))
+    assert made.status_code == 201, made.text
+    assert [float(s["share_amount"]) for s in made.json()["shares"]] == expected
+    assert sum(float(s["share_amount"]) for s in made.json()["shares"]) == 1500
+
+
+def test_rounding_gives_every_unit_to_someone(client, bank, dining, contacts):
+    made = sharing(client).record(
+        dinner(bank, dining, contacts, total_amount="100", payments=[{"account_id": bank["id"], "amount": "100"}])
+    )
+    assert [float(s["share_amount"]) for s in made.json()["shares"]] == [33.34, 33.33, 33.33]
+    assert balance(client, contacts["Alice"]["receivable_account_id"]) == 33.33
+    assert spent(client) == 33.34
+
+
+def test_a_bills_entry_is_not_edited_or_deleted_as_a_plain_entry(client, bank, dining, contacts):
+    made = sharing(client).record(dinner(bank, dining, contacts)).json()
+    assert client.patch(f"/api/transactions/{made['transaction_id']}", json={"payee": "x"}).status_code == 400
+    assert client.delete(f"/api/transactions/{made['transaction_id']}").status_code == 400
+
+
+def test_an_expense_that_is_not_fully_paid_for_is_refused(client, bank, dining, contacts):
+    part = dinner(bank, dining, contacts, payments=[{"account_id": bank["id"], "amount": "1000"}])
+    refused = sharing(client).record(part)
+    assert refused.status_code == 400 and "not the bill's 1500.00" in refused.json()["detail"]
+    assert sharing(client).all() == [], "the failed save left nothing"
+    over = dinner(bank, dining, contacts, payments=[{"account_id": bank["id"], "amount": "1600"}])
+    assert sharing(client).record(over).status_code == 400
+
+
+def test_the_preview_saves_nothing(client, bank, dining, contacts):
+    preview = sharing(client).preview(dinner(bank, dining, contacts))
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert float(body["user_share"]) == 500
+    assert float(body["others_owe"]) == 1000
+    assert {o["name"] for o in body["owed"]} == {"Alice", "Bob"}
+    assert sharing(client).all() == []
+    assert balance(client, bank["id"]) == 10000
+
+
+def test_reversing_a_bill(client, bank, dining, contacts):
+    made = sharing(client).record(dinner(bank, dining, contacts)).json()
+    assert sharing(client).cancel(made["id"]).status_code == 204
+    assert balance(client, bank["id"]) == 10000 and spent(client) == 0
+    assert balance(client, contacts["Alice"]["receivable_account_id"]) == 0
+    assert client.get(f"/api/contacts/{contacts['Alice']['id']}/obligations").json() == []
+    assert client.get(f"/api/transactions/{made['transaction_id']}").status_code == 404
+    assert balanced(client)
+    assert sharing(client).cancel(MISSING).status_code == 404
+
+
+def test_the_rules_of_who_shares_and_who_pays(client, bank, dining, contacts):
+    def attempt(**extra):
+        return sharing(client).record(dinner(bank, dining, contacts, **extra))
+
+    alice, bob = contacts["Alice"]["id"], contacts["Bob"]["id"]
+    assert attempt(participants=[{"is_self": True}]).status_code == 422, "at least two"
+    assert attempt(participants=[{"contact_id": alice}, {"contact_id": bob}]).status_code == 400, "you must be in it"
+    assert attempt(participants=[{"is_self": True}, {"contact_id": alice}, {"contact_id": alice}]).status_code == 400
+    assert attempt(participants=[{"is_self": True}, {"is_self": True}, {"contact_id": alice}]).status_code == 400
+    assert attempt(participants=[{"is_self": True, "contact_id": alice}, {"contact_id": bob}]).status_code == 422
+    assert attempt(participants=[{"is_self": True}, {"contact_id": MISSING}]).status_code == 404
+    assert attempt(total_amount="0").status_code == 422
+    assert attempt(total_amount="10.001", payments=[]).status_code == 400
+    assert attempt(payments=[{"account_id": bank["id"], "amount": "5"}] * 2).status_code == 400
+    assert (
+        attempt(payments=[{"account_id": contacts["Alice"]["receivable_account_id"], "amount": "1500"}]).status_code
+        == 400
+    )
+    assert attempt(split_method="percentage").status_code == 400, "no values"
+    assert attempt(description="  ").status_code == 422
+    assert sharing(client).all() == []
+
+
+def test_an_archived_contact_cannot_be_added(client, bank, dining, contacts):
+    client.post(f"/api/contacts/{contacts['Bob']['id']}/archive")
+    refused = sharing(client).record(dinner(bank, dining, contacts))
+    assert refused.status_code == 400 and "archived" in refused.json()["detail"]
+
+
+def test_a_retry_with_the_same_key_records_it_once(client, bank, dining, contacts):
+    body = dinner(bank, dining, contacts)
+    first = sharing(client).record(body, key="k1")
+    again = sharing(client).record(body, key="k1")
+    assert first.status_code == 201 and again.status_code == 201 and again.json()["id"] == first.json()["id"]
+    assert balance(client, bank["id"]) == 8500 and len(sharing(client).all()) == 1
+    other = sharing(client).record({**body, "description": "Other"}, key="k1")
+    assert other.status_code == 409
+
+
+def test_a_bill_that_is_all_theirs_spends_nothing(client, bank, dining, contacts):
+    body = dinner(
+        bank,
+        dining,
+        contacts,
+        split_method="exact",
+        participants=[{"is_self": True, "value": "0"}, {"contact_id": contacts["Alice"]["id"], "value": "1500"}],
+    )
+    made = sharing(client).record(body)
+    assert made.status_code == 201, made.text
+    assert balance(client, contacts["Alice"]["receivable_account_id"]) == 1500 and spent(client) == 0
+    assert balanced(client)
+
+
+def test_a_card_can_pay_and_the_budget_sees_only_your_share(client, bank, dining, contacts, root_accounts):
+    card = post_account(client, {"name": "Visa", "parent_id": root_accounts["Liabilities"], "on_budget": True}).json()
+    eating_out = new_envelope(client, "Eating out")
+    fill(client, eating_out["id"], "1000")
+    body = dinner(bank, dining, contacts, payments=[{"account_id": card["id"], "amount": "1500"}])
+    made = sharing(client).record(body)
+    assert made.status_code == 201, made.text
+    split = client.get(f"/api/envelopes/entries/{made.json()['transaction_id']}").json()
+    assert (split["direction"], split["flow"]) == ("out", "500.00"), "only your share left the budget"
+    filed = client.put(
+        f"/api/envelopes/entries/{split['transaction_id']}",
+        json={"parts": [{"envelope_id": eating_out["id"], "amount": "500"}]},
+    )
+    assert filed.status_code == 200, filed.text
+    line = next(l for l in month(client)["lines"] if l["name"] == "Eating out")
+    assert float(line["activity"]) == 500 and float(line["available"]) == 500
+    assert balance(client, card["id"]) == 1500, "the card owes the whole bill"
+
+
+def test_the_category_must_be_an_open_spending_category(client, bank, dining, contacts):
+    pay = category(client, "Pay", kind="income")
+    refused = sharing(client).record(dinner(bank, dining, contacts, category_id=pay["id"]))
+    assert refused.status_code == 400 and "your expense categories" in refused.json()["detail"]
+    assert sharing(client).record(dinner(bank, dining, contacts, category_id=MISSING)).status_code == 400
+    client.post(f"/api/categories/{dining['id']}/close")
+    closed = sharing(client).record(dinner(bank, dining, contacts))
+    assert closed.status_code == 400 and "closed" in closed.json()["detail"]
+    no_category = sharing(client).record(dinner(bank, dining, contacts, category_id=None))
+    assert no_category.status_code == 201
+    assert spent(client, "Uncategorised") == 500
+
+
+def test_merging_the_account_that_paid_moves_the_bill_to_the_account_it_became(
+    client, bank, dining, contacts, root_accounts
+):
+    other = post_account(client, {"name": "ICICI", "parent_id": root_accounts["Assets"]}).json()
+    made = sharing(client).record(dinner(bank, dining, contacts)).json()
+    both = dinner(
+        bank,
+        dining,
+        contacts,
+        description="Lunch",
+        payments=[{"account_id": bank["id"], "amount": "1000"}, {"account_id": other["id"], "amount": "500"}],
+    )
+    lunch = sharing(client).record(both).json()
+
+    merged = client.post(f"/api/accounts/{bank['id']}/merge", json={"into": other["id"]})
+    assert merged.status_code == 200, merged.text
+
+    for bill in (made, lunch):
+        lines = client.get(f"/api/transactions/{bill['transaction_id']}").json()["postings"]
+        paid = [(p["account_id"], float(p["amount"])) for p in lines if p["side"] == "credit"]
+        assert {a for a, _ in paid} == {other["id"]} and sum(m for _, m in paid) == 1500
+        assert sharing(client).of_entry(bill["transaction_id"])["paid_by_others"] is False
+    assert balanced(client)
+
+
+def test_merging_or_deleting_the_category_of_a_bill_keeps_the_bill_whole(client, bank, dining, contacts):
+    food = category(client, "Food")
+    made = sharing(client).record(dinner(bank, dining, contacts)).json()
+    merged = client.post(f"/api/categories/{dining['id']}/merge", json={"into": food["id"]})
+    assert merged.status_code == 200, merged.text
+    lines = client.get(f"/api/transactions/{made['transaction_id']}").json()["postings"]
+    assert food["id"] in [p["category_id"] for p in lines]

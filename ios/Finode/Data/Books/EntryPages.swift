@@ -36,7 +36,7 @@ struct EntryPages {
             }
         }
         let labels = EntryPages.sides[row.kind]!
-        // What people made of the entry. A gift only names the person: that entry is an ordinary one.
+        // What contacts made of the entry. A gift only names the person: that entry is an ordinary one.
         let dealings = (ledger.dealingsOf[entryId] ?? []).filter { $0.purpose != "gift" }
         let made = entry.createdVia ?? "", changed = entry.updatedVia ?? ""
         let byAssistant = made.hasPrefix(EntryPages.assistant) || changed.hasPrefix(EntryPages.assistant)
@@ -45,7 +45,7 @@ struct EntryPages {
             comment: entry.comment, tags: ledger.tags(of: entryId).sorted(by: inOrder),
             relatedTo: entry.relatedId.flatMap { ledger.entriesById[$0] }.map(self.row),
             related: (ledger.relatedTo[entryId] ?? []).map(self.row),
-            person: dealings.first.flatMap { ledger.contacts[$0.contactId] }.map { PersonRef(id: $0.id, name: $0.name) },
+            contact: dealings.first.flatMap { ledger.contacts[$0.contactId] }.map { ContactRef(id: $0.id, name: $0.name) },
             loanLike: editedHere(entryId, Set(dealings.map(\.purpose))),
             withNames: Set(dealings.compactMap { ledger.contacts[$0.contactId]?.name }).sorted(by: inOrder), source: entry.source,
             addedBy: byAssistant && !made.isEmpty ? who(made) : nil,
@@ -54,7 +54,7 @@ struct EntryPages {
             sharedWith: !dealings.isEmpty && dealings.allSatisfy { $0.purpose == "expense" } ? sharedWith(entryId) : nil)
     }
 
-    /// Whether an entry made with people is changed on its own page: a loan, a borrowing, income shared, or a bill shared
+    /// Whether an entry made with contacts is changed on its own page: a loan, a borrowing, income shared, or a bill shared
     /// (unless a friend paid part of it, before 2026-12-22: the form cannot say that any more).
     private func editedHere(_ entryId: String, _ purposes: Set<String>) -> Bool {
         if purposes.isEmpty { return false }
@@ -63,8 +63,8 @@ struct EntryPages {
         guard purposes == ["expense"], !shares.isEmpty else { return false }
         let owed = ledger.obligations.filter { $0.sourceTransactionId == entryId && $0.direction == "receivable" }
         return shares.allSatisfy { share in
-            guard let person = share.contactId else { return true }
-            return amountValue(share.shareAmount) == owed.last { $0.contactId == person }.map { amountValue($0.originalAmount) } ?? 0
+            guard let contact = share.contactId else { return true }
+            return amountValue(share.shareAmount) == owed.last { $0.contactId == contact }.map { amountValue($0.originalAmount) } ?? 0
         }
     }
 
@@ -73,19 +73,19 @@ struct EntryPages {
         let shares = ledger.shares(of: entryId)
         guard !shares.isEmpty else { return nil }
         let owed = ledger.obligations.filter { $0.sourceTransactionId == entryId }
-        let people = shares.compactMap { share -> SharedPerson? in
+        let contacts = shares.compactMap { share -> SharedContact? in
             guard let contact = share.contactId.flatMap({ ledger.contacts[$0] }) else { return nil }
             let obligation = owed.last { $0.contactId == contact.id }
             let settled = obligation.flatMap { ledger.settlementsOf[$0.id] } ?? []
             let left = obligation.map { amountValue($0.originalAmount) - settled.map { amountValue($0.amount) }.total() } ?? 0
-            return SharedPerson(
+            return SharedContact(
                 contactId: contact.id, name: contact.name, share: share.shareAmount,
                 direction: obligation?.direction == "payable" ? "payable" : "receivable", outstanding: amountText(left),
                 settledOn: left <= 0 ? settled.compactMap { ledger.entriesById[$0.settlementTransactionId]?.date }.max() : nil)
         }
         return SharedWith(
             yourShare: shares.first(where: \.isSelf)?.shareAmount ?? "0.00",
-            stillOwed: amountText(people.filter { $0.direction == "receivable" }.map { amountValue($0.outstanding) }.total()), people: people)
+            stillOwed: amountText(contacts.filter { $0.direction == "receivable" }.map { amountValue($0.outstanding) }.total()), contacts: contacts)
     }
 
     /// Who entered or changed an entry, for people.

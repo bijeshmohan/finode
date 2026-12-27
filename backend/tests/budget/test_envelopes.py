@@ -190,7 +190,7 @@ def test_the_monthly_plan_counts_as_fills_until_the_apps_move(client, books):
 def test_a_split_before_the_first_fill_still_comes_out_of_its_envelope(client, books):
     move(client, books["bank"], books["food"], "100", on=LAST_MONTH.isoformat())
     fill(client, books["food"], "50")
-    assert envelope(envelopes(client), "Food")["balance"] == "-50.00", "the person said Food paid"
+    assert envelope(envelopes(client), "Food")["balance"] == "-50.00", "the contact said Food paid"
 
 
 def test_spending_in_no_envelope_lowers_unallocated_and_waits(client, books, root_accounts):

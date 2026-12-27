@@ -31,7 +31,7 @@ async function bodySent(fetch: ReturnType<typeof renderInApp>["fetch"]) {
 }
 
 describe("the Add screen", () => {
-  it("saves an expense as the rows the person chose", async () => {
+  it("saves an expense as the rows the contact chose", async () => {
     const { fetch } = await screenWith();
     await userEvent.type(screen.getByLabelText("Amount"), "30");
     await choose("From", "Bank");
@@ -54,7 +54,7 @@ describe("the Add screen", () => {
     await pickKind("Expense");
     expect(screen.getByRole("button", { name: "Kind: Other" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^From/ }));
-    expect(await screen.findByRole("heading", { name: "People" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Contacts" })).toBeInTheDocument();
   });
 
   it("a choice survives a kind that still offers it and goes with one that does not", async () => {
@@ -105,7 +105,7 @@ describe("the Add screen", () => {
     });
   });
 
-  it("lending to a person can stay outside the budget, a transfer with no category", async () => {
+  it("lending to a contact can stay outside the budget, a transfer with no category", async () => {
     const { fetch } = await screenWith();
     await pickKind("Transfer");
     await userEvent.type(screen.getByLabelText("Amount"), "50000");
@@ -128,7 +128,7 @@ describe("the Add screen", () => {
     });
   });
 
-  it("without a person there is no Inside or Outside choice", async () => {
+  it("without a contact there is no Inside or Outside choice", async () => {
     await screenWith();
     await pickKind("Transfer");
     await choose("From", "Bank");

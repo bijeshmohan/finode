@@ -1,4 +1,4 @@
-"""The React app's Add screen sharing a bill or an income with people (ports of test_people.py's Split tests)."""
+"""The React app's Add screen sharing a bill or an income with contacts (ports of test_contacts.py's Split tests)."""
 
 import re
 
@@ -9,12 +9,12 @@ from .test_entry import choose, choose_several, type_payee
 from .test_entry_lines import amount_of
 
 
-def person(api: Api, name: str = "Alice") -> dict:
+def contact(api: Api, name: str = "Alice") -> dict:
     return api.post("/contacts/", name=name)
 
 
 def split(page: Page, *names: str):
-    """Open the Split sheet of a bill, tick these people and keep it."""
+    """Open the Split sheet of a bill, tick these contacts and keep it."""
     sheet = open_split(page)
     for name in names:
         sheet.get_by_role("button", name=name, exact=True).click()
@@ -37,9 +37,9 @@ def split_row(page: Page) -> Locator:
     return page.get_by_role("button", name=re.compile("^With"))
 
 
-def add_people(page: Page, *names: str):
-    """An income's people, chosen in their own sheet."""
-    page.get_by_role("button", name="+ Add people").click()
+def add_contacts(page: Page, *names: str):
+    """An income's contacts, chosen in their own sheet."""
+    page.get_by_role("button", name="+ Add contacts").click()
     sheet = page.get_by_role("dialog", name="Split with")
     for name in names:
         sheet.get_by_role("button", name=name, exact=True).click()
@@ -63,7 +63,7 @@ def saved(page: Page):
 
 def test_a_bill_paid_from_two_accounts_and_shared(signed_in_page: Page, books, api: Api):
     page = signed_in_page
-    alice, bob = person(api), person(api, "Bob")
+    alice, bob = contact(api), contact(api, "Bob")
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("3000")
     type_payee(page, "Dinner")
@@ -81,7 +81,7 @@ def test_a_bill_paid_from_two_accounts_and_shared(signed_in_page: Page, books, a
 
 def test_the_sheet_shows_each_share_as_you_type(signed_in_page: Page, books, api: Api):
     page = signed_in_page
-    alice, bob = person(api), person(api, "Bob")
+    alice, bob = contact(api), contact(api, "Bob")
     page.goto(f"/transactions/new?mode=split&with={alice['id']}")
     expect(split_row(page)).to_contain_text("Alice")
     page.get_by_label("Amount", exact=True).fill("900")
@@ -105,8 +105,8 @@ def test_the_sheet_shows_each_share_as_you_type(signed_in_page: Page, books, api
 
 def test_an_old_expense_is_shared_then_sorted_and_made_ordinary_again(signed_in_page: Page, books, api: Api):
     page = signed_in_page
-    alice = person(api)
-    person(api, "Bob")
+    alice = contact(api)
+    contact(api, "Bob")
     entry = api.post(
         "/transactions/",
         payee="Restaurant",
@@ -140,7 +140,7 @@ def test_an_old_expense_is_shared_then_sorted_and_made_ordinary_again(signed_in_
 
 def test_the_sheets_rows_sit_in_a_line_and_fit_the_phone(signed_in_page: Page, books, api: Api):
     page = signed_in_page
-    person(api)
+    contact(api)
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("900")
     sheet = open_split(page)
@@ -154,9 +154,9 @@ def test_the_sheets_rows_sit_in_a_line_and_fit_the_phone(signed_in_page: Page, b
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "nothing scrolls sideways"
 
 
-def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
+def test_income_shared_with_a_contact(signed_in_page: Page, books, api: Api):
     page = signed_in_page
-    who = person(api)
+    who = contact(api)
     page.goto("/transactions/new")
     pick_kind(page, "Income")
     page.get_by_label("Amount", exact=True).fill("10000")
@@ -164,7 +164,7 @@ def test_income_shared_with_a_person(signed_in_page: Page, books, api: Api):
     split_row(page).click()
     field(page, "Category", "Salary")
     field(page, "Into", "Checking")
-    add_people(page, "Alice")
+    add_contacts(page, "Alice")
     page.get_by_label("Alice's part").fill("4000")
     expect(preview(page)).to_contain_text("Your income")
     expect(preview(page)).to_contain_text("6,000")

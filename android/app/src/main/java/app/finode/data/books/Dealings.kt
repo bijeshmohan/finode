@@ -8,7 +8,7 @@ import java.math.BigDecimal
 import java.time.Instant
 
 /** What the person does with others, as [Changing] does it to entries: who they are, money lent, borrowed, paid back or let
- * go, bills and income shared (services/people and services/entries/entry.py). A person is never owed both ways on the
+ * go, bills and income shared (services/contacts and services/entries/entry.py). A person is never owed both ways on the
  * same side of the budget's edge: what saves something owed ends by evening it out, and what undoes it first undoes that. */
 internal class Dealings(private var rows: Rows, private val now: Instant, private val today: String) {
     private var step = 0L
@@ -16,18 +16,18 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     /** What is made one after another here is so in its moments too. */
     private fun writing() = Changing(rows, now.plusNanos(step++ * STEP_NANOS), today)
 
-    fun make(action: OnPeople): Rows {
+    fun make(action: OnContacts): Rows {
         when (action) {
-            is AddPerson -> add(action)
-            is ChangePerson -> change(contact(action.id), action.change)
-            is ArchivePerson -> archive(contact(action.id))
-            is RestorePerson -> put(contact(action.id).copy(archivedAt = null))
-            is RemovePerson -> remove(contact(action.id))
+            is AddContact -> add(action)
+            is ChangeContact -> change(contact(action.id), action.change)
+            is ArchiveContact -> archive(contact(action.id))
+            is RestoreContact -> put(contact(action.id).copy(archivedAt = null))
+            is RemoveContact -> remove(contact(action.id))
             is OpenBalance -> open(action)
             is ChangeOpening -> change(action)
             is Settle -> settle(
                 action.id,
-                active(action.personId),
+                active(action.contactId),
                 with(action.settlement) { Money(direction == "sent", amount(amount), date, own(accountId), detail(description), outside) },
                 excess = null,
             )
@@ -36,7 +36,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         return rows
     }
 
-    // ---- the people themselves -------------------------------------------------------------------
+    // ---- the contacts themselves -------------------------------------------------------------------
 
     private fun contact(id: String) = rows.contacts.firstOrNull { it.id == id } ?: throw Refused("contact not found!")
 
@@ -65,8 +65,8 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
 
     private fun detail(text: String?): String? = text?.trim()?.ifEmpty { null }
 
-    private fun add(action: AddPerson) {
-        val new = action.person
+    private fun add(action: AddContact) {
+        val new = action.contact
         val name = Keeping.cleanName(new.name, MOST_NAME)
         checkName(name)
         put(ContactRow(action.id, name, detail(new.email), detail(new.phone), detail(new.notes)))
@@ -79,7 +79,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     }
 
     /** What is null was not changed; an empty detail is cleared. */
-    private fun change(before: ContactRow, change: PersonChange) {
+    private fun change(before: ContactRow, change: ContactChange) {
         val name = change.name?.let { Keeping.cleanName(it, MOST_NAME) } ?: before.name
         if (name != before.name) {
             checkName(name, before.id)
@@ -195,7 +195,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         for (entryId in rows.settlements.filter { it.obligationId in ids && it.entryId in evened }.map { it.entryId }.distinct()) erase(entryId)
     }
 
-    /** Everything kept about an entry done with people. */
+    /** Everything kept about an entry done with contacts. */
     private fun purge(entryId: String) {
         val owed = owedFrom(entryId).mapTo(mutableSetOf()) { it.id }
         val splits = rows.splits.filter { it.entryId == entryId }.mapTo(mutableSetOf()) { it.id }
@@ -221,17 +221,17 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         return owed
     }
 
-    // ---- an entry with people on it --------------------------------------------------------------
+    // ---- an entry with contacts on it --------------------------------------------------------------
 
-    /** What people made of an entry; a gift only names someone, so that entry is an ordinary one. */
+    /** What contacts made of an entry; a gift only names someone, so that entry is an ordinary one. */
     private fun madeOf(entryId: String) = rows.dealings.filter { it.entryId == entryId && it.purpose != "gift" }
 
     fun concerns(form: EntryForm) = form.share != null || form.payeeContact != null || named(form).isNotEmpty()
     fun concerns(entryId: String) = rows.dealings.any { it.entryId == entryId }
 
     private fun named(form: EntryForm): Set<String> {
-        val people = rows.contacts.mapTo(mutableSetOf()) { it.id }
-        return form.rows.mapNotNullTo(mutableSetOf()) { row -> row.choice?.takeIf { it in people } }
+        val contacts = rows.contacts.mapTo(mutableSetOf()) { it.id }
+        return form.rows.mapNotNullTo(mutableSetOf()) { row -> row.choice?.takeIf { it in contacts } }
     }
 
     fun record(id: String, form: EntryForm): Rows {
@@ -239,7 +239,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         if (form.share != null) {
             share(fresh, form, form.share, onto = false)
         } else if (named(form).isNotEmpty()) {
-            if (form.tags.isNotEmpty() || form.relatedId != null) throw Refused("tags and related entries are not available for money moved to or from a person!")
+            if (form.tags.isNotEmpty() || form.relatedId != null) throw Refused("tags and related entries are not available for money moved to or from a contact!")
             val (contact, money) = transfer(form)
             move(id, contact, money)
         } else {
@@ -256,7 +256,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
             release(entry.id, purposes)
             share(entry, form, form.share, onto = true)
         } else if (named(form).isNotEmpty()) {
-            noEnvelopes(form, WITH_A_PERSON)
+            noEnvelopes(form, WITH_A_CONTACT)
             if (!LENT.containsAll(purposes)) release(entry.id, purposes)
             val (contact, money) = transfer(form)
             lend(entry, contact, money, form)
@@ -270,7 +270,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         return rows
     }
 
-    /** What was done with people is undone, each kind its own way. */
+    /** What was done with contacts is undone, each kind its own way. */
     fun delete(entryId: String): Rows {
         when (madeOf(entryId).firstOrNull()?.purpose) {
             null -> rows = writing().erased(entryId)
@@ -283,27 +283,27 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     }
 
     private fun undo(entryId: String, refusal: String) {
-        val people = madeOf(entryId).map { it.contactId }
+        val contacts = madeOf(entryId).map { it.contactId }
         unpaid(entryId, refusal)
         erase(entryId)
-        evenOut(people)
+        evenOut(contacts)
     }
 
     /** Before an entry is saved as something else, what it was goes. */
     private fun release(entryId: String, purposes: Set<String>) {
         if (purposes.isEmpty()) return
         if (purposes != setOf("expense") && purposes != setOf("income") && !LENT.containsAll(purposes)) {
-            throw Refused("only a loan, a borrowing, or a bill or income shared with people can be changed here: use the person's page!")
+            throw Refused("only a loan, a borrowing, or a bill or income shared with contacts can be changed here: use the contact's page!")
         }
-        val people = madeOf(entryId).map { it.contactId }
+        val contacts = madeOf(entryId).map { it.contactId }
         unpaid(entryId, PAID_BACK)
         purge(entryId)
-        evenOut(people)
+        evenOut(contacts)
     }
 
     private fun gift(form: EntryForm): Pair<String?, String> {
         if (form.payeeContact != null && form.kind != "expense" && form.kind != "income") {
-            throw Refused("a person can be named on an expense or an income only: use a transfer to lend or borrow!")
+            throw Refused("a contact can be named on an expense or an income only: use a transfer to lend or borrow!")
         }
         return form.payeeContact to if (form.kind == "income") "received" else "sent"
     }
@@ -346,18 +346,18 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
 
     /** The loan or borrowing a form describes: a person on one side, one of the person's accounts on the other. */
     private fun transfer(form: EntryForm): Pair<ContactRow, Money> {
-        noEnvelopes(form, WITH_A_PERSON)
-        val people = named(form)
-        val (theirs, mine) = form.rows.partition { it.choice in people }
-        val person = theirs.singleOrNull()
+        noEnvelopes(form, WITH_A_CONTACT)
+        val contacts = named(form)
+        val (theirs, mine) = form.rows.partition { it.choice in contacts }
+        val their = theirs.singleOrNull()
         val account = mine.singleOrNull()
-        if (person == null || account?.choice == null || person.side == account.side) {
-            throw Refused("a person goes on one side, one of your accounts on the other, for one amount!")
+        if (their == null || account?.choice == null || their.side == account.side) {
+            throw Refused("a contact goes on one side, one of your accounts on the other, for one amount!")
         }
-        val amount = amount(person.amount)
-        if (amount.compareTo(amount(account.amount)) != 0) throw Refused("the amount to or from a person must be the same on both sides!")
-        val contact = active(person.choice!!)
-        return contact to Money(person.side == "debit", amount, form.date, own(account.choice), detail(form.comment), form.outside)
+        val amount = amount(their.amount)
+        if (amount.compareTo(amount(account.amount)) != 0) throw Refused("the amount to or from a contact must be the same on both sides!")
+        val contact = active(their.choice!!)
+        return contact to Money(their.side == "debit", amount, form.date, own(account.choice), detail(form.comment), form.outside)
     }
 
     /** Money from someone who owes pays that back first, and to someone who is owed likewise; only the rest is new. */
@@ -387,7 +387,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     private fun lend(entry: EntryRow, contact: ContactRow, money: Money, form: EntryForm) {
         val made = rows.dealings.filter { it.entryId == entry.id }
         if (made.isNotEmpty() && made.first().purpose !in LENT) {
-            throw Refused("only a loan or a borrowing can be changed here: change the rest on the person's page!")
+            throw Refused("only a loan or a borrowing can be changed here: change the rest on the contact's page!")
         }
         unpaid(entry.id, PAID_BACK)
         write(
@@ -438,7 +438,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
 
     /** Lets go of what is owed, or is let off it: spending or income, though no money moves. */
     private fun forgive(action: LetGo) {
-        val contact = active(action.personId)
+        val contact = active(action.contactId)
         val form = action.forgive
         val receivable = form.direction == RECEIVABLE
         val amount = amount(form.amount)
@@ -480,7 +480,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     }
 
     private fun open(action: OpenBalance) {
-        val contact = active(action.personId)
+        val contact = active(action.contactId)
         val form = action.opening
         val receivable = form.direction == RECEIVABLE
         val amount = amount(form.amount)
@@ -524,9 +524,9 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         if (share.kind == "income") income(entry, form, share, total) else bill(entry, form, share, total, onto)
     }
 
-    private fun checkPeople(share: Share) {
+    private fun checkContacts(share: Share) {
         val known = rows.contacts.mapTo(mutableSetOf()) { it.id }
-        if (share.people.any { it.contactId !in known }) throw Refused("contact not found!")
+        if (share.contacts.any { it.contactId !in known }) throw Refused("contact not found!")
     }
 
     private fun titled(entry: EntryRow, form: EntryForm, otherwise: String) = entry.copy(
@@ -586,14 +586,14 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
 
     /** Who bears how much of a bill. */
     fun split(share: Share, total: BigDecimal): List<Part> {
-        checkPeople(share)
-        if (share.people.isEmpty()) throw Refused("choose who shares it!")
+        checkContacts(share)
+        if (share.contacts.isEmpty()) throw Refused("choose who shares it!")
         if (total.stripTrailingZeros().scale() > places) throw Refused("amounts can have at most $places decimal places!")
-        val ids = share.people.map { it.contactId }
+        val ids = share.contacts.map { it.contactId }
         if (ids.distinct().size != ids.size) throw Refused("a contact is listed twice!")
         ids.forEach(::active)
         val method = share.method ?: "equal"
-        val typed = (listOf(share.selfValue) + share.people.map { it.value }).map { it?.toBigDecimalOrNull() }
+        val typed = (listOf(share.selfValue) + share.contacts.map { it.value }).map { it?.toBigDecimalOrNull() }
         val amounts = if (method == "equal") shared(total, typed.map { BigDecimal.ONE }, places) else byValues(method, typed, total)
         return (listOf(null) + ids).mapIndexed { i, id -> Part(id, amounts[i], typed[i].takeIf { method != "equal" }) }
     }
@@ -613,9 +613,9 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         }
     }
 
-    /** Income shared with people: what is theirs is held for them, what they received is owed by them. */
+    /** Income shared with contacts: what is theirs is held for them, what they received is owed by them. */
     private fun income(entry: EntryRow, form: EntryForm, share: Share, total: BigDecimal) {
-        noEnvelopes(form, "income shared with people")
+        noEnvelopes(form, "income shared with contacts")
         val parts = incomeParts(share, total)
         val income = rows.accounts.first { it.parentId == null && it.name == "Income" }
         val lines = buildList {
@@ -640,10 +640,10 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     class IncomeParts(val mine: BigDecimal, val theirs: List<Pair<String, BigDecimal>>, val received: List<Pair<String, BigDecimal>>, val landed: BigDecimal)
 
     fun incomeParts(share: Share, total: BigDecimal): IncomeParts {
-        checkPeople(share)
+        checkContacts(share)
         fun typed(value: String?) = value?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }
-        val theirs = share.people.mapNotNull { one -> typed(one.theirs)?.let { one.contactId to it } }
-        val received = share.people.mapNotNull { one -> typed(one.received)?.let { one.contactId to it } }
+        val theirs = share.contacts.mapNotNull { one -> typed(one.theirs)?.let { one.contactId to it } }
+        val received = share.contacts.mapNotNull { one -> typed(one.received)?.let { one.contactId to it } }
         val landed = total - received.fold(ZERO) { sum, (_, amount) -> sum + amount }
         if (landed.signum() > 0 && share.accountId == null) throw Refused("choose the account it was paid into!")
         if ((listOf(total) + (theirs + received).map { it.second }).any { it.stripTrailingZeros().scale() > places }) {
@@ -654,11 +654,11 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
             val category = rows.accounts.firstOrNull { it.id == id && it.parentId == income.id } ?: throw Refused("the category must be one of your income categories!")
             if (category.closedOn != null) throw Refused("category '${category.name}' is closed: reopen it to use it!")
         }
-        if (theirs.isEmpty() && received.isEmpty()) throw Refused("name a person: a part that is theirs, or money they received for you!")
+        if (theirs.isEmpty() && received.isEmpty()) throw Refused("name a contact: a part that is theirs, or money they received for you!")
         val held = theirs.map { it.first }
         val got = received.map { it.first }
-        if (held.distinct().size != held.size || got.distinct().size != got.size) throw Refused("a person is listed twice!")
-        if (held.any(got::contains)) throw Refused("a person can't have both a part of this and have received it for you!")
+        if (held.distinct().size != held.size || got.distinct().size != got.size) throw Refused("a contact is listed twice!")
+        if (held.any(got::contains)) throw Refused("a contact can't have both a part of this and have received it for you!")
         (held + got).forEach(::active)
         if (landed.signum() > 0) own(share.accountId!!)
         val mine = total - theirs.fold(ZERO) { sum, (_, amount) -> sum + amount }
@@ -671,11 +671,11 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     }
 
     companion object {
-        /** What holds the people's accounts of a type, made with the first person. */
+        /** What holds the contacts' accounts of a type, made with the first person. */
         fun contactsParent(type: String, typeId: String) = AccountRow(
             newId(),
             "Contacts",
-            details = if (type.startsWith("assets")) "What people owe you" else "What you owe people",
+            details = if (type.startsWith("assets")) "What your contacts owe you" else "What you owe your contacts",
             parentId = typeId,
             systemKey = "$type.contacts",
         )
@@ -686,7 +686,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         private const val STEP_NANOS = 50_000L
         private const val SAVED = "this was already saved: check it before saving it again!"
         private const val PAID_BACK = "something was paid back against this: reverse that first!"
-        private const val WITH_A_PERSON = "money moved to or from a person"
+        private const val WITH_A_CONTACT = "money moved to or from a contact"
         private val HUNDRED = BigDecimal(100)
         private val LENT = setOf("loan", "borrowing")
         private val TYPES = listOf("assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan")

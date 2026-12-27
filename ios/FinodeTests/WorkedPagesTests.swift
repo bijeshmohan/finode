@@ -59,7 +59,7 @@ final class WorkedPagesTests: XCTestCase {
         case "/api/views/envelopes": try check(path, answer, pages.sorting.envelopes())
         case "/api/views/to-sort": try check(path, answer, pages.sorting.toSort())
         case "/api/views/categories": try check(path, answer, pages.sorting.categories(asked["tab"]!))
-        case "/api/views/people": try check(path, answer, pages.people.people(show: asked["show"]!))
+        case "/api/views/contacts": try check(path, answer, pages.contacts.contacts(show: asked["show"]!))
         case "/api/views/coming-up": try check(path, answer, pages.entries.comingUp())
         case "/api/views/home": try check(path, answer, pages.envelopes.glance())
         case "/api/views/todo": try check(path, answer, pages.entries.todo())
@@ -70,7 +70,7 @@ final class WorkedPagesTests: XCTestCase {
         case "/api/views/category-form": try check(path, answer, pages.books.category(asked["category_id"], kind: asked["root"] ?? ""))
         case "/api/tags/suggestions": try check(path, answer, pages.books.tags(asked["payee"] ?? ""))
         case "/api/categories/": try check(path, choices(answer), pages.forms.categories(asked["kind"]!))
-        case "/api/transactions/payee-suggestions": try check(path, answer, pages.forms.suggestions(asked["payee"] ?? "", peopleOnly: false))
+        case "/api/transactions/payee-suggestions": try check(path, answer, pages.forms.suggestions(asked["payee"] ?? "", contactsOnly: false))
         case "/api/views/opening-form": try check(path, answer, pages.dealings.opening(asked["contact_id"]!, asked["transaction_id"]))
         default: return try one(pages, parts[0], asked, path, answer)
         }
@@ -86,14 +86,14 @@ final class WorkedPagesTests: XCTestCase {
         case ("envelopes/entries", _): try check(path, answer, pages.envelopes.split(last))
         case ("envelopes", _): try check(path, answer, pages.books.envelope(last))
         case ("views/categories", _): try check(path, answer, pages.sorting.category(last, month: asked["month"]))
-        case (let of, "forgive") where of.hasPrefix("views/people/"):
+        case (let of, "forgive") where of.hasPrefix("views/contacts/"):
             try check(path, answer, pages.dealings.forgive(String(of.split(separator: "/").last!), outside: asked["outside"] == "true"))
-        case ("views/people", _): try check(path, answer, pages.people.person(last))
+        case ("views/contacts", _): try check(path, answer, pages.contacts.contact(last))
         case ("views/transactions", _): try check(path, answer, pages.entries.entry(last))
         case (let of, "categories") where of.hasPrefix("transactions/"):
             try check(path, answer, pages.sorting.split(String(of.dropFirst("transactions/".count))))
-        case (let of, _) where of.hasPrefix("views/people/") && of.hasSuffix("/entries"):
-            try check(path, answer, pages.people.entry(String(of.split(separator: "/")[2]), last))
+        case (let of, _) where of.hasPrefix("views/contacts/") && of.hasSuffix("/entries"):
+            try check(path, answer, pages.contacts.entry(String(of.split(separator: "/")[2]), last))
         default:
             XCTFail("\(path) is not compared")
             return false
@@ -117,7 +117,7 @@ final class WorkedPagesTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(compared, 10)
     }
 
-    func testNewPerson() throws { try compare("new-person") }
+    func testNewContact() throws { try compare("new-contact") }
     func testCards() throws { try compare("cards") }
     func testHousehold() throws { try compare("household") }
     func testMany() throws { try compare("many") }

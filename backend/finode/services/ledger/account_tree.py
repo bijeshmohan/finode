@@ -70,7 +70,7 @@ def build_tree(accounts: list[AccountRead], order: list[str] | None = None) -> l
 
 
 def without_contacts(roots: list[Node]) -> list[Node]:
-    """The tree without people's accounts and the Contacts parents they sit under: they belong to the People pages, not to
+    """The tree without contacts' accounts and the Contacts parents they sit under: they belong to the Contacts pages, not to
     the Accounts page's lists or the pickers. The balance of the type above them still counts them."""
     for node in roots:
         node.children = [
@@ -82,11 +82,11 @@ def without_contacts(roots: list[Node]) -> list[Node]:
     return roots
 
 
-def person_labels(accounts: list[AccountRead]) -> tuple[dict[UUID, str], dict[UUID, str]]:
-    """For each of the people's accounts (`Assets › Cash › Contacts › Anu`): the person it stands for (Anu), and what to
+def contact_labels(accounts: list[AccountRead]) -> tuple[dict[UUID, str], dict[UUID, str]]:
+    """For each of the contacts' accounts (`Assets › Cash › Contacts › Anu`): the person it stands for (Anu), and what to
     call the account where one is named (Anu; "Anu (outside the budget)" for a Reserve or Loan one)."""
-    people = {a.id: a.name for a in accounts if a.contact_account}
+    contacts = {a.id: a.name for a in accounts if a.contact_account}
     names = {
         a.id: f"{a.name} (outside the budget)" if outside_type(a) else a.name for a in accounts if a.contact_account
     }
-    return people, names
+    return contacts, names

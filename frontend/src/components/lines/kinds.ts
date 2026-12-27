@@ -1,6 +1,6 @@
 // What each kind of entry offers on each side and what the sides are called: an expense is paid from an
 // account and spent on a category, income is earned from a category and paid into an account, a transfer moves between
-// accounts and people, and "other" (the chosen kind tapped again) offers everything.
+// accounts and contacts, and "other" (the chosen kind tapped again) offers everything.
 import type { PickGroup } from "./queries";
 
 export type Kind = "expense" | "income" | "transfer" | "other";
@@ -24,8 +24,8 @@ export const KINDS: Record<Kind, Record<Side, { roots: string[] | null; title: s
     debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Into" },
   },
   transfer: {
-    credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "People"], title: "From" },
-    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "People"], title: "To" },
+    credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "Contacts"], title: "From" },
+    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "Contacts"], title: "To" },
   },
   other: { credit: { roots: null, title: "From" }, debit: { roots: null, title: "To" } },
 };
@@ -67,8 +67,8 @@ export function chosen(id: string | null, groups: PickGroup[]): PickGroup["optio
 }
 
 /** Whether a person is on either side (a loan or a borrowing): the form then offers Outside the budget. */
-export function withPerson(choices: (string | null)[], groups: PickGroup[]): boolean {
-  return choices.some((c) => optionOf(c, groups)?.group === "People");
+export function withContact(choices: (string | null)[], groups: PickGroup[]): boolean {
+  return choices.some((c) => optionOf(c, groups)?.group === "Contacts");
 }
 
 /** The name a row shows for its choice. */
@@ -76,7 +76,7 @@ export function labelOf(id: string | null, groups: PickGroup[]): string | null {
   return optionOf(id, groups)?.option.label ?? null;
 }
 
-/** Whether a choice is one of the person's accounts (not a category or a person): only an account posts on a day of
+/** Whether a choice is one of the person's accounts (not a category or a contact): only an account posts on a day of
  * its own. */
 export function isAccount(id: string | null, groups: PickGroup[]): boolean {
   const found = optionOf(id, groups);

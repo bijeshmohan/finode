@@ -190,7 +190,7 @@ internal fun Rows.backup(now: Instant): Backup {
     val legsOf = legs.groupBy { it.moveId }
     val moveOf = moves.filter { it.entryId != null }.associateBy { it.entryId }
     val sharesOf = shares.sortedWith(compareBy({ it.created }, { it.id })).groupBy { it.splitId }
-    val people = accounts.filter { it.contactId != null }.associateBy({ it.contactId to it.type }, { it.id })
+    val contacts = accounts.filter { it.contactId != null }.associateBy({ it.contactId to it.type }, { it.id })
 
     /** finode's own parents are left out: what is under one is written under its root. */
     fun above(account: AccountRow): String? =
@@ -212,7 +212,7 @@ internal fun Rows.backup(now: Instant): Backup {
             Backup.Category(it.id, it.name, if (ledger.root(it.id) == "Income") "income" else "expense", it.closedOn, it.icon, it.tint)
         },
         contacts = contacts.map {
-            fun account(type: String) = people[it.id to type]
+            fun account(type: String) = contacts[it.id to type]
             Backup.Contact(
                 it.id, it.name, it.email, it.phone, it.notes, it.archivedAt,
                 owesYou = account("assets.cash")!!,
@@ -280,11 +280,11 @@ private class Restoring(private val file: Backup, now: Instant) {
         val finodes = new.envelopes.associateBy({ it.systemKey }, { it.id })
         // The ids the file has for what is finode's own.
         val rootOf = file.accounts.filter { it.parentId == null }.associate { it.id to roots.getValue(it.name) }
-        val people = file.contacts.flatMap { listOfNotNull(it.owesYou, it.youOwe, it.owesYouOutside, it.youOweOutside) }.toSet()
+        val contacts = file.contacts.flatMap { listOfNotNull(it.owesYou, it.youOwe, it.owesYouOutside, it.youOweOutside) }.toSet()
 
         val contactsUnder = if (file.contacts.isEmpty()) emptyMap() else types.mapValues { (type, id) -> Dealings.contactsParent(type, id) }
         val accounts = new.accounts + contactsUnder.values +
-            file.accounts.filter { it.parentId != null && it.id !in people }.map {
+            file.accounts.filter { it.parentId != null && it.id !in contacts }.map {
                 AccountRow(
                     it.id, it.name, it.details, parentId = if (it.type == null) rootOf.getValue(it.parentId!!) else types.getValue(it.type),
                     type = it.type, closedOn = it.closedOn, statementDay = it.statementDay, dueDay = it.dueDay, billRounding = it.billRounding,
@@ -294,14 +294,14 @@ private class Restoring(private val file: Backup, now: Instant) {
                 val root = roots.getValue(if (it.kind == "income") "Income" else "Expenses")
                 AccountRow(it.id, it.name, parentId = root, closedOn = it.closedOn, icon = it.icon ?: "tag", tint = it.tint)
             } +
-            file.contacts.flatMap { person ->
+            file.contacts.flatMap { contact ->
                 mapOf(
-                    "assets.cash" to person.owesYou,
-                    "liabilities.cards" to person.youOwe,
-                    "assets.investment" to person.owesYouOutside,
-                    "liabilities.loan" to person.youOweOutside,
+                    "assets.cash" to contact.owesYou,
+                    "liabilities.cards" to contact.youOwe,
+                    "assets.investment" to contact.owesYouOutside,
+                    "liabilities.loan" to contact.youOweOutside,
                 ).map { (type, id) ->
-                    AccountRow(id ?: newId(), person.name, parentId = contactsUnder.getValue(type).id, type = type, contactId = person.id)
+                    AccountRow(id ?: newId(), contact.name, parentId = contactsUnder.getValue(type).id, type = type, contactId = contact.id)
                 }
             }
         val envelopes = new.envelopes + file.envelopes.map { EnvelopeRow(it.id, it.name, it.details, closedOn = it.closedOn) }
