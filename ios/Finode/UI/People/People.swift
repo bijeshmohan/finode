@@ -103,21 +103,30 @@ struct PersonScreen: View {
             let owesInside = !isZero(v.receivable) || !isZero(v.payable)
             let owesOutside = !isZero(v.receivableOutside ?? "0") || !isZero(v.payableOutside ?? "0")
             let owes = owesInside || owesOutside
+            // Nothing was ever recorded with them: no ₹0 card, only what the page is for and its three ways to begin
+            // (2026-12-27).
+            let unused = v.activity.isEmpty && v.open.isEmpty && !owes
             List {
                 if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 // The note and how to reach them stand under the card, so that the card starts right under the title.
                 let reach = [v.archived ? "archived" : nil, v.phone, v.email].compactMap { $0 }.joined(separator: " · ")
-                HeroCard(notes: [v.notes ?? "", reach].filter { !$0.isEmpty }) {
-                    Text(sign(of: v.net) == .none ? "All settled up" : owesLine(v.net, v.name)).font(.subheadline).foregroundStyle(Tokens.muted)
-                    HeroFigure(text: unsigned(v.net, books))
-                    if owesOutside {
-                        // Who owes whom on each side of the budget's edge.
-                        Text([sideSays(v.insideNet ?? "0", "inside the budget"), sideSays(v.outsideNet ?? "0", "outside the budget")]
-                            .compactMap { $0 }.joined(separator: " · "))
-                            .font(.footnote).foregroundStyle(Tokens.muted)
+                if !unused {
+                    HeroCard(notes: [v.notes ?? "", reach].filter { !$0.isEmpty }) {
+                        Text(sign(of: v.net) == .none ? "All settled up" : owesLine(v.net, v.name)).font(.subheadline).foregroundStyle(Tokens.muted)
+                        HeroFigure(text: unsigned(v.net, books))
+                        if owesOutside {
+                            // Who owes whom on each side of the budget's edge.
+                            Text([sideSays(v.insideNet ?? "0", "inside the budget"), sideSays(v.outsideNet ?? "0", "outside the budget")]
+                                .compactMap { $0 }.joined(separator: " · "))
+                                .font(.footnote).foregroundStyle(Tokens.muted)
+                        }
+                    }
+                } else {
+                    ForEach([v.notes ?? "", reach].filter { !$0.isEmpty }, id: \.self) {
+                        Text($0).font(.footnote).foregroundStyle(Tokens.muted).onPaper()
                     }
                 }
-                if !v.archived {
+                if !v.archived && !unused {
                     // The short-hands: settling up, a bill shared with them, and money lent or borrowed. Five have no room
                     // in one row, so with two ways to settle the last two wait in a menu.
                     let both = owesInside && owesOutside
@@ -160,25 +169,42 @@ struct PersonScreen: View {
                     }
                     .headerProminence(.increased)
                 }
-                Section {
-                    if v.activity.isEmpty { Text("Nothing yet with \(v.name).").foregroundStyle(Tokens.muted) }
-                    ForEach(v.activity) { a in
-                        Button { sheet = PersonSheet(id: "entry/\(a.transactionId)") } label: {
-                            ListRow(icon: nil, title: a.title,
-                                    line: [shortDate(a.date, today: books.today), a.sub ?? "", a.outside == true ? "outside the budget" : ""]
-                                        .filter { !$0.isEmpty }.joined(separator: " · "),
-                                    figure: withCurrency(formatMoney(a.amount, books.grouping), books.currency),
-                                    figureColor: a.income ? Tokens.positive : Tokens.text)
+                if !unused {
+                    Section {
+                        if v.activity.isEmpty { Text("Nothing yet with \(v.name).").foregroundStyle(Tokens.muted) }
+                        ForEach(v.activity) { a in
+                            Button { sheet = PersonSheet(id: "entry/\(a.transactionId)") } label: {
+                                ListRow(icon: nil, title: a.title,
+                                        line: [shortDate(a.date, today: books.today), a.sub ?? "", a.outside == true ? "outside the budget" : ""]
+                                            .filter { !$0.isEmpty }.joined(separator: " · "),
+                                        figure: withCurrency(formatMoney(a.amount, books.grouping), books.currency),
+                                        figureColor: a.income ? Tokens.positive : Tokens.text)
+                            }
                         }
+                    } header: {
+                        Text("Activity")
+                    } footer: {
+                        if v.moreActivity > 0 { Text("\(v.moreActivity) older \(v.moreActivity == 1 ? "entry" : "entries") not shown.") }
                     }
-                } header: {
-                    Text("Activity")
-                } footer: {
-                    if v.moreActivity > 0 { Text("\(v.moreActivity) older \(v.moreActivity == 1 ? "entry" : "entries") not shown.") }
+                    .headerProminence(.increased)
                 }
-                .headerProminence(.increased)
             }
             .pageList()
+            .whenEmpty(unused) {
+                EmptyPage(symbol: "person", title: "Nothing with \(v.name) yet",
+                          text: v.archived ? "They were archived before anything was recorded."
+                              : "Share an expense, or note what you lend or borrow, to see who owes whom.") {
+                    if !v.archived {
+                        HStack {
+                            Button("Expense") { sheet = PersonSheet(id: "add/split") }.buttonStyle(.inkProminent)
+                            Button("Lend") { sheet = PersonSheet(id: "add/lend") }.buttonStyle(.glass)
+                            Button("Borrow") { sheet = PersonSheet(id: "add/borrow") }.buttonStyle(.glass)
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    }
+                }
+            }
             .navigationTitle(v.name)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

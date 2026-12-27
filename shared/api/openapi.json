@@ -779,6 +779,18 @@
             "title": "Name",
             "type": "string"
           },
+          "nearest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nearest"
+          },
           "new_transaction_url": {
             "anyOf": [
               {
@@ -2512,6 +2524,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "nearest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nearest"
           },
           "new_transaction_url": {
             "anyOf": [
@@ -5015,6 +5039,18 @@
           },
           "month": {
             "$ref": "#/components/schemas/EnvelopeMonth"
+          },
+          "nearest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nearest"
           },
           "others": {
             "items": {

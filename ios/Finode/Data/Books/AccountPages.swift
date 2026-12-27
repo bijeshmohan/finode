@@ -162,7 +162,10 @@ struct AccountPages {
             canEdit: ordinary && !contact, upcoming: upcoming.map { upcomingRow($0, inside) },
             upcomingTotal: oneWay ? amountText(upcoming.reduce(Decimal(0)) { $0 + abs($1.amount) }) : nil,
             entries: page.map { registerRow($0, inside, root) }, hasMore: offset + page.count < history.count,
-            nextOffset: offset + page.count)
+            nextOffset: offset + page.count,
+            nearest: span.flatMap { span in
+                nearestDay(before.map { byMonth ? $0.entry.date : $0.posted }, span.first, span.last, today: nil)
+            })
     }
 
     private func monthView(_ month: CalendarDay, _ before: [Change], owed: Bool) -> AccountMonth {

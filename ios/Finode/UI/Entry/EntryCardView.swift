@@ -241,13 +241,7 @@ struct FormRows: View {
     }
 
     private func symbol(_ group: String?) -> String {
-        switch group {
-        case "Credit": "creditcard"
-        case "Reserve": "chart.line.uptrend.xyaxis"
-        case "Loan": "building.columns"
-        case "People": "person"
-        default: "banknote"
-        }
+        group == "People" ? "person" : TypeSymbol.name(ofType: group ?? "")
     }
 }
 

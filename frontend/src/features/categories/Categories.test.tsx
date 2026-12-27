@@ -121,9 +121,40 @@ describe("a category's page", () => {
   it("a category with nothing in the month says so", async () => {
     renderApp(`/categories/${ids.food}`, {
       ...SIGNED_IN,
-      [path]: [200, category({ total: "0.00", month: "2026-10", is_current: false })],
+      [path]: [200, category({ total: "0.00", month: "2026-10", is_current: false, nearest: "2026-08-12" })],
     });
-    expect(await screen.findByText("Nothing in October.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nothing in October" })).toBeInTheDocument();
+    expect(screen.getByText("The last one before it was on 12 August.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to August" })).toHaveAttribute(
+      "href",
+      `/categories/${ids.food}?month=2026-08`,
+    );
+    expect(screen.getByRole("button", { name: /choose a month/ })).toBeInTheDocument();
+    expect(screen.getByTestId("summary")).toBeEmptyDOMElement();
+  });
+
+  it("a category never used says what will show there and offers the first entry, with no month to choose", async () => {
+    renderApp(`/categories/${ids.food}`, {
+      ...SIGNED_IN,
+      [path]: [200, category({ total: "0.00", new_transaction_url: "/transactions/new?category=x" })],
+    });
+    expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(screen.getByText("What you spend on Food shows here, month by month.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Record an expense" })).toHaveAttribute(
+      "href",
+      "/transactions/new?category=x",
+    );
+    expect(screen.queryByRole("button", { name: /choose a month/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("summary")).not.toBeInTheDocument();
+  });
+
+  it("an income category never used speaks of what is earned", async () => {
+    renderApp(`/categories/${ids.food}`, {
+      ...SIGNED_IN,
+      [path]: [200, category({ name: "Salary", kind: "income", total: "0.00", new_transaction_url: "/x" })],
+    });
+    expect(await screen.findByText("What you earn as Salary shows here, month by month.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Record an income" })).toBeInTheDocument();
   });
 
   it("delete asks first and goes back to the Categories page", async () => {

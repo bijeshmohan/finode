@@ -67,6 +67,11 @@ final class TitleGapTests: XCTestCase {
         for name in ["Alice", "Bob"] {
             try await measure("Person \(name)", PersonScreen(api: api, books: books, id: try id("/api/views/people/", name), changes: 0, changed: go))
         }
+        // Old Savings never had an entry, and such a page has no card (2026-12-27): it is drawn as in a quiet month.
+        let quiet = "/api/views/accounts/" + (try id("/api/views/accounts/", "Old Savings"))
+        var old = try XCTUnwrap(answers[quiet] as? [String: Any])
+        old["nearest"] = "2026-03-04"
+        try save(quiet, old)
         for name in ["HDFC", "Visa", "Old Savings"] {
             try await measure("Account \(name)", AccountScreen(api: api, books: books, id: try id("/api/views/accounts/", name), changes: 0, changed: go))
         }

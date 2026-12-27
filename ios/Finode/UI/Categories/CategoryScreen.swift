@@ -12,6 +12,7 @@ struct CategoryScreen: View {
     @State private var reread = 0
     @State private var editing = false
     @State private var asking = false
+    @State private var recording = false
     @State private var choosingMonth = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
@@ -19,6 +20,9 @@ struct CategoryScreen: View {
     var body: some View {
         Loaded(key: "\(id)-\(changes)-\(reread)-\(month ?? "")", gone: "category", load: { try await api.category(id, month: month) }) { (v: CategoryView) in
             let thisMonth = String(books.today.prefix(7))
+            // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
+            let unused = v.entries.isEmpty && v.nearest == nil
+            let earning = v.kind == "income"
             List {
                 if let closedOn = v.closedOn {
                     VStack(alignment: .leading, spacing: 8) {
@@ -37,7 +41,6 @@ struct CategoryScreen: View {
                         }
                     }
                 }
-                if v.entries.isEmpty { Text("Nothing in \(monthLabel(v.month, thisMonth: thisMonth)).").foregroundStyle(Tokens.muted) }
                 ForEach(byDay(v.entries, date: \.date), id: \.day) { day in
                     Section {
                         ForEach(day.rows) { RegisterRowView(row: $0, books: books) }
@@ -47,23 +50,36 @@ struct CategoryScreen: View {
                 }
             }
             .pageList()
+            .whenEmpty(v.entries.isEmpty) {
+                if let near = v.nearest {
+                    EmptyPeriodPage(says: EmptyPeriod(month: v.month, nearest: near, today: books.today)) { month = String(near.prefix(7)) }
+                } else {
+                    EmptyPage(symbol: "tag", title: "No transactions yet", text: CategoryScreen.willShow(v), icon: v.icon) {
+                        if !v.builtIn && v.closedOn == nil {
+                            Button("Record an \(earning ? "income" : "expense")") { recording = true }.buttonStyle(.inkProminent)
+                        }
+                    }
+                }
+            }
             // Another month starts at its top, not as far down as the last one was read.
             .id(v.month)
             .navigationTitle(v.name)
-            .navigationSubtitle(periodLine(
+            .navigationSubtitle(unused ? (v.closedOn != nil ? "closed" : "") : periodLine(
                 monthLabel(v.month, thisMonth: thisMonth), v.entries.count, "transaction", "transactions",
-                "\(withCurrency(formatMoney(v.total, books.grouping), books.currency)) \(v.kind == "income" ? "earned" : "spent")",
+                v.entries.isEmpty ? "" : "\(withCurrency(formatMoney(v.total, books.grouping), books.currency)) \(earning ? "earned" : "spent")",
                 v.closedOn != nil ? "closed" : ""))
             .monthSheet($choosingMonth, month: v.month, thisMonth: thisMonth) { month = $0 }
             // A category is changed and deleted here and nowhere else (the owner's choice, 2026-12-24). The built-in
             // Uncategorised has no menu.
             .toolbar {
                 // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
-                ToolbarItem(placement: .topBarTrailing) {
-                    MonthButton(month: v.month, thisMonth: thisMonth, choosing: $choosingMonth)
+                if !unused {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        MonthButton(month: v.month, thisMonth: thisMonth, choosing: $choosingMonth)
+                    }
                 }
                 if !v.builtIn {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    if !unused { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("Edit category", systemImage: "pencil") { editing = true }
@@ -79,6 +95,13 @@ struct CategoryScreen: View {
             }
             .sheet(isPresented: $editing) {
                 CategoryFormSheet(api: api, tab: v.kind, categoryId: v.id) { reread += 1; changed() }
+            }
+            .sheet(isPresented: $recording) {
+                AddScreen(api: api, books: books, ask: ["category": v.id]) {
+                    recording = false
+                    reread += 1
+                    changed()
+                }
             }
             .alert("Delete \(v.name)?", isPresented: $asking) {
                 Button("Delete", role: .destructive) {
@@ -103,5 +126,12 @@ struct CategoryScreen: View {
         } message: {
             Text(problem ?? "")
         }
+    }
+
+    /// What a category never used will show; the built-in Uncategorised holds what was given none.
+    static func willShow(_ v: CategoryView) -> String {
+        let earning = v.kind == "income"
+        if v.builtIn { return "\(earning ? "Income" : "Spending") with no category shows here, month by month." }
+        return "What you \(earning ? "earn as" : "spend on") \(v.name) shows here, month by month."
     }
 }

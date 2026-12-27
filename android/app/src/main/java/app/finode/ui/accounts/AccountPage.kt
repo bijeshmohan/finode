@@ -44,6 +44,8 @@ import app.finode.ui.components.ActionButtons
 import app.finode.ui.components.Books
 import app.finode.ui.components.CycleChip
 import app.finode.ui.components.Done
+import app.finode.ui.components.EmptyAction
+import app.finode.ui.components.EmptyPage
 import app.finode.ui.components.FigureFont
 import app.finode.ui.components.GroupButton
 import app.finode.ui.components.HeroCard
@@ -59,11 +61,16 @@ import app.finode.ui.components.RegisterRowView
 import app.finode.ui.components.SectionHeading
 import app.finode.ui.components.byDay
 import app.finode.ui.components.cycleLabel
+import app.finode.ui.components.cycleOf
 import app.finode.ui.components.earlyRow
+import app.finode.ui.components.emptyPage
+import app.finode.ui.components.emptyPeriod
 import app.finode.ui.components.lineText
 import app.finode.ui.components.loadsMore
 import app.finode.ui.components.owedSign
 import app.finode.ui.components.periodLine
+import app.finode.ui.components.quietCycle
+import app.finode.ui.components.quietMonth
 import app.finode.ui.components.rememberSaving
 import kotlinx.coroutines.currentCoroutineContext
 
@@ -103,7 +110,11 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
         val said = if (closed) "closed" else null
         // The month or the cycle shown and how much is in it; what kind of account it is where there is neither.
         val period = v.cycle?.let { cycleLabel(it.start, it.end, it.current, books.today) } ?: v.month?.let { monthLabel(it.month, thisMonth) }
-        val sub = if (period != null) {
+        // Never had an entry: no month to choose and no ₹0 card, only what will show here (2026-12-27).
+        val unused = period != null && v.entries.isEmpty() && v.nearest == null && v.upcoming.isEmpty()
+        val sub = if (unused) {
+            said.orEmpty()
+        } else if (period != null) {
             periodLine(period, v.total, "transaction", "transactions", said)
         } else {
             listOfNotNull(v.sub.ifEmpty { null }, said).joinToString(" · ")
@@ -114,8 +125,8 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             sub = sub.ifEmpty { null },
             onBack = onBack,
             actions = {
-                v.cycle?.let { c -> CycleChip(c, books.today, ::money) { cycle = it } }
-                v.month?.let { m -> MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } } }
+                if (!unused) v.cycle?.let { c -> CycleChip(c, books.today, ::money) { cycle = it } }
+                if (!unused) v.month?.let { m -> MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } } }
                 // One "…" (the owner's choice, 2026-12-10), as on the web and iOS.
                 if (v.canEdit) {
                     Box {
@@ -139,7 +150,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             },
         ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
-            item {
+            if (!unused) item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
                         val c = v.cycle
@@ -232,7 +243,26 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                     }
                 }
             }
-            if (v.entries.isEmpty()) item { Text(nothingIn(v, books), color = t.muted, modifier = Modifier.padding(16.dp)) }
+            if (v.entries.isEmpty()) {
+                val near = v.nearest
+                val c = v.cycle
+                val m = v.month
+                when {
+                    near != null && c != null -> emptyPeriod(quietCycle(c, near, books.today)) { cycle = cycleOf(near, c)?.takeIf { !it.current }?.end }
+                    near != null && m != null -> emptyPeriod(quietMonth(m.month, near, books.today)) {
+                        month = near.substring(0, 7).takeIf { it != thisMonth }
+                    }
+                    period != null -> emptyPage(alone = unused && v.details == null) {
+                        EmptyPage(
+                            v.icon ?: "list",
+                            "No transactions yet",
+                            "Money in and out of ${v.name} shows here, with the balance after each transaction.",
+                            if (v.canEdit && !closed) EmptyAction("Record a transaction") { open("add/account=${v.id}") } else null,
+                        )
+                    }
+                    else -> item { Text("No transactions yet.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+                }
+            }
             byDay(v.entries, books, date = { it.date }, key = { it.id }) { r ->
                 if (r.id == early) LaunchedEffect(early) { more() }
                 RegisterRowView(r, books, open, showBalance = true)
@@ -282,16 +312,5 @@ private fun Line(label: String, value: String, color: androidx.compose.ui.graphi
     Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(value, color = color, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-/** The stretch the page shows, said as having nothing. */
-private fun nothingIn(v: AccountView, books: Books): String {
-    val cycle = v.cycle
-    val month = v.month
-    return when {
-        cycle != null -> if (cycle.current) "Nothing in this cycle yet." else "Nothing in this cycle."
-        month != null -> "Nothing in ${monthLabel(month.month, books.today.substring(0, 7))}."
-        else -> "No transactions yet."
     }
 }

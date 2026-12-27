@@ -11,6 +11,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from ...schemas.category import CategoryRead
+from ..ledger.account import nearest
 from ..ledger.category import CategoryService
 from .transaction_rows import RegisterRow, category_register_row
 
@@ -31,6 +32,8 @@ class CategoryPage:
     total: Decimal
     # What was labelled with it, newest first.
     entries: list[RegisterRow]
+    # For a month with nothing in it: the nearest day, up to today, that has an entry.
+    nearest: date | None
 
     @property
     def new_transaction_url(self) -> str | None:
@@ -40,14 +43,18 @@ class CategoryPage:
         return f"/transactions/new?category={self.category.id}&back=/categories/{self.category.id}"
 
 
-def category_page(categories: CategoryService, category: CategoryRead, when: date, end: date) -> CategoryPage:
+def category_page(
+    categories: CategoryService, category: CategoryRead, when: date, end: date, today: date
+) -> CategoryPage:
     """A category's own page for one month (`end`: its last day counted, today in this month)."""
-    entries = [e for e in categories.register(category.id) if when <= e.date <= end]
+    register = categories.register(category.id)
+    entries = [e for e in register if when <= e.date <= end]
     earning = category.kind == "income"
     return CategoryPage(
         category=category,
         total=sum((e.change for e in entries), ZERO),
         entries=[category_register_row(e, earning) for e in reversed(entries)],
+        nearest=nearest((e.date for e in register if e.date <= today), when, end),
     )
 
 

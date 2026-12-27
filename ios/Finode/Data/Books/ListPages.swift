@@ -1,5 +1,13 @@
 import Foundation
 
+/// Of the days that have an entry, the one nearest to a stretch that has none: the latest before it, or else the earliest
+/// after it, up to `today` (nil: any day). Nil when the stretch has one (services/ledger/account.py nearest).
+func nearestDay(_ days: [String], _ first: String, _ last: String, today: String?) -> String? {
+    let known = today.map { today in days.filter { $0 <= today } } ?? days
+    if known.contains(where: { $0 >= first && $0 <= last }) { return nil }
+    return known.filter { $0 < first }.max() ?? known.min()
+}
+
 /// The Transactions page and its filters (services/pages/transaction_rows.py month_list and filter_options).
 struct ListPages {
     let ledger: Ledger
@@ -26,14 +34,8 @@ struct ListPages {
             summary: narrowing(filter) ? summary(found) : nil, upcoming: ahead,
             upcomingTotal: ahead.isEmpty || ahead.contains { $0.kind == "income" } ? nil : total(ahead.map(\.amount)),
             applied: applied(filter), days: days(shown),
-            nearest: found.isEmpty && !narrowing(filter) && text.isEmpty && kind == nil ? nearest(picked.iso, last) : nil)
-    }
-
-    /// The day of the entry nearest to a stretch of days that has none: the latest before it, or else the earliest after
-    /// it, up to today.
-    private func nearest(_ first: String, _ last: String) -> String? {
-        let days = ledger.entries.map(\.date)
-        return days.filter { $0 < first }.max() ?? days.filter { $0 > last && $0 <= today.iso }.min()
+            nearest: found.isEmpty && !narrowing(filter) && text.isEmpty && kind == nil 
+                ? nearestDay(ledger.entries.map(\.date), picked.iso, last, today: today.iso) : nil)
     }
 
     private func total(_ amounts: [String]) -> String { amountText(amounts.reduce(Decimal(0)) { $0 + amountValue($1) }) }

@@ -111,7 +111,7 @@ describe("an account's page", () => {
 
   it("an account with no entries offers to record one", async () => {
     renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [200, account()] });
-    expect(await screen.findByText("No transactions yet.")).toBeInTheDocument();
+    expect(await screen.findByText(/^No transactions yet/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Record a transaction" })).toHaveAttribute(
       "href",
       `/transactions/new?account=${ids.hdfc}&back=/accounts/${ids.hdfc}`,

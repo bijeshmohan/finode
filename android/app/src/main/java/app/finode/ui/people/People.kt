@@ -174,6 +174,9 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
         val owesInside = !isZero(v.receivable) || !isZero(v.payable)
         val owesOutside = !isZero(v.receivableOutside) || !isZero(v.payableOutside)
         val owes = owesInside || owesOutside
+        // Nothing was ever recorded with them: no ₹0 card, only what the page is for and its three ways to begin
+        // (2026-12-27).
+        val unused = v.activity.isEmpty() && v.open.isEmpty() && !owes
         if (settling) SettleUpSheet(api, books, v, { settling = false }, done)
         val close = { sheet = null }
         when (val s = sheet) {
@@ -235,7 +238,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
             },
         ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
-            item {
+            if (!unused) item {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     HeroCard {
                         Text(owesLine(v.net, v.name).replace("Settled up", "All settled up"), color = t.muted, style = MaterialTheme.typography.bodyLarge)
@@ -258,7 +261,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
             }
             // Under the card, so that the card starts right under the title on every page.
             v.notes?.takeIf { it.isNotBlank() }?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
-            if (!v.archived) {
+            if (!v.archived && !unused) {
                 item {
                     // The short-hands: settling up, a bill shared with them, and money lent or borrowed.
                     val settle = (if (owesInside) listOf(GroupButton("Settle", primary = true) { settling = true }) else emptyList()) +
@@ -295,8 +298,30 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
                     }
                 }
             }
-            item { SectionHeading("Activity", Modifier.padding(horizontal = 16.dp)) }
-            if (v.activity.isEmpty()) item { Text("Nothing yet with ${v.name}.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+            if (unused) {
+                emptyPage(alone = v.notes.isNullOrBlank()) {
+                    EmptyPage(
+                        "user",
+                        "Nothing with ${v.name} yet",
+                        if (v.archived) "They were archived before anything was recorded."
+                        else "Share an expense, or note what you lend or borrow, to see who owes whom.",
+                        ideas = if (v.archived) null else {
+                            {
+                                ActionButtons(
+                                    listOf(
+                                        GroupButton("Expense", primary = true) { open("add/mode=split&with=${v.id}") },
+                                        GroupButton("Lend") { open("add/move=lend&with=${v.id}") },
+                                        GroupButton("Borrow") { open("add/move=borrow&with=${v.id}") },
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
+            } else {
+                item { SectionHeading("Activity", Modifier.padding(horizontal = 16.dp)) }
+                if (v.activity.isEmpty()) item { Text("Nothing yet with ${v.name}.", color = t.muted, modifier = Modifier.padding(16.dp)) }
+            }
             itemsIndexed(v.activity, key = { _, x -> x.transactionId }) { i, a ->
                 ListPiece(i, v.activity.size) {
                     ListRow(

@@ -565,3 +565,57 @@ def test_where_it_went_shows_what_is_in_no_envelope_last(client, books):
     where = [(s["name"], s["amount"], s["envelope_id"], s["tint"]) for s in home(client)["where"]]
     # A piece's colour is its place in the bar: an envelope has none of its own (2026-12-23).
     assert where == [("Food", "40.00", food["id"], "blue"), ("In no envelope", "20.00", None, "slate")]
+
+
+def test_an_accounts_and_a_categorys_empty_month_say_where_there_is_something(client, books):
+    from datetime import date
+
+    def nearest(page, month):
+        answer = client.get(f"/api/views/{page}", params={"month": month})
+        assert answer.status_code == 200, answer.text
+        return answer.json()["nearest"]
+
+    unused = client.post("/api/accounts/", json={"name": "Never used", "type": "assets.cash"}).json()["id"]
+    assert nearest(f"accounts/{unused}", MONTH) is None, "it never had an entry"
+    spend(client, books, on=date(2020, 3, 9))
+    spend(client, books, on=date(2020, 3, 21))
+    spend(client, books, on=date(2020, 7, 2))
+    spend(client, books, on=TODAY + timedelta(days=40))
+    for page in (f"accounts/{books['bank']['id']}", f"categories/{books['food']['id']}"):
+        assert nearest(page, "2020-05") == "2020-03-21", "the latest before it"
+        assert nearest(page, "2020-01") == "2020-03-09", "else the first after it"
+        assert nearest(page, "2020-03") is None, "nothing to say for a month that has entries"
+
+
+def test_an_envelopes_empty_month_says_where_there_is_something(client, books):
+    envelope = new_envelope(client, "Trips")["id"]
+
+    def nearest(month):
+        return client.get(f"/api/views/envelope/{envelope}", params={"month": month}).json()["nearest"]
+
+    assert nearest(MONTH) is None, "nothing ever went in or out"
+    fill(client, envelope, "100", "2020-03-09")
+    assert nearest("2020-05") == "2020-03-09"
+    assert nearest("2020-01") == "2020-03-09"
+    assert nearest("2020-03") is None
+
+
+def test_a_cards_empty_cycle_goes_by_the_day_the_card_posts(client, books):
+    from datetime import date
+
+    card = client.post(
+        "/api/accounts/", json={"name": "Visa", "type": "liabilities.cards", "statement_day": 15, "due_day": 5}
+    ).json()
+
+    def cycle(day):
+        return client.get(f"/api/views/accounts/{card['id']}", params={"cycle": day}).json()
+
+    assert cycle("")["nearest"] is None
+    # Bought on the statement day, posted the day after: it is in the next cycle.
+    lines = [leg(books["food"], "debit", "10"), leg(card, "credit", "10", posted_on="2020-03-16")]
+    made = client.post("/api/transactions/", json={"date": date(2020, 3, 15).isoformat(), "postings": lines})
+    assert made.status_code == 201, made.text
+    empty = cycle("2020-06-01")
+    assert empty["entries"] == []
+    assert empty["nearest"] == "2020-03-16"
+    assert cycle("2020-04-01")["nearest"] is None

@@ -2586,6 +2586,8 @@ export interface components {
             month: components["schemas"]["AccountMonth"] | null;
             /** Name */
             name: string;
+            /** Nearest */
+            nearest?: string | null;
             /** New Transaction Url */
             new_transaction_url: string | null;
             /** Next Offset */
@@ -3300,6 +3302,8 @@ export interface components {
             month: string;
             /** Name */
             name: string;
+            /** Nearest */
+            nearest?: string | null;
             /** New Transaction Url */
             new_transaction_url: string | null;
             /** Tint */
@@ -4271,6 +4275,8 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["EnvelopeLine"][];
             month: components["schemas"]["EnvelopeMonth"];
+            /** Nearest */
+            nearest?: string | null;
             /** Others */
             others: components["schemas"]["EnvelopeRowRead"][];
             /**

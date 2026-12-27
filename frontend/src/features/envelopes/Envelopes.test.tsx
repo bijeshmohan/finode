@@ -357,10 +357,22 @@ describe("one envelope's page", () => {
               others: [],
               lines: [fill],
             }
-          : { envelope: row({}), month: month({ opening: "-20.00" }), closed: false, others: [], lines: [] },
+          : {
+              envelope: row({}),
+              month: month({ opening: "-20.00" }),
+              nearest: "2026-10-03",
+              closed: false,
+              others: [],
+              lines: [],
+            },
       ],
     });
-    expect(await screen.findByText("Nothing in November.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nothing in November" })).toBeInTheDocument();
+    expect(screen.getByText("The last entry was on 3 October.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to October" })).toHaveAttribute(
+      "href",
+      `/envelopes/${FOOD}?month=2026-10`,
+    );
     expect(screen.getByRole("button", { name: "Fill" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /choose a month/ }));
     await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
@@ -370,5 +382,21 @@ describe("one envelope's page", () => {
     expect(screen.getByRole("region", { name: "Balance" })).toHaveTextContent("At the month's end · started at −₹520");
     expect(screen.queryByRole("button", { name: "Fill" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Move" })).not.toBeInTheDocument();
+  });
+
+  it("an envelope never filled offers to fill it, with no card and no month", async () => {
+    renderApp(`/envelopes/${FOOD}`, {
+      ...SIGNED_IN,
+      ...INR,
+      [`/api/views/envelope/${FOOD}`]: [
+        200,
+        { envelope: row({ balance: "0.00" }), month: month({}), closed: false, others: [], lines: [] },
+      ],
+    });
+    expect(await screen.findByRole("heading", { name: "This envelope is empty" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Balance" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /choose a month/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Fill envelope" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 });

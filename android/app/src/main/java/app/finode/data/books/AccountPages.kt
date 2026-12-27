@@ -209,6 +209,7 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
             entries = page.map { registerRow(it, inside, root) },
             hasMore = offset + page.size < history.size,
             nextOffset = offset + page.size,
+            nearest = span?.let { (first, last) -> nearestDay(before.map(dayOf), first, last) },
         )
     }
 

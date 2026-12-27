@@ -149,3 +149,21 @@ def test_a_screen_that_cannot_be_read_says_so_calmly_and_tries_again(signed_in_p
     page.unroute("**/api/views/envelopes**")
     page.get_by_role("button", name="Try again").click()
     expect(page.get_by_text("Couldn’t load this")).to_have_count(0)
+
+
+def test_a_quiet_month_of_an_account_and_an_envelope_leads_to_the_last_with_entries(
+    signed_in_page: Page, books, api: Api
+):
+    page = signed_in_page
+    sides = [leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")]
+    api.post("/transactions/", date="2020-03-21", payee="Long ago", postings=sides)
+    api.post("/envelopes/moves", to_envelope_id=books["groceries_envelope"]["id"], amount="20", date="2020-03-09")
+    page.goto(f"/accounts/{books['checking']['id']}?month=2020-05")
+    expect(page.get_by_role("heading", name="Nothing in May 2020")).to_be_visible()
+    expect(page.get_by_role("region", name="Balance")).to_be_visible()  # the balance still matters
+    page.get_by_role("link", name="Go to March 2020").click()
+    expect(page.get_by_text("Long ago")).to_be_visible()
+    page.goto(f"/envelopes/{books['groceries_envelope']['id']}?month=2020-05")
+    expect(page.get_by_text("The last one before it was on 9 March 2020.")).to_be_visible()
+    page.get_by_role("link", name="Go to March 2020").click()
+    expect(page.get_by_text("Filled from Unallocated")).to_be_visible()

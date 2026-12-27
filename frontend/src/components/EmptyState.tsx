@@ -1,15 +1,17 @@
 // What a page with nothing to show says (docs/developer/reference/ui-look.md, "Empty screens"): a symbol, a short title,
 // one sentence and at most one button. A first time leads with the filled button; a month or a filter with nothing in it
-// has a quiet one that leads to where there is something; good news has none. A section inside a page that shows other
-// things keeps one short line instead (Page.module.css `.empty`).
+// has a quiet one that leads to where there is something; good news has none. Under an account's or an
+// envelope's card it is `compact`; any other section of a page that shows more keeps one short line instead.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { CategoryIcon } from "./CategoryIcon";
 import styles from "./EmptyState.module.css";
 import { Icon, type IconName } from "./Icon";
 
 interface EmptyStateProps {
-  icon: IconName;
+  /** One of the app's icons, or the icon of a category or an account type (`category`). */
+  icon: IconName | { category: string };
   title: string;
   /** The sentence under the title. */
   children?: ReactNode;
@@ -24,7 +26,7 @@ export function EmptyState({ icon, title, children, ideas, action, compact = fal
   return (
     <div className={compact ? `${styles.empty} ${styles.compact}` : styles.empty}>
       <span className={styles.mark} aria-hidden="true">
-        <Icon name={icon} />
+        {typeof icon === "string" ? <Icon name={icon} /> : <CategoryIcon name={icon.category} size={28} />}
       </span>
       <h2 className={styles.title}>{title}</h2>
       {children !== undefined && <p className={styles.text}>{children}</p>}

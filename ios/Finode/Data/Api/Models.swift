@@ -421,6 +421,9 @@ struct AccountView: Decodable {
     var entries: [RegisterRow]
     var hasMore: Bool
     var nextOffset: Int
+    /// For a month or a cycle with nothing in it: the nearest day, up to today, that has an entry, before it if there is one; nil
+    /// when there never was one (2026-12-27).
+    var nearest: String? = nil
 }
 
 struct CategoryView: Decodable {
@@ -436,6 +439,9 @@ struct CategoryView: Decodable {
     let month: String
     let total: String
     let entries: [RegisterRow]
+    /// For a month with nothing in it: the nearest day, up to today, that has an entry, before it if there is one; nil
+    /// when there never was one (2026-12-27).
+    var nearest: String? = nil
 }
 
 struct PersonRow: Decodable, Identifiable {
@@ -1055,6 +1061,9 @@ struct EnvelopeView: Decodable {
     let others: [EnvelopeRowRead]
     /// Credit Dues, for this envelope's Move sheet (none on its own page).
     var credit: EnvelopeRowRead? = nil
+    /// For a month with nothing in it: the nearest day, up to today, that has an entry, before it if there is one; nil
+    /// when there never was one (2026-12-27).
+    var nearest: String? = nil
 }
 
 /// Money into an envelope from Unallocated (no `from`), between two, or back to Unallocated (no `to`). Taking more
