@@ -555,3 +555,39 @@ def test_each_of_these_is_one_commit_with_its_receipt(client, books, monkeypatch
         assert sent["status"] == "done", (action, sent)
         assert len(commits) == 1, action
         assert send(client, phone, {**day, "entry_id": str(uuid4()), **action}, key) == again(sent), "made twice"
+
+
+def test_what_a_phone_calls_opening_balances_is_followed(client, session):
+    """The first balance makes the Opening Balances account, on a phone too: an entry on it that is changed there before the
+    phone has seen the server's names it by the phone's id."""
+    client.get("/api/accounts/")
+    phone = pulled(client)
+    called = str(uuid4())
+
+    def opens(name: str) -> tuple[str, str]:
+        added = account_action(
+            "add_account", str(uuid4()), account={"name": name, "type": "assets.cash", "balance": "10"}
+        )
+        assert send(client, phone, {**added, "opening_id": called})["status"] == "done"
+        return added["id"], added["entry_id"]
+
+    for name in ("Purse", "Jar"):  # the account is made under that id; then there is one
+        account, entry = opens(name)
+    assert client.get("/api/accounts/").json()
+    phone.pull()
+    assert UUID(called).hex in phone.tables["accounts"]
+
+    called, real = str(uuid4()), called  # another phone, which had not seen it either
+    for name in ("Tin", "Box"):
+        account, entry = opens(name)
+        rows = [
+            {"choice": account, "side": "debit", "amount": "12"},
+            {"choice": called, "side": "credit", "amount": "12"},
+        ]
+        form = {"kind": "other", "date": str(local_today()), "payee": "Opening balance", "rows": rows}
+        sent = send(client, phone, {"do": "change", "id": entry, "based_on": 10**9, "form": form})
+        assert sent["status"] == "done", sent
+    phone.pull()
+    lines = [p for p in phone.tables["postings"].values() if p["account_id"] == real]
+    assert sorted(Decimal(p["amount"]) for p in lines) == [10, 10, 12, 12]
+    assert services(session).reports.trial_balance().balanced

@@ -556,7 +556,7 @@ private fun EnvelopeMergeSheet(
         PickField("Into", groups, into, books) { into = it; saving.problem = null }
         val target = into
         if (target != null) {
-            SheetData("envelope-merge-$target", load = { api.mergeEnvelope(envelope.envelopeId, target, dryRun = true) }) { m: EnvelopeMerge ->
+            SheetData("envelope-merge-$target", load = { api.envelopeMerge(envelope.envelopeId, target) }) { m: EnvelopeMerge ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MergeLine(m.source, balanceText(m.balanceMoved, books))
                     MergeLine(m.into, balanceText(m.intoBalance, books))

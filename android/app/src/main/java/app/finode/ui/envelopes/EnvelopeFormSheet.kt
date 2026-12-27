@@ -21,7 +21,7 @@ fun EnvelopeFormSheet(api: Api, onDismiss: () -> Unit, done: Done, envelopeId: S
                 button = if (envelopeId != null) "Save changes" else "Add envelope",
             ) { name, note, _, _ ->
                 if (envelopeId != null) {
-                    api.updateEnvelope(envelopeId, CategoryUpdate(name, note))
+                    api.updateEnvelope(envelopeId, CategoryUpdate(name.takeIf { it != info.name }, note.takeIf { it != (info.details ?: "") }))
                     onDismiss()
                     done("Envelope saved")
                 } else {

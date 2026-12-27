@@ -211,16 +211,23 @@ class PhoneService:
                 if same is not None and action.account.balance == 0:
                     self._is_there(action.id, same)
                     return
-                dated = Dated(action.date, action.entry_id)
-                self.accounts.create(action.account, account_id=action.id, dated=dated)
+                self.accounts.create(action.account, account_id=action.id, dated=self._dated(action))
             case ChangeAccount():
-                self.accounts.update(action.id, action.change, Dated(action.date, action.entry_id))
+                self.accounts.update(action.id, action.change, self._dated(action))
             case CloseAccount():
                 self.accounts.close(action.id, action.date)
             case ReopenAccount():
                 self.accounts.reopen(action.id)
             case DeleteAccount():
                 self.accounts.delete(action.id)
+
+    def _dated(self, action: AddAccount | ChangeAccount) -> Dated:
+        """The day and the ids of a balance set on a phone. When there is an Opening Balances account by now, what the
+        phone called it means that one from here on (saved with the change)."""
+        there, called = self.accounts.find_opening_balances(), action.opening_id
+        if called is not None and there is not None and there != called and not self.merges.where([called]):
+            self.merges.record(called, there)
+        return Dated(action.date, action.entry_id, action.opening_id)
 
     def _make_category(self, action: AddCategory | ChangeCategory | RemoveCategory | ReopenCategory) -> None:
         match action:

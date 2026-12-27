@@ -245,7 +245,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
         ActionSheet("Rename tag", { renaming = false }) {
             RenameTagFields(name, saving) { to ->
                 saving.run {
-                    val now = api.renameTag(name, to).tag
+                    val now = api.renameTag(name, to)
                     if (filter.tag == name) filter = filter.copy(tag = now)
                     called = now
                     renaming = false

@@ -86,15 +86,17 @@ private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, s
             chosen == null -> saving.problem = "Choose a type"
             name.isBlank() -> saving.problem = "Give it a name"
             accountId != null -> saving.run {
+                val daysChanged = statementDay.toIntOrNull() != form.statementDay || dueDay.toIntOrNull() != form.dueDay
                 api.updateAccount(
                     accountId,
                     AccountUpdate(
-                        name = name.trim(),
-                        details = details.trim(),
+                        name = name.trim().takeIf { it != form.name },
+                        details = details.trim().takeIf { it != (form.details ?: "") },
                         balance = balance.takeIf { it.isNotEmpty() && it != startBalance },
-                        statementDay = statementDay.toIntOrNull().takeIf { card },
-                        dueDay = dueDay.toIntOrNull().takeIf { card },
-                        billRounding = rounding.takeIf { card },
+                        // The two days go together.
+                        statementDay = statementDay.toIntOrNull().takeIf { card && daysChanged },
+                        dueDay = dueDay.toIntOrNull().takeIf { card && daysChanged },
+                        billRounding = rounding.takeIf { card && it != form.billRounding },
                     ),
                 )
                 onDismiss()

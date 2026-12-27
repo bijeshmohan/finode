@@ -35,6 +35,7 @@ import app.finode.data.api.DetailRow
 import app.finode.data.api.Pending
 import app.finode.data.api.savedCopy
 import app.finode.data.books.ChangeEntry
+import app.finode.data.books.OnBooks
 import app.finode.data.books.Said
 import app.finode.data.books.Waiting
 import app.finode.data.books.Why
@@ -115,7 +116,7 @@ fun StuckBar(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** A change the server would not make: refused by the rules, or the entry was changed or deleted somewhere else since.
+/** A change the server would not make: refused by the rules, or what it changes was changed or deleted somewhere else since.
  * Both are shown, and the person picks; nothing is written over without them. */
 @Composable
 fun StuckDialog(api: Api, books: Books, change: Waiting, onClose: () -> Unit) {
@@ -161,7 +162,8 @@ fun StuckDialog(api: Api, books: Books, change: Waiting, onClose: () -> Unit) {
                     Why.REFUSED -> "$here\n\n${change.stuck.reason ?: "finode didn't say why."}"
                     Why.CLASH -> "On this phone:\n$here\n\nSomewhere else:\n" +
                         theirs?.let { entry(it.title, it.amount, it.kind, it.date) }.orEmpty()
-                    Why.GONE -> "On this phone:\n$here\n\nThe entry itself was deleted somewhere else."
+                    Why.GONE -> "On this phone:\n$here\n\n" +
+                        if (change.action is OnBooks) "It was deleted, or merged into another, somewhere else." else "The entry itself was deleted somewhere else."
                 },
             )
         },

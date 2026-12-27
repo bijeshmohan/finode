@@ -2686,7 +2686,8 @@ export interface components {
         };
         /**
          * AddAccount
-         * @description Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`.
+         * @description Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`,
+         *     against Opening Balances: `opening_id` is what a phone calls that account when it has not seen it yet.
          */
         AddAccount: {
             account: components["schemas"]["AccountCreate"];
@@ -2710,6 +2711,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Opening Id */
+            opening_id?: string | null;
         };
         /** AddCategory */
         AddCategory: {
@@ -3293,7 +3296,7 @@ export interface components {
         /**
          * ChangeAccount
          * @description Change what `change` names of an account. A `balance` is what it held on `date`; the difference is recorded that
-         *     day, as the entry `entry_id`.
+         *     day, as the entry `entry_id` (`opening_id`: see `AddAccount`).
          */
         ChangeAccount: {
             change: components["schemas"]["AccountUpdate"];
@@ -3317,6 +3320,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Opening Id */
+            opening_id?: string | null;
         };
         /** ChangeCategory */
         ChangeCategory: {

@@ -1061,7 +1061,7 @@
         "type": "object"
       },
       "AddAccount": {
-        "description": "Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`.",
+        "description": "Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`,\nagainst Opening Balances: `opening_id` is what a phone calls that account when it has not seen it yet.",
         "properties": {
           "account": {
             "$ref": "#/components/schemas/AccountCreate"
@@ -1085,6 +1085,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "opening_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Id"
           }
         },
         "required": [
@@ -2522,7 +2534,7 @@
         "type": "object"
       },
       "ChangeAccount": {
-        "description": "Change what `change` names of an account. A `balance` is what it held on `date`; the difference is recorded that\nday, as the entry `entry_id`.",
+        "description": "Change what `change` names of an account. A `balance` is what it held on `date`; the difference is recorded that\nday, as the entry `entry_id` (`opening_id`: see `AddAccount`).",
         "properties": {
           "change": {
             "$ref": "#/components/schemas/AccountUpdate"
@@ -2546,6 +2558,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "opening_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Id"
           }
         },
         "required": [

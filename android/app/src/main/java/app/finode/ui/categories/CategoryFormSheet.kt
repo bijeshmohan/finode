@@ -30,7 +30,12 @@ fun CategoryFormSheet(api: Api, tab: String, onDismiss: () -> Unit, done: Done, 
                 if (categoryId != null) {
                     api.updateCategory(
                         categoryId,
-                        CategoryUpdate(name, icon = icon.takeIf { !form.iconFixed }, tint = tint, sendsTint = !form.iconFixed && tint != form.tint),
+                        CategoryUpdate(
+                            name.takeIf { it != form.name },
+                            icon = icon.takeIf { !form.iconFixed && it != form.icon },
+                            tint = tint.takeIf { it != form.tint },
+                            sendsTint = !form.iconFixed && tint != form.tint,
+                        ),
                     )
                     onDismiss()
                     done("Category saved")

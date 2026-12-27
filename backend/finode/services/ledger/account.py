@@ -79,10 +79,12 @@ class RegisterPage:
 
 @dataclass(frozen=True)
 class Dated:
-    """When a balance was set on a phone, which may be sent days later, and the id the phone gave the entry that sets it."""
+    """When a balance was set on a phone, which may be sent days later, and the ids the phone gave the entry that sets it
+    and, when it had none yet, the Opening Balances account."""
 
     on: date
     entry_id: UUID
+    opening_id: UUID | None = None
 
 
 class AccountInUseError(ValueError): ...
@@ -366,7 +368,12 @@ class AccountService:
     def opening_balances_account(self) -> Account:
         return self._opening_balances_account()
 
-    def _opening_balances_account(self) -> Account:
+    def find_opening_balances(self) -> UUID | None:
+        """The Opening Balances account, made with the first balance that needs it."""
+        all_accounts = self._ensure_roots()
+        return next((a.id for a in all_accounts if self.is_opening_balances(a, all_accounts)), None)
+
+    def _opening_balances_account(self, account_id: UUID | None = None) -> Account:
         all_accounts = self._ensure_roots()
         equity_root = next(a for a in all_accounts if a.name == "Equity" and a.parent_id is None)
         account = self.ar.read_by_name(OPENING_BALANCES_ACCOUNT_NAME, equity_root.id)
@@ -378,6 +385,7 @@ class AccountService:
                 details="System account for opening balance adjustments",
                 parent_id=equity_root.id,
             ),
+            account_id=account_id,
         )
 
     def _post_balance_adjustment(
@@ -393,7 +401,7 @@ class AccountService:
         if amount == 0:
             return
 
-        opening_account = self._opening_balances_account()
+        opening_account = self._opening_balances_account(dated.opening_id if dated else None)
         accounts_by_id = {acc.id: acc for acc in all_accounts}
         accounts_by_id[opening_account.id] = opening_account
 

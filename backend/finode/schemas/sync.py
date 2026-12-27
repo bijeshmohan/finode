@@ -94,23 +94,26 @@ class MoveMoney(BaseModel):
 
 
 class AddAccount(BaseModel):
-    """Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`."""
+    """Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`,
+    against Opening Balances: `opening_id` is what a phone calls that account when it has not seen it yet."""
 
     do: Literal["add_account"]
     id: UUID
     date: Day
     entry_id: UUID
+    opening_id: UUID | None = None
     account: AccountCreate
 
 
 class ChangeAccount(BaseModel):
     """Change what `change` names of an account. A `balance` is what it held on `date`; the difference is recorded that
-    day, as the entry `entry_id`."""
+    day, as the entry `entry_id` (`opening_id`: see `AddAccount`)."""
 
     do: Literal["change_account"]
     id: UUID
     date: Day
     entry_id: UUID
+    opening_id: UUID | None = None
     change: AccountUpdate
 
 

@@ -1,10 +1,15 @@
 package app.finode.data.books
 
 import app.finode.data.api.ApiError
+import app.finode.data.api.AccountUpdate
 import app.finode.data.api.CategoryPartBody
+import app.finode.data.api.CategoryUpdate
 import app.finode.data.api.EntryForm
 import app.finode.data.api.EntryRow as FormLine
 import app.finode.data.api.EnvelopePartBody
+import app.finode.data.api.NewAccount
+import app.finode.data.api.NewCategory
+import app.finode.data.api.NewEnvelope
 import java.io.File
 import java.time.LocalDate
 import kotlin.random.Random
@@ -28,10 +33,11 @@ class CopyWaitingTest {
     private class Line(val server: Server) : Feed {
         var cut = false
         var loseAnswer = false
+        var unread = false
         val sent = mutableListOf<SyncSend>()
 
         override suspend fun read(epoch: String?, after: Long): SyncPage {
-            if (cut) throw ApiError("no network", offline = true)
+            if (cut || unread) throw ApiError("no network", offline = true)
             return server.read(epoch, after)
         }
 
@@ -263,6 +269,98 @@ class CopyWaitingTest {
         assertEquals("121.00", server.rows().lines.first { it.entryId == tea }.amount)
     }
 
+    private val axis = "22222222-2222-4222-8222-222222222222"
+    private fun bank(name: String, holds: String = "100") = AddAccount(axis, "2026-09-10", newId(), "unused", NewAccount(name, "assets.cash", balance = holds))
+
+    @Test
+    fun `an account, a category and an envelope added with no network can be used at once`() {
+        val phone = phone()
+        val (gym, health) = newId() to newId()
+        phone.line.cut = true
+        phone.make(bank("Axis"))
+        phone.make(AddCategory(gym, NewCategory("Gym", "expense", "dumbbell")))
+        phone.make(AddEnvelope(health, NewEnvelope("Health")))
+        phone.make(MoveMoney(newId(), MoveForm("2026-09-10", to = health, amount = "50")))
+        val form = spent("40", from = axis)
+        phone.make(Record(tea, form.copy(rows = form.rows.map { if (it.choice == food) it.copy(choice = gym) else it }, envelopes = listOf(EnvelopePartBody(health, "40")))))
+        assertFalse(phone.sync())
+        phone.restart()
+        assertEquals("60.00", phone.copy.pages()!!.books.account(axis)!!.balance)
+        assertEquals("10.00", phone.copy.pages()!!.books.merge(health, envelope("Home"))!!.balanceMoved)
+
+        phone.line.cut = false
+        assertTrue(phone.sync())
+        assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
+        assertEquals("60.00", phone().copy.pages()!!.books.account(axis)!!.balance)
+    }
+
+    /** Its name was taken on the web meanwhile: what was spent from it is not sent on its own, to be refused for want of the
+     * account, but waits for the person's choice too. */
+    @Test
+    fun `what was done with an account that could not be added waits with it`() {
+        val phone = phone()
+        phone.line.cut = true
+        phone.make(bank("Axis"))
+        phone.make(Record(tea, spent("40", from = axis)))
+        phone.make(SortCategories(tea, 0, listOf(CategoryPartBody(food, "10"))))
+        phone.make(Record(newId(), spent("5", "Apart")))
+        server.make(AddAccount(newId(), "2026-09-10", newId(), "unused", NewAccount("axis", "assets.cash")))
+        phone.line.cut = false
+        assertTrue(phone.sync())
+        assertEquals(listOf(axis), phone.stuck.map { it.action.id })
+        assertEquals(3, phone.copy.waiting.value.size)
+        assertNull(phone.entry(tea))
+        assertEquals(1, server.rows().entries.count { it.payee == "Apart" })
+
+        // The other one goes by another name: trying again brings everything along.
+        server.make(ChangeAccount(server.rows().accounts.first { it.name == "axis" }.id, "2026-09-10", newId(), "unused", AccountUpdate("Old Axis")))
+        phone.copy.again(phone.stuck.single().key)
+        assertTrue(phone.sync())
+        assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
+        assertEquals("60.00", phone.copy.pages()!!.books.account(axis)!!.balance)
+    }
+
+    @Test
+    fun `a change that touches many entries is no clash with one's own next change to them`() {
+        val phone = phone()
+        phone.make(Record(tea, spent("120").copy(tags = listOf("trip"), envelopes = listOf(EnvelopePartBody(envelope("Shop"), "100")))))
+        phone.sync()
+        for (sentBetween in listOf(false, true)) {
+            phone.line.cut = !sentBetween
+            if (sentBetween) phone.make(RenameTag("goa", "trip")) else phone.make(MergeEnvelope(envelope("Shop"), envelope("Home")), RenameTag("trip", "goa"))
+            val open = phone.copy.seen(tea)
+            // Sent, but not read back when the change is made.
+            if (sentBetween) phone.line.unread = true
+            phone.sync()
+            phone.line.unread = false
+            phone.make(ChangeEntry(tea, 0, spent("130").copy(tags = listOf("goa"))), seen = open)
+            phone.line.cut = false
+            assertTrue(phone.sync())
+            assertEquals("$sentBetween", emptyList<Waiting>(), phone.copy.waiting.value)
+        }
+        assertEquals("130.00", server.rows().lines.first { it.entryId == tea }.amount)
+    }
+
+    @Test
+    fun `what was deleted elsewhere is told, and deleting it too is no trouble`() {
+        val (one, two) = phone() to phone()
+        val (spare, home) = envelope("Spare") to envelope("Home")
+        one.make(AddCategory(tea, NewCategory("Gym", "expense", "dumbbell")))
+        one.sync()
+        two.sync()
+        two.line.cut = true
+        two.make(ChangeCategory(tea, CategoryUpdate("Fitness")), MergeEnvelope(home, envelope("Shop")))
+        one.make(RemoveCategory(tea, "2026-09-10"), MergeEnvelope(home, envelope("Shop")))
+        one.sync()
+        two.line.cut = false
+        two.sync()
+        assertEquals(listOf(tea to Why.GONE), two.stuck.map { it.action.id to it.stuck!!.why })
+        assertEquals("Fitness", two.copy.pages()!!.forms.said(two.stuck.single().action).payee)
+        two.copy.giveUp(two.stuck.single().key)
+        assertEquals(emptyList<Waiting>(), two.copy.waiting.value)
+        assertEquals(listOf(false, true), listOf(home, spare).map { id -> server.rows().envelopes.any { it.id == id } })
+    }
+
     @Test
     fun `signing in again as the same person keeps what waits, anyone else's goes`() {
         val phone = phone()
@@ -315,12 +413,18 @@ class CopyWaitingTest {
             val books = Server(example)
             val phones = List(2) { PhoneOn(books) }
             val entries = mutableListOf<String>()
+            val envelopes = mutableListOf(envelope("Shop"))
             var made = 0
             var dropped = 0
             fun some(): Action? {
                 val id = entries.randomOrNull(dice)
                 val amount = "${dice.nextInt(1, 90)}.${dice.nextInt(10, 99)}"
-                return when (dice.nextInt(7)) {
+                return when (dice.nextInt(12)) {
+                    7 -> AddEnvelope(newId().also { envelopes += it }, NewEnvelope("Envelope $made"))
+                    8 -> envelopes.randomOrNull(dice)?.let { MoveMoney(newId(), MoveForm("2026-09-10", to = it, amount = amount)) }
+                    9 -> envelopes.randomOrNull(dice)?.let { from -> MergeEnvelope(from, envelopes.random(dice)) }
+                    10 -> envelopes.randomOrNull(dice)?.let { ChangeEnvelope(it, CategoryUpdate("Renamed $made")) }
+                    11 -> envelopes.randomOrNull(dice)?.let { RemoveEnvelope(it, "2026-09-10", newId()) }
                     0, 1 -> Record(newId().also { entries += it }, spent(amount, "New $made", if (dice.nextBoolean()) hdfc else visa))
                     2 -> id?.let { ChangeEntry(it, 0, spent(amount, "Changed $made", if (dice.nextBoolean()) hdfc else visa)) }
                     3 -> id?.let { DeleteEntry(it, 0) }
@@ -396,8 +500,8 @@ class CopyWaitingTest {
             return made
         }
 
-        /** A delete of what was already deleted leaves no receipt. */
-        fun deletedBoth(books: Server) = line.sent.filter { it.action is DeleteEntry && it.key !in books.receipts }.map { it.key }.distinct().size
+        /** Taking away what is gone already leaves no receipt. */
+        fun deletedBoth(books: Server) = line.sent.filter { (it.action is DeleteEntry || it.action is RemoveEnvelope || it.action is MergeEnvelope) && it.key !in books.receipts }.map { it.key }.distinct().size
         fun stored() = shelf.stored!!.rows.toSet()
     }
 }

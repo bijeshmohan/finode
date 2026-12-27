@@ -9,77 +9,6 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.UUID
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonClassDiscriminator
-
-/** Something the person did to their books on this phone, as `POST /api/sync` takes it (docs/developer/reference/sync.md):
- * what they did, not the rows it made. The phone names what is new, so it can be changed again before the server has it. */
-@OptIn(ExperimentalSerializationApi::class)
-@Serializable
-@JsonClassDiscriminator("do")
-sealed interface Action {
-    /** The entry, or the move between envelopes, that this is about. */
-    val id: String
-}
-
-/** An action on an entry that was there before: [basedOn] is the revision of the books the person was looking at. */
-sealed interface OnEntry : Action {
-    val basedOn: Long
-    fun basedOn(revision: Long): OnEntry
-}
-
-@Serializable
-@SerialName("record")
-data class Record(override val id: String, val form: EntryForm) : Action
-
-@Serializable
-@SerialName("change")
-data class ChangeEntry(override val id: String, @SerialName("based_on") override val basedOn: Long, val form: EntryForm) : OnEntry {
-    override fun basedOn(revision: Long) = copy(basedOn = revision)
-}
-
-@Serializable
-@SerialName("delete")
-data class DeleteEntry(override val id: String, @SerialName("based_on") override val basedOn: Long) : OnEntry {
-    override fun basedOn(revision: Long) = copy(basedOn = revision)
-}
-
-@Serializable
-@SerialName("categories")
-data class SortCategories(
-    override val id: String,
-    @SerialName("based_on") override val basedOn: Long,
-    val parts: List<CategoryPartBody>,
-) : OnEntry {
-    override fun basedOn(revision: Long) = copy(basedOn = revision)
-}
-
-@Serializable
-@SerialName("envelopes")
-data class SortEnvelopes(
-    override val id: String,
-    @SerialName("based_on") override val basedOn: Long,
-    val parts: List<EnvelopePartBody>,
-) : OnEntry {
-    override fun basedOn(revision: Long) = copy(basedOn = revision)
-}
-
-@Serializable
-@SerialName("move")
-data class MoveMoney(override val id: String, val move: MoveForm) : Action
-
-/** Money into an envelope (from none: Unallocated), between two, or back (to none). */
-@Serializable
-data class MoveForm(
-    val date: String,
-    @SerialName("from_envelope_id") val from: String? = null,
-    @SerialName("to_envelope_id") val to: String? = null,
-    val amount: String,
-    val note: String? = null,
-    @SerialName("allow_short") val allowShort: Boolean = false,
-)
 
 /** The rules say no, in the server's words. */
 open class Refused(message: String) : Exception(message)
@@ -94,7 +23,7 @@ class NeedsServer(message: String) : Refused(message)
  * @throws Refused when the rules say no; nothing is changed then. */
 fun Rows.with(action: Action, now: Instant, today: String): Rows = Changing(this, now, today).make(action)
 
-private class Changing(private val rows: Rows, private val now: Instant, private val today: String) {
+internal class Changing(private val rows: Rows, private val now: Instant, private val today: String) {
     private val accounts = rows.accounts.associateBy { it.id }
     private val envelopes = rows.envelopes.associateBy { it.id }
     private fun own(key: String) = rows.envelopes.first { it.systemKey == key }.id
@@ -112,10 +41,15 @@ private class Changing(private val rows: Rows, private val now: Instant, private
             post(rows, entry, linesOf(entry.id), checked(linesOf(entry.id), action.parts))
         }
         is MoveMoney -> move(action.id, action.move)
+        is OnBooks -> Keeping(rows, now, today).make(action)
     }
 
+    /** Records an entry of finode's own: what an account holds, put right. */
+    fun own(entry: EntryRow, lines: List<FormLine>): Rows =
+        write(entry.copy(created = moment(0)), EntryForm("other", entry.date, entry.payee, entry.comment, rows = lines))
+
     /** Moments sort as text, and rows made together keep their order. */
-    private fun moment(place: Int): String = MOMENT.format(now.plusNanos(place * 1000L))
+    internal fun moment(place: Int): String = MOMENT.format(now.plusNanos(place * 1000L))
 
     private fun the(id: String) = rows.entries.firstOrNull { it.id == id } ?: throw Refused("transaction not found")
     private fun linesOf(id: String) = rows.lines.filter { it.entryId == id }.sortedWith(compareBy({ it.created }, { it.id }))
@@ -357,7 +291,7 @@ private val MOMENT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'
 internal fun newId(): String = UUID.randomUUID().toString()
 
 /** An amount as the feed writes it: two decimals, more only when it has them. */
-private fun BigDecimal.money(): String = stripTrailingZeros().let { if (it.scale() < 2) it.setScale(2) else it }.toPlainString()
+internal fun BigDecimal.money(): String = stripTrailingZeros().let { if (it.scale() < 2) it.setScale(2) else it }.toPlainString()
 
 /** An amount in a refusal, as the server words it. */
-private fun BigDecimal.plain(places: Int = 0): String = stripTrailingZeros().let { if (it.scale() < places) it.setScale(places) else it }.toPlainString()
+internal fun BigDecimal.plain(places: Int = 0): String = stripTrailingZeros().let { if (it.scale() < places) it.setScale(places) else it }.toPlainString()
