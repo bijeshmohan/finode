@@ -64,7 +64,6 @@ extension AddScreen {
                     Label("Edit this entry on the web", systemImage: "globe")
                 } description: {
                     Text(why == "person" ? "This entry is done with a person. Change it from their page: undo it there and record it again."
-                         : why == "shared" ? "This bill is shared with people. Change it in finode on the web for now."
                          : "This entry has more lines than this screen shows. Change it in finode on the web.")
                 }
             }
@@ -118,7 +117,13 @@ private struct EntryEditor: View {
         _related = State(initialValue: form.related)
         _person = State(initialValue: form.payeePerson)
         // A person's page starts a bill shared with them.
-        if let sharedWith { _bill = State(initialValue: BillSplit(people: [sharedWith])) }
+        _bill = State(initialValue: sharedWith.map { BillSplit(people: [$0]) } ?? startBill(form))
+        let income = startIncome(form)
+        _sharesIncome = State(initialValue: !income.people.isEmpty)
+        _people = State(initialValue: income.people)
+        _values = State(initialValue: income.parts)
+        _received = State(initialValue: income.received)
+        _othersReceived = State(initialValue: !income.received.isEmpty)
     }
 
     @State private var card: EntryCard
@@ -133,14 +138,14 @@ private struct EntryEditor: View {
     @State private var saving = false
     @State private var problem: String?
     // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
-    @State private var bill = BillSplit()
+    @State private var bill: BillSplit
     @State private var splittingBill = false
     // An income shared with people, set in its own sheet: each one's part, and what they received of it for you.
-    @State private var sharesIncome = false
-    @State private var people: [String] = []
-    @State private var values: [String: String] = [:]
-    @State private var othersReceived = false
-    @State private var received: [String: String] = [:]
+    @State private var sharesIncome: Bool
+    @State private var people: [String]
+    @State private var values: [String: String]
+    @State private var othersReceived: Bool
+    @State private var received: [String: String]
     // What the server makes of a share, and what it was asked: the figures of another amount are never shown.
     @State private var preview: SharePreview?
     @State private var previewOf = ""
@@ -171,8 +176,7 @@ private struct EntryEditor: View {
     private var envelopes: [PickOption] { form.envelopes ?? [] }
     private var day: String { Day(local: date).iso }
 
-    // Sharing is for a new entry; a shared bill is edited on the web.
-    private var peopleGroup: PickGroup? { editId == nil ? groups.first { $0.title == "People" } : nil }
+    private var peopleGroup: PickGroup? { groups.first { $0.title == "People" } }
     private var canShare: Bool { peopleGroup != nil && kind != .transfer }
     private var sharesBill: Bool { canShare && kind == .expense && !bill.people.isEmpty }
     private var isShared: Bool { sharesBill || (canShare && kind == .income && sharesIncome) }
@@ -821,7 +825,8 @@ private struct EntryEditor: View {
         previewNote = nil
         let key = previewKey
         guard isShared, key != previewOf, case .ready(let share) = draftShare else { return }
-        try? await Task.sleep(for: .milliseconds(400))
+        // An entry being changed opens with its figures.
+        if editId == nil || !previewOf.isEmpty { try? await Task.sleep(for: .milliseconds(400)) }
         if Task.isCancelled { return }
         let ask = SharePreviewAsk(total: card.total, date: day, payee: payee.trimmingCharacters(in: .whitespaces), share: share)
         do {

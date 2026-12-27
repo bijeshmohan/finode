@@ -87,6 +87,8 @@ import app.finode.entry.layOut
 import app.finode.entry.offered
 import app.finode.entry.optionOf
 import app.finode.entry.side
+import app.finode.entry.startBill
+import app.finode.entry.startIncome
 import app.finode.entry.started
 import app.finode.entry.tagsOf
 import app.finode.money.cleanAmount
@@ -176,7 +178,6 @@ private fun EditElsewhere(why: String, form: EntryFormView, modifier: Modifier, 
             Text(
                 when (why) {
                     "person" -> "This entry is done with a person. Change it from their page: undo it there and record it again."
-                    "shared" -> "This bill is shared with people. Change it in finode on the web for now."
                     else -> "This entry has more lines than this screen shows. Change it in finode on the web."
                 },
                 color = t.text,
@@ -254,7 +255,7 @@ private fun EntryEditor(
     // What was just made, until the form comes back with it.
     var made by remember { mutableStateOf<Making?>(null) }
     // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
-    var bill by remember { mutableStateOf(BillSplit(people = listOfNotNull(sharedWith))) }
+    var bill by remember { mutableStateOf(if (sharedWith != null) BillSplit(people = listOf(sharedWith)) else startBill(form)) }
     var splittingBill by remember { mutableStateOf(false) }
     // The payee is being typed, in its place under the amount.
     var naming by rememberSaveable { mutableStateOf(false) }
@@ -263,11 +264,12 @@ private fun EntryEditor(
     // The note is being typed, in its own row.
     var noting by remember { mutableStateOf(false) }
     // An income shared with people, set in its own sheet: each one's part, and what they received of it for you.
-    var sharesIncome by rememberSaveable { mutableStateOf(false) }
-    var people by remember { mutableStateOf(emptyList<String>()) }
-    val values = remember { mutableStateMapOf<String, String>() }
-    val received = remember { mutableStateMapOf<String, String>() }
-    var othersReceived by rememberSaveable { mutableStateOf(false) }
+    val income = remember { startIncome(form) }
+    var sharesIncome by rememberSaveable { mutableStateOf(income.people.isNotEmpty()) }
+    var people by remember { mutableStateOf(income.people) }
+    val values = remember { mutableStateMapOf<String, String>().apply { putAll(income.parts) } }
+    val received = remember { mutableStateMapOf<String, String>().apply { putAll(income.received) } }
+    var othersReceived by rememberSaveable { mutableStateOf(income.received.isNotEmpty()) }
     // What the server makes of a share, and what it was asked: the figures of another amount are never shown.
     var preview by remember { mutableStateOf<SharePreview?>(null) }
     var previewOf by remember { mutableStateOf("") }
@@ -277,8 +279,7 @@ private fun EntryEditor(
 
     val kind = card.kind
     val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
-    // Sharing is for a new entry; a shared bill is edited on the web.
-    val peopleGroup = if (editId == null) groups.firstOrNull { it.title == "People" } else null
+    val peopleGroup = groups.firstOrNull { it.title == "People" }
     val canShare = peopleGroup != null && kind != Kind.TRANSFER
     val sharesBill = canShare && kind == Kind.EXPENSE && bill.people.isNotEmpty()
     val sharedIncome = canShare && kind == Kind.INCOME && sharesIncome
@@ -357,7 +358,7 @@ private fun EntryEditor(
     LaunchedEffect(previewKey) {
         previewNote = null
         if (!isShared || previewKey == previewOf || draftShare !is ShareDraft.Ready) return@LaunchedEffect
-        delay(400)
+        if (editId == null || previewOf.isNotEmpty()) delay(400) // an entry being changed opens with its figures
         try {
             preview = api.sharePreview(SharePreviewAsk(card.total, date, payee.trim(), draftShare.share))
             previewOf = previewKey

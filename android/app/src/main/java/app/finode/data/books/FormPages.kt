@@ -9,6 +9,8 @@ import app.finode.data.api.PayeeSuggestions
 import app.finode.data.api.PersonRef
 import app.finode.data.api.PickGroup
 import app.finode.data.api.PickOption
+import app.finode.data.api.Share
+import app.finode.data.api.SharePerson
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -105,6 +107,31 @@ class FormPages(
             toRows = if (income) BLANK else side(if (bill) lines - theirs.toSet() else lines, debit = true),
             mode = if (bill || income) "split" else "simple",
             outside = party.isNotEmpty() && theirs.any { ledger.accounts[it.accountId]?.type !in BUDGET_TYPES },
+        ).let { if (bill) it.copy(expenseShare = billShare(entry.id)) else if (income) it.copy(incomeShare = incomeShare(entry.id, lines)) else it }
+    }
+
+    /** How a bill is shared, as it was typed: nothing for an equal split. */
+    private fun billShare(entryId: String): Share {
+        val shares = ledger.sharesOf(entryId)
+        val method = ledger.splitOf(entryId)?.method ?: "equal"
+        fun typed(share: ShareRow?) = share?.value.takeIf { method != "equal" }
+        return Share(
+            "expense", method = method, selfValue = typed(shares.firstOrNull { it.contactId == null }),
+            people = shares.mapNotNull { one -> one.contactId?.let { SharePerson(it, value = typed(one)) } },
+        )
+    }
+
+    /** Whose an income is: each one's part, or what they received of it. */
+    private fun incomeShare(entryId: String, lines: List<Line>): Share {
+        val owed = ledger.obligations.filter { it.entryId == entryId }.sortedWith(compareBy({ it.created }, { it.id }))
+        fun of(direction: String) = owed.filter { it.direction == direction }.associate { it.contactId to it.amount }
+        val theirs = of("payable")
+        val received = of("receivable")
+        return Share(
+            "income",
+            categoryId = lines.firstOrNull { !it.debit && ledger.accounts[it.accountId]?.let(ledger::isCategory) == true }?.accountId,
+            accountId = lines.firstOrNull { it.debit && ledger.accounts[it.accountId]?.contactId == null }?.accountId,
+            people = (theirs.keys + received.keys).map { SharePerson(it, theirs = theirs[it], received = received[it]) },
         )
     }
 
@@ -173,6 +200,7 @@ class FormPages(
             fromRows = listOf(FormRow(from)),
             toRows = listOf(FormRow(to)),
             mode = if (split) "split" else "simple",
+            expenseShare = Share("expense", method = "equal", people = listOfNotNull(ask["with"]?.takeIf { split }).map { SharePerson(it) }),
             outside = outside && move != null,
         )
     }

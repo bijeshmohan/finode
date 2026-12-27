@@ -239,6 +239,8 @@ class Ledger(val rows: Rows) {
         rows.shares.sortedWith(compareBy({ it.created }, { it.id })).groupBy { it.splitId }
 
     /** Who shares the bill an entry recorded; none for any other entry. */
+    fun splitOf(entryId: String): SplitRow? = splits[entryId]
+
     fun sharesOf(entryId: String): List<ShareRow> = splits[entryId]?.let { sharesBySplit[it.id] }.orEmpty()
 
     /** Whether what was done with a person is built on the entry, leaving out the purposes in [but]. A gift is an

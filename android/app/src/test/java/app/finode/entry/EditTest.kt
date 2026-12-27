@@ -4,6 +4,8 @@ import app.finode.data.api.EntryFormView
 import app.finode.data.api.EnvelopePartBody
 import app.finode.data.api.FormRow
 import app.finode.data.api.PickOption
+import app.finode.data.api.Share
+import app.finode.data.api.SharePerson
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -64,10 +66,39 @@ class EditTest {
     }
 
     @Test
-    fun sharedPersonAndGeneralEntriesAreEditedElsewhere() {
+    fun personAndGeneralEntriesAreEditedElsewhere() {
         assertEquals(EditStart.Elsewhere("person"), editStart(form("transfer", emptyList(), emptyList(), person = "asha")))
-        assertEquals(EditStart.Elsewhere("shared"), editStart(form("expense", emptyList(), emptyList(), mode = "split")))
         assertEquals(EditStart.Elsewhere("other"), editStart(form("other", listOf(FormRow("a")), listOf(FormRow("b")))))
+    }
+
+    /** Its category and envelope are of your own share, and stay as they are until the share changes. */
+    @Test
+    fun aSharedBillStartsWithWhoSharesItAndYourOwnShare() {
+        val shared = form(
+            "expense", listOf(FormRow("bank", "900.00")), listOf(FormRow("food", "200.00"), FormRow("emi", "100.00")), total = "900.00", mode = "split",
+            envelopes = listOf(EnvelopePartBody("fun", "300.00")),
+        ).copy(expenseShare = Share("expense", method = "shares", selfValue = "1.00", people = listOf(SharePerson("asha", value = "2.500"))))
+        val card = (editStart(shared) as EditStart.Ready).card
+        assertEquals(
+            EntryCard(total = "900", from = listOf(row("bank")), to = listOf(row("food", "200"), row("emi")), envelopes = listOf(row("fun"))),
+            card.bare().copy(typedFor = emptyMap()),
+        )
+        val laid = layOut(card, CARD_GROUPS, BillShare("300.00", "600.00"))
+        assertEquals(emptySet<Part>(), laid.scaled)
+        assertEquals(listOf("200", "100"), laid.rows.getValue(Part.TO).map { it.value.removeSuffix(".00") })
+        assertEquals(BillSplit(Method.SHARES, listOf("asha"), mapOf("asha" to "2.5"), "1"), startBill(shared))
+    }
+
+    @Test
+    fun sharedIncomeStartsWithEachOnesPart() {
+        val shared = form("income", listOf(FormRow()), listOf(FormRow()), total = "1000.00", mode = "split").copy(
+            incomeShare = Share("income", categoryId = "salary", accountId = "bank", people = listOf(SharePerson("asha", theirs = "400.00"), SharePerson("ravi", received = "100.00"))),
+        )
+        val card = (editStart(shared) as EditStart.Ready).card
+        assertEquals(listOf("salary") to listOf("bank"), card.from.map { it.choice } to card.to.map { it.choice })
+        val start = startIncome(shared)
+        assertEquals(listOf("asha", "ravi"), start.people)
+        assertEquals(mapOf("asha" to "400", "ravi" to "0") to mapOf("ravi" to "100"), start.parts to start.received)
     }
 
     @Test

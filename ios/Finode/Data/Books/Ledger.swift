@@ -320,6 +320,8 @@ final class Ledger: @unchecked Sendable {
     func isUnsorted(_ line: Line) -> Bool { isCategory(line) && accounts[line.accountId]?.parentId == nil }
 
     /// Who shares the bill an entry recorded; none for any other entry.
+    func split(of entryId: String) -> KeptSplit? { splits[entryId] }
+
     func shares(of entryId: String) -> [KeptShare] { splits[entryId].flatMap { shares[$0.id] } ?? [] }
 
     /// Whether what was done with a person is built on the entry, leaving out the purpose `but`. A gift is an ordinary

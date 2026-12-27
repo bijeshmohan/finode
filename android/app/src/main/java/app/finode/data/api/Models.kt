@@ -183,6 +183,9 @@ data class EntryFormView(
     // The envelopes it can take from, each with what it holds without this entry, and what each has of it.
     val envelopes: List<PickOption> = emptyList(),
     @SerialName("envelope_rows") val envelopeRows: List<EnvelopePartBody> = emptyList(),
+    // How a bill or an income is shared, for its kind ([mode] `split`).
+    @SerialName("expense_share") val expenseShare: Share = Share("expense", method = "equal", people = emptyList()),
+    @SerialName("income_share") val incomeShare: Share = Share("income", people = emptyList()),
 )
 
 /** One row of an entry as the Add screen starts it: an account, a category or a person, with its amount. */
