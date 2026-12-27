@@ -11,10 +11,10 @@ struct ApiError: LocalizedError {
 
 /// The JSON API under /api, signed in with the bearer token from /api/auth/token and renewed with the refresh token
 /// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time. The books are kept on
-/// the phone (`books`) and the pages worked out from them; the forms and Home, which the server still answers, are kept in
-/// `cache` and read from there while there is no network. What the person does to an entry or an envelope is done to the
-/// books on the phone and sent from there (`changes` shows what waits); what involves people, accounts, categories or
-/// envelopes themselves goes to the server at once, and new entries with people wait in `outbox` while there is no network.
+/// the phone (`books`) and the pages and forms worked out from them; Home and the forms about people, which the server still
+/// answers, are kept in `cache` and read from there while there is no network. What the person does to an entry, an account,
+/// a category, an envelope or a tag is done to the books on the phone and sent from there (`changes` shows what waits); what
+/// involves people goes to the server at once, and new entries with people wait in `outbox` while there is no network.
 actor Api {
     private let base: URL
     private let tokens = TokenStore()
@@ -414,9 +414,11 @@ actor Api {
     }
     /// Money moved between envelopes today.
     private func moving(_ amount: String, from: String?, to: String?, allowShort: Bool = false) async -> Action {
-        let today = await books.pages()?.today.iso ?? Day(local: Date()).iso
-        return .move(id: newId(), move: MoveForm(date: today, fromEnvelopeId: from, toEnvelopeId: to, amount: amount, allowShort: allowShort))
+        .move(id: newId(), move: MoveForm(date: await today(), fromEnvelopeId: from, toEnvelopeId: to, amount: amount, allowShort: allowShort))
     }
+    private func today() async -> String { await books.pages()?.today.iso ?? Day(local: Date()).iso }
+    /// What Opening Balances is called on this phone (see `BooksAction.addAccount`).
+    private func openingBalances() async -> String { await books.pages()?.openingBalances ?? newId() }
     /// Fills several envelopes at once from Unallocated.
     func fillEnvelopes(_ fills: [String: String]) async throws {
         var moves: [Action] = []
@@ -453,16 +455,40 @@ actor Api {
             .map { PickOption(id: $0.id, label: $0.name, balance: nil, icon: $0.icon, tint: $0.tint) }
     }
     /// An envelope's own fields, and adding, changing or removing one (envelopes are apart from categories).
-    func envelopeInfo(_ id: String) async throws -> EnvelopeInfo { try await call(url("/api/envelopes/\(id)")) }
-    func newEnvelope(_ body: NewEnvelope) async throws { try await write("/api/envelopes/", body) }
-    func updateEnvelope(_ id: String, _ change: CategoryUpdate) async throws { try await write("/api/envelopes/\(id)", change, method: "PATCH") }
-    /// Makes an envelope part of another; `dryRun` changes nothing and says what would move.
-    @discardableResult
-    func mergeEnvelope(_ id: String, into: String, dryRun: Bool = false) async throws -> EnvelopeMerge {
+    func envelopeInfo(_ id: String) async throws -> EnvelopeInfo {
+        if let form = try await local({ $0.books.envelope(id) }) { return form }
+        return try await call(url("/api/envelopes/\(id)"))
+    }
+    func newEnvelope(_ body: NewEnvelope) async throws {
+        if try await make([.books(.addEnvelope(id: newId(), envelope: body))]) { return }
+        try await write("/api/envelopes/", body)
+    }
+    /// Only what the person changed: the last to change something of it is right.
+    func updateEnvelope(_ id: String, _ change: CategoryUpdate) async throws {
+        if change == CategoryUpdate() { return }
+        if try await make([.books(.changeEnvelope(id: id, change: change))]) { return }
+        try await write("/api/envelopes/\(id)", change, method: "PATCH")
+    }
+    /// What making an envelope part of another would do; nothing is changed.
+    func envelopeMerge(_ id: String, into: String) async throws -> EnvelopeMerge {
+        if let merge = try await local({ $0.books.merge(id, into: into) }) { return merge }
+        return try await merge(id, into: into, dryRun: true)
+    }
+    /// Makes an envelope part of another.
+    func mergeEnvelope(_ id: String, into: String) async throws {
+        if try await make([.books(.mergeEnvelope(id: id, into: into))]) { return }
+        _ = try await merge(id, into: into, dryRun: false)
+    }
+    private func merge(_ id: String, into: String, dryRun: Bool) async throws -> EnvelopeMerge {
         try await call(url("/api/envelopes/\(id)/merge", ["dry_run": dryRun ? "true" : nil]), method: "POST",
                        body: try Api.encoder.encode(EnvelopeMergeBody(into: into)))
     }
-    func deleteEnvelope(_ id: String) async throws -> EnvelopeDeleted { try await call(url("/api/envelopes/\(id)"), method: "DELETE") }
+    /// Removes an unused envelope for good, or closes one with history: the answer says which.
+    func deleteEnvelope(_ id: String) async throws -> EnvelopeDeleted {
+        if let used = try await local(now: true, { $0.books.envelopeUsed(id) }),
+           try await make([.books(.removeEnvelope(id: id, date: await today(), moveId: newId()))]) { return EnvelopeDeleted(outcome: used ? "closed" : "deleted") }
+        return try await call(url("/api/envelopes/\(id)"), method: "DELETE")
+    }
     func accounts() async throws -> AccountsView {
         if let page = try await local({ $0.accounts.accounts() }) { return page }
         return try await call(url("/api/views/accounts"))
@@ -595,7 +621,7 @@ actor Api {
         try await call(url("/api/views/entry-share-preview"), method: "POST", body: try Api.encoder.encode(ask))
     }
 
-    // MARK: Actions: each returns once the server has saved it; the pages then read the books again.
+    // MARK: The accounts and categories themselves
 
     /// Says that finode crashed. On its own, apart from the books: it neither waits for what is still to be sent nor
     /// has the pages read again.
@@ -608,25 +634,54 @@ actor Api {
     }
 
     func accountForm(accountId: String? = nil) async throws -> AccountFormView {
-        try await call(url("/api/views/account-form", ["account_id": accountId]))
+        if let form = try await local({ $0.books.account(accountId) }) { return form }
+        return try await call(url("/api/views/account-form", ["account_id": accountId]))
     }
-    func updateAccount(_ id: String, _ change: AccountUpdate) async throws { try await write("/api/accounts/\(id)", change, method: "PATCH") }
+    /// Only what the person changed: the last to change something of it is right.
+    func updateAccount(_ id: String, _ change: AccountUpdate) async throws {
+        if change == AccountUpdate() { return }
+        let action = BooksAction.changeAccount(id: id, date: await today(), entryId: newId(), openingId: await openingBalances(), change: change)
+        if try await make([.books(action)]) { return }
+        try await write("/api/accounts/\(id)", change, method: "PATCH")
+    }
     /// `close` or `reopen`.
-    func accountAction(_ id: String, _ action: String) async throws { try await write("/api/accounts/\(id)/\(action)", NoBody()) }
+    func accountAction(_ id: String, _ action: String) async throws {
+        if try await make([.books(action == "close" ? .closeAccount(id: id, date: await today()) : .reopenAccount(id: id))]) { return }
+        try await write("/api/accounts/\(id)/\(action)", NoBody())
+    }
     func deleteAccount(_ id: String) async throws {
+        if try await make([.books(.deleteAccount(id: id))]) { return }
         let _: Empty = try await call(url("/api/accounts/\(id)"), method: "DELETE")
     }
     func categoryForm(_ categoryId: String?, root: String = "expense") async throws -> CategoryFormView {
-        try await call(url("/api/views/category-form", ["category_id": categoryId, "root": root]))
+        if let form = try await local({ $0.books.category(categoryId, kind: root) }) { return form }
+        return try await call(url("/api/views/category-form", ["category_id": categoryId, "root": root]))
     }
-    func updateCategory(_ id: String, _ change: CategoryUpdate) async throws { try await write("/api/categories/\(id)", change, method: "PATCH") }
+    /// Only what the person changed: the last to change something of it is right.
+    func updateCategory(_ id: String, _ change: CategoryUpdate) async throws {
+        if change == CategoryUpdate() { return }
+        if try await make([.books(.changeCategory(id: id, change: change))]) { return }
+        try await write("/api/categories/\(id)", change, method: "PATCH")
+    }
     /// Removes an unused category for good, or closes one with history: the answer says which.
     func deleteCategory(_ id: String) async throws -> CategoryDeleted {
-        try await call(url("/api/categories/\(id)/delete"), method: "POST", body: try Api.encoder.encode(NoBody()))
+        if let used = try await local(now: true, { $0.books.categoryUsed(id) }),
+           try await make([.books(.removeCategory(id: id, date: await today()))]) { return CategoryDeleted(outcome: used ? "closed" : "deleted") }
+        return try await call(url("/api/categories/\(id)/delete"), method: "POST", body: try Api.encoder.encode(NoBody()))
     }
-    func reopenCategory(_ id: String) async throws { try await write("/api/categories/\(id)/reopen", NoBody()) }
-    func newAccount(_ body: NewAccount) async throws { try await write("/api/accounts/", body) }
-    func newCategory(_ body: NewCategory) async throws { try await write("/api/categories/", body) }
+    func reopenCategory(_ id: String) async throws {
+        if try await make([.books(.reopenCategory(id: id))]) { return }
+        try await write("/api/categories/\(id)/reopen", NoBody())
+    }
+    func newAccount(_ body: NewAccount) async throws {
+        let action = BooksAction.addAccount(id: newId(), date: await today(), entryId: newId(), openingId: await openingBalances(), account: body)
+        if try await make([.books(action)]) { return }
+        try await write("/api/accounts/", body)
+    }
+    func newCategory(_ body: NewCategory) async throws {
+        if try await make([.books(.addCategory(id: newId(), category: body))]) { return }
+        try await write("/api/categories/", body)
+    }
 
     /// The chips under the payee: names that match what is typed, or after an "@" people (`peopleOnly`: just them).
     func payeeSuggestions(_ payee: String, peopleOnly: Bool) async throws -> PayeeSuggestions {
@@ -681,15 +736,19 @@ actor Api {
     }
     /// The tags the Add page's row offers: the payee's usual ones first, then the most recent.
     func tagSuggestions(payee: String) async throws -> [String] {
-        try await call(url("/api/tags/suggestions", ["payee": payee]))
+        if let tags = try await local(now: true, { $0.books.tags(payee) }) { return tags }
+        return try await call(url("/api/tags/suggestions", ["payee": payee]))
     }
 
     /// Renames a tag; naming another of your tags merges the two. Answers the tag as finode spells it.
-    func renameTag(_ name: String, to: String) async throws -> TagRead {
-        try await call(url("/api/tags/\(name)"), method: "PATCH", body: try Api.encoder.encode(TagRename(name: to)))
+    func renameTag(_ name: String, to: String) async throws -> String {
+        if try await make([.books(.renameTag(tag: name, name: to))]) { return TagRules.clean(to) }
+        let renamed: TagRead = try await call(url("/api/tags/\(name)"), method: "PATCH", body: try Api.encoder.encode(TagRename(name: to)))
+        return renamed.tag
     }
 
     func deleteTag(_ name: String) async throws {
+        if try await make([.books(.deleteTag(tag: name))]) { return }
         let _: Empty = try await call(url("/api/tags/\(name)"), method: "DELETE")
     }
 

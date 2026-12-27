@@ -72,11 +72,13 @@ private struct AccountFields: View {
             let trimmed = name.trimmingCharacters(in: .whitespaces)
             let note = details.trimmingCharacters(in: .whitespacesAndNewlines)
             if let accountId {
+                // The two days go together.
+                let days = card && (Int(statementDay) != form.statementDay || Int(dueDay) != form.dueDay)
                 try await api.updateAccount(accountId, AccountUpdate(
-                    name: trimmed, details: note,
+                    name: trimmed == form.name ? nil : trimmed, details: note == (form.details ?? "") ? nil : note,
                     balance: balance.isEmpty || balance == startBalance ? nil : balance,
-                    statementDay: card ? Int(statementDay) : nil, dueDay: card ? Int(dueDay) : nil,
-                    billRounding: card ? rounding : nil))
+                    statementDay: days ? Int(statementDay) : nil, dueDay: days ? Int(dueDay) : nil,
+                    billRounding: card && rounding != form.billRounding ? rounding : nil))
             } else {
                 try await api.newAccount(NewAccount(
                     name: trimmed, type: type, details: note.isEmpty ? nil : note,

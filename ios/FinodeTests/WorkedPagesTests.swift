@@ -66,6 +66,9 @@ final class WorkedPagesTests: XCTestCase {
         case "/api/tags/": try check(path, answer, pages.entries.tags())
         case "/api/views/entry-form":
             try check(path, answer, pages.forms.entry(asked["transaction_id"], ask: asked.filter { $0.key != "transaction_id" }))
+        case "/api/views/account-form": try check(path, answer, pages.books.account(asked["account_id"]))
+        case "/api/views/category-form": try check(path, answer, pages.books.category(asked["category_id"], kind: asked["root"] ?? ""))
+        case "/api/tags/suggestions": try check(path, answer, pages.books.tags(asked["payee"] ?? ""))
         case "/api/categories/": try check(path, choices(answer), pages.forms.categories(asked["kind"]!))
         case "/api/transactions/payee-suggestions": try check(path, answer, pages.forms.suggestions(asked["payee"] ?? "", peopleOnly: false))
         default: return try one(pages, parts[0], asked, path, answer)
@@ -80,6 +83,7 @@ final class WorkedPagesTests: XCTestCase {
         switch (parts.dropLast().joined(separator: "/"), last) {
         case ("views/envelope", _): try check(path, answer, pages.envelopes.envelope(last, month: asked["month"]))
         case ("envelopes/entries", _): try check(path, answer, pages.envelopes.split(last))
+        case ("envelopes", _): try check(path, answer, pages.books.envelope(last))
         case ("views/categories", _): try check(path, answer, pages.sorting.category(last, month: asked["month"]))
         case ("views/people", _): try check(path, answer, pages.people.person(last))
         case ("views/transactions", _): try check(path, answer, pages.entries.entry(last))

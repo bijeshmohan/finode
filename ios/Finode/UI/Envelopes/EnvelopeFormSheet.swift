@@ -18,10 +18,10 @@ struct EnvelopeFormSheet: View {
                     title: envelopeId != nil ? "Edit envelope" : "New envelope",
                     button: envelopeId != nil ? "Save changes" : "Add envelope",
                     name: info.name, details: info.details ?? "", icon: nil, tint: nil,
-                    iconFixed: true, tints: nil,
+                    iconFixed: true,
                     save: { name, note, _, _, _ in
                         if let envelopeId {
-                            try await api.updateEnvelope(envelopeId, CategoryUpdate(name: name, details: note))
+                            try await api.updateEnvelope(envelopeId, CategoryUpdate(name: name == info.name ? nil : name, details: note == (info.details ?? "") ? nil : note))
                         } else {
                             try await api.newEnvelope(NewEnvelope(name: name, details: note.isEmpty ? nil : note))
                         }

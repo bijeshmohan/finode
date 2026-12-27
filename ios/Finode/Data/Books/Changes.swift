@@ -10,25 +10,50 @@ enum Action: Equatable {
     case categories(id: String, basedOn: Int, parts: [CategoryPartBody])
     case envelopes(id: String, basedOn: Int, parts: [EnvelopePartBody])
     case move(id: String, move: MoveForm)
+    case books(BooksAction)
 
-    /// The entry, or the move between envelopes, that this is about.
+    /// What this is about: an entry, a move between envelopes, an account, a category, an envelope or a tag.
     var id: String {
         switch self {
         case .record(let id, _), .change(let id, _, _), .delete(let id, _), .categories(let id, _, _), .envelopes(let id, _, _), .move(let id, _): return id
+        case .books(let action): return action.id
         }
     }
 
-    /// Nil for what is new: nobody else can have changed it.
+    /// Whether it adds what it is about: until the server has it, nothing there goes by that id.
+    var adds: Bool {
+        switch self {
+        case .record, .move: return true
+        case .books(let action): return action.adds
+        default: return false
+        }
+    }
+
+    /// What else it names: accounts, categories, envelopes, another entry.
+    var names: [String] {
+        switch self {
+        case .record(_, let form), .change(_, _, let form):
+            return form.rows.flatMap { [$0.choice, $0.categoryId].compactMap { $0 } } + (form.envelopes ?? []).map(\.envelopeId) + [form.relatedId].compactMap { $0 }
+        case .delete: return []
+        case .categories(_, _, let parts): return parts.map(\.categoryId)
+        case .envelopes(_, _, let parts): return parts.map(\.envelopeId)
+        case .move(_, let move): return [move.fromEnvelopeId, move.toEnvelopeId].compactMap { $0 }
+        case .books(.mergeEnvelope(_, let into)): return [into]
+        case .books: return []
+        }
+    }
+
+    /// Nil for what is new, which nobody else can have changed, and for what never clashes.
     var basedOn: Int? {
         switch self {
-        case .record, .move: return nil
+        case .record, .move, .books: return nil
         case .change(_, let revision, _), .delete(_, let revision), .categories(_, let revision, _), .envelopes(_, let revision, _): return revision
         }
     }
 
     func based(on revision: Int) -> Action {
         switch self {
-        case .record, .move: return self
+        case .record, .move, .books: return self
         case .change(let id, _, let form): return .change(id: id, basedOn: revision, form: form)
         case .delete(let id, _): return .delete(id: id, basedOn: revision)
         case .categories(let id, _, let parts): return .categories(id: id, basedOn: revision, parts: parts)
@@ -49,12 +74,17 @@ struct MoveForm: Codable, Equatable {
 
 extension Action: Codable {
     private enum Keys: String, CodingKey { case what = "do", id, basedOn, form, parts, move }
+    private static let onEntries: Set<String> = ["record", "change", "delete", "categories", "envelopes", "move"]
 
     init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: Keys.self)
+        let what = try box.decode(String.self, forKey: .what)
+        guard Action.onEntries.contains(what) else {
+            self = .books(try BooksAction(from: decoder))
+            return
+        }
         let id = try box.decode(String.self, forKey: .id)
         let revision = try box.decodeIfPresent(Int.self, forKey: .basedOn) ?? 0
-        let what = try box.decode(String.self, forKey: .what)
         switch what {
         case "record": self = .record(id: id, form: try box.decode(EntryForm.self, forKey: .form))
         case "change": self = .change(id: id, basedOn: revision, form: try box.decode(EntryForm.self, forKey: .form))
@@ -67,6 +97,7 @@ extension Action: Codable {
     }
 
     func encode(to encoder: Encoder) throws {
+        if case .books(let action) = self { return try action.encode(to: encoder) }
         var box = encoder.container(keyedBy: Keys.self)
         try box.encode(id, forKey: .id)
         try box.encodeIfPresent(basedOn, forKey: .basedOn)
@@ -87,6 +118,7 @@ extension Action: Codable {
         case .move(_, let move):
             try box.encode("move", forKey: .what)
             try box.encode(move, forKey: .move)
+        case .books: break
         }
     }
 }
@@ -116,7 +148,7 @@ extension Rows {
     }
 }
 
-private struct Changing {
+struct Changing {
     let rows: Rows
     let now: Date
     let today: String
@@ -146,11 +178,17 @@ private struct Changing {
             let lines = lines(of: id)
             return try post(rows, entry, lines, try checked(lines, parts))
         case .move(let id, let form): return try move(id, form)
+        case .books(let action): return try Keeping(rows: rows, now: now, today: today).make(action)
         }
     }
 
+    /// Records an entry of finode's own: what an account holds, put right.
+    func own(_ entry: KeptEntry, _ lines: [EntryRow]) throws -> Rows {
+        try write(entry, EntryForm(kind: "other", date: entry.date, payee: entry.payee, comment: entry.comment, rows: lines))
+    }
+
     /// Moments sort as text, and rows made together keep their order.
-    private func moment(_ place: Int) -> String {
+    func moment(_ place: Int) -> String {
         let micros = Int((now.timeIntervalSince1970 * 1_000_000).rounded()) + place
         let whole = Date(timeIntervalSince1970: TimeInterval(micros / 1_000_000))
         var calendar = Calendar(identifier: .gregorian)
@@ -159,7 +197,7 @@ private struct Changing {
         return String(format: "%04d-%02d-%02dT%02d:%02d:%02d.%06dZ", p.year!, p.month!, p.day!, p.hour!, p.minute!, p.second!, micros % 1_000_000)
     }
 
-    private func own(_ key: String) throws -> String {
+    func own(_ key: String) throws -> String {
         guard let id = rows.envelopes.first(where: { $0.systemKey == key })?.id else { throw Refused("envelope not found!") }
         return id
     }
@@ -173,7 +211,7 @@ private struct Changing {
         rows.lines.filter { $0.transactionId == id }.sorted { inOrder($0.created + $0.id, $1.created + $1.id) }
     }
 
-    private func value(_ text: String) -> Decimal? { text.contains { !"0123456789.-".contains($0) } ? nil : Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) }
+    func value(_ text: String) -> Decimal? { text.contains { !"0123456789.-".contains($0) } ? nil : Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) }
 
     /// An amount in a refusal, as the server words it.
     private func plain(_ value: Decimal) -> String {

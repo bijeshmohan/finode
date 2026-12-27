@@ -49,8 +49,8 @@ struct StuckBar: View {
     let stuck: [Waiting]
     @State private var asking: Question?
 
-    /// A change the server would not make, in words: refused by the rules, or the entry was changed or deleted somewhere
-    /// else since. Both are shown, and the person picks; nothing is written over without them.
+    /// A change the server would not make, in words: refused by the rules, or what it changes was changed or deleted
+    /// somewhere else since. Both are shown, and the person picks; nothing is written over without them.
     private struct Question {
         let change: Waiting
         let title: String
@@ -103,9 +103,11 @@ struct StuckBar: View {
                                   again: "Keep mine", drop: "Keep the other")
             case .gone:
                 var again: String?
+                var there = "The entry itself was deleted somewhere else."
                 if case .change = change.action { again = "Save it again" }
+                if case .books = change.action { there = "It was deleted, or merged into another, somewhere else." }
                 asking = Question(change: change, title: "Deleted somewhere else",
-                                  message: "On this phone:\n\(here)\n\nThe entry itself was deleted somewhere else.", again: again, drop: "Leave it deleted")
+                                  message: "On this phone:\n\(here)\n\n\(there)", again: again, drop: "Leave it deleted")
             }
         }
     }

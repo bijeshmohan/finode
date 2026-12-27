@@ -772,7 +772,7 @@ struct EnvelopeInfo: Decodable {
     var details: String? = nil
 }
 
-struct NewEnvelope: Encodable {
+struct NewEnvelope: Codable, Equatable {
     let name: String
     var details: String? = nil
 }
@@ -799,7 +799,7 @@ struct AccountFormView: Decodable {
 }
 
 /// A change to an account: only what is set is sent. `balance` is recorded as an adjustment.
-struct AccountUpdate: Encodable {
+struct AccountUpdate: Codable, Equatable {
     var name: String? = nil
     var details: String? = nil
     var balance: String? = nil
@@ -814,12 +814,11 @@ struct CategoryFormView: Decodable {
     let name: String
     let icon: String?
     let iconFixed: Bool
-    /// The colour picked (nil: the icon's own) and the eight the form offers (2026-12-13).
+    /// The colour picked; nil: the icon's own.
     let tint: String?
-    let tints: [String]?
 }
 
-struct CategoryUpdate: Encodable {
+struct CategoryUpdate: Codable, Equatable {
     var name: String? = nil
     var details: String? = nil
     var icon: String? = nil
@@ -828,6 +827,20 @@ struct CategoryUpdate: Encodable {
     var sendsTint = false
 
     private enum CodingKeys: String, CodingKey { case name, details, icon, tint }
+
+    init(name: String? = nil, details: String? = nil, icon: String? = nil, tint: String? = nil, sendsTint: Bool = false) {
+        (self.name, self.details, self.icon, self.tint, self.sendsTint) = (name, details, icon, tint, sendsTint)
+    }
+
+    /// Read back from the phone's own file.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        details = try c.decodeIfPresent(String.self, forKey: .details)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
+        tint = try c.decodeIfPresent(String.self, forKey: .tint)
+        sendsTint = c.contains(.tint)
+    }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -840,7 +853,7 @@ struct CategoryUpdate: Encodable {
 
 struct CategoryDeleted: Decodable { let outcome: String }
 
-struct NewAccount: Encodable {
+struct NewAccount: Codable, Equatable {
     let name: String
     let type: String
     var details: String? = nil
@@ -850,7 +863,7 @@ struct NewAccount: Encodable {
 }
 
 /// `kind` is `spending` or `earning`; `icon` one of the category icons.
-struct NewCategory: Encodable {
+struct NewCategory: Codable, Equatable {
     let name: String
     let kind: String
     let icon: String

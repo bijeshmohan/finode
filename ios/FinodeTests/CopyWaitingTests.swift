@@ -8,11 +8,12 @@ private final class Wire: @unchecked Sendable {
     let server: Server
     var cut = false
     var loseAnswer = false
+    var unread = false
     var sent: [SyncSend] = []
     init(_ server: Server) { self.server = server }
 
     func read(_ epoch: String?, _ after: Int) throws -> SyncPage {
-        if cut { throw ApiError(message: "no network", offline: true) }
+        if cut || unread { throw ApiError(message: "no network", offline: true) }
         return try server.answer(epoch, after)
     }
 
@@ -280,6 +281,123 @@ final class CopyWaitingTests: XCTestCase {
         XCTAssertEqual(server.books().lines.first { $0.transactionId == tea }?.amount, "121.00")
     }
 
+    private let axis = "22222222-2222-4222-8222-222222222222"
+    private func bank(_ name: String, _ holds: String = "100", id: String? = nil) -> Action {
+        .books(.addAccount(id: id ?? axis, date: "2026-09-10", entryId: newId(), openingId: "unused",
+                           account: NewAccount(name: name, type: "assets.cash", balance: holds, statementDay: nil, dueDay: nil)))
+    }
+    private func holds(_ phone: Phone) async -> String? { await phone.copy.pages()?.books.account(axis)?.balance }
+
+    func testAnAccountACategoryAndAnEnvelopeAddedWithNoNetworkCanBeUsedAtOnce() async throws {
+        let phone = await phone()
+        let gym = newId(), health = newId()
+        phone.wire.cut = true
+        try await phone.make(bank("Axis"))
+        try await phone.make(.books(.addCategory(id: gym, category: NewCategory(name: "Gym", kind: "expense", icon: "dumbbell"))))
+        try await phone.make(.books(.addEnvelope(id: health, envelope: NewEnvelope(name: "Health"))))
+        try await phone.make(.move(id: newId(), move: MoveForm(date: "2026-09-10", toEnvelopeId: health, amount: "50")))
+        let form = EntryForm(kind: "expense", date: "2026-09-10", payee: "Tea", comment: nil,
+                             rows: [EntryRow(choice: gym, side: "debit", amount: "40"), EntryRow(choice: axis, side: "credit", amount: "40")],
+                             envelopes: [EnvelopePartBody(envelopeId: health, amount: "40")])
+        try await phone.make(.record(id: tea, form: form))
+        let failed = await phone.sync()
+        XCTAssertFalse(failed)
+        await phone.restart()
+        let held = await holds(phone), merge = await phone.copy.pages()?.books.merge(health, into: envelope("Home"))
+        XCTAssertEqual(held, "60.00")
+        XCTAssertEqual(merge?.balanceMoved, "10.00")
+
+        phone.wire.cut = false
+        await phone.sync()
+        let left = await phone.waiting(), fresh = await holds(await self.phone())
+        XCTAssertEqual(left, [])
+        XCTAssertEqual(fresh, "60.00")
+    }
+
+    /// Its name was taken on the web meanwhile: what was spent from it is not sent on its own, to be refused for want of
+    /// the account, but waits for the person's choice too.
+    func testWhatWasDoneWithAnAccountThatCouldNotBeAddedWaitsWithIt() async throws {
+        let phone = await phone()
+        let form = EntryForm(kind: "expense", date: "2026-09-10", payee: "Tea", comment: nil,
+                             rows: [EntryRow(choice: account("Food"), side: "debit", amount: "40"), EntryRow(choice: axis, side: "credit", amount: "40")])
+        phone.wire.cut = true
+        try await phone.make(bank("Axis"))
+        try await phone.make(.record(id: tea, form: form))
+        try await phone.make(.categories(id: tea, basedOn: 0, parts: [CategoryPartBody(categoryId: account("Food"), amount: "10")]))
+        try await phone.make(.record(id: newId(), form: spent("5", "Apart")))
+        let other = newId()
+        try server.make(bank("axis", "0", id: other))
+        phone.wire.cut = false
+        await phone.sync()
+        let stuck = await phone.stuck(), count = await phone.waiting().count, title = await phone.title(tea)
+        XCTAssertEqual(stuck.map(\.action.id), [axis])
+        XCTAssertEqual(count, 3)
+        XCTAssertNil(title)
+        XCTAssertEqual(server.books().entries.filter { $0.payee == "Apart" }.count, 1)
+
+        // The other one goes by another name: trying again brings everything along.
+        try server.make(.books(.changeAccount(id: other, date: "2026-09-10", entryId: newId(), openingId: "unused", change: AccountUpdate(name: "Old Axis"))))
+        try await phone.copy.again(stuck[0].key)
+        await phone.sync()
+        let left = await phone.waiting(), held = await holds(phone)
+        XCTAssertEqual(left, [])
+        XCTAssertEqual(held, "60.00")
+    }
+
+    func testAChangeThatTouchesManyEntriesIsNoClashWithOnesOwnNextChange() async throws {
+        let phone = await phone()
+        var form = spent("120")
+        form.tags = ["trip"]
+        form.envelopes = [EnvelopePartBody(envelopeId: envelope("Shop"), amount: "100")]
+        try await phone.make(.record(id: tea, form: form))
+        await phone.sync()
+        for sentBetween in [false, true] {
+            phone.wire.cut = !sentBetween
+            if sentBetween {
+                try await phone.make(.books(.renameTag(tag: "goa", name: "trip")))
+            } else {
+                try await phone.make(.books(.mergeEnvelope(id: envelope("Shop"), into: envelope("Home"))), .books(.renameTag(tag: "trip", name: "goa")))
+            }
+            let open = await phone.copy.seen(tea)
+            // Sent, but not read back when the change is made.
+            phone.wire.unread = sentBetween
+            await phone.sync()
+            phone.wire.unread = false
+            var changed = spent("130")
+            changed.tags = ["goa"]
+            try await phone.make(.change(id: tea, basedOn: 0, form: changed), seen: open)
+            phone.wire.cut = false
+            await phone.sync()
+            let left = await phone.waiting()
+            XCTAssertEqual(left, [], "\(sentBetween)")
+        }
+        XCTAssertEqual(server.books().lines.first { $0.transactionId == tea }?.amount, "130.00")
+    }
+
+    func testWhatWasDeletedElsewhereIsToldAndDeletingItTooIsNoTrouble() async throws {
+        let one = await phone(), two = await phone()
+        let spare = envelope("Spare"), home = envelope("Home")
+        try await one.make(.books(.addCategory(id: tea, category: NewCategory(name: "Gym", kind: "expense", icon: "dumbbell"))))
+        await one.sync()
+        await two.sync()
+        two.wire.cut = true
+        let merge = Action.books(.mergeEnvelope(id: home, into: envelope("Shop")))
+        try await two.make(.books(.changeCategory(id: tea, change: CategoryUpdate(name: "Fitness"))), merge)
+        try await one.make(.books(.removeCategory(id: tea, date: "2026-09-10")), merge)
+        await one.sync()
+        two.wire.cut = false
+        await two.sync()
+        let stuck = await two.stuck()
+        XCTAssertEqual(stuck.map(\.action.id), [tea])
+        XCTAssertEqual(stuck.map { $0.stuck?.why }, [.gone])
+        let said = await two.copy.pages()?.forms.said(stuck[0].action)
+        XCTAssertEqual(said?.payee, "Fitness")
+        try await two.copy.giveUp(stuck[0].key)
+        let left = await two.waiting()
+        XCTAssertEqual(left, [])
+        XCTAssertEqual([home, spare].map { id in server.books().envelopes.contains { $0.id == id } }, [false, true])
+    }
+
     func testSigningInAgainKeepsWhatWaitsAndAnyoneElsesGoes() async throws {
         let phone = await phone()
         await phone.copy.signedIn("ada")
@@ -333,12 +451,13 @@ final class CopyWaitingTests: XCTestCase {
             let books = try Server()
             let phones = [Phone(books), Phone(books)]
             var entries: [String] = []
+            var envelopes = [envelope("Shop")]
             var made = 0, dropped = 0
             func some() -> Action? {
                 let id = entries.randomElement(using: &dice)
                 let amount = "\(1 + dice.upTo(89)).\(10 + dice.upTo(89))"
                 let from = Bool.random(using: &dice) ? "HDFC" : "Visa"
-                switch dice.upTo(7) {
+                switch dice.upTo(12) {
                 case 0, 1:
                     entries.append(newId())
                     return .record(id: entries.last!, form: spent(amount, "New \(made)", from: from))
@@ -346,7 +465,14 @@ final class CopyWaitingTests: XCTestCase {
                 case 3: return id.map { .delete(id: $0, basedOn: 0) }
                 case 4: return id.map { .envelopes(id: $0, basedOn: 0, parts: [EnvelopePartBody(envelopeId: envelope("Shop"), amount: amount)]) }
                 case 5: return id.map { .categories(id: $0, basedOn: 0, parts: [CategoryPartBody(categoryId: account("Food"), amount: "1")]) }
-                default: return .move(id: newId(), move: into("Home", amount))
+                case 6: return .move(id: newId(), move: into("Home", amount))
+                case 7:
+                    envelopes.append(newId())
+                    return .books(.addEnvelope(id: envelopes.last!, envelope: NewEnvelope(name: "Envelope \(made)")))
+                case 8: return .move(id: newId(), move: MoveForm(date: "2026-09-10", toEnvelopeId: envelopes.randomElement(using: &dice), amount: amount))
+                case 9: return .books(.mergeEnvelope(id: envelopes.randomElement(using: &dice)!, into: envelopes.randomElement(using: &dice)!))
+                case 10: return .books(.changeEnvelope(id: envelopes.randomElement(using: &dice)!, change: CategoryUpdate(name: "Renamed \(made)")))
+                default: return .books(.removeEnvelope(id: envelopes.randomElement(using: &dice)!, date: "2026-09-10", moveId: newId()))
                 }
             }
             func giveUp(_ phone: Phone, _ one: Waiting) async throws {
@@ -394,10 +520,12 @@ final class CopyWaitingTests: XCTestCase {
                 let told = try await phone.told()
                 XCTAssertEqual(told, expected, "seed \(seed)")
                 XCTAssertEqual(Set(phone.shelf.stored!.rows.map(\.body)), Set(fresh.shelf.stored!.rows.map(\.body)), "seed \(seed)")
-                // A delete of what was already deleted leaves no receipt.
+                // Taking away what is gone already leaves no receipt.
                 let deletedBoth = phone.wire.sent.filter { change in
-                    if case .delete = change.action { return books.receipts[change.key] == nil }
-                    return false
+                    switch change.action {
+                    case .delete, .books(.removeEnvelope), .books(.mergeEnvelope): return books.receipts[change.key] == nil
+                    default: return false
+                    }
                 }
                 accounted += phone.superseded + Set(deletedBoth.map(\.key)).count
             }

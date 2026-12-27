@@ -16,7 +16,8 @@ struct Waiting: Codable, Equatable, Identifiable {
 }
 
 struct Stuck: Codable, Equatable {
-    /// Refused: the rules say no. Clash: the entry was changed somewhere else meanwhile. Gone: it was deleted there.
+    /// Refused: the rules say no. Clash: the entry was changed somewhere else meanwhile. Gone: what it changes was deleted
+    /// (or merged into another) there.
     enum Why: String, Codable { case refused, clash, gone }
     var why: Why
     var reason: String?
@@ -33,15 +34,21 @@ struct SyncSent: Codable, Equatable {
     let status: String
     var revision: Int?
     var reason: String?
+    /// Where the books stood just before it was made: from there to `revision` is this change and nothing else.
+    var before: Int?
 }
 
 extension Array where Element == Waiting {
-    /// What the pages show: everything but what is stuck, and what was done after it to the same entry.
+    /// What the pages show: everything but what is stuck, what was done after it to the same thing, and what names
+    /// something that is not there because of it (spending from an account that could not be added).
     var live: [Waiting] {
         var held: Set<String> = []
+        var missing: Set<String> = []
         return filter {
-            if $0.stuck != nil { held.insert($0.action.id) }
-            return !held.contains($0.action.id)
+            let action = $0.action
+            if $0.stuck != nil || action.names.contains(where: missing.contains) { held.insert(action.id) }
+            if action.adds, held.contains(action.id) { missing.insert(action.id) }
+            return !held.contains(action.id)
         }
     }
 
@@ -61,6 +68,9 @@ extension Array where Element == Waiting {
                 } else if one.action.id == sent.action.id, one.saved == nil, let based = one.action.basedOn {
                     // What was done next to the same entry was done to what this one made of it.
                     next.action = one.action.based(on: Swift.max(based, revision))
+                } else if one.saved == nil, let based = one.action.basedOn, let before = answer.before, before <= based, based < revision {
+                    // One change may touch many entries (an envelope merged, a tag renamed): that is no clash either.
+                    next.action = one.action.based(on: revision)
                 }
                 return next
             }
@@ -97,7 +107,8 @@ extension Array where Element == Waiting {
         }
     }
 
-    /// Without what is stuck on an entry, and what was done after it to the same entry.
+    /// Without what is stuck on an entry (an account, an envelope…), and what was done after it to the same one. What only
+    /// names it is sent then: the server says why it cannot be, and the person decides on each.
     func without(_ id: String) -> [Waiting] {
         let live = Set(live.map(\.key))
         return filter { $0.action.id != id || live.contains($0.key) }
