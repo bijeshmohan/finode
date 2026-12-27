@@ -2,6 +2,17 @@
 
 Features the owner asked to remove. Do not bring any of them back without the owner asking. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
+## Pinned accounts (2026-12-27, for the first release)
+
+At the owner's request ("As part of our MVP, let's drop our accounts pinning feature"). Gone from the web, iOS and
+Android: Pin to top / Unpin in an account's "…" menu and the Pinned list at the top of Accounts. Gone from the server:
+the column `accounts.pinned` (migration `d2f4a6c8e0b1`; a downgrade brings it back with nothing pinned), `pinned` on
+`PATCH /api/accounts/{account_id}`, on the account answers and the assistants' `update_account` and `list_accounts`, and
+`pinned` and `can_pin` on the account views. A backup that still carries pins restores without them.
+
+What stays, for a while: `GET /api/sync` sends `pinned: false` with every account (`STILL_SENT` in
+`services/sync/sync.py`), because the iPhone app from before cannot read an account without it.
+
 ## Source, Added and Changed on an entry's page (2026-12-26, put off for the first release)
 
 At the owner's request ("I don't think the bottom 3 rows are needed to be displayed for MVP"). Gone from the web, iOS and

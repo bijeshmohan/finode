@@ -1,4 +1,4 @@
-/* The Accounts page's lists under their type headings and an account's own page (the pin button, a card's bill); the
+/* The Accounts page's lists under their type headings and an account's own page (a card's bill); the
    parts every page shares are in components/Page.module.css. */
 /* A type's section. Its heading reads as on the phones (the owner's choice, 2026-12-15, replacing option D's small grey
    label with a hairline running to its total): the type's icon, bare and full size, then its name as a heading in the
@@ -107,15 +107,10 @@
   border-top: 1px solid var(--border);
   pointer-events: none;
 }
-/* Pinned rows lead with a bare icon: the hairline starts at their text. */
-.list > li + li:has([data-icon-glyph])::before {
-  left: calc(var(--glyph) + var(--space-4));
-}
 .list > li > a {
   padding-inline: 0;
 }
 /* The one + beside the page's title: away from the rows, a full tap target. */
-/* "Pinned" on an account's type line, with a small pin: the pin itself is in the "…" menu. */
 /* A card's bill */
 /* Inside the hero card, under the balance, past a hairline. */
 .bill {

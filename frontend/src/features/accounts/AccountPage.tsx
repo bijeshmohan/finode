@@ -1,7 +1,7 @@
 // An account's (or a group's) own page: the month (or a card's billing cycle) on the line under its name, its balance, a
 // card's bill, a group's accounts as a list,
-// what is dated ahead, and its entries with the running balance, loaded as the page scrolls. The pin and the "…" menu pin, close,
-// reopen and edit it. The "…" menu (pin, edit, close or reopen) sits in the top bar, so a long name has the whole width.
+// what is dated ahead, and its entries with the running balance, loaded as the page scrolls. The "…" menu
+// (edit, close or reopen) sits in the top bar, so a long name has the whole width.
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
@@ -63,41 +63,8 @@ function AccountMenu({
   const act = useAccountAction();
   const many = view.has_children;
   const it = many ? "them" : "it";
-  const pin = view.can_pin && (
-    <button
-      type="button"
-      disabled={act.isPending}
-      onClick={() => {
-        onError(null);
-        act.mutate(
-          { id: view.id, action: view.pinned ? "unpin" : "pin" },
-          {
-            onSuccess: () => {
-              toast(view.pinned ? "Unpinned" : "Pinned");
-              onToggle(false);
-            },
-            onError: (e) => {
-              onToggle(false);
-              onError(messageOf(e));
-            },
-          },
-        );
-      }}
-    >
-      <Icon name="pin" />
-      {view.pinned ? "Unpin" : "Pin to top"}
-    </button>
-  );
-  if (!view.can_edit) {
-    return (
-      <Menu open={open} onToggle={onToggle}>
-        {pin}
-      </Menu>
-    );
-  }
   return (
     <Menu open={open} onToggle={onToggle}>
-      {pin}
       <Link to={`/accounts/${view.id}/edit`}>
         <Icon name="edit" />
         Edit
@@ -212,7 +179,7 @@ export function AccountPage() {
           Accounts
         </BackLink>
       </InBar>
-      {(view.can_edit || view.can_pin) && (
+      {view.can_edit && (
         <InBarActions>
           <AccountMenu view={view} open={heroOpen === "menu"} onToggle={toggle("menu")} onError={setError} />
         </InBarActions>

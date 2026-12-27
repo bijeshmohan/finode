@@ -33,7 +33,7 @@ CARDS = """() => {
 
 @pytest.fixture
 def filled(api: Api, books):
-    """An entry today, one dated ahead, a person who owes, and a pinned account, so every page shows its hero."""
+    """An entry today, one dated ahead and a person who owes, so every page shows its hero."""
     today = local_today()
     api.post(
         "/transactions/",

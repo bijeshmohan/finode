@@ -413,7 +413,6 @@ def _account_row(e: Entry, index: AccountIndex) -> dict[str, Any]:
         "details": None if e.is_root else e.account.details,
         **({"closed": e.account.closed_on.isoformat()} if e.account.closed_on else {}),
         **({"account_kind": TYPE_NAMES[e.account.type]} if e.account.type else {}),
-        **({"pinned": True} if e.account.pinned else {}),
         **(
             {
                 "statement_day": e.account.statement_day,
@@ -1149,10 +1148,6 @@ def update_account(
     details: Annotated[
         str | None, Field(max_length=200, description="New 'use this for…' note; empty clears it")
     ] = None,
-    pinned: Annotated[
-        bool | None,
-        Field(description="Pin an open asset or liability account to the top of the Accounts page, or unpin it"),
-    ] = None,
     statement_day: Annotated[
         int | None,
         Field(ge=1, le=31, description="Credit cards: the day of the month the bill closes (31 = last day)"),
@@ -1165,7 +1160,7 @@ def update_account(
         Field(description="Credit cards: how the bank rounds the bill (to the paisa, nearest rupee, or up)"),
     ] = None,
 ) -> dict[str, Any]:
-    """Rename an account, change its note, pin it, or change a credit card's bill settings. It keeps its kind, its history
+    """Rename an account, change its note, or change a credit card's bill settings. It keeps its kind, its history
     and its id. The types themselves (Cash, Credit, Reserve, Loan), the top-level accounts and Opening Balances cannot be changed. Tell the user
     what you are changing first."""
     with services() as s:
@@ -1176,15 +1171,13 @@ def update_account(
             changes["name"] = name
         if details is not None:
             changes["details"] = details.strip() or None
-        if pinned is not None:
-            changes["pinned"] = pinned
         if statement_day is not None or due_day is not None:
             changes["statement_day"] = statement_day if statement_day is not None else entry.account.statement_day
             changes["due_day"] = due_day if due_day is not None else entry.account.due_day
         if bill_rounding is not None:
             changes["bill_rounding"] = bill_rounding
         if not changes:
-            raise ToolError("nothing to change: pass a name, details, pinned, a bill day or bill_rounding!")
+            raise ToolError("nothing to change: pass a name, details, a bill day or bill_rounding!")
         before = entry.path
         s.accounts.update(entry.account.id, AccountUpdate(**changes))
         fresh = _index(s)

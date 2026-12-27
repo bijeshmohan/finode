@@ -84,8 +84,6 @@ def mark_closed(roots: list[Node]) -> None:
 @dataclass
 class AccountsPage:
     kinds: list[Kind]
-    # The accounts the person pinned, in the order of the rows below (the same cards again, no totals).
-    pinned: list[Node]
     # Whether any account is closed: "Load more" then shows them.
     has_closed: bool
     # The hero card: what the Cash accounts hold, and what is owed on Credit, apart (never one net figure). Only
@@ -112,7 +110,6 @@ def accounts_page(accounts: AccountService, today: date) -> AccountsPage:
     outside = sum((-k.total if k.owed else k.total for k in rows if k.type not in BUDGET_KEYS), Decimal("0.00"))
     return AccountsPage(
         kinds=rows,
-        pinned=[n for k in rows for n in k.items if n.account.pinned and not n.closed],
         has_closed=any(n.closed for n in leaves),
         in_accounts=in_accounts,
         owed_on_cards=owed_on_cards,
@@ -152,8 +149,6 @@ class AccountPage:
     # How many entries up to today the page has in all (its cycle's or its month's).
     total: int
     can_set_days: bool
-    # The pin button in the header: an open account that holds entries; a group, a root or a closed account has none.
-    can_pin: bool
     # Part of a group's balance that was posted to the group itself.
     direct: Decimal | None
     # A group's open accounts, as cards (name and balance, nothing under them: the owner's choice, 2026-12-15).
@@ -259,11 +254,6 @@ def account_page(
         month=shown_month,
         total=page.total,
         can_set_days=can_set_days,
-        can_pin=node.kind == "user"
-        and not node.is_group
-        and not node.account.closed_on
-        and not node.account.contact_account
-        and root.account.name in ("Assets", "Liabilities"),
         direct=node.account.balance - sum((c.account.balance for c in node.children), Decimal("0.00"))
         if node.postable and node.children
         else None,

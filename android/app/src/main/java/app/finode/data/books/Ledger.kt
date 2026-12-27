@@ -27,7 +27,6 @@ data class AccountRow(
     @SerialName("statement_day") val statementDay: Int? = null,
     @SerialName("due_day") val dueDay: Int? = null,
     @SerialName("bill_rounding") val billRounding: String = "none",
-    val pinned: Boolean = false,
     @SerialName("contact_id") val contactId: String? = null,
     val icon: String? = null,
     val tint: String? = null,

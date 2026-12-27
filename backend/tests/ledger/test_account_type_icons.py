@@ -15,8 +15,6 @@ def books(client, root_accounts):
     made = {}
     for name, kind in (("HDFC", "assets.cash"), ("Purse", "assets.cash"), ("Amex", "liabilities.cards")):
         made[name] = client.post("/api/accounts/", json={"name": name, "type": kind, "balance": "10"}).json()
-    pinned = client.patch(f"/api/accounts/{made['Purse']['id']}", json={"pinned": True})
-    assert pinned.status_code in (200, 204), pinned.text
     return made
 
 
@@ -27,7 +25,6 @@ def test_accounts_page_types_and_cards_carry_icons(client, books):
     }
     cards = {c["name"]: c["icon"] for k in page["kinds"] for c in k["cards"]}
     assert cards == {"HDFC": "banknote", "Purse": "banknote", "Amex": "credit-card"}
-    assert [(c["name"], c["icon"]) for c in page["pinned"]] == [("Purse", "banknote")]
 
 
 def test_account_page_carries_its_types_icon(client, books):
