@@ -493,22 +493,24 @@ internal class Passing : Shelf {
 }
 
 /** The pages the phone works out itself. */
-class Pages(ledger: Ledger, val today: LocalDate) {
-    val accounts = AccountPages(ledger, today)
-    val lists = ListPages(ledger, today)
-    val envelopes = EnvelopePages(ledger, today)
-    val sorting = SortingPages(ledger, today, envelopes)
-    val people = PeoplePages(ledger)
-    val entries = EntryPages(ledger, today, sorting)
-    val forms = FormPages(ledger, today, lists, people, entries)
-    val books = BookForms(ledger, today)
-    val dealings = PeopleForms(ledger, today, people, forms)
+class Pages(private val kept: Ledger, val today: LocalDate) {
+    val accounts = AccountPages(kept, today)
+    val lists = ListPages(kept, today)
+    val envelopes = EnvelopePages(kept, today)
+    val sorting = SortingPages(kept, today, envelopes)
+    val people = PeoplePages(kept)
+    val entries = EntryPages(kept, today, sorting)
+    val forms = FormPages(kept, today, lists, people, entries)
+    val books = BookForms(kept, today)
+    val dealings = PeopleForms(kept, today, people, forms)
+
+    internal val export get() = Export(kept, today)
 
     /** The person's own settings, as the server tells them. */
-    val profile = with(ledger.profile) { ProfileRead(currency, firstName, lastName, ledger.typeOrder) }
+    val profile = with(kept.profile) { ProfileRead(currency, firstName, lastName, kept.typeOrder) }
 
     /** What the entries that put a balance right are posted against: a new name for it when the books have none yet. */
-    val openingBalances: String = ledger.openingBalances ?: newId()
+    val openingBalances: String = kept.openingBalances ?: newId()
 }
 
 /** The rows the pages read, by table and key. Never changed once made. */

@@ -533,8 +533,17 @@ class Api(
         return listOfNotNull("finode-backup", of, LocalDate.now()).joinToString("-") + ".json" to text.encodeToByteArray()
     }
 
+    /** The books as a file other programs read: `csv` for a spreadsheet, or a `ledger` journal. Made on the phone. */
+    suspend fun export(kind: String): Pair<String, ByteArray> {
+        val text = local { with(it.export) { if (kind == "csv") csv() else journal() } } ?: return download("/api/export", mapOf("format" to kind))
+        return "finode-${today()}.$kind" to text.encodeToByteArray()
+    }
+
     /** Everything in the books, as a file: made on the phone, whether they are synced or not. */
-    suspend fun backup(): Pair<String, ByteArray> = withContext(Dispatchers.IO) { backupFile(books) }
+    suspend fun backup(): Pair<String, ByteArray> {
+        refreshBooks()
+        return if (hasBooks) withContext(Dispatchers.IO) { backupFile(books) } else download("/api/backup")
+    }
 
     /** Whose token it is: the id in it, the same at every sign-in. */
     private fun personOf(token: String): String? = runCatching {
@@ -591,7 +600,7 @@ class Api(
         copy.pages() != null || signedIn.value || copy.begin(currency())
     }
 
-    suspend fun home(): HomeView = get("/api/views/home", HomeView.serializer())
+    suspend fun home(): HomeView = local { it.envelopes.glance() } ?: get("/api/views/home", HomeView.serializer())
 
     /** A month's list: at least [shown] of its entries, read together, as an account's page is. */
     suspend fun transactions(month: String? = null, shown: Int = 0, filter: ListFilter = ListFilter()): TransactionsView {

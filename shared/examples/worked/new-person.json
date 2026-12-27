@@ -47,6 +47,16 @@
   "credit_envelope_id": "0bbe6183-afa4-4d07-8b9f-37b55307b4f8",
   "envelope_moves": []
  },
+ "exports": {
+  "csv": [
+   "date,payee,note,tags,account,category,debit,credit\r",
+   ""
+  ],
+  "ledger": [
+   "; finode export, 2026-03-05",
+   ""
+  ]
+ },
  "days": [
   {"today": "2026-03-05", "pages": [
    {"answer":{"has_closed":false,"in_accounts":"0.00","in_budget":"0.00","kinds":[{"all_closed":false,"cards":[],"icon":"banknote","in_budget":true,"name":"Cash","owed":false,"people":"0.00","total":"0.00","type":"assets.cash"},{"all_closed":false,"cards":[],"icon":"credit-card","in_budget":true,"name":"Credit","owed":true,"people":"0.00","total":"0.00","type":"liabilities.cards"},{"all_closed":false,"cards":[],"icon":"trending-up","in_budget":false,"name":"Reserve","owed":false,"people":"0.00","total":"0.00","type":"assets.investment"},{"all_closed":false,"cards":[],"icon":"landmark","in_budget":false,"name":"Loan","owed":true,"people":"0.00","total":"0.00","type":"liabilities.loan"}],"net_worth":"0.00","net_worth_lines":[{"amount":"0.00","key":"assets.cash","name":"Cash","owed":false},{"amount":"0.00","key":"assets.investment","name":"Reserve","owed":false},{"amount":"0.00","key":"liabilities.cards","name":"Credit","owed":true},{"amount":"0.00","key":"liabilities.loan","name":"Loan","owed":true}],"outside_budget":"0.00","owed_on_cards":"0.00"},"path":"/api/views/accounts"},
