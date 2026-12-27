@@ -26,21 +26,20 @@ import androidx.compose.ui.unit.dp
 import app.finode.crash.CrashReports
 import app.finode.lock.AppLock
 import app.finode.remind.BillReminders
-import app.finode.ui.components.IconTile
 import app.finode.ui.components.ListCell
 import app.finode.ui.components.ListPiece
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.Piece
 import kotlinx.coroutines.launch
 
-/** A row of Settings: its icon, what it is, and what it is set to. */
+/** A row of Settings: what it is, what it is set to, and a [line] under it where that needs saying. */
 @Composable
-fun SettingRow(icon: String, label: String, value: String, first: Boolean, last: Boolean, onClick: (() -> Unit)? = null) {
+fun SettingRow(label: String, value: String, first: Boolean, last: Boolean, line: String? = null, onClick: (() -> Unit)? = null) {
     val index = if (first) 0 else 1
     Piece(index, if (last) index + 1 else index + 2) {
         ListCell(
             onClick = onClick,
-            leading = { IconTile(icon) },
+            supporting = line?.let { { Text(it) } },
             trailing = if (value.isEmpty()) null else ({ Text(value, color = LocalTokens.current.muted, style = MaterialTheme.typography.bodyMedium) }),
         ) { Text(label) }
     }
@@ -48,7 +47,7 @@ fun SettingRow(icon: String, label: String, value: String, first: Boolean, last:
 
 /** A setting that is on or off: the whole row turns its switch. */
 @Composable
-private fun SwitchRow(icon: String, label: String, line: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, line: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     ListPiece(0, 1, modifier) {
         ListCell(
             onClick = { onChange(!on) },
@@ -56,7 +55,6 @@ private fun SwitchRow(icon: String, label: String, line: String, on: Boolean, mo
                 role = Role.Switch
                 toggleableState = ToggleableState(on)
             },
-            leading = { IconTile(icon) },
             supporting = { Text(line) },
             trailing = { Switch(checked = on, onCheckedChange = null) },
         ) { Text(label) }
@@ -70,7 +68,7 @@ internal fun LockSetting() {
     val activity = LocalActivity.current
     if (!AppLock.available(context)) return
     var on by remember { mutableStateOf(AppLock.enabled(context)) }
-    SwitchRow("key", "Lock finode", "Ask for your fingerprint, face or screen lock when finode opens", on, Modifier.padding(vertical = 12.dp)) {
+    SwitchRow("Lock finode", "Ask for your fingerprint, face or screen lock when finode opens", on, Modifier.padding(vertical = 12.dp)) {
         on = it
         AppLock.setEnabled(context, it)
         activity?.let(AppLock::hideFromRecents)
@@ -87,7 +85,7 @@ internal fun BillReminderSetting() {
         on = granted
         BillReminders.setEnabled(context, granted)
     }
-    SwitchRow("bell", "Card bill reminders", "A morning reminder when a card bill is due within two days or overdue", on) { wanted ->
+    SwitchRow("Card bill reminders", "A morning reminder when a card bill is due within two days or overdue", on) { wanted ->
         if (wanted && !BillReminders.allowed(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -103,7 +101,6 @@ internal fun CrashReportSetting() {
     val context = LocalContext.current
     val crashes by CrashReports.state.collectAsState()
     SwitchRow(
-        "info",
         "Send crash reports",
         "Which part of the code failed, the app’s version and the phone’s model. Never what you entered, or who you are",
         crashes.on,

@@ -6,11 +6,13 @@
     <!-- Card-bill reminders, only once the person turns them on in Settings. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- No backup: the sign-in is sealed with a key that lives only in this phone's keystore. -->
+    <!-- The phone's own backup holds the books and nothing else: the sign-in is sealed with a key that lives only in this
+         phone's keystore. -->
     <application
         android:name=".FinodeApplication"
-        android:allowBackup="false"
+        android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"

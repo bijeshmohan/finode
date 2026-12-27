@@ -138,7 +138,7 @@ class TitleGapTest {
         page("Category", "Groceries") { CategoryScreen(api, books, groceries, 0, at, open, back, done) }
         val envelopeName = pages.getValue("/api/views/envelope/$envelope").jsonObject.getValue("envelope").jsonObject.getValue("name").jsonPrimitive.content
         page("Envelope", envelopeName) { EnvelopeScreen(api, books, envelope, 0, at, open, back, done) }
-        page("Settings", "Settings") { SettingsScreen(api, books, "asha@example.com", at, open, back, {}, done, {}) }
+        page("Settings", "Settings") { SettingsScreen(api, books, "asha@example.com", true, 0, at, open, back, {}, done) }
 
         // Right under the bar; a switch is a little smaller than the room it is tapped in.
         assertEquals("$gaps", emptyMap<String, Float>(), gaps.filterValues { it !in -0.6f..4.6f })

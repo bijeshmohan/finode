@@ -61,6 +61,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -359,11 +360,11 @@ fun CaretButton(label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { FinIcon("caret", label = label, tint = LocalTokens.current.muted, size = 18.dp) }
 }
 
-/** The avatar that opens Settings. */
+/** The avatar that opens Settings: the person's initial, or a figure while they have given no name. */
 @Composable
-fun AvatarButton(initial: String, onClick: () -> Unit) {
+fun AvatarButton(initial: String?, onClick: () -> Unit) {
     FilledIconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = "Settings" }) {
-        Text(initial, style = MaterialTheme.typography.titleMedium)
+        if (initial == null) FinIcon("user") else Text(initial, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -476,10 +477,11 @@ class EmptyAction(val label: String, val quiet: Boolean = false, val onClick: ()
 
 /**
  * What a page or list shows when it has nothing to show (2026-12-25; ui-look.md, "Empty screens"): one symbol on a tonal
- * circle, a short title, one sentence and at most one button; all done has none. [ideas] stand between the two.
+ * circle, a short title, one sentence and at most one button; all done has none. [ideas] stand between the two, and
+ * [other] is a quiet second way on, for someone who already uses finode.
  */
 @Composable
-fun EmptyPage(icon: String, title: String, text: String, action: EmptyAction? = null, ideas: (@Composable () -> Unit)? = null) {
+fun EmptyPage(icon: String, title: String, text: String, action: EmptyAction? = null, other: EmptyAction? = null, ideas: (@Composable () -> Unit)? = null) {
     val t = LocalTokens.current
     Column(Modifier.widthIn(max = 360.dp).padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(88.dp).clip(CircleShape).background(t.container), contentAlignment = Alignment.Center) {
@@ -502,6 +504,7 @@ fun EmptyPage(icon: String, title: String, text: String, action: EmptyAction? = 
                 Button(action.onClick, place) { Text(action.label) }
             }
         }
+        if (other != null) TextButton(other.onClick, Modifier.padding(top = 4.dp)) { Text(other.label) }
     }
 }
 

@@ -593,9 +593,12 @@ class Api(
     /** Whether the books are only this phone's. A phone that is not signed in has the server's when its sign-in ran out. */
     suspend fun ownBooks(): Boolean = withContext(Dispatchers.IO) { books?.own == true }
 
+    /** Whether anything was put in the books yet, or an account's are here. */
+    suspend fun begun(): Boolean = withContext(Dispatchers.IO) { books?.let { !it.own || it.size != null } != false }
+
     /** Opens the books: the phone's, or new ones in [currency] when it has none and nobody is signed in. False when the
      * phone can't open what it has just now. */
-    suspend fun open(currency: () -> String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun open(currency: suspend () -> String): Boolean = withContext(Dispatchers.IO) {
         val copy = books ?: return@withContext true
         copy.pages() != null || signedIn.value || copy.begin(currency())
     }

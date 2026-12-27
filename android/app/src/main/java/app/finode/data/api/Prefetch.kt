@@ -4,15 +4,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/** Brings the books on the phone up to date in the background, and the copies of what the server still answers for the
- * start of the app and the widgets (the profile, Home), so everything opens at once. Failures are left alone: it is only
+/** Brings the books on the phone up to date in the background, and the copy of what the server answers for the start of the
+ * app (who is signed in), so everything opens at once. Failures are left alone: it is only
  * a head start. */
 object Prefetch {
     suspend fun run(api: Api): Unit = coroutineScope {
         val books = async { quietly { api.refreshBooks() } }
-        val home = async { quietly { api.home() } }
-        val profile = async { quietly { api.profile() } }
-        listOf(books, home, profile).forEach { it.await() }
+        val session = async { quietly { api.session() } }
+        listOf(books, session).forEach { it.await() }
     }
 }
 

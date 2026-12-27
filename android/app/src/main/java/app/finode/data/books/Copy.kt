@@ -147,9 +147,18 @@ class Copy(
     /** Whether the books are this phone's own: nothing is sent, and nothing waits. */
     val own: Boolean get() = current()?.mark?.epoch == OWN
 
-    /** Starts books that only this phone has. False when it has some already, or can't open what it has. */
+    /** Starts books that only this phone has. False when it has some already, or can't open what it has: books that
+     * can't be read are never written over, since they may be nowhere else. */
     @Synchronized
-    fun begin(currency: String): Boolean = current() == null && opened && start(newBooks(currency))
+    fun begin(currency: String): Boolean {
+        if (current() != null || !opened) return false
+        val none = try {
+            shelf.read() == null
+        } catch (_: Exception) {
+            false
+        }
+        return none && start(newBooks(currency))
+    }
 
     /** Everything in the books, as the backup file's text; null when the phone has none. */
     fun backup(): String? = current()?.shown?.value?.backup(Instant.ofEpochMilli(clock()))?.text()
