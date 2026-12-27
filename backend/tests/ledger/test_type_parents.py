@@ -71,8 +71,6 @@ def test_a_parent_cannot_be_changed_or_posted_to(s):
     with pytest.raises(ValueError):
         s.accounts.update(cash.id, AccountUpdate(name="Money"))
     with pytest.raises(ValueError):
-        s.accounts.update(cash.id, AccountUpdate(pinned=True))
-    with pytest.raises(ValueError):
         s.accounts.close(cash.id)
     with pytest.raises(ValueError):
         s.accounts.delete(cash.id)

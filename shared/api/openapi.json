@@ -53,10 +53,6 @@
           "owed": {
             "title": "Owed",
             "type": "boolean"
-          },
-          "pinned": {
-            "title": "Pinned",
-            "type": "boolean"
           }
         },
         "required": [
@@ -65,7 +61,6 @@
           "balance",
           "owed",
           "closed",
-          "pinned",
           "icon",
           "in_budget"
         ],
@@ -407,11 +402,6 @@
             ],
             "title": "Parent Id"
           },
-          "pinned": {
-            "default": false,
-            "title": "Pinned",
-            "type": "boolean"
-          },
           "statement_day": {
             "anyOf": [
               {
@@ -614,17 +604,6 @@
             ],
             "title": "Name"
           },
-          "pinned": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pinned"
-          },
           "statement_day": {
             "anyOf": [
               {
@@ -693,10 +672,6 @@
           },
           "can_edit": {
             "title": "Can Edit",
-            "type": "boolean"
-          },
-          "can_pin": {
-            "title": "Can Pin",
             "type": "boolean"
           },
           "can_set_days": {
@@ -819,10 +794,6 @@
             "title": "Next Offset",
             "type": "integer"
           },
-          "pinned": {
-            "title": "Pinned",
-            "type": "boolean"
-          },
           "postable": {
             "title": "Postable",
             "type": "boolean"
@@ -875,8 +846,6 @@
           "is_group",
           "has_children",
           "cards",
-          "can_pin",
-          "pinned",
           "can_edit",
           "postable",
           "new_transaction_url",
@@ -933,13 +902,6 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Owed On Cards",
             "type": "string"
-          },
-          "pinned": {
-            "items": {
-              "$ref": "#/components/schemas/AccountCard"
-            },
-            "title": "Pinned",
-            "type": "array"
           }
         },
         "required": [
@@ -949,7 +911,6 @@
           "owed_on_cards",
           "in_budget",
           "outside_budget",
-          "pinned",
           "kinds",
           "has_closed"
         ],
@@ -16367,7 +16328,7 @@
     },
     "/api/views/accounts": {
       "get": {
-        "description": "The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind\nit, then the pinned accounts and a row of cards per type in the person's order, each card with its balance.\nClosed accounts are listed too, marked, for \"Load more\".",
+        "description": "The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind\nit, then a row of cards per type in the person's order, each card with its balance.\nClosed accounts are listed too, marked, for \"Load more\".",
         "operationId": "accounts_view_api_views_accounts_get",
         "responses": {
           "200": {

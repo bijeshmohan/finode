@@ -1875,7 +1875,7 @@ export interface paths {
         /**
          * Accounts View
          * @description The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
-         *     it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance.
+         *     it, then a row of cards per type in the person's order, each card with its balance.
          *     Closed accounts are listed too, marked, for "Load more".
          */
         get: operations["accounts_view_api_views_accounts_get"];
@@ -2369,8 +2369,6 @@ export interface components {
             name: string;
             /** Owed */
             owed: boolean;
-            /** Pinned */
-            pinned: boolean;
         };
         /** AccountCreate */
         AccountCreate: {
@@ -2483,11 +2481,6 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id?: string | null;
-            /**
-             * Pinned
-             * @default false
-             */
-            pinned: boolean;
             /** Statement Day */
             statement_day?: number | null;
             /** System Key */
@@ -2544,8 +2537,6 @@ export interface components {
             due_day?: number | null;
             /** Name */
             name?: string | null;
-            /** Pinned */
-            pinned?: boolean | null;
             /** Statement Day */
             statement_day?: number | null;
         };
@@ -2565,8 +2556,6 @@ export interface components {
             bill_soon: boolean;
             /** Can Edit */
             can_edit: boolean;
-            /** Can Pin */
-            can_pin: boolean;
             /** Can Set Days */
             can_set_days: boolean;
             /** Cards */
@@ -2600,8 +2589,6 @@ export interface components {
             new_transaction_url: string | null;
             /** Next Offset */
             next_offset: number;
-            /** Pinned */
-            pinned: boolean;
             /** Postable */
             postable: boolean;
             /** Sub */
@@ -2631,8 +2618,6 @@ export interface components {
             outside_budget: string;
             /** Owed On Cards */
             owed_on_cards: string;
-            /** Pinned */
-            pinned: components["schemas"]["AccountCard"][];
         };
         /** ActivityPage */
         ActivityPage: {

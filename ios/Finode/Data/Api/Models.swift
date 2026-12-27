@@ -270,7 +270,6 @@ struct AccountCard: Decodable, Identifiable {
     let balance: String
     let owed: Bool
     let closed: Bool
-    var pinned: Bool? = nil
     /// Cash and Credit are the budget (drawn blue), Reserve and Loan not (grey); nil in a copy saved before 2026-12-14.
     var inBudget: Bool? = nil
 }
@@ -297,7 +296,6 @@ struct AccountsView: Decodable {
     /// The key under net worth (2026-12-14): the budget's accounts, Reserve and Loan's; nil in an older saved copy.
     var inBudget: String? = nil
     var outsideBudget: String? = nil
-    let pinned: [AccountCard]
     let kinds: [KindRow]
     let hasClosed: Bool
 }
@@ -414,8 +412,6 @@ struct AccountView: Decodable {
     let total: Int
     let billSoon: Bool
     let canSetDays: Bool
-    let canPin: Bool
-    let pinned: Bool
     let canEdit: Bool
     let upcoming: [UpcomingRow]
     let upcomingTotal: String?
@@ -807,7 +803,6 @@ struct AccountUpdate: Encodable {
     var name: String? = nil
     var details: String? = nil
     var balance: String? = nil
-    var pinned: Bool? = nil
     var statementDay: Int? = nil
     var dueDay: Int? = nil
     var billRounding: String? = nil

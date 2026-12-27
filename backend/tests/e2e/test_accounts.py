@@ -242,25 +242,6 @@ def test_editing_an_entry_from_an_accounts_page_comes_back_to_it(signed_in_page:
     expect(page.get_by_role("dialog")).to_have_count(0)
 
 
-def test_pin_in_the_menu_lists_the_account_in_a_pinned_row_at_the_top(signed_in_page: Page, api: Api, books):
-    page = signed_in_page
-    nested(api, books)
-    hdfc = next(a for a in api.get("/accounts/") if a["name"] == "HDFC")
-    page.goto(f"/accounts/{hdfc['id']}")
-    bar = page.get_by_role("banner", name="Top bar")
-    bar.get_by_label("More actions").click()
-    bar.get_by_role("button", name="Pin to top").click()
-    expect(page.get_by_text("Pinned", exact=True)).to_be_visible()  # the toast
-    page.goto("/accounts")
-    expect(page.locator("main h2").first).to_have_text("Pinned")
-    kind(page, "Pinned").get_by_role("link", name=re.compile("HDFC")).click()
-    bar.get_by_label("More actions").click()
-    bar.get_by_role("button", name="Unpin").click()
-    expect(page.get_by_text("Unpinned", exact=True)).to_be_visible()
-    page.goto("/accounts")
-    expect(page.locator("main h2").first).not_to_have_text("Pinned")
-
-
 def test_the_description_opens_from_the_i_and_gives_way_to_the_menu(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     checking = books["checking"]

@@ -294,7 +294,6 @@ data class AccountCard(
     val balance: String,
     val owed: Boolean = false,
     val closed: Boolean = false,
-    val pinned: Boolean = false,
     /** Cash and Credit are the budget (drawn blue), Reserve and Loan not (grey); null in a copy saved before 2026-12-14. */
     @SerialName("in_budget") val inBudget: Boolean? = null,
 )
@@ -322,7 +321,6 @@ data class AccountsView(
     /** The key under net worth (2026-12-14): the budget's accounts, Reserve and Loan's; null in an older saved copy. */
     @SerialName("in_budget") val inBudget: String? = null,
     @SerialName("outside_budget") val outsideBudget: String? = null,
-    val pinned: List<AccountCard> = emptyList(),
     val kinds: List<KindRow> = emptyList(),
     @SerialName("has_closed") val hasClosed: Boolean = false,
 )
@@ -445,8 +443,6 @@ data class AccountView(
     val total: Int = 0,
     @SerialName("bill_soon") val billSoon: Boolean = false,
     @SerialName("can_set_days") val canSetDays: Boolean = false,
-    @SerialName("can_pin") val canPin: Boolean = false,
-    val pinned: Boolean = false,
     @SerialName("can_edit") val canEdit: Boolean = false,
     val postable: Boolean = false,
     val upcoming: List<UpcomingRow> = emptyList(),
@@ -865,7 +861,6 @@ data class AccountUpdate(
     val name: String? = null,
     val details: String? = null,
     val balance: String? = null,
-    val pinned: Boolean? = null,
     @SerialName("statement_day") val statementDay: Int? = null,
     @SerialName("due_day") val dueDay: Int? = null,
     @SerialName("bill_rounding") val billRounding: String? = null,

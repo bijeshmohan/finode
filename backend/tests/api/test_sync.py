@@ -109,6 +109,12 @@ def test_the_rows_leave_out_whose_they_are(client, rich):
     assert "user_id" not in text and "book_id" not in text and str(TEST_USER_ID) not in text
 
 
+def test_an_account_still_says_it_is_not_pinned_for_the_iphone_app_from_before(client, rich):
+    """The column is gone, but an app installed before 2026-12-27 cannot read an account without it."""
+    accounts = client.get("/api/sync").json()["rows"]["accounts"]
+    assert accounts and all(a["pinned"] is False for a in accounts)
+
+
 def test_moments_read_the_same_whatever_the_database_and_sort_as_text(client, rich):
     phone = Phone(client)
     phone.pull()

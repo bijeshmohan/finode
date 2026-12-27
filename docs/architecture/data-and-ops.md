@@ -28,7 +28,7 @@ erDiagram
 |---|---|
 | `profiles` | one row per person: names and currency. Per-person settings are typed columns here, not a key-value store. |
 | `books` | the book a person's ledger is kept in, one each for now; accounts, transactions and postings carry its `book_id` |
-| `accounts` | the account tree (parent, `closed_on`, `type` on the accounts a person adds, `system_key` on each type's own parent, `contact_id` on a person's, pinned, a card's bill days, note) |
+| `accounts` | the account tree (parent, `closed_on`, `type` on the accounts a person adds, `system_key` on each type's own parent, `contact_id` on a person's, a card's bill days, note) |
 | `transactions`, `postings` | the ledger (see [The ledger](ledger.md)) |
 | `envelopes`, `moves`, `legs` | the budget's own ledger, in the same book: envelopes, money moving between them, and what each movement did to each envelope (see [The budget](budget.md)) |
 | `tags`, `transaction_tags` | a person's tags and the entries that carry them |

@@ -80,6 +80,7 @@ A phone that works its pages out itself must come to the server's figures to the
 ## Changing what is synced
 
 - **A new table or column**: add the table to `SYNCED`, and write a migration that installs its triggers (each migration carries its own copy) and lists the rows already there. A new column on a synced table reaches a phone only when its row next changes: when phones need it for old rows, the migration gives each person a new epoch.
+- **A column that goes**: an app already installed may not be able to read a row without it. Give its last value in `STILL_SENT` (`services/sync/sync.py`), so the feed goes on sending it until no such app is in use (`accounts.pinned`, 2026-12-27).
 - **SQLite drops a table's triggers when a migration rebuilds the table**; `migrations/env.py` puts them back. Postgres does not.
 - **A database put back from a copy** (not finode's own restore, which writes through the triggers) goes back to older revisions that phones may be past. Give everyone a new epoch: `UPDATE sync_states SET epoch = replace(gen_random_uuid()::text, '-', '');`
 - The feed holds nothing of its own, so it is not in a backup file.

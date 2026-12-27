@@ -40,15 +40,13 @@ export function useAccount(id: string, period: { cycle?: string; month?: string 
   });
 }
 
-/** Pin, unpin, close or reopen an account; every view is refreshed afterwards. */
+/** Close or reopen an account; every view is refreshed afterwards. */
 export function useAccountAction() {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "pin" | "unpin" | "close" | "reopen" }) => {
+    mutationFn: ({ id, action }: { id: string; action: "close" | "reopen" }) => {
       const path = { params: { path: { account_id: id } } };
-      if (action === "pin" || action === "unpin")
-        return data(api.PATCH("/api/accounts/{account_id}", { ...path, body: { pinned: action === "pin" } }));
       if (action === "close") return data(api.POST("/api/accounts/{account_id}/close", path));
       return data(api.POST("/api/accounts/{account_id}/reopen", path));
     },

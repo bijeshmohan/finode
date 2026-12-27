@@ -22,13 +22,11 @@ class AccountRepository:
     def create(
         self,
         data: AccountBase,
-        pinned: bool = False,
         contact_id: UUID | None = None,
     ) -> Account:
         values = data.model_dump()
         account = Account(
             **values,
-            pinned=pinned,
             contact_id=contact_id,
             user_id=self.uid,
             book_id=self.book_id(),

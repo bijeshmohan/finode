@@ -14,7 +14,7 @@ struct AccountPages {
     private func card(_ account: KeptAccount) -> AccountCard {
         let type = account.type ?? ""
         return AccountCard(id: account.id, name: account.name, icon: AccountTypes.icons[type], balance: amountText(balance(account.id)),
-                           owed: AccountTypes.owed(type), closed: account.closedOn != nil, pinned: account.pinned,
+                           owed: AccountTypes.owed(type), closed: account.closedOn != nil,
                            inBudget: AccountTypes.budget.contains(type))
     }
 
@@ -45,7 +45,7 @@ struct AccountPages {
                 NetWorthLine(key: $0, name: AccountTypes.names[$0]!, amount: amountText(totals[$0] ?? 0), owed: AccountTypes.owed($0))
             },
             inAccounts: amountText(cash), owedOnCards: amountText(credit), inBudget: amountText(cash - credit),
-            outsideBudget: amountText(outside), pinned: cards.filter { $0.pinned == true && !$0.closed }, kinds: kinds,
+            outsideBudget: amountText(outside), kinds: kinds,
             hasClosed: cards.contains(where: \.closed))
     }
 
@@ -159,7 +159,6 @@ struct AccountPages {
             total: history.count,
             billSoon: bill.map { amountValue($0.bill) > 0 && (0...Cards.dueSoonDays).contains($0.daysToDue) } ?? false,
             canSetDays: onCard && account.statementDay == nil && !contact,
-            canPin: ordinary && open && !contact && ["Assets", "Liabilities"].contains(root), pinned: account.pinned,
             canEdit: ordinary && !contact, upcoming: upcoming.map { upcomingRow($0, inside) },
             upcomingTotal: oneWay ? amountText(upcoming.reduce(Decimal(0)) { $0 + abs($1.amount) }) : nil,
             entries: page.map { registerRow($0, inside, root) }, hasMore: offset + page.count < history.count,

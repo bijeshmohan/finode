@@ -12,6 +12,10 @@ from ..ledger.account import AccountService
 
 PAGE = 2000
 
+# Columns that are gone but that an installed app cannot read a row without: the iPhone app from before 2026-12-27
+# refuses an account with no `pinned`, and with it the whole download. Take one out once no such app is in use.
+STILL_SENT: dict[str, dict[str, Any]] = {"accounts": {"pinned": False}}
+
 
 class SyncService:
     def __init__(self, sr: SyncRepository, accounts: AccountService, pr: ProfileRepository):
@@ -45,7 +49,10 @@ class SyncService:
         for table in SYNCED:
             if wanted := keys.get(table):
                 values = self.sr.rows(table, list(wanted))
-                rows[table] = [{**values[key], "revision": revision} for key, revision in wanted.items()]
+                rows[table] = [
+                    {**values[key], **STILL_SENT.get(table, {}), "revision": revision}
+                    for key, revision in wanted.items()
+                ]
         return SyncPage(
             epoch=current,
             revision=found[-1].revision if more else head,

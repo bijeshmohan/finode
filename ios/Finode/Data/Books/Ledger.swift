@@ -20,7 +20,6 @@ struct KeptAccount: Codable, Equatable {
     let statementDay: Int?
     let dueDay: Int?
     let billRounding: String
-    let pinned: Bool
     let contactId: String?
     let icon: String?
     let tint: String?

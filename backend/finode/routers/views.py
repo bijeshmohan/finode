@@ -547,7 +547,6 @@ def _card(node: Node) -> AccountCard:
         balance=account.balance,
         owed=TYPE_ROOTS.get(account.type or "") == "Liabilities",
         closed=account.closed_on is not None,
-        pinned=account.pinned,
         icon=type_icon(account),
         in_budget=account.type in BUDGET_KEYS,
     )
@@ -560,7 +559,7 @@ def register_read(row: RegisterRow) -> RegisterRowRead:
 @router.get("/accounts", response_model=AccountsView)
 def accounts_view(accounts: Accounts):
     """The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
-    it, then the pinned accounts and a row of cards per type in the person's order, each card with its balance.
+    it, then a row of cards per type in the person's order, each card with its balance.
     Closed accounts are listed too, marked, for "Load more"."""
     page = accounts_page(accounts, local_today())
     return AccountsView(
@@ -570,7 +569,6 @@ def accounts_view(accounts: Accounts):
         owed_on_cards=page.owed_on_cards,
         in_budget=page.in_budget,
         outside_budget=page.outside_budget,
-        pinned=[_card(n) for n in page.pinned],
         kinds=[
             KindRow(
                 name=k.name,
@@ -628,8 +626,6 @@ def account_view(
         is_group=node.is_group,
         has_children=bool(node.children),
         cards=[_card(n) for n in page.cards],
-        can_pin=page.can_pin,
-        pinned=account.pinned,
         can_edit=node.kind == "user" and not account.contact_account,
         postable=node.postable,
         new_transaction_url=page.new_transaction_url,

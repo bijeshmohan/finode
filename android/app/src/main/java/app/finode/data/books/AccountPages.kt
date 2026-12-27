@@ -30,7 +30,6 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
         balance = balance(account.id).toPlainString(),
         owed = account.type?.let(::owes) ?: false,
         closed = account.closedOn != null,
-        pinned = account.pinned,
         inBudget = account.type in BUDGET_TYPES,
     )
 
@@ -69,7 +68,6 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
             owedOnCards = credit.toPlainString(),
             inBudget = (cash - credit).toPlainString(),
             outsideBudget = outside.toPlainString(),
-            pinned = kinds.flatMap { it.cards }.filter { it.pinned && !it.closed },
             kinds = kinds,
             hasClosed = kinds.any { kind -> kind.cards.any { it.closed } },
         )
@@ -203,8 +201,6 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
             total = history.size,
             billSoon = bill != null && BigDecimal(bill.bill).signum() > 0 && bill.daysToDue in 0..Cards.DUE_SOON_DAYS,
             canSetDays = onCard && account.statementDay == null && !contact,
-            canPin = ordinary && open && !contact && root in setOf("Assets", "Liabilities"),
-            pinned = account.pinned,
             canEdit = ordinary && !contact,
             postable = !shelf,
             upcoming = upcoming.map { upcomingRow(it, inside) },

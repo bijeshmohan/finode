@@ -21,7 +21,7 @@ describe("the Accounts page", () => {
     const kinds = view.kinds.map((k) => ({ ...k, cards: [], total: "0", people: "0" }));
     renderApp("/accounts", {
       ...SIGNED_IN,
-      "/api/views/accounts": [200, { ...view, kinds, pinned: [], net_worth: "0" }],
+      "/api/views/accounts": [200, { ...view, kinds, net_worth: "0" }],
     });
     const cash = await screen.findByRole("link", { name: /Cash/ });
     expect(cash).toHaveTextContent("CashBank accounts, cash and wallets");
@@ -96,17 +96,6 @@ describe("the Accounts page", () => {
     expect(screen.queryByRole("heading", { name: "Credit" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(screen.getByRole("heading", { name: "Credit" })).toBeInTheDocument();
-  });
-
-  it("pinned accounts come first, with no total and no add card", async () => {
-    renderApp("/accounts", {
-      ...SIGNED_IN,
-      "/api/views/accounts": [200, accounts({ pinned: [card({ pinned: true })] })],
-    });
-    const pinned = sectionOf(await screen.findByRole("heading", { name: "Pinned" }));
-    expect(within(pinned).queryByText(/\d accounts?$/)).not.toBeInTheDocument();
-    expect(within(pinned).queryByRole("link", { name: /^Add/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "New group" })).not.toBeInTheDocument();
   });
 
   it("has one add line, after the lists and not by the title, that opens the form with no type chosen", async () => {

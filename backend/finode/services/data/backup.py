@@ -164,7 +164,6 @@ class BackupService:
                     bill_rounding=cast(BillRounding, a.bill_rounding),
                     # A person's account is written without its type (the file's contacts say whose it is).
                     type=cast(AccountType | None, type_key(a)) if a.contact_id is None else None,
-                    pinned=a.pinned,
                 )
                 for a in accounts
                 if a.id not in leaves
@@ -835,7 +834,6 @@ class BackupService:
                         bill_rounding=a.bill_rounding,
                         type=a.type,
                     ),
-                    pinned=a.pinned,
                 )
                 ids[a.id] = created.id
                 if a.closed_on is not None:

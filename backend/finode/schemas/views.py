@@ -394,7 +394,6 @@ class AccountCard(BaseModel):
     # A card's or a loan's balance is what is owed: shown with "−".
     owed: bool
     closed: bool
-    pinned: bool
     # Its type's icon (services/ledger/account_types.TYPE_ICONS); null for an account with no type.
     icon: str | None
     # Inside the budget (Cash, Credit): its type's icon is drawn blue; outside it (Reserve, Loan) grey (2026-12-14).
@@ -431,7 +430,6 @@ class AccountsView(BaseModel):
     # drawn grey. People's accounts count with their type.
     in_budget: Decimal
     outside_budget: Decimal
-    pinned: list[AccountCard]
     kinds: list[KindRow]
     # Some accounts are closed: "Load more" shows them.
     has_closed: bool
@@ -487,8 +485,6 @@ class AccountView(BaseModel):
     is_group: bool
     has_children: bool
     cards: list[AccountCard]
-    can_pin: bool
-    pinned: bool
     can_edit: bool
     postable: bool
     new_transaction_url: str | None

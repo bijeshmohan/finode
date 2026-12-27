@@ -1,10 +1,10 @@
-// Each account type's icon, as the server names it: the Accounts page's type headings and pinned rows (bare), an account's own page and
+// Each account type's icon, as the server names it: the Accounts page's type headings (bare), an account's own page and
 // the new account form's kinds.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { renderApp, SIGNED_IN } from "../../test/render";
-import { account, accountForm, accounts, card, ids } from "../../test/accounts";
+import { account, accountForm, accounts, ids } from "../../test/accounts";
 
 const PAGE = `/api/views/accounts/${ids.hdfc}`;
 const drawn = (element: Element | null | undefined) =>
@@ -17,14 +17,6 @@ describe("account type icons", () => {
     expect(drawn(heading.parentElement)).toBe("credit-card");
     expect(drawn(screen.getByRole("link", { name: /Visa/ }))).toBeUndefined();
     expect(drawn(screen.getByRole("link", { name: /HDFC/ }))).toBeUndefined();
-  });
-
-  it("lead each pinned row, where the types are mixed", async () => {
-    const pinned = [card({ pinned: true }), card({ id: ids.visa, name: "Visa", icon: "credit-card", pinned: true })];
-    renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts({ pinned })] });
-    const section = (await screen.findByRole("heading", { name: "Pinned" })).closest("section");
-    if (!section) throw new Error("no section");
-    expect(within(section).getAllByRole("link").map(drawn)).toEqual(["banknote", "credit-card"]);
   });
 
   it("leads an account's page in the row's tile, beside its name (option A)", async () => {

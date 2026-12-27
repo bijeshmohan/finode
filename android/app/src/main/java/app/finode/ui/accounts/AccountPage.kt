@@ -71,7 +71,7 @@ import kotlinx.coroutines.currentCoroutineContext
  * An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
  * and Pay bill), any other account one month at a time (balance, money in and out), chosen in the top bar and said under
  * the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the entries with the
- * running balance. Pin, Edit, Close or Reopen and Delete are in the bar.
+ * running balance. Edit, Close or Reopen and Delete are in the bar.
  */
 @Composable
 fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
@@ -116,37 +116,23 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             actions = {
                 v.cycle?.let { c -> CycleChip(c, books.today, ::money) { cycle = it } }
                 v.month?.let { m -> MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } } }
-                // One "…" (the owner's choice, 2026-12-10): Pin sits inside it, as on the web and iOS.
-                if (v.canEdit || v.canPin) {
+                // One "…" (the owner's choice, 2026-12-10), as on the web and iOS.
+                if (v.canEdit) {
                     Box {
                         ActionButton("more", "More") { menu = true }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            if (v.canPin) {
-                                DropdownMenuItem(
-                                    text = { Text(if (v.pinned) "Unpin" else "Pin to top") },
-                                    onClick = {
-                                        menu = false
-                                        saving.run {
-                                            api.updateAccount(v.id, AccountUpdate(pinned = !v.pinned))
-                                            done(if (v.pinned) "Unpinned" else "Pinned")
-                                        }
-                                    },
-                                )
-                            }
-                            if (v.canEdit) {
-                                DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
-                                DropdownMenuItem(
-                                    text = { Text(if (closed) "Reopen" else "Close") },
-                                    onClick = {
-                                        menu = false
-                                        saving.run {
-                                            api.accountAction(v.id, if (closed) "reopen" else "close")
-                                            done(if (closed) "Reopened" else "Closed")
-                                        }
-                                    },
-                                )
-                                DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
-                            }
+                            DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
+                            DropdownMenuItem(
+                                text = { Text(if (closed) "Reopen" else "Close") },
+                                onClick = {
+                                    menu = false
+                                    saving.run {
+                                        api.accountAction(v.id, if (closed) "reopen" else "close")
+                                        done(if (closed) "Reopened" else "Closed")
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(text = { Text("Delete", color = t.danger) }, onClick = { menu = false; asking = true })
                         }
                     }
                 }

@@ -5,7 +5,7 @@ from datetime import date as Date
 from uuid import UUID, uuid4
 
 from pydantic import field_validator
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint, false, text
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint, text
 from sqlmodel import Field
 
 from .utils import TimestampMixin
@@ -92,8 +92,6 @@ class Account(TimestampMixin, table=True):
     # Set on a type's own parent account (its type key) and on the Contacts under it (`<type key>.contacts`): finode makes it; it cannot be renamed, closed, deleted, merged
     # or posted to, and its balance is the sum of the accounts under it.
     system_key: str | None = Field(default=None, max_length=40)
-    # Whether the person pinned this account: the Accounts page lists pinned ones again in a row at its top.
-    pinned: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
     # Set only on a category (an account one level under Expenses or Income, 2026-12-19): one of finode's category
     # icons (finode/category_icons.py) and a tile colour the person picked (category_icons.TINTS; none for the colour
     # its icon takes).
