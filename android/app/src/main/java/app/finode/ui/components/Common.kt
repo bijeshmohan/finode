@@ -49,7 +49,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -66,6 +65,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -297,8 +297,11 @@ fun SectionHeading(
     }
 }
 
+/** Opens the panel of places, on a main page; null elsewhere. */
+val LocalMenu = compositionLocalOf<(() -> Unit)?> { null }
+
 /**
- * A page under Material's large top app bar: the way back and the page's actions, then its title in the big emphasized
+ * A page under Material's large top app bar: the way back (on a main page the ≡) and the page's actions, then its title in the big emphasized
  * face with an optional quiet line under it. As [body] scrolls the bar shrinks to one row that stays, the title in it
  * (2026-12-24, the owner's rule: Google's own part, not one of ours). What comes first in [body] starts right under the
  * bar, which leaves every page the same distance under its title. A page whose card says what it is (an entry) has no
@@ -319,7 +322,12 @@ fun Page(
     val large = title.isNotEmpty()
     val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
     val back: @Composable () -> Unit = {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
+        val menu = LocalMenu.current
+        if (onBack != null) {
+            IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
+        } else if (menu != null) {
+            IconButton(onClick = menu) { Icon(painterResource(R.drawable.ic_menu), contentDescription = "Menu") }
+        }
     }
     val bar: @Composable RowScope.() -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
@@ -358,14 +366,6 @@ fun ActionButton(icon: String, label: String, onClick: () -> Unit) {
 @Composable
 fun CaretButton(label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { FinIcon("caret", label = label, tint = LocalTokens.current.muted, size = 18.dp) }
-}
-
-/** The avatar that opens Settings: the person's initial, or a figure while they have given no name. */
-@Composable
-fun AvatarButton(initial: String?, onClick: () -> Unit) {
-    FilledIconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = "Settings" }) {
-        if (initial == null) FinIcon("user") else Text(initial, style = MaterialTheme.typography.titleMedium)
-    }
 }
 
 /**

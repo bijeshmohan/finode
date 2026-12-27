@@ -49,7 +49,7 @@ In the lists the linked entry (the refund) carries a small grey pill after its p
 
 ## The Transactions page
 
-**All transactions** on Accounts (or *Transactions* in the sidebar) opens the full list, grouped by day.
+**All transactions** on Accounts (or *Transactions* in the sidebar) opens the full list, grouped by day. In the phone apps it is a tab of its own.
 
 - The **month** beside Filter (at the top right on the phones) picks the month: tap it, choose the year and then the month. **Back to this month** returns to the current one. Entries dated ahead wait in the *upcoming* card on the current month.
 - **Filter** (the word at the right of the line under the title): opens a sheet with **Account**, **Category** and **Merchant**; each opens a searchable list, **Show transactions** applies them (a field left on Any is not sent). What is set shows under the line with a ✕ to remove it, and the line says how many entries match and what they come to when they all go one way ("3 transactions · ₹2,338 spent"). The filters apply to the month in the pill.

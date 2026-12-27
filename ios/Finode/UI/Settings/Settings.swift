@@ -59,7 +59,7 @@ private enum LastBackup {
 }
 
 /// Settings: sync, preferences (currency, look, order of account types), your data (backup, restore, import, export), the
-/// person (their name, the people they deal with), the app lock, reminders and crash reports, and, once signed in, what
+/// person (their name), the app lock, reminders and crash reports, and, once signed in, what
 /// stays on the web (AI assistants, erase, delete my account), which opens over the app. All but what is on the web works
 /// with no account and no network.
 struct SettingsScreen: View {
@@ -143,7 +143,6 @@ struct SettingsScreen: View {
                         let name = [p.firstName, p.lastName].compactMap { $0 }.joined(separator: " ")
                         LabeledContent("Name", value: name.isEmpty ? "Add" : name)
                     }
-                    NavigationLink("People", value: Page.people)
                 }
                 if AppLock.available {
                     Section {

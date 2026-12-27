@@ -39,15 +39,14 @@ import app.finode.ui.components.emptyPage
 import app.finode.ui.components.rememberSaving
 import app.finode.ui.entry.FilledField
 
-/** Tags: each with how many entries carry it, on one line (the owner's ask, 2026-12-25); its sheet says when it was last used, views the entries, renames (or merges) and deletes it. */
+/** Tags, picked from the panel of places: each with how many entries carry it, on one line (the owner's ask, 2026-12-25); its sheet says when it was last used, views the entries, renames (or merges) and deletes it. */
 @Composable
-fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, avatar: @Composable () -> Unit, done: Done) {
+fun TagsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, done: Done) {
     var chosen by remember { mutableStateOf<TagRead?>(null) }
     Loaded(changes, load = { api.tags() }, modifier = modifier) { tags: List<TagRead> ->
         PageList(
             modifier,
             "Tags",
-            actions = { avatar() },
         ) {
             if (tags.isEmpty()) {
                 emptyPage {

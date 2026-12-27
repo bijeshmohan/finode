@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// Who is signed in, for the avatar and Settings.
+/// Who is signed in, for Settings.
 struct Who {
     let email: String?
-    /// nil for someone who gave neither a name nor an email.
-    let initial: String?
 }
 
 /// Reads the profile again (after a change of name, currency or order in Settings).
@@ -74,37 +72,101 @@ struct OpenBooks: View {
 /// Whose books they are and how they write money. A saved session's day may be days old: the phone's own date stands in
 /// until the server answers.
 private func opened(_ s: SessionRead, _ p: ProfileRead, saved: Bool) -> (Books, Who) {
-    let initial = (p.firstName ?? s.email)?.first.map { String($0).uppercased() }
     let today = saved ? max(s.today, Day(local: Date()).iso) : s.today
-    return (Books(today: today, currency: p.defaultCurrency), Who(email: s.email, initial: initial))
+    return (Books(today: today, currency: p.defaultCurrency), Who(email: s.email))
 }
 
-/// The tabs in the owner's order (2026-12-23); Home is put off for the first release.
-enum AppTab: Hashable { case budgets, accounts, categories, tags, add }
+/// The tabs in the owner's order (2026-12-27: Transactions has its own, and Tags is in the side panel, with People); Home is
+/// put off for the first release.
+enum AppTab: Hashable {
+    // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the case stays `budgets` for the quick action.
+    case budgets, accounts, transactions, categories, add
+
+    var name: String {
+        switch self {
+        case .budgets: "Envelopes"
+        case .accounts: "Accounts"
+        case .transactions: "Transactions"
+        case .categories: "Categories"
+        case .add: "Add"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .budgets: "envelope"
+        case .accounts: "creditcard"
+        case .transactions: "list.bullet"
+        case .categories: "tag"
+        case .add: "plus"
+        }
+    }
+}
 
 /// The pages pushed onto a tab's stack.
 enum Page: Hashable {
-    case transactions, settings, sync, people, todo, toSort
+    case settings, sync, people, todo, toSort
+    /// People and Tags as picked from the side panel: main pages, with the ≡ where another page has Back.
+    case mainPeople, mainTags
     /// Turning sync on; `new` begins with a new account.
     case signIn(new: Bool)
     case tag(String)
     case entry(String), account(String), category(String), person(String), envelope(String)
 }
 
+/// Which tab is on screen, and the pages opened over each.
+///
+/// People and Tags have no tab, and iOS 27 may crash when a hidden one is chosen, so the side panel puts them over the tab
+/// on screen, which stays lit. They are gone once another place is chosen.
+struct Whereabouts: Equatable {
+    var tab = AppTab.budgets
+    var paths: [AppTab: [Page]] = [:]
+
+    var place: Place {
+        switch paths[tab]?.first {
+        case .mainPeople: .people
+        case .mainTags: .tags
+        default: .tab(tab)
+        }
+    }
+
+    /// Whether a main page is on screen, not one opened from it.
+    var onMainPage: Bool {
+        let path = paths[tab] ?? []
+        return path.isEmpty || path == [.mainPeople] || path == [.mainTags]
+    }
+
+    mutating func go(_ place: Place) {
+        switch place {
+        case .people: paths[tab] = [.mainPeople]
+        case .tags: paths[tab] = [.mainTags]
+        case .tab(let next):
+            leave(tab)
+            tab = next
+        }
+    }
+
+    /// Choosing another tab: back on this one, it shows its own page again.
+    mutating func leave(_ tab: AppTab) {
+        if let first = paths[tab]?.first, first == .mainPeople || first == .mainTags { paths[tab] = [] }
+    }
+}
+
 /// The iOS design (Liquid Glass, approved 2026-12-07): the tab bar floats on glass over the content with the four
 /// places, and Add sits in its own glass button at the bar's trailing end (the owner's choice: beside the bar, not in
-/// it). The bar shrinks while scrolling down.
-private struct Tabs: View {
+/// it). The bar shrinks while scrolling down. The ≡ on a main page opens the side panel, which lists the tabs, People,
+/// Tags and Settings (2026-12-27).
+struct Tabs: View {
     let api: Api
     let books: Books
     let who: Who
-    @State private var tab = AppTab.budgets
+    @State var at = Whereabouts()
+    /// Whether the side panel is open.
+    @State var menu = false
     // Bumped after a save, so the lists read the books again.
     @State private var changes = 0
     @StateObject private var online = Online()
-    @ObservedObject private var quick = QuickActions.shared
-    /// Set by the Transactions quick action: Accounts' stack opens Transactions.
-    @State private var accountsOpens: Page?
+    @ObservedObject var quick = QuickActions.shared
     /// The + asks which kind first (2026-12-13); the pick opens the record form in a sheet over the tabs.
     @State private var askingKind = false
     @State private var picked: Kind?
@@ -113,6 +175,7 @@ private struct Tabs: View {
     @EnvironmentObject private var made: Changes
     @Environment(\.scenePhase) private var phase
     @Environment(\.synced) private var synced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Whether to ask the server anything now. A phone that does not sync is never "offline".
     private var reaches: Bool { synced && online.connected }
 
@@ -124,40 +187,19 @@ private struct Tabs: View {
     }
 
     var body: some View {
-        TabView(selection: $tab) {
-            // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the type stays `budgets` for the quick action.
-            Tab("Envelopes", systemImage: "envelope", value: AppTab.budgets) {
-                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { open in
-                    EnvelopesScreen(api: api, books: books, changes: changes, changed: { changes += 1 }, open: open)
+        SidePanel(open: $menu, swipes: at.onMainPage) {
+            PlacesPanel(current: at.place, go: { place in choose { $0.go(place) } },
+                        settings: { choose { $0.paths[$0.tab, default: []].append(.settings) } })
+        } page: {
+            tabs.safeAreaInset(edge: .top, spacing: 0) {
+                if synced && !online.connected {
+                    OfflineBar(waiting: made.unsent.count)
+                } else if !made.stuck.isEmpty {
+                    StuckBar(api: api, books: books, stuck: made.stuck)
                 }
-            }
-            Tab("Accounts", systemImage: "creditcard", value: AppTab.accounts) {
-                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }, opens: $accountsOpens) { _ in
-                    AccountsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
-                }
-            }
-            Tab("Categories", systemImage: "tag", value: AppTab.categories) {
-                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    CategoriesScreen(api: api, changes: changes, changed: { changes += 1 })
-                }
-            }
-            // SF Symbols' own # ("number").
-            Tab("Tags", systemImage: "number", value: AppTab.tags) {
-                Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 }) { _ in
-                    TagsScreen(api: api, changes: changes, changed: { changes += 1 })
-                }
-            }
-            // The role is what places a tab in its own glass circle beside the bar. It never stays selected: tapping it
-            // asks which kind, and the Add page opens over the tabs.
-            Tab("Add", systemImage: "plus", value: AppTab.add, role: Tabs.addRole) {
-                Color.clear
             }
         }
-        .onChange(of: tab) { before, now in
-            guard now == .add else { return }
-            tab = before
-            askingKind = true
-        }
+        .environment(\.openMenu, OpenMenu { slide(open: true) })
         .sheet(isPresented: $askingKind, onDismiss: {
             // Opened once the sheet has gone: one presentation at a time.
             if let kind = picked {
@@ -179,26 +221,16 @@ private struct Tabs: View {
             .presentationBackground(Tokens.bg)
         }
         .environment(\.record, Record { askingKind = true })
-        .tabBarMinimizeBehavior(.onScrollDown)
         // A long press on the icon: the place it names (QuickActions).
         .task(id: quick.pending) {
             guard let action = quick.pending else { return }
             switch action {
             case "add": adding = .expense // the long-press shortcut goes straight to Expense, as holding + does
-            case "budgets": tab = .budgets
-            case "transactions":
-                tab = .accounts
-                accountsOpens = .transactions
+            case "budgets": choose { $0.go(.tab(.budgets)) }
+            case "transactions": choose { $0.go(.tab(.transactions)); $0.paths[.transactions] = [] }
             default: break
             }
             quick.pending = nil
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if synced && !online.connected {
-                OfflineBar(waiting: made.unsent.count)
-            } else if !made.stuck.isEmpty {
-                StuckBar(api: api, books: books, stuck: made.stuck)
-            }
         }
         // What is done on the phone goes to the server right away, and again after a while if it could not. Each sending is
         // its own task, so that doing the next thing does not cut off this one.
@@ -240,40 +272,83 @@ private struct Tabs: View {
             if phase == .active { await WidgetFeed.refresh(api: api, books: books) }
         }
     }
+
+    private var tabs: some View {
+        TabView(selection: $at.tab) {
+            Tab(AppTab.budgets.name, systemImage: AppTab.budgets.symbol, value: AppTab.budgets) {
+                stack(.budgets) { open in
+                    EnvelopesScreen(api: api, books: books, changes: changes, changed: { changes += 1 }, open: open)
+                }
+            }
+            Tab(AppTab.accounts.name, systemImage: AppTab.accounts.symbol, value: AppTab.accounts) {
+                stack(.accounts) { _ in
+                    AccountsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
+                }
+            }
+            Tab(AppTab.transactions.name, systemImage: AppTab.transactions.symbol, value: AppTab.transactions) {
+                stack(.transactions) { _ in
+                    TransactionsScreen(api: api, books: books, changes: changes)
+                }
+            }
+            Tab(AppTab.categories.name, systemImage: AppTab.categories.symbol, value: AppTab.categories) {
+                stack(.categories) { _ in
+                    CategoriesScreen(api: api, changes: changes, changed: { changes += 1 })
+                }
+            }
+            // The role is what places a tab in its own glass circle beside the bar. It never stays selected: tapping it
+            // asks which kind, and the Add page opens over the tabs.
+            Tab(AppTab.add.name, systemImage: AppTab.add.symbol, value: AppTab.add, role: Tabs.addRole) {
+                Color.clear
+            }
+        }
+        .onChange(of: at.tab) { before, now in
+            guard now == .add else { return at.leave(before) }
+            at.tab = before
+            askingKind = true
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+    }
+
+    private func stack<Root: View>(_ tab: AppTab, @ViewBuilder root: @escaping (_ open: @escaping (Page) -> Void) -> Root) -> some View {
+        Stack(api: api, books: books, who: who, changes: changes, changed: { changes += 1 },
+              path: Binding { at.paths[tab] ?? [] } set: { at.paths[tab] = $0 }, root: root)
+    }
+
+    /// Goes somewhere from outside the pages: it is there at once, and the panel slides shut over it.
+    private func choose(_ change: (inout Whereabouts) -> Void) {
+        var atOnce = Transaction()
+        atOnce.disablesAnimations = true
+        withTransaction(atOnce) { change(&at) }
+        slide(open: false)
+    }
+
+    private func slide(open: Bool) {
+        withAnimation(reduceMotion ? nil : .snappy) { menu = open }
+    }
 }
 
-/// A tab's navigation stack, with the avatar (to Settings) in the toolbar of its first page.
+/// A tab's navigation stack, with the ≡ (to the side panel) at the top left of its first page.
 private struct Stack<Root: View>: View {
     let api: Api
     let books: Books
     let who: Who
     let changes: Int
     let changed: () -> Void
-    /// A page to open over the root from outside (a quick action), taken once.
-    var opens: Binding<Page?> = .constant(nil)
+    @Binding var path: [Page]
     @ViewBuilder let root: (_ open: @escaping (Page) -> Void) -> Root
-    @State private var path: [Page] = []
 
     var body: some View {
         NavigationStack(path: $path) {
             root { path.append($0) }
-                .task(id: opens.wrappedValue) {
-                    guard let page = opens.wrappedValue else { return }
-                    path = [page]
-                    opens.wrappedValue = nil
-                }
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { path.append(.settings) } label: { Avatar(initial: who.initial) }
-                    }
-                }
+                .toolbar { ToolbarItem(placement: .topBarLeading) { MenuButton() } }
                 .navigationDestination(for: Page.self) { page in
                     switch page {
-                    case .transactions: TransactionsScreen(api: api, books: books, changes: changes)
                     case .settings: SettingsScreen(api: api, books: books, who: who, changes: changes, changed: changed)
                     case .sync: SyncScreen(api: api, who: who)
                     case .signIn(let new): SignInScreen(api: api, new: new)
                     case .people: PeopleScreen(api: api, books: books, changes: changes, changed: changed)
+                    case .mainPeople: PeopleScreen(api: api, books: books, changes: changes, changed: changed).mainPage()
+                    case .mainTags: TagsScreen(api: api, changes: changes, changed: changed).mainPage()
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
                     case .toSort: ToSortScreen(api: api, books: books, changes: changes)
                     case .tag(let name): TransactionsScreen(api: api, books: books, changes: changes, tag: name, changed: changed)
@@ -285,5 +360,12 @@ private struct Stack<Root: View>: View {
                     }
                 }
         }
+    }
+}
+
+private extension View {
+    /// A page picked from the side panel: the ≡ in Back's place.
+    func mainPage() -> some View {
+        navigationBarBackButtonHidden().toolbar { ToolbarItem(placement: .topBarLeading) { MenuButton() } }
     }
 }

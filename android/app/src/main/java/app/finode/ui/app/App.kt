@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -15,7 +13,9 @@ import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,16 +27,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import app.finode.R
 import app.finode.data.api.Api
 import app.finode.data.api.ApiError
 import app.finode.data.api.Prefetch
@@ -51,12 +48,11 @@ import app.finode.ui.accounts.AccountScreen
 import app.finode.ui.accounts.AccountsScreen
 import app.finode.ui.categories.CategoriesScreen
 import app.finode.ui.categories.CategoryScreen
-import app.finode.ui.components.AvatarButton
 import app.finode.ui.components.Books
 import app.finode.ui.components.Centered
 import app.finode.ui.components.Done
-import app.finode.ui.components.FinIcon
 import app.finode.ui.components.LoadError
+import app.finode.ui.components.LocalMenu
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.Open
 import app.finode.ui.entry.AddMenu
@@ -78,26 +74,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** The tabs in the owner's order (2026-12-23); Home is put off for the first release. */
-private enum class Tab(val label: String, val icon: String?) {
-    // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the name stays for the "budgets" shortcut.
-    BUDGETS("Envelopes", "budget"),
-    ACCOUNTS("Accounts", "accounts"),
-    CATEGORIES("Categories", "tag"),
-    TAGS("Tags", null),
-}
-
-
-/** A tab's icon: finode's own, but Tags takes Material Symbols' own # ("tag"). */
-@Composable
-private fun TabIcon(tab: Tab, tint: Color) {
-    if (tab.icon == null) {
-        Icon(painterResource(R.drawable.ic_tab_tags), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-    } else {
-        FinIcon(tab.icon, tint = tint)
-    }
-}
-
 /** The currency of the phone's region, for books that begin here; Settings changes it. */
 private suspend fun regionCurrency(api: Api): String {
     val code = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull()
@@ -115,7 +91,7 @@ fun App(api: Api) {
     }
     val signedIn by api.signedIn.collectAsState()
     var books by remember { mutableStateOf<Books?>(null) }
-    var who by remember { mutableStateOf(Who(null, null)) }
+    var who by remember { mutableStateOf(Who(null)) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt, signedIn) {
@@ -126,7 +102,7 @@ fun App(api: Api) {
             val currency = profile.currency
             val today = if (saved) maxOf(session.today, java.time.LocalDate.now().toString()) else session.today
             books = Books(today, currency, groupingFor(currency))
-            who = Who(session.email, (profile.firstName ?: session.email)?.firstOrNull()?.uppercase())
+            who = Who(session.email)
         }
         if (!api.open { regionCurrency(api) }) {
             if (books == null) error = "Your books on this phone don’t open right now. Unlock the phone, then try again."
@@ -165,15 +141,16 @@ fun App(api: Api) {
 /** The Add page, from an empty page's button: on Expense, as holding the + does. */
 val RECORD = "new/${Kind.EXPENSE.name}"
 
-private data class Who(val email: String?, val initial: String?)
+private data class Who(val email: String?)
 
-// The navigation of the Android design (Material 3 Expressive): a short navigation bar with the four places, and the
-// Add button floating above it on every screen (the owner's choice, 2026-12-07: next to the bar, not in it).
+// The navigation of the Android design (Material 3 Expressive): a short navigation bar with the four places, the Add button
+// floating above it on every screen (the owner's choice, 2026-12-07: next to the bar, not in it), and the panel that the ≡
+// at the top left opens, with every place and Settings (2026-12-27).
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileChanged: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.BUDGETS) }
-    // Pages opened over the tab, newest last ("transactions", "account/<id>"…), joined by "|" so they survive a rotation.
+    // Pages opened over the tab, newest last ("people", "account/<id>"…), joined by "|" so they survive a rotation.
     var stack by rememberSaveable { mutableStateOf("") }
     val pages = stack.split("|").filter { it.isNotEmpty() }
     val page = pages.lastOrNull()
@@ -204,7 +181,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
         when (shortcut) {
             "add" -> startAdd(Kind.EXPENSE) // the long-press shortcut goes straight to Expense, as holding + does
             "budgets" -> { stack = ""; tab = Tab.BUDGETS }
-            "transactions" -> { tab = Tab.ACCOUNTS; stack = "transactions" }
+            "transactions" -> { stack = ""; tab = Tab.TRANSACTIONS }
             else -> return@LaunchedEffect
         }
         Shortcuts.taken()
@@ -265,6 +242,18 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
         }
     }
 
+    val rail = rememberWideNavigationRailState()
+    PlacesRail(
+        rail,
+        current = tab.takeIf { page == null },
+        go = {
+            stack = ""
+            tab = it
+        },
+        settings = { stack = "settings" },
+    )
+    val openMenu: () -> Unit = { scope.launch { rail.expand() } }
+
     Scaffold(
         containerColor = t.bg,
         topBar = { if (offline) OfflineBar(unsent.size) else if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
@@ -277,7 +266,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
         },
         bottomBar = {
             if (!bare) ShortNavigationBar(containerColor = t.container) {
-                Tab.entries.forEach { item ->
+                Tab.entries.filter { it.inBar }.forEach { item ->
                     val on = tab == item && page == null
                     ShortNavigationBarItem(
                         selected = on,
@@ -305,6 +294,8 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             scope.launch { snackbar.showSnackbar(message) }
         }
+        // A main page has the ≡ at its top left; one opened from it has Back there.
+        val main: @Composable (@Composable () -> Unit) -> Unit = { CompositionLocalProvider(LocalMenu provides openMenu, content = it) }
         val screen: @Composable (String) -> Unit = { place ->
             // Two pages are on screen while one slides over the other. Only the one that stays opens and closes pages, so a
             // second tap on a page already leaving does nothing.
@@ -319,11 +310,9 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
             val read = remember { intArrayOf(changes) }
             if (here()) read[0] = changes
             val changes = read[0]
-            val avatar: @Composable () -> Unit = { AvatarButton(who.initial) { open("settings") } }
             val route = place.substringAfterLast("|").substringBefore("/")
             val id = place.substringAfterLast("|").substringAfter("/", "")
             when (route) {
-                "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
                 "settings" -> SettingsScreen(api, books, who.email, signedIn, changes, modifier, open, back, onProfileChanged, done)
                 "sync" -> SyncScreen(api, who.email, signedIn, unsent.size, stuck.size, online, modifier, open, back, done)
                 // "sign-in", or "sign-in/up" to begin with a new account. Both end where they began: at the tab.
@@ -345,10 +334,12 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
                 "person" -> PersonScreen(api, books, id, changes, modifier, open, back, done)
                 "todo" -> TodoScreen(api, books, changes, modifier, open, back)
                 "to-sort" -> ToSortScreen(api, books, changes, modifier, open, back)
-                Tab.BUDGETS.name -> EnvelopesScreen(api, books, changes, modifier, open, avatar, done)
-                Tab.ACCOUNTS.name -> AccountsScreen(api, books, changes, modifier, open, avatar, done)
-                Tab.CATEGORIES.name -> CategoriesScreen(api, changes, modifier, open, avatar, done)
-                Tab.TAGS.name -> TagsScreen(api, books, changes, modifier, open, avatar, done)
+                Tab.BUDGETS.name -> main { EnvelopesScreen(api, books, changes, modifier, open, done) }
+                Tab.ACCOUNTS.name -> main { AccountsScreen(api, books, changes, modifier, open, done) }
+                Tab.TRANSACTIONS.name -> main { TransactionsScreen(api, books, changes, modifier, open, onBack = null) }
+                Tab.CATEGORIES.name -> main { CategoriesScreen(api, changes, modifier, open, done) }
+                Tab.PEOPLE.name -> main { PeopleScreen(api, books, changes, modifier, open, onBack = null, done) }
+                Tab.TAGS.name -> main { TagsScreen(api, books, changes, modifier, open, done) }
             }
         }
         PageStack(

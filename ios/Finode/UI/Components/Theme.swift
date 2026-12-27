@@ -279,17 +279,6 @@ func byDay<Row>(_ rows: [Row], date: (Row) -> String) -> [(day: String, rows: [R
     return order.map { ($0, days[$0]!) }
 }
 
-/// The avatar that opens Settings, on glass in the toolbar.
-struct Avatar: View {
-    /// A person's symbol for someone who gave no name.
-    let initial: String?
-    var body: some View {
-        Group { if let initial { Text(initial).font(.body.weight(.semibold)) } else { Image(systemName: "person") } }
-            .foregroundStyle(Tokens.text)
-            .accessibilityLabel("Settings")
-    }
-}
-
 /// When a screen could not be read: iOS's own page for that, with the server's words and Try again. Nothing was lost,
 /// so no red.
 struct LoadError: View {

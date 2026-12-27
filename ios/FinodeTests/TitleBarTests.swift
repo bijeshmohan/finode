@@ -76,14 +76,14 @@ final class TitleBarTests: XCTestCase {
         Api(base: URL(string: base)!, changes: Changes(), booksFile: noBooks(), onSession: { _ in })
     }
 
-    /// Shows the page as a tab does (its stack, the avatar in the toolbar) and waits for its list.
+    /// Shows the page as a tab does (its stack, the ≡ at its top left) and waits for its list.
     private func show(_ title: String, _ page: some View, file: StaticString = #filePath, line: UInt = #line) async throws -> UIScrollView {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         try XCTSkipIf(window.bounds.width > 440, "Only an ordinary upright iPhone has its title and buttons in one bar at the top")
         self.window = window
         window.rootViewController = UIHostingController(rootView: NavigationStack {
-            page.toolbar { ToolbarItem(placement: .topBarTrailing) { Button {} label: { Avatar(initial: "A") } } }
+            page.toolbar { ToolbarItem(placement: .topBarLeading) { MenuButton() } }
         })
         window.makeKeyAndVisible()
 
@@ -110,7 +110,8 @@ final class TitleBarTests: XCTestCase {
         XCTAssertEqual(shown.count, 1, "\(title) shows once in the bar, found \(shown)", file: file, line: line)
         let frame = try XCTUnwrap(shown.first, file: file, line: line)
         XCTAssertLessThan(frame.height, 30, "\(title) is still the big title: \(frame)", file: file, line: line)
-        XCTAssertLessThan(frame.minX, 40, "\(title) is not at the left: \(frame)", file: file, line: line)
+        // Right after the ≡.
+        XCTAssertLessThan(frame.minX, 90, "\(title) is not at the left: \(frame)", file: file, line: line)
     }
 
     /// Where the title is drawn, big or small, leaving out what is faded or hidden.

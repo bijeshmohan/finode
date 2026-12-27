@@ -114,15 +114,15 @@ class TitleGapTest {
         fun page(name: String, title: String, under: Int = 0, content: @Composable () -> Unit) {
             gaps[name] = measure(name, title, under, content)
         }
-        page("Envelopes, something to do", "Envelopes") { EnvelopesScreen(api, books, 0, at, open, {}, done) }
+        page("Envelopes, something to do", "Envelopes") { EnvelopesScreen(api, books, 0, at, open, done) }
         save("/api/views/envelopes", pages.getValue("/api/views/envelopes").with(
             "unallocated" to JsonPrimitive("0.00"), "short" to JsonArray(emptyList()), "to_sort" to JsonPrimitive(0), "credit" to JsonNull,
         ))
-        page("Envelopes, nothing to do", "Envelopes") { EnvelopesScreen(api, books, 0, at, open, {}, done) }
-        page("Accounts", "Accounts") { AccountsScreen(api, books, 0, at, open, {}, done) }
+        page("Envelopes, nothing to do", "Envelopes") { EnvelopesScreen(api, books, 0, at, open, done) }
+        page("Accounts", "Accounts") { AccountsScreen(api, books, 0, at, open, done) }
         // Material's tabs (48dp) stand right under the bar, and the lists start 16dp below them.
-        page("Categories", "Categories", under = 64) { CategoriesScreen(api, 0, at, open, {}, done) }
-        page("Tags", "Tags") { TagsScreen(api, books, 0, at, open, {}, done) }
+        page("Categories", "Categories", under = 64) { CategoriesScreen(api, 0, at, open, done) }
+        page("Tags", "Tags") { TagsScreen(api, books, 0, at, open, done) }
         page("Transactions, upcoming", "Transactions") { TransactionsScreen(api, books, 0, at, open, back) }
         save(month, entries.with("upcoming" to JsonArray(emptyList())))
         page("Transactions", "Transactions") { TransactionsScreen(api, books, 0, at, open, back) }

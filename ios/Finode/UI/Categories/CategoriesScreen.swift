@@ -54,7 +54,6 @@ struct CategoriesScreen: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("New category")
             }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         .sheet(isPresented: $adding) { NewCategorySheet(api: api, tab: tab, done: changed) }
     }
