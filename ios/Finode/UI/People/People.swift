@@ -62,8 +62,16 @@ struct PeopleScreen: View {
             }
             .pageList()
             .whenEmpty(none) {
-                EmptyPage(symbol: "person.2", title: "No people yet", text: "Keep track of money you lend, borrow and share with people.") {
-                    Button("Add person") { adding = true }.buttonStyle(.inkProminent)
+                // Archived people are kept: with nobody else here, the page says so and leads to them.
+                if v.hasArchived {
+                    EmptyPage(symbol: "archivebox", title: "Everyone is archived",
+                              text: "The people you archived are kept, with everything you did together.") {
+                        Button("Show archived") { show = "archived" }.buttonStyle(.glass)
+                    }
+                } else {
+                    EmptyPage(symbol: "person.2", title: "No people yet", text: "Keep track of money you lend, borrow and share with people.") {
+                        Button("Add person") { adding = true }.buttonStyle(.inkProminent)
+                    }
                 }
             }
         }
@@ -313,7 +321,7 @@ struct PersonScreen: View {
 }
 
 /// A person's details, and on a new person what they already owed (both or neither).
-private struct PersonFormSheet: View {
+struct PersonFormSheet: View {
     let api: Api
     let books: Books
     let person: PersonView?

@@ -38,6 +38,8 @@ struct FinodeApp: App {
             OpenBooks(api: model.api)
                 .environmentObject(model.changes)
                 .environment(\.synced, model.synced)
+                // A widget names the place it opens, as a long press on the icon does.
+                .onOpenURL { url in if url.scheme == "finode" { QuickActions.shared.pending = String(url.absoluteString.dropFirst("finode:".count)) } }
                 // The lock screen has a window of its own (LockWindow); this one hides the books in the moment before
                 // that window stands, as finode opens.
                 .overlay { if lock.locked { LockCover() } }

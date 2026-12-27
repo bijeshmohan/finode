@@ -64,9 +64,15 @@ export function SplitPanel({
     name: x.name,
     sub: `${cash(x.balance, x.balance.startsWith("-") ? "−" : "")} in it`,
   }));
+  const whole = cash(e.flow, "");
   return (
     <Split
       what="envelopes"
+      firstEnvelope={
+        e.direction === "in"
+          ? `Make one, and the ${whole} goes into it.`
+          : `${c.kind === "expense" ? "Make one for what this was spent on" : "Make one"}, and the ${whole} comes out of it.`
+      }
       total={e.flow}
       totalNote={e.direction === "out" ? "left the budget" : "came into the budget"}
       parts={e.parts.map((p) => ({ id: p.envelope_id, amount: p.amount }))}

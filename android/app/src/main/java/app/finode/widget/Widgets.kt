@@ -12,10 +12,13 @@ import app.finode.MainActivity
 import app.finode.R
 import app.finode.data.api.Api
 import app.finode.data.api.ApiError
+import app.finode.data.api.HomeView
 import app.finode.money.Grouping
+import app.finode.money.Sign
 import app.finode.money.formatMoney
 import app.finode.money.friendlyDate
 import app.finode.money.monthName
+import app.finode.money.signOf
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
@@ -30,6 +33,7 @@ import kotlinx.serialization.json.Json
 data class WidgetSnapshot(
     /** "Left to spend", "Over budget" or "Spent" (no budget yet). */
     val label: String,
+    /** The figure with its currency; "No budget yet" before anything is filled or spent. */
     val figure: String,
     val over: Boolean,
     /** How far the bar runs; none without a budget. */
@@ -37,6 +41,8 @@ data class WidgetSnapshot(
     val month: String,
     val coming: List<Coming> = emptyList(),
     val comingCount: Int = 0,
+    /** The sentence under "No budget yet", in the place of a month and a bar. */
+    val hint: String? = null,
 ) {
     @Serializable
     data class Coming(val day: String, val title: String, val amount: String)
@@ -55,9 +61,6 @@ object WidgetFeed {
     suspend fun refresh(context: Context, api: Api, today: String, currency: String?, grouping: Grouping) {
         val home = try { api.home() } catch (_: ApiError) { return }
         val days = try { api.comingUp().days } catch (_: ApiError) { emptyList() }
-        val g = home.glance
-        val over = g.hasBudget && g.left.startsWith("-")
-        val value = if (g.hasBudget) g.left.removePrefix("-") else home.spent
         val coming = days.flatMap { day ->
             day.rows.map { row ->
                 WidgetSnapshot.Coming(
@@ -67,18 +70,28 @@ object WidgetFeed {
                 )
             }
         }
-        val snapshot = WidgetSnapshot(
-            label = if (!g.hasBudget) "Spent" else if (over) "Over budget" else "Left to spend",
-            figure = withCurrency(formatMoney(value, grouping), currency),
+        val snapshot = snapshotOf(home, coming, grouping, currency)
+        if (snapshot == load(context)) return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json.encodeToString(WidgetSnapshot.serializer(), snapshot)).apply()
+        redraw(context)
+    }
+
+    internal fun snapshotOf(home: HomeView, coming: List<WidgetSnapshot.Coming>, grouping: Grouping, currency: String?): WidgetSnapshot {
+        val g = home.glance
+        val over = g.hasBudget && g.left.startsWith("-")
+        val value = if (g.hasBudget) g.left.removePrefix("-") else home.spent
+        // Before a budget and with nothing spent, a ₹0 would say nothing: the widget says what fills it.
+        val nothing = !g.hasBudget && signOf(home.spent) == Sign.NONE
+        return WidgetSnapshot(
+            label = if (nothing) "Left to spend" else if (!g.hasBudget) "Spent" else if (over) "Over budget" else "Left to spend",
+            figure = if (nothing) "No budget yet" else withCurrency(formatMoney(value, grouping), currency),
             over = over,
             percent = if (g.hasBudget) g.percent else null,
             month = monthName(home.month),
             coming = coming.take(3),
             comingCount = coming.size,
+            hint = if (nothing) "Fill an envelope to see what is left." else null,
         )
-        if (snapshot == load(context)) return
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json.encodeToString(WidgetSnapshot.serializer(), snapshot)).apply()
-        redraw(context)
     }
 
     fun redraw(context: Context) {
@@ -112,6 +125,9 @@ class LeftToSpendWidget : AppWidgetProvider() {
         val s = WidgetFeed.load(context)
         for (id in ids) {
             val views = RemoteViews(context.packageName, R.layout.widget_left)
+            val hint = s?.hint
+            views.setViewVisibility(R.id.widget_none, if (hint != null) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_figure, if (hint != null) View.GONE else View.VISIBLE)
             if (s == null) {
                 views.setTextViewText(R.id.widget_label, "finode")
                 views.setTextViewText(R.id.widget_month, "")
@@ -120,7 +136,9 @@ class LeftToSpendWidget : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_bar_over, View.GONE)
             } else {
                 views.setTextViewText(R.id.widget_label, s.label)
-                views.setTextViewText(R.id.widget_month, s.month)
+                views.setTextViewText(R.id.widget_month, if (hint != null) "" else s.month)
+                views.setTextViewText(R.id.widget_none_title, s.figure)
+                views.setTextViewText(R.id.widget_none_hint, hint.orEmpty())
                 views.setTextViewText(R.id.widget_figure, s.figure)
                 views.setTextColor(R.id.widget_figure, context.getColor(if (s.over) R.color.widget_negative else R.color.widget_text))
                 val bar = if (s.over) R.id.widget_bar_over else R.id.widget_bar

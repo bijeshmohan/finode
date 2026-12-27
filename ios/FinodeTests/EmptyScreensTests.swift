@@ -60,6 +60,33 @@ final class EmptyScreensTests: XCTestCase {
         XCTAssertEqual(periodLine("December", 2, "entry", "entries", "closed"), "December · 2 entries · closed")
     }
 
+    func testATagsQuietMonthLeadsToWhereItWasUsed() {
+        let trip = AppliedFilter(key: "tag", label: "Tag", name: "goa-trip")
+        let now = EmptyMonth(month("2026-12", nearest: "2026-11-25", applied: [trip]), today: today, tag: "goa-trip")
+        XCTAssertEqual(now.title, "Nothing in December")
+        XCTAssertEqual(now.text, "The last goa-trip transaction was on 25 November.")
+        XCTAssertEqual(now.way, .month("2026-11"))
+    }
+
+    func testTheFirstEnvelopeSaysWhatBecomesOfTheMoney() {
+        XCTAssertEqual(firstEnvelope("₹3,000", out: true, spent: true), "Make one for what this was spent on, and the ₹3,000 comes out of it.")
+        XCTAssertEqual(firstEnvelope("₹3,000", out: true, spent: false), "Make one, and the ₹3,000 comes out of it.")
+        XCTAssertEqual(firstEnvelope("₹3,000", out: false, spent: false), "Make one, and the ₹3,000 goes into it.")
+    }
+
+    @MainActor
+    func testTheWidgetHasNoZeroBeforeABudget() {
+        func widget(budget: Bool, spent: String) -> WidgetSnapshot {
+            let glance = Glance(hasBudget: budget, left: "18240", spent: spent, of: "0", percent: 0, pace: 40)
+            return WidgetFeed.snapshot(HomeView(month: "2026-12", spent: spent, glance: glance), coming: [], books: Books(today: today, currency: "INR"))
+        }
+        let nothing = widget(budget: false, spent: "0.00")
+        XCTAssertEqual([nothing.label, nothing.figure, nothing.hint], ["Left to spend", "No budget yet", "Fill an envelope to see what is left."])
+        let spent = widget(budget: false, spent: "500.00")
+        XCTAssertEqual([spent.label, spent.figure, spent.hint], ["Spent", "₹500", nil])
+        XCTAssertEqual([widget(budget: true, spent: "0").figure, widget(budget: true, spent: "0").hint], ["₹18,240", nil])
+    }
+
     func testNothingRecordedAtAllAsksForTheFirst() {
         let none = EmptyMonth(month("2026-12"), today: today)
         XCTAssertEqual(none.title, "No transactions yet")

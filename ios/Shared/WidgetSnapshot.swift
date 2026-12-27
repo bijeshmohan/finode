@@ -12,7 +12,7 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// "Left to spend", "Over budget" or "Spent" (no budget yet).
     let label: String
-    /// The figure, formatted with its currency.
+    /// The figure, formatted with its currency; "No budget yet" before anything is filled or spent.
     let figure: String
     let over: Bool
     /// How far the bar runs, and where the month has got to; no bar without a budget.
@@ -24,6 +24,8 @@ struct WidgetSnapshot: Codable, Equatable {
     let coming: [Coming]
     let comingCount: Int
     let updated: Date
+    /// The sentence under "No budget yet", in the place of a month and a bar.
+    var hint: String? = nil
 
     static let sample = WidgetSnapshot(
         label: "Left to spend", figure: "₹18,240", over: false, percent: 42, pace: 40, month: "December",
@@ -53,6 +55,6 @@ struct WidgetSnapshot: Codable, Equatable {
 
     private func sameShown(as other: WidgetSnapshot) -> Bool {
         label == other.label && figure == other.figure && over == other.over && percent == other.percent
-            && pace == other.pace && month == other.month && coming == other.coming && comingCount == other.comingCount
+            && pace == other.pace && month == other.month && coming == other.coming && comingCount == other.comingCount && hint == other.hint
     }
 }

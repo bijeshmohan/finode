@@ -183,6 +183,7 @@ export function Picker({
             ))}
           </section>
         ))}
+        {!matched && (!onNew || ticked) && <p className={styles.noMatch}>No match for “{search.trim()}”.</p>}
         {onNew && !ticked && (
           <button
             type="button"

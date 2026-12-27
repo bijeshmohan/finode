@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { useGrouping } from "../../hooks/currency";
 import { useToday } from "../../hooks/session";
+import { EmptyMonth as QuietMonth } from "../../components/EmptyPeriod";
 import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { LoadError } from "../../components/LoadError";
 import { LoadsMore } from "../../components/LoadsMore";
@@ -128,6 +129,9 @@ export function TransactionsPage() {
   }
 
   const applied = first?.applied ?? [];
+  // A tag's list (what Tags opens) is a page of its own: its quiet month says where the tag was used, as a category's does.
+  const [only] = applied;
+  const tag = applied.length === 1 && only?.key === "tag" ? only.name : undefined;
   const chosen: Chosen = Object.fromEntries(applied.map((a) => [a.key, { value: filters[a.key] ?? "", name: a.name }]));
 
   return (
@@ -216,7 +220,9 @@ export function TransactionsPage() {
       ) : (
         first?.upcoming.length === 0 &&
         !first.error &&
-        (searching ? (
+        (tag !== undefined && first.nearest ? (
+          <QuietMonth month={month} nearest={first.nearest} of={tag} address={(m) => addressWith({ month: m })} />
+        ) : searching ? (
           <NoMatch names={applied.map((a) => a.name)} month={month} clear={`/transactions?month=${month}`} />
         ) : (
           <EmptyMonth month={month} nearest={first.nearest ?? null} goTo={(m) => addressWith({ month: m })} />

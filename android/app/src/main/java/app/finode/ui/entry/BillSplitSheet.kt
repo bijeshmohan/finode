@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -49,9 +50,12 @@ import app.finode.entry.billShare
 import app.finode.entry.namesOf
 import app.finode.money.formatMoney
 import app.finode.money.withCurrency
+import app.finode.ui.components.ActionSheet
 import app.finode.ui.components.AmountField
 import app.finode.ui.components.Books
 import app.finode.ui.components.Done
+import app.finode.ui.components.EmptyAction
+import app.finode.ui.components.EmptyPage
 import app.finode.ui.components.FigureFont
 import app.finode.ui.components.KindToggle
 import app.finode.ui.components.LocalTokens
@@ -59,6 +63,22 @@ import app.finode.ui.components.Piece
 import app.finode.ui.components.pieceColors
 import app.finode.ui.components.pieceShapes
 import kotlinx.coroutines.delay
+
+/** The split sheet before there is anyone to share with: the way to add the first person (2026-12-27, mock-ups in project
+ * files empty-places/). */
+@Composable
+internal fun NobodySheet(title: String, onDismiss: () -> Unit, onAdd: () -> Unit) {
+    ActionSheet(title, onDismiss) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            EmptyPage(
+                "user",
+                "No people yet",
+                "Add who you share this with, and finode works out who owes what.",
+                EmptyAction("Add person", onClick = onAdd),
+            )
+        }
+    }
+}
 
 /** Who shares a bill you paid, and how (2026-12-22, mock-up split-flow/android.png). You are always in it; tick the
  * others. It says only that: what the bill was paid from is the page's own "Paid from", and what your share was for is

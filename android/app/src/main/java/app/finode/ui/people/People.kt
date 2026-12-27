@@ -106,12 +106,22 @@ fun PeopleScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open:
             // Before the first person there is no ₹0 card and no switch, only what the page is for.
             if (v.rows.isEmpty() && !v.everyone && v.show != "archived") {
                 emptyPage {
-                    EmptyPage(
-                        "user",
-                        "No people yet",
-                        "Keep track of money you lend, borrow and share with people.",
-                        EmptyAction("Add person") { adding = true },
-                    )
+                    // Archived people are kept: with nobody else here, the page says so and leads to them.
+                    if (v.hasArchived) {
+                        EmptyPage(
+                            "archive",
+                            "Everyone is archived",
+                            "The people you archived are kept, with everything you did together.",
+                            EmptyAction("Show archived", quiet = true) { show = "archived" },
+                        )
+                    } else {
+                        EmptyPage(
+                            "user",
+                            "No people yet",
+                            "Keep track of money you lend, borrow and share with people.",
+                            EmptyAction("Add person") { adding = true },
+                        )
+                    }
                 }
                 return@PageList
             }
@@ -368,7 +378,7 @@ fun PersonScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mod
 
 /** A person's details, and on a new person what they already owed (both or neither). */
 @Composable
-private fun PersonFormSheet(api: Api, books: Books, person: PersonView?, onDismiss: () -> Unit, done: Done) {
+internal fun PersonFormSheet(api: Api, books: Books, person: PersonView?, onDismiss: () -> Unit, done: Done) {
     val t = LocalTokens.current
     var name by rememberSaveable { mutableStateOf(person?.name ?: "") }
     var phone by rememberSaveable { mutableStateOf(person?.phone ?: "") }

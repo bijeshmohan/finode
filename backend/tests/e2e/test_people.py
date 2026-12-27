@@ -40,6 +40,24 @@ def note(page: Page):
     return page.get_by_test_id("person-note")
 
 
+def test_with_everyone_archived_they_can_still_be_reached(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    who = alice_of(api)
+    api.post(
+        f"/contacts/{who['id']}/transfers",
+        direction="sent",
+        purpose="gift",
+        amount="500",
+        account_id=books["checking"]["id"],
+    )
+    api.delete(f"/contacts/{who['id']}")
+    page.goto("/people")
+    expect(page.get_by_role("heading", name="Everyone is archived")).to_be_visible()
+    page.get_by_role("link", name="Show archived").click()
+    page.locator("main").get_by_role("link", name=re.compile("^Alice")).click()
+    expect(page.locator("main h1")).to_contain_text("Alice")
+
+
 def test_lend_from_a_persons_page(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     who = alice_of(api)

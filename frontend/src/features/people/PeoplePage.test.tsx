@@ -79,6 +79,21 @@ describe("the People list", () => {
     expect(screen.queryByRole("radiogroup", { name: "Show" })).not.toBeInTheDocument();
   });
 
+  it("with everyone archived says so, and shows them", async () => {
+    const none = { everyone: false, has_archived: true, owed_total: "0", owe_total: "0", difference: "0" };
+    open((url) =>
+      url.searchParams.get("show") === "archived"
+        ? [200, people({ ...none, show: "archived", rows: [{ id: ids.bob, name: "Bob", sub: "Archived", net: "0" }] })]
+        : [200, people({ ...none, rows: [] })],
+    );
+    expect(await screen.findByRole("heading", { name: "Everyone is archived" })).toBeInTheDocument();
+    expect(screen.queryByText("No people yet")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add person" })).toHaveAttribute("href", "/people/new");
+    await userEvent.click(screen.getByRole("link", { name: "Show archived" }));
+    expect(await screen.findByRole("link", { name: /Bob/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Archived" })).toBeChecked();
+  });
+
   it("a switch with nobody in it says so", async () => {
     open(people({ show: "owe", rows: [] }), "/people?show=owe");
     expect(await screen.findByText("You owe no one.")).toBeInTheDocument();

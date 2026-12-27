@@ -112,6 +112,20 @@ describe("the Transactions page", () => {
     expect(screen.getByRole("link", { name: "Clear filter" })).toHaveAttribute("href", "/transactions?month=2026-11");
   });
 
+  it("a tag's quiet month leads to where the tag was used, and stays on the tag", async () => {
+    const applied = [{ key: "tag" as const, label: "Tag", name: "goa-trip" }];
+    renderApp("/transactions?tag=goa-trip", {
+      ...SIGNED_IN,
+      "/api/views/transactions": [200, page({ rows: [], total: 0, applied, nearest: "2026-10-25" })],
+    });
+    expect(await screen.findByRole("heading", { name: "Nothing in November" })).toBeInTheDocument();
+    expect(screen.getByText("The last goa-trip transaction was on 25 October.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to October" })).toHaveAttribute(
+      "href",
+      "/transactions?month=2026-10&tag=goa-trip",
+    );
+  });
+
   it("a search that finds nothing says so", async () => {
     renderApp("/transactions?q=zzz", { ...SIGNED_IN, "/api/views/transactions": [200, page({ rows: [], total: 0 })] });
     expect(await screen.findByRole("heading", { name: "Nothing matches in November" })).toBeInTheDocument();

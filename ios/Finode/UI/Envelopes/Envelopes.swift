@@ -436,7 +436,9 @@ struct EnvelopeScreen: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("Edit envelope", systemImage: "pencil") { editing = true }
-                            Button("Merge into…", systemImage: "arrow.triangle.merge") { merging = true }
+                            if !v.others.isEmpty {
+                                Button("Merge into…", systemImage: "arrow.triangle.merge") { merging = true }
+                            }
                             Button("Delete envelope", systemImage: "trash", role: .destructive) { asking = true }
                         } label: {
                             Image(systemName: "ellipsis")

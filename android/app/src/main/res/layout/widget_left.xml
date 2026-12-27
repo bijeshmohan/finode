@@ -49,6 +49,33 @@
         android:textSize="34sp"
         android:textStyle="bold" />
 
+    <!-- Before a budget: "No budget yet", and what fills it. -->
+    <LinearLayout
+        android:id="@+id/widget_none"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/widget_none_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/widget_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_none_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="3"
+            android:textColor="@color/widget_muted"
+            android:textSize="14sp" />
+    </LinearLayout>
+
     <ProgressBar
         android:id="@+id/widget_bar"
         style="@android:style/Widget.ProgressBar.Horizontal"

@@ -146,6 +146,9 @@ internal fun PickerSheet(
                         }
                     }
                 }
+                if (shown.isEmpty() && wanted.isNotEmpty() && chosen != null) {
+                    item(key = "none") { Text("No match for “$wanted”.", color = t.muted, modifier = Modifier.padding(vertical = 16.dp)) }
+                }
                 if (chosen == null) {
                     item(key = "new") {
                         TextButton(onClick = { onNew(wanted) }, modifier = Modifier.padding(top = 4.dp)) {

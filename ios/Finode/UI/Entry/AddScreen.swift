@@ -140,6 +140,8 @@ private struct EntryEditor: View {
     // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
     @State private var bill: BillSplit
     @State private var splittingBill = false
+    /// The first person was added to share an income: its own sheet opens once the one they were added from is gone.
+    @State private var sharingNext = false
     // An income shared with people, set in its own sheet: each one's part, and what they received of it for you.
     @State private var sharesIncome: Bool
     @State private var people: [String]
@@ -177,7 +179,9 @@ private struct EntryEditor: View {
     private var day: String { Day(local: date).iso }
 
     private var peopleGroup: PickGroup? { groups.first { $0.title == "People" } }
-    private var canShare: Bool { peopleGroup != nil && kind != .transfer }
+    private var friends: [PickOption] { peopleGroup?.options ?? [] }
+    /// Also before there is anyone to share with: the sheet then offers to add them.
+    private var canShare: Bool { kind != .transfer }
     private var sharesBill: Bool { canShare && kind == .expense && !bill.people.isEmpty }
     private var isShared: Bool { sharesBill || (canShare && kind == .income && sharesIncome) }
     private var draftShare: ShareDraft {
@@ -217,8 +221,19 @@ private struct EntryEditor: View {
             .task(id: previewKey) { await askPreview() }
             .task(id: "\(payee)|\(person?.id ?? "")") { await askSuggestions() }
             .navigationDestination(item: $picking) { picker($0) }
-            .sheet(isPresented: $splittingBill) {
-                BillSplitSheet(api: api, books: books, people: peopleGroup?.options ?? [], total: card.total, date: day, split: bill) { bill = $0 }
+            .onChange(of: friends.map(\.id)) { before, now in
+                guard before.isEmpty, !now.isEmpty, splittingBill, kind == .income else { return }
+                people = now
+                sharingNext = true
+                splittingBill = false
+            }
+            .sheet(isPresented: $splittingBill, onDismiss: {
+                guard sharingNext else { return }
+                sharingNext = false
+                shareIncome(true)
+            }) {
+                WhoSharesSheet(api: api, books: books, people: friends, bill: kind == .expense, total: card.total, date: day, split: bill,
+                               added: reload) { bill = $0 }
             }
             .sheet(item: $making) { maker($0) }
             .sheet(item: $panel) { panelSheet($0) }
@@ -365,7 +380,7 @@ private struct EntryEditor: View {
 
     private func shareWith() {
         rest()
-        if kind == .expense { splittingBill = true } else if sharesIncome { panel = .income } else { shareIncome(true) }
+        if kind == .expense || friends.isEmpty { splittingBill = true } else if sharesIncome { panel = .income } else { shareIncome(true) }
     }
 
     private var hero: some View {
@@ -515,7 +530,7 @@ private struct EntryEditor: View {
     private var shared: WithPeople? {
         guard canShare else { return nil }
         guard isShared else { return WithPeople(none: true) { shareWith() } }
-        let chosen = (peopleGroup?.options ?? []).filter { (sharesBill ? bill.people : people).contains($0.id) }
+        let chosen = friends.filter { (sharesBill ? bill.people : people).contains($0.id) }
         let shares = worked?.expense?.shares ?? []
         var note: String?
         if chosen.isEmpty {

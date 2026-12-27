@@ -396,6 +396,12 @@ class ListFilters:
         """A filter that the summary line adds up (search and kind do not)."""
         return bool(self.account or self.category or self.merchant.strip() or clean_tag(self.tag))
 
+    @property
+    def whole_list(self) -> bool:
+        """Everything, or all of one tag: a list with a page of its own, whose quiet month says where to go next."""
+        others = (self.account, self.category, self.merchant.strip(), self.q.strip(), KIND_FILTERS.get(self.kind))
+        return not any(others)
+
 
 @dataclass
 class Applied:
@@ -496,7 +502,7 @@ def month_list(
         upcoming_items(ahead, index),
         None,
         applied,
-        transactions.nearest_day(when, last, today) if total == 0 and not (filters.narrowing or q or kind) else None,
+        transactions.nearest_day(when, last, today, tag) if total == 0 and filters.whole_list else None,
     )
 
 

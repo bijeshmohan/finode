@@ -1,5 +1,60 @@
 import SwiftUI
 
+/// Who shares an entry: the split sheet, or before the first person the way to add them (2026-12-27, mock-ups in project
+/// files empty-places/). Whoever is added there is ticked right away.
+struct WhoSharesSheet: View {
+    let api: Api
+    let books: Books
+    let people: [PickOption]
+    /// A bill is split here; an income has a sheet of its own, which the record page opens once there is someone.
+    let bill: Bool
+    let total: String
+    let date: String
+    let split: BillSplit
+    let added: () -> Void
+    let onDone: (BillSplit) -> Void
+    @State private var adding = false
+    @State private var began = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Group {
+            if bill, !people.isEmpty {
+                BillSplitSheet(api: api, books: books, people: people, total: total, date: date,
+                               split: began ? BillSplit(people: people.map(\.id)) : split, onDone: onDone)
+            } else {
+                nobody
+            }
+        }
+        // Over whichever of the two shows, so that the form closes by itself when the split takes the page's place.
+        .sheet(isPresented: $adding) {
+            PersonFormSheet(api: api, books: books, person: nil) {
+                began = true
+                added()
+            }
+        }
+    }
+
+    private var nobody: some View {
+        NavigationStack {
+            EmptyPage(symbol: "person.2", title: "No people yet",
+                      text: "Add who you share this with, and finode works out who owes what.") {
+                Button("Add person") { adding = true }.buttonStyle(.inkProminent)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Tokens.bg.ignoresSafeArea())
+            .navigationTitle(total.isEmpty ? "Split" : "Split \(withCurrency(formatMoney(total, books.grouping), books.currency))")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 /// Who shares a bill you paid, and how (2026-12-22, mock-up split-flow/ios.png). You are always in it; tick the others.
 /// It says only that: what the bill was paid from and what your share was for are the page's own rows. Every figure is the server's (the share preview). Done keeps it, ✕ leaves it as it was.
 struct BillSplitSheet: View {

@@ -122,6 +122,23 @@ export function PeoplePage() {
             <div className={look.empty}>
               <p>{NO_ONE[view.show]}</p>
             </div>
+          ) : view.has_archived ? (
+            <EmptyState
+              icon="archive"
+              title="Everyone is archived"
+              action={
+                <div className={styles.ways}>
+                  <EmptyAction to="/people?show=archived" quiet>
+                    Show archived
+                  </EmptyAction>
+                  <EmptyAction to="/people/new" quiet>
+                    Add person
+                  </EmptyAction>
+                </div>
+              }
+            >
+              The people you archived are kept, with everything you did together.
+            </EmptyState>
           ) : (
             <EmptyState
               icon="user"

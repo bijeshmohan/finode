@@ -1,7 +1,7 @@
 """The view endpoints (/api/views): what one screen of the React app shows, in one call, built from the server's
 own rows (services/pages/transaction_rows.py)."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from uuid import UUID
 
 import pytest
@@ -39,8 +39,6 @@ def view(client, **params):
 
 
 def test_a_month_with_nothing_in_it_says_where_there_is_something(client, books):
-    from datetime import date
-
     before = {"nearest": view(client, month="2020-05")["nearest"]}
     assert before == {"nearest": None} or before["nearest"] > "2020-05-31", "only what the books began with"
     spend(client, books, on=date(2020, 3, 9))
@@ -53,6 +51,17 @@ def test_a_month_with_nothing_in_it_says_where_there_is_something(client, books)
     assert view(client, month="2020-05", kind="income")["nearest"] is None
     with signed_in_as(B_USER):
         assert view(client, month="2020-05")["nearest"] is None
+
+
+def test_a_tags_quiet_month_says_where_the_tag_was_last_used(client, books):
+    spend(client, books, on=date(2020, 3, 9), tags=["goa-trip"])
+    spend(client, books, on=date(2020, 4, 2))
+    assert view(client, month="2020-05", tag="goa-trip")["nearest"] == "2020-03-09", "the tag's own, not any entry"
+    assert view(client, month="2020-01", tag="#Goa-Trip")["nearest"] == "2020-03-09"
+    assert view(client, month="2020-03", tag="goa-trip")["nearest"] is None, "it has one that month"
+    assert view(client, month="2020-05", tag="never-used")["nearest"] is None
+    assert view(client, month="2020-05", tag="goa-trip", merchant="Shop")["nearest"] is None, "nor with another filter"
+    assert view(client, month="2020-05", tag="goa-trip", q="shop")["nearest"] is None
 
 
 def test_a_month_whose_only_entries_are_dated_ahead_is_not_told_of_them(client, books):

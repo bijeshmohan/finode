@@ -2,8 +2,10 @@ package app.finode.ui.transactions
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +20,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +44,7 @@ import app.finode.money.withCurrency
 import app.finode.ui.components.ActionSheet
 import app.finode.ui.components.Books
 import app.finode.ui.components.Done
+import app.finode.ui.components.EmptyAction
 import app.finode.ui.components.EmptyPage
 import app.finode.ui.components.EntryRowView
 import app.finode.ui.components.ListPiece
@@ -53,6 +57,7 @@ import app.finode.ui.components.PickField
 import app.finode.ui.components.SaveButton
 import app.finode.ui.components.emptyPage
 import app.finode.ui.components.rememberSaving
+import app.finode.ui.envelopes.EnvelopeFormSheet
 
 // Sorting entries (2026-12-20): categories and envelopes are two unrelated things. An entry's expense or income is
 // split across zero or more categories (what is left waits as "None yet"), and money that leaves the budget is
@@ -106,6 +111,13 @@ private fun Badge(text: String) {
 /** Which split a sheet edits. */
 enum class SplitWhat { CATEGORIES, ENVELOPES }
 
+/** What the first envelope is for, made from an entry of [whole]: money that left the budget comes [out] of it, money that
+ * came in goes into it. */
+internal fun firstEnvelope(whole: String, out: Boolean, spent: Boolean): String {
+    if (!out) return "Make one, and the $whole goes into it."
+    return "${if (spent) "Make one for what this was spent on" else "Make one"}, and the $whole comes out of it."
+}
+
 /** The Split sheet: a row per category or envelope with its amount; what the rows leave is shown live ("All ₹1,000 is
  * in envelopes", "₹400 with no category yet"). Saving sends the whole split; the server checks it. */
 @Composable
@@ -123,7 +135,10 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, s
     }
     var groups by remember { mutableStateOf<List<PickGroup>>(emptyList()) }
     val saving = rememberSaving()
-    LaunchedEffect(what) {
+    // The first envelope, made from here when there is none: then it is chosen for the whole of the entry.
+    var making by remember { mutableStateOf(false) }
+    var made by remember { mutableStateOf(false) }
+    LaunchedEffect(what, made) {
         try {
             groups = if (categories) {
                 val kind = d.categories?.kind ?: "expense"
@@ -135,14 +150,28 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, s
                 )
             } else {
                 val v = api.envelopes()
-                listOf(PickGroup("Envelopes", (v.short + v.rows).map { PickOption(it.envelopeId, it.name, balance = it.balance) }))
+                val envelopes = (v.short + v.rows).map { PickOption(it.envelopeId, it.name, balance = it.balance) }
+                if (made && lines.isEmpty()) envelopes.firstOrNull()?.let { lines.add(SplitLine(it.id, cleanAmount(total, 2))) }
+                listOf(PickGroup("Envelopes", envelopes))
             }
         } catch (e: ApiError) {
             saving.problem = e.message
         }
     }
     val left = leftToAllocate(total, lines.toList())
+    val noEnvelopes = !categories && lines.isEmpty() && groups.isNotEmpty() && groups.all { it.options.isEmpty() }
     ActionSheet(if (categories) "Categories" else "Envelopes", onDismiss) {
+        if (noEnvelopes) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                EmptyPage(
+                    "mail",
+                    "No envelopes yet",
+                    firstEnvelope(plain(total, books), out = d.envelopes?.direction != "in", spent = d.categories?.kind == "expense"),
+                    EmptyAction("New envelope") { making = true },
+                )
+            }
+            return@ActionSheet
+        }
         lines.forEachIndexed { i, line ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 PickField(if (categories) "Category ${i + 1}" else "Envelope ${i + 1}", groups, line.category, books) {
@@ -186,4 +215,5 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, s
             }
         }
     }
+    if (making) EnvelopeFormSheet(api, onDismiss = { making = false }, done = { made = true })
 }
