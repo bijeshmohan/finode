@@ -88,13 +88,19 @@ class CategoryService:
             if other.kind == kind and other.id != exclude and other.name.casefold() == wanted:
                 raise ValueError(f"you already have a category called '{other.name}'!")
 
+    def same(self, data: CategoryCreate) -> UUID | None:
+        """The person's open category of the same kind and name (capitals aside), if there is one."""
+        wanted = data.name.casefold()
+        mine = (c for c in self.cr.list() if c.kind == data.kind and c.system_key is None and c.closed_on is None)
+        return next((c.id for c in mine if c.name.casefold() == wanted), None)
+
     # ---- changing ----------------------------------------------------------------------------------
 
-    def create(self, data: CategoryCreate) -> CategoryRead:
+    def create(self, data: CategoryCreate, category_id: UUID | None = None) -> CategoryRead:
         ensure_room(len(self.cr.list()), settings.max_categories, "categories")
         self._check_name_free(data.name, data.kind)
         self.accounts.ensure_roots()
-        made = self.cr.add(data.name, data.kind, data.icon, data.tint)
+        made = self.cr.add(data.name, data.kind, data.icon, data.tint, category_id)
         self.db.commit()
         return self._read(made.id)
 
@@ -142,13 +148,13 @@ class CategoryService:
     def _unused(self, category: Category) -> bool:
         return not (self.cr.used_by_lines(category.id) or category.system_key is not None)
 
-    def delete(self, category_id: UUID) -> CategoryDeleteResult:
+    def delete(self, category_id: UUID, today: date | None = None) -> CategoryDeleteResult:
         """Remove an unused category for good; one with history (lines, categories
         inside it or a shared expense) is closed instead, so nothing that was recorded loses its meaning."""
         category = self._get(category_id)
         before = self._read(category_id)
         if not self._unused(category):
-            return CategoryDeleteResult(outcome="closed", category=self.close(category_id))
+            return CategoryDeleteResult(outcome="closed", category=self.close(category_id, today))
         self.cr.delete(category.id)
         self.db.commit()
         return CategoryDeleteResult(outcome="deleted", category=before)

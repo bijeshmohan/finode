@@ -49,20 +49,65 @@ class WorkedChangesTest {
             put("move", rows.moves.firstOrNull { it.id == action.id }?.let { rows.move(it) } ?: JsonNull)
             return@buildJsonObject
         }
+        when (action) {
+            is AddAccount, is ChangeAccount, is CloseAccount, is ReopenAccount, is DeleteAccount,
+            is AddCategory, is ChangeCategory, is RemoveCategory, is ReopenCategory,
+            -> {
+                put("account", rows.accounts.firstOrNull { it.id == action.id }?.let(::account) ?: JsonNull)
+                put("entry", rows.entry((action as? AddAccount)?.entryId ?: (action as? ChangeAccount)?.entryId))
+                return@buildJsonObject
+            }
+            is AddEnvelope, is ChangeEnvelope, is RemoveEnvelope, is MergeEnvelope -> {
+                val days = rows.moves.associate { it.id to it.date }
+                val kept = (action as? MergeEnvelope)?.into ?: action.id
+                put("closing", rows.moves.firstOrNull { it.id == (action as? RemoveEnvelope)?.moveId }?.let { rows.move(it) } ?: JsonNull)
+                put("envelope", rows.envelopes.firstOrNull { it.id == action.id }?.let {
+                    JsonObject(mapOf("name" to text(it.name), "details" to text(it.details), "closed_on" to text(it.closedOn)))
+                } ?: JsonNull)
+                put("legs", sorted(rows.legs.filter { it.envelopeId == kept }.map { listOf(days.getValue(it.moveId), it.amount) }))
+                put("moves", JsonPrimitive(days.size))
+                return@buildJsonObject
+            }
+            else -> {}
+        }
         val names = rows.tags.associate { it.id to it.name }
-        fun texts(all: List<String>) = JsonArray(all.sorted().map(::JsonPrimitive))
-        val entry = rows.entries.firstOrNull { it.id == action.id }
-        put("entry", if (entry == null) JsonNull else buildJsonObject {
-            put("comment", text(entry.comment))
-            put("date", text(entry.date))
-            put("lines", sorted(rows.lines.filter { it.entryId == entry.id }.map { listOf(it.accountId, it.side, it.amount, it.postedOn) }))
-            put("moves", buildJsonArray { rows.moves.filter { it.entryId == entry.id }.forEach { add(rows.move(it)) } })
-            put("payee", text(entry.payee))
-            put("related_id", text(entry.relatedId))
-            put("tags", texts(rows.entryTags.filter { it.entryId == entry.id }.map { names.getValue(it.tagId) }))
-        })
+        if (action is OnBooks) { // a tag
+            put("on", sorted(rows.entryTags.map { listOf(names.getValue(it.tagId), it.entryId) }))
+            put("tags", texts(names.values.toList()))
+            return@buildJsonObject
+        }
+        put("entry", rows.entry(action.id))
         put("related_to_it", texts(rows.entries.filter { it.relatedId == action.id }.map { it.id }))
         put("tags", texts(names.values.toList()))
+    }
+
+    private fun texts(all: List<String>) = JsonArray(all.sorted().map(::JsonPrimitive))
+
+    private fun Rows.entry(id: String?): JsonElement {
+        val names = tags.associate { it.id to it.name }
+        val entry = entries.firstOrNull { it.id == id } ?: return JsonNull
+        return buildJsonObject {
+            put("comment", text(entry.comment))
+            put("date", text(entry.date))
+            put("lines", sorted(lines.filter { it.entryId == entry.id }.map { listOf(it.accountId, it.side, it.amount, it.postedOn) }))
+            put("moves", buildJsonArray { moves.filter { it.entryId == entry.id }.forEach { add(move(it)) } })
+            put("payee", text(entry.payee))
+            put("related_id", text(entry.relatedId))
+            put("tags", texts(entryTags.filter { it.entryId == entry.id }.map { names.getValue(it.tagId) }))
+        }
+    }
+
+    private fun account(row: AccountRow) = buildJsonObject {
+        put("bill_rounding", text(row.billRounding))
+        put("closed_on", text(row.closedOn))
+        put("details", text(row.details))
+        put("due_day", row.dueDay?.let(::JsonPrimitive) ?: JsonNull)
+        put("icon", text(row.icon))
+        put("name", text(row.name))
+        put("parent_id", text(row.parentId))
+        put("statement_day", row.statementDay?.let(::JsonPrimitive) ?: JsonNull)
+        put("tint", text(row.tint))
+        put("type", text(row.type))
     }
 
     @Test
@@ -72,12 +117,13 @@ class WorkedChangesTest {
         var rows = rows()
         var now = Instant.parse("2026-09-10T06:00:00Z")
         val steps = example.getValue("steps").jsonArray.map { it.jsonObject }
-        assertTrue("nothing to compare", steps.size > 30)
+        assertTrue("nothing to compare", steps.size > 90)
         for (step in steps) {
             val about = step.getValue("about").jsonPrimitive.content
             val asked = step.getValue("action").jsonObject
-            val based = if (asked.getValue("do").jsonPrimitive.content in setOf("record", "move")) asked else JsonObject(asked + ("based_on" to JsonPrimitive(1)))
-            val action = json.decodeFromJsonElement(Action.serializer(), based)
+            // What only a phone says, the examples leave out.
+            val phones = mapOf("based_on" to JsonPrimitive(1), "opening_id" to JsonPrimitive("unused"))
+            val action = json.decodeFromJsonElement(Action.serializer(), JsonObject(phones + asked))
             now = now.plusSeconds(1)
             val refused = try {
                 rows = rows.with(action, now, today)

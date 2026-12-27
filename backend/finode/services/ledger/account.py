@@ -77,6 +77,16 @@ class RegisterPage:
     money_out: Decimal = Decimal("0.00")
 
 
+@dataclass(frozen=True)
+class Dated:
+    """When a balance was set on a phone, which may be sent days later, and the ids the phone gave the entry that sets it
+    and, when it had none yet, the Opening Balances account."""
+
+    on: date
+    entry_id: UUID
+    opening_id: UUID | None = None
+
+
 class AccountInUseError(ValueError): ...
 
 
@@ -358,7 +368,12 @@ class AccountService:
     def opening_balances_account(self) -> Account:
         return self._opening_balances_account()
 
-    def _opening_balances_account(self) -> Account:
+    def find_opening_balances(self) -> UUID | None:
+        """The Opening Balances account, made with the first balance that needs it."""
+        all_accounts = self._ensure_roots()
+        return next((a.id for a in all_accounts if self.is_opening_balances(a, all_accounts)), None)
+
+    def _opening_balances_account(self, account_id: UUID | None = None) -> Account:
         all_accounts = self._ensure_roots()
         equity_root = next(a for a in all_accounts if a.name == "Equity" and a.parent_id is None)
         account = self.ar.read_by_name(OPENING_BALANCES_ACCOUNT_NAME, equity_root.id)
@@ -370,6 +385,7 @@ class AccountService:
                 details="System account for opening balance adjustments",
                 parent_id=equity_root.id,
             ),
+            account_id=account_id,
         )
 
     def _post_balance_adjustment(
@@ -379,12 +395,13 @@ class AccountService:
         payee: str,
         comment: str,
         all_accounts: builtins.list[Account],
+        dated: Dated | None = None,
     ) -> None:
-        """Post `amount` on the account against Opening Balances."""
+        """Post `amount` on the account against Opening Balances, today unless `dated` says otherwise."""
         if amount == 0:
             return
 
-        opening_account = self._opening_balances_account()
+        opening_account = self._opening_balances_account(dated.opening_id if dated else None)
         accounts_by_id = {acc.id: acc for acc in all_accounts}
         accounts_by_id[opening_account.id] = opening_account
 
@@ -397,7 +414,7 @@ class AccountService:
         self.check_places(adjustment)
         self.tr.create(
             TransactionCreate(
-                date=local_today(),
+                date=dated.on if dated else local_today(),
                 payee=payee,
                 comment=comment,
                 postings=[
@@ -405,6 +422,7 @@ class AccountService:
                     PostingCreate(account_id=opening_account.id, side=opening_side, amount=adjustment),
                 ],
             ),
+            transaction_id=dated.entry_id if dated else None,
         )
 
     # ---- closing ---------------------------------------------------------------------------------
@@ -497,6 +515,15 @@ class AccountService:
             ):
                 raise ValueError(f"{root} already has an account called '{other.name}'!")
 
+    def same(self, account: AccountCreate) -> UUID | None:
+        """The person's open account of the same type and name (capitals aside), if there is one."""
+        wanted = account.name.casefold()
+        for other in self.ar.list():
+            open_ = other.closed_on is None and other.contact_id is None and other.system_key is None
+            if open_ and other.type == account.type and other.name.casefold() == wanted:
+                return other.id
+        return None
+
     @staticmethod
     def _check_bill_days(type_: str | None, statement_day: int | None, due_day: int | None) -> None:
         """A statement day and a due day belong to a Credit account (a card's bill), not to a Loan or anything else."""
@@ -505,14 +532,27 @@ class AccountService:
         if type_ != "liabilities.cards":
             raise ValueError("statement and due days belong to a Credit account!")
 
-    def create(self, account: AccountCreate, *, commit: bool = True) -> AccountRead:
+    def create(
+        self,
+        account: AccountCreate,
+        *,
+        commit: bool = True,
+        account_id: UUID | None = None,
+        dated: Dated | None = None,
+    ) -> AccountRead:
         """Add an account of a type (`account.type`), under that type's parent. Cash and Credit are part of the budget,
-        Reserve and Loan are not (the type decides; it never changes)."""
+        Reserve and Loan are not (the type decides; it never changes). `account_id` and `dated` are what a phone already
+        gave it."""
         all_accounts = self._ensure_roots()
         parent = self.type_parent(all_accounts, account.type)
         fields = account.model_dump(include=set(AccountFields.model_fields))
         return self._create(
-            AccountBase(**fields, parent_id=parent.id, type=account.type), account.balance, all_accounts, commit
+            AccountBase(**fields, parent_id=parent.id, type=account.type),
+            account.balance,
+            all_accounts,
+            commit,
+            account_id=account_id,
+            dated=dated,
         )
 
     def create_contact_accounts(self, contact_id: UUID, name: str) -> dict[str, UUID]:
@@ -542,6 +582,8 @@ class AccountService:
         all_accounts: builtins.list[Account],
         commit: bool,
         key: str | None = None,
+        account_id: UUID | None = None,
+        dated: Dated | None = None,
     ) -> AccountRead:
         """`key`: a type key no account a person adds carries (none today)."""
         parent = next(a for a in all_accounts if a.id == account.parent_id)
@@ -552,7 +594,7 @@ class AccountService:
             raise ValueError(f"'{parent.name}' is closed: reopen it to add accounts to it!")
         self._check_name_free(account.name, account.parent_id, all_accounts)
         self._check_bill_days(account.type, account.statement_day, account.due_day)
-        created = self.ar.create(account)
+        created = self.ar.create(account, account_id=account_id)
         if key is not None:
             created.type = key
             self.ar.db.add(created)
@@ -566,6 +608,7 @@ class AccountService:
                 "Opening balance",
                 "Initial account balance",
                 all_accounts_with_created,
+                dated,
             )
         except ValueError:
             self.ar.db.rollback()
@@ -1036,7 +1079,9 @@ class AccountService:
             money_out=money_out,
         )
 
-    def update(self, account_id: UUID, data: AccountUpdate) -> AccountRead | None:
+    def update(self, account_id: UUID, data: AccountUpdate, dated: Dated | None = None) -> AccountRead | None:
+        """Change what `data` names. A `balance` is what the account holds today, or on the day it is `dated`: the
+        difference is recorded as an entry of that day."""
         all_accounts = self._ensure_roots()
         account = next((a for a in all_accounts if a.id == account_id), None)
         if not account:
@@ -1076,7 +1121,7 @@ class AccountService:
         all_accounts = [a if a.id != account_id else updated for a in all_accounts]
 
         if "balance" in data.model_fields_set and data.balance is not None:
-            current_balance = self._balance_for(updated, all_accounts)
+            current_balance = self._balance_for(updated, all_accounts, dated.on if dated else None)
             try:
                 self._post_balance_adjustment(
                     updated,
@@ -1084,6 +1129,7 @@ class AccountService:
                     "Balance adjustment",
                     "Result of direct account balance update",
                     all_accounts,
+                    dated,
                 )
             except ValueError:
                 self.ar.db.rollback()

@@ -58,10 +58,10 @@ def pages(client, today: str) -> Iterator[tuple[str, Any]]:
         yield read(f"views/transactions/{t['id']}")
         yield read(f"transactions/{t['id']}/categories")
         yield read(f"envelopes/entries/{t['id']}")
-    yield from _forms(read, everything, accounts)
+    yield from _forms(client, read, everything, accounts)
 
 
-def _forms(read, everything: list[dict], accounts: list[dict]) -> Iterator[tuple[str, Any]]:
+def _forms(client, read, everything: list[dict], accounts: list[dict]) -> Iterator[tuple[str, Any]]:
     """Where the Add screen starts: blank, from every place that opens it, and every kind of entry to edit."""
     yield read("views/entry-form")
     for kind in ("expense", "income"):
@@ -82,6 +82,20 @@ def _forms(read, everything: list[dict], accounts: list[dict]) -> Iterator[tuple
             yield read("views/entry-form", move=move, **{"with": c["id"]})
         yield read("views/entry-form", move="settle", outside=1, **{"with": c["id"]})
         yield read("views/entry-form", mode="split", **{"with": c["id"]})
+    yield read("views/account-form")
+    for a in accounts:
+        if a["type"] and not a["contact_account"]:
+            yield read("views/account-form", account_id=a["id"])
+    for c in _in_order(client.get("/api/categories/", params={"include_closed": True}).json()):
+        if c["system_key"] is None:
+            yield read("views/category-form", category_id=c["id"])
+    for root in ("expense", "income"):
+        yield read("views/category-form", root=root)
+    for e in _in_order(client.get("/api/sync").json()["rows"]["envelopes"]):
+        if e["system_key"] is None:
+            yield read(f"envelopes/{e['id']}")
+    for payee in ("", *sorted({t["payee"] for t in everything if t["payee"] and t["tags"]})[:6]):
+        yield read("tags/suggestions", payee=payee)
     for typed in ("a", "S", "@", "@a", "zz"):
         yield read("transactions/payee-suggestions", payee=typed)
 

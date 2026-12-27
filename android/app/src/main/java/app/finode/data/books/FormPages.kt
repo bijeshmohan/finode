@@ -225,6 +225,7 @@ class FormPages(
         )
         fun parts(what: String, names: List<String?>) = Said(if (names.isEmpty()) "$what: none" else "$what: ${names.joinToString(", ") { it ?: "?" }}")
         fun envelope(id: String?) = if (id == null) "Unallocated" else ledger.envelopes[id]?.name ?: "?"
+        fun account(id: String) = ledger.accounts[id]?.name
         return when (action) {
             is Record -> form("New entry", action.form)
             is ChangeEntry -> form("Changed", action.form)
@@ -232,6 +233,21 @@ class FormPages(
             is SortCategories -> parts("Categories", action.parts.map { ledger.accounts[it.categoryId]?.name })
             is SortEnvelopes -> parts("Envelopes", action.parts.map { ledger.envelopes[it.envelopeId]?.name })
             is MoveMoney -> Said("${envelope(action.move.from)} to ${envelope(action.move.to)}", null, action.move.amount, "transfer", action.move.date)
+            is AddAccount -> Said("New account", action.account.name, action.account.balance.takeIf { it.toBigDecimalOrNull()?.signum() != 0 }, date = action.date)
+            is ChangeAccount -> Said("Changed account", action.change.name ?: account(action.id), action.change.balance, date = action.date)
+            is CloseAccount -> Said("Closed account", account(action.id))
+            is ReopenAccount -> Said("Reopened account", account(action.id))
+            is DeleteAccount -> Said("Deleted account", account(action.id))
+            is AddCategory -> Said("New category", action.category.name)
+            is ChangeCategory -> Said("Changed category", action.change.name ?: account(action.id))
+            is RemoveCategory -> Said("Deleted category", account(action.id))
+            is ReopenCategory -> Said("Reopened category", account(action.id))
+            is AddEnvelope -> Said("New envelope", action.envelope.name)
+            is ChangeEnvelope -> Said("Changed envelope", action.change.name ?: ledger.envelopes[action.id]?.name)
+            is RemoveEnvelope -> Said("Deleted envelope", ledger.envelopes[action.id]?.name)
+            is MergeEnvelope -> Said("Merged envelopes", "${envelope(action.id)} into ${envelope(action.into)}")
+            is RenameTag -> Said("Renamed tag", "${action.tag} to ${action.name}")
+            is DeleteTag -> Said("Deleted tag", action.tag)
         }
     }
 

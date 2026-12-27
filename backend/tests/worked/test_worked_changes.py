@@ -18,6 +18,8 @@ from .books import BOOKS
 from .clock import freeze
 
 FILE = SHARED / "examples" / "worked" / "changes.json"
+# What a change to an entry is based on, the test adds: the examples leave it out.
+ON_AN_ENTRY = {"change", "delete", "categories", "envelopes"}
 NAMES = UUID("6f0d2c1e-9b7a-4c55-8a51-2f4e6d8c0b13")
 
 
@@ -65,9 +67,25 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ends = {"from_envelope_id": source, "to_envelope_id": to}
         return {"do": "move", "id": _id(name), "move": {"date": "2026-09-10", "amount": amount, **ends, **extra}}
 
+    def on_account(do: str, which: str, day: str = "2026-09-10", entry: str | None = None, **extra) -> dict:
+        dated = {"date": day, "entry_id": _id(entry)} if entry else {"date": day} if do == "close_account" else {}
+        return {"do": do, "id": which, **dated, **extra}
+
+    def on_envelope(do: str, which: str, **extra) -> dict:
+        return {"do": do, "id": which, **extra}
+
+    def shut(envelope: str, name: str) -> dict:
+        return on_envelope("remove_envelope", envelope, date="2026-09-10", move_id=_id(name))
+
+    def remove(category: str) -> dict:
+        return {"do": "remove_category", "id": category, "date": "2026-09-10"}
+
     def paid(*parts) -> dict:
         return {"envelopes": [{"envelope_id": part, "amount": amount} for part, amount in parts]}
 
+    axis, amex, pf, gym, books_, gifts, pets, taxi = map(
+        _id, ("axis", "amex", "pf", "gym", "books", "gifts", "pets", "taxi")
+    )
     lunch, sip, back = _id("lunch"), _id("sip"), _id("refund")
     tea, card, bill, pay, old = _id("tea"), _id("card"), _id("bill"), _id("pay"), by_payee["DMart", "2026-09-03"]
     return [
@@ -116,7 +134,68 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("deleting an entry another is related to", {"do": "delete", "id": tea}),
         ("deleting the last entry with a tag", {"do": "delete", "id": card}),
         ("deleting one that crossed", {"do": "delete", "id": bill}),
+        ("a new bank account with money in it", on_account("add_account", axis, entry="axis opens", account={"name": "Axis", "type": "assets.cash", "balance": "1500.5", "details": "Salary"})),
+        ("spending from it", record("coffee", "expense", [(food, "50")], [(axis, "50")])),
+        ("a new card with what is owed on it, sent days later", on_account("add_account", amex, "2026-09-08", "amex opens", account={"name": "Amex", "type": "liabilities.cards", "balance": "900", "statement_day": 5, "due_day": 25})),
+        ("a new reserve with nothing in it", on_account("add_account", pf, entry="pf opens", account={"name": "PF", "type": "assets.investment"})),
+        ("a loan by a name an account has", on_account("add_account", _id("dup"), entry="dup opens", account={"name": "amex", "type": "liabilities.loan"})),
+        ("an account called Contacts", on_account("add_account", _id("dup"), entry="dup opens", account={"name": "Contacts", "type": "assets.cash"})),
+        ("a loan with bill days", on_account("add_account", _id("dup"), entry="dup opens", account={"name": "Car", "type": "liabilities.loan", "statement_day": 5, "due_day": 25})),
+        ("its name and note change", on_account("change_account", axis, entry="unused", change={"name": "Axis Bank", "details": ""})),
+        ("to a name another has", on_account("change_account", axis, entry="unused", change={"name": "hdfc"})),
+        ("only its capitals change", on_account("change_account", axis, entry="unused", change={"name": "AXIS bank"})),
+        ("what is in it is put right: less", on_account("change_account", axis, entry="axis less", change={"balance": "1000"})),
+        ("what is owed is put right: more, on an earlier day", on_account("change_account", amex, "2026-09-09", "amex more", change={"balance": "950.25"})),
+        ("a balance that is right already", on_account("change_account", amex, "2026-09-09", "unused", change={"balance": "950.25"})),
+        ("its bill days and rounding", on_account("change_account", amex, entry="unused", change={"statement_day": 10, "due_day": 30, "bill_rounding": "up"})),
+        ("bill days on a bank account", on_account("change_account", axis, entry="unused", change={"statement_day": 10, "due_day": 30})),
+        ("one bill day without the other", on_account("change_account", axis, entry="unused", change={"statement_day": 10})),
+        ("closing one with money in it", on_account("close_account", axis)),
+        ("deleting one with entries", on_account("delete_account", axis)),
+        ("emptying it ahead of time", record("empty", "transfer", [(hdfc, "1000")], [(axis, "1000")], date="2026-09-12")),
+        ("closing it before that day", on_account("close_account", axis)),
+        ("closing one that is empty", on_account("close_account", pf)),
+        ("closing it again", on_account("close_account", pf, "2026-09-09")),
+        ("a balance on a closed one", on_account("change_account", pf, entry="unused", change={"balance": "5"})),
+        ("spending from a closed one", record("late", "expense", [(food, "1")], [(pf, "1")])),
+        ("reopening it", on_account("reopen_account", pf)),
+        ("deleting one with nothing in it", on_account("delete_account", pf)),
+        ("a new category", {"do": "add_category", "id": gym, "category": {"name": "Gym", "kind": "expense", "icon": "dumbbell"}}),
+        ("one with a colour", {"do": "add_category", "id": books_, "category": {"name": "Books", "kind": "expense", "icon": "book-open", "tint": "blue"}}),
+        ("an income one by an expense one's name", {"do": "add_category", "id": gifts, "category": {"name": "gym", "kind": "income", "icon": "gift"}}),
+        ("spending on it", record("squat", "expense", [(gym, "40")], [(hdfc, "40")])),
+        ("its name, icon and colour change", {"do": "change_category", "id": gym, "change": {"name": "Fitness", "icon": "gift", "tint": "rose"}}),
+        ("back to its icon's colour", {"do": "change_category", "id": gym, "change": {}, "own_tint": True}),
+        ("a name another category has", {"do": "change_category", "id": gym, "change": {"name": "FOOD"}}),
+        ("removing one with entries closes it", remove(gym)),
+        ("removing one without deletes it", remove(books_)),
+        ("spending on a closed one", record("late", "expense", [(gym, "1")], [(hdfc, "1")])),
+        ("bringing it back", {"do": "reopen_category", "id": gym}),
+        ("a new envelope", on_envelope("add_envelope", pets, envelope={"name": "Pets", "details": "Food and vet"})),
+        ("another", on_envelope("add_envelope", taxi, envelope={"name": "Taxi"})),
+        ("by the name of finode's own", on_envelope("add_envelope", _id("dup"), envelope={"name": "credit dues"})),
+        ("filling the new one", move("pets fill", "300", to=pets)),
+        ("from one new one to the other", move("pets taxi", "50", to=taxi, source=pets)),
+        ("an entry on both", record("vet", "expense", [(food, "90")], [(hdfc, "90")], **paid((pets, "60"), (taxi, "30")))),
+        ("its name and note change too", on_envelope("change_envelope", pets, change={"name": "Dog", "details": ""})),
+        ("to a name another envelope has", on_envelope("change_envelope", pets, change={"name": "home"})),
+        ("into itself", on_envelope("merge_envelope", pets, into=pets)),
+        ("into a closed one", on_envelope("merge_envelope", pets, into=spare)),
+        ("one becomes part of the other", on_envelope("merge_envelope", taxi, into=pets)),
+        ("removing one with money in it closes it", shut(pets, "pets shut")),
+        ("removing a new one deletes it", on_envelope("add_envelope", taxi, envelope={"name": "Taxi"})),
+        ("and it is gone", shut(taxi, "taxi shut")),
+        ("a tag's new name", {"do": "rename_tag", "tag": "weekly-shop", "name": "Big Shop"}),
+        ("the same name again", {"do": "rename_tag", "tag": "big-shop", "name": "big shop"}),
+        ("a name no tag can have", {"do": "rename_tag", "tag": "big-shop", "name": "2 shops"}),
+        ("two tags on one entry", record("both", "expense", [(food, "5")], [(hdfc, "5")], tags=["food", "big-shop"])),
+        ("the name of another tag: the two become one", {"do": "rename_tag", "tag": "big-shop", "name": "food"}),
+        ("deleting a tag", {"do": "delete_tag", "tag": "food"}),
     ]  # fmt: skip
+
+
+def _fields(rows: list[dict], row_id: str, *names: str) -> dict | None:
+    return next(({name: r[name] for name in names} for r in rows if r["id"] == row_id), None)
 
 
 def _after(rows: dict[str, list[dict]], action: dict) -> dict:
@@ -129,7 +208,27 @@ def _after(rows: dict[str, list[dict]], action: dict) -> dict:
         legs = [[x["envelope_id"], money(x["amount"])] for x in rows["legs"] if x["move_id"] == found["id"]]
         return {"date": found["date"], "note": found["note"], "legs": sorted(legs)}
 
-    if action["do"] == "move":
+    do = action["do"]
+    if do in ("rename_tag", "delete_tag"):
+        tags = {t["id"]: t["name"] for t in rows["tags"]}
+        on = sorted([tags[x["tag_id"]], x["transaction_id"]] for x in rows["transaction_tags"])
+        return {"tags": sorted(tags.values()), "on": on}
+    if do.endswith("_envelope"):
+        days = {m["id"]: m["date"] for m in rows["moves"]}
+        kept = action["into"] if do == "merge_envelope" else action["id"]
+        return {
+            "envelope": _fields(rows["envelopes"], action["id"], "name", "details", "closed_on"),
+            "legs": sorted([days[x["move_id"]], money(x["amount"])] for x in rows["legs"] if x["envelope_id"] == kept),
+            "moves": len(days),
+            "closing": next((move(m) for m in rows["moves"] if m["id"] == action.get("move_id")), None),
+        }
+    if do.endswith(("_account", "_category")):
+        fields = ("name", "details", "type", "parent_id", "closed_on", "statement_day", "due_day", "bill_rounding")
+        named = None
+        if "entry_id" in action:
+            named = _after(rows, {"do": "record", "id": action["entry_id"]})["entry"]
+        return {"account": _fields(rows["accounts"], action["id"], *fields, "icon", "tint"), "entry": named}
+    if do == "move":
         return {"move": next((move(m) for m in rows["moves"] if m["id"] == action["id"]), None)}
     entry = next((t for t in rows["transactions"] if t["id"] == action["id"]), None)
     names = {t["id"]: t["name"] for t in rows["tags"]}
@@ -167,7 +266,7 @@ def test_what_a_phones_changes_do_is_what_the_examples_say(frozen, client, reque
             json={
                 "epoch": feed["epoch"],
                 "key": _id(about),
-                "action": action if action["do"] in {"record", "move"} else {**action, "based_on": 10**9},
+                "action": {**action, "based_on": 10**9} if action["do"] in ON_AN_ENTRY else action,
             },
         ).json()
         assert sent["status"] in {"done", "refused"}, (about, sent)

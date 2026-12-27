@@ -9,7 +9,7 @@ closed, merged or deleted."""
 import builtins
 from dataclasses import dataclass
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlmodel import Session, select
 
@@ -108,12 +108,13 @@ class CategoryRepository:
             is not None
         )
 
-    def add(self, name: str, kind: str, icon: str, tint: str | None) -> Account:
-        """A new category: an account under its kind's root."""
+    def add(self, name: str, kind: str, icon: str, tint: str | None, category_id: UUID | None = None) -> Account:
+        """A new category: an account under its kind's root. `category_id` is the id a phone already gave it."""
         root = self.roots().get(kind)
         if root is None:
             raise ValueError(f"no root for {kind} categories!")
         account = Account(
+            id=category_id or uuid4(),
             user_id=self.uid,
             book_id=self.ar.book_id(),
             name=name,

@@ -99,8 +99,8 @@ class Copy(
     /** What was done on this phone and the copy has not come back with yet, oldest first. */
     val waiting: StateFlow<List<Waiting>> = queue
 
-    /** The revision each change made here came to, since the app started. */
-    private val made = HashMap<String, Long>()
+    /** What the server answered to each change made here, since the app started. */
+    private val made = HashMap<String, SyncSent>()
 
     /** Goes up when the person signs out: a sync still under way then keeps nothing. */
     @Volatile private var visit = 0
@@ -148,13 +148,16 @@ class Copy(
         return if (now.toString() == mark.phoneDay) told else maxOf(told, now)
     }
 
-    /** What the pages show of an entry now, for [make] to know what a form opened on: the revision, and what was done to
-     * it here since. Taken before the entry is read, so it can only be too old, never too new. */
+    /** What the pages show of an entry now, for [make] to know what a form opened on: the revision, and what was done here
+     * since to it and to what it may be on (an envelope merged, a tag renamed). Taken before the entry is read, so it can
+     * only be too old, never too new. */
     @Synchronized
     fun seen(entryId: String): String? {
         val mark = current()?.mark ?: return null
-        val here = queue.value.live().filter { it.action.id == entryId }.joinToString(",") { it.key }
-        return "${mark.epoch} ${mark.revision} $here"
+        val live = queue.value.live()
+        val here = live.filter { it.action.id == entryId }.joinToString(",") { it.key }
+        val around = live.filter { it.action is OnBooks }.joinToString(",") { it.key }
+        return "${mark.epoch} ${mark.revision} $here $around"
     }
 
     /** The pages and what they show of one entry, both of the same moment. */
@@ -164,9 +167,13 @@ class Copy(
     /** The revision that what the person saw stands for. What came in from elsewhere while they typed does not count: they
      * have not seen it. Their own changes do. */
     private fun basis(seen: String): Long {
-        val (epoch, revision, here) = seen.split(' ')
+        val (epoch, revision, here, around) = seen.split(' ')
         if (epoch != state?.mark?.epoch) return 0
-        return here.split(',').mapNotNull { made[it] }.plus(revision.toLong()).max()
+        val basis = here.split(',').mapNotNull { made[it]?.revision }.plus(revision.toLong()).max()
+        return around.split(',').mapNotNull { made[it] }.fold(basis) { at, one ->
+            val upTo = one.revision ?: 0
+            if (one.before != null && at in one.before..<upTo) upTo else at
+        }
     }
 
     /** Does something to the books here and now, all of it or nothing, and keeps it to be sent. [seen] is what the person
@@ -263,7 +270,7 @@ class Copy(
         val mark = state?.mark
         if (whose != visit || mark == null) return false
         val before = queue.value
-        if (answer.status == "done") made[key] = answer.revision ?: 0
+        if (answer.status == "done") made[key] = answer
         wait(before.answered(key, answer).after(mark, startedAnew = false) { emptySet() })
         return queue.value != before
     }
@@ -389,6 +396,10 @@ class Pages(ledger: Ledger, val today: LocalDate) {
     val people = PeoplePages(ledger)
     val entries = EntryPages(ledger, today, sorting)
     val forms = FormPages(ledger, today, lists, people, entries)
+    val books = BookForms(ledger, today)
+
+    /** What the entries that put a balance right are posted against: a new name for it when the books have none yet. */
+    val openingBalances: String = ledger.openingBalances ?: newId()
 }
 
 /** The rows the pages read, by table and key. Never changed once made. */

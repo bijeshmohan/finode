@@ -230,6 +230,7 @@ struct FormPages {
             Said(what: "\(what): " + (names.isEmpty ? "none" : names.map { $0 ?? "?" }.joined(separator: ", ")))
         }
         func envelope(_ id: String?) -> String { id.map { ledger.envelopes[$0]?.name ?? "?" } ?? "Unallocated" }
+        func account(_ id: String) -> String? { ledger.accounts[id]?.name }
         switch action {
         case .record(_, let made): return form("New entry", made)
         case .change(_, _, let made): return form("Changed", made)
@@ -238,6 +239,26 @@ struct FormPages {
         case .envelopes(_, _, let split): return parts("Envelopes", split.map { ledger.envelopes[$0.envelopeId]?.name })
         case .move(_, let move):
             return Said(what: "\(envelope(move.fromEnvelopeId)) to \(envelope(move.toEnvelopeId))", amount: move.amount, date: move.date)
+        case .books(let action):
+            switch action {
+            case .addAccount(_, let date, _, _, let new):
+                return Said(what: "New account", payee: new.name, amount: amountValue(new.balance) == 0 ? nil : new.balance, date: date)
+            case .changeAccount(let id, let date, _, _, let change):
+                return Said(what: "Changed account", payee: change.name ?? account(id), amount: change.balance, date: date)
+            case .closeAccount(let id, _): return Said(what: "Closed account", payee: account(id))
+            case .reopenAccount(let id): return Said(what: "Reopened account", payee: account(id))
+            case .deleteAccount(let id): return Said(what: "Deleted account", payee: account(id))
+            case .addCategory(_, let new): return Said(what: "New category", payee: new.name)
+            case .changeCategory(let id, let change): return Said(what: "Changed category", payee: change.name ?? account(id))
+            case .removeCategory(let id, _): return Said(what: "Deleted category", payee: account(id))
+            case .reopenCategory(let id): return Said(what: "Reopened category", payee: account(id))
+            case .addEnvelope(_, let new): return Said(what: "New envelope", payee: new.name)
+            case .changeEnvelope(let id, let change): return Said(what: "Changed envelope", payee: change.name ?? ledger.envelopes[id]?.name)
+            case .removeEnvelope(let id, _, _): return Said(what: "Deleted envelope", payee: ledger.envelopes[id]?.name)
+            case .mergeEnvelope(let id, let into): return Said(what: "Merged envelopes", payee: "\(envelope(id)) into \(envelope(into))")
+            case .renameTag(let tag, let name): return Said(what: "Renamed tag", payee: "\(tag) to \(name)")
+            case .deleteTag(let tag): return Said(what: "Deleted tag", payee: tag)
+            }
         }
     }
 }

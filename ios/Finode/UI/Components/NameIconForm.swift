@@ -7,7 +7,6 @@ struct NameIconForm: View {
     let button: String
     let iconFixed: Bool
     let hasNote: Bool
-    let tints: [String]?
     let startTint: String?
     let save: (String, String, String?, String?, Bool) async throws -> Void
     let done: () -> Void
@@ -17,13 +16,12 @@ struct NameIconForm: View {
     @State private var tint: String?
 
     init(title: String, button: String, name: String, details: String?, icon: String?, tint: String?, iconFixed: Bool,
-         tints: [String]?, save: @escaping (String, String, String?, String?, Bool) async throws -> Void,
+         save: @escaping (String, String, String?, String?, Bool) async throws -> Void,
          done: @escaping () -> Void) {
         self.title = title
         self.button = button
         self.iconFixed = iconFixed
         self.hasNote = details != nil
-        self.tints = tints
         self.startTint = tint
         self.save = save
         self.done = done
@@ -52,7 +50,7 @@ struct NameIconForm: View {
                 Section("Colour") {
                     let drawn = icon ?? "tag"
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
-                        ForEach([String?.none] + (tints ?? Tokens.tintNames).map { Optional($0) }, id: \.self) { each in
+                        ForEach([String?.none] + Tokens.tintNames.map { Optional($0) }, id: \.self) { each in
                             let on = each == tint
                             Button { tint = each } label: {
                                 IconTile(name: drawn, size: 40, tint: each)

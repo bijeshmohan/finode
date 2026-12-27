@@ -75,8 +75,7 @@ The phone apps work without a network, the same way on both (here `data/api/View
   downloaded again (`docs/developer/reference/sync.md`). The rules are the server's, written again here, and
   `shared/examples/worked` holds both to the same answers: change one, change the other. Until the first download is
   done, or with a server that has no feed, these pages come from the server like the rest.
-- **Reading, saved first.** What the server still answers (Home, the profile, the forms of an account, a category, an
-  envelope and what is done with people; `GET` under `/api`) is kept on the phone, one file per address, in storage that
+- **Reading, saved first.** What the server still answers (Home, the profile and the forms of what is done with people; `GET` under `/api`) is kept on the phone, one file per address, in storage that
   is not backed up. A screen opens at once on that copy and takes the server's answer when it comes; an error shows
   only when there is nothing else to show. The app starts the same way: the saved session and profile open the tabs,
   and the server's replace them.
@@ -85,8 +84,8 @@ The phone apps work without a network, the same way on both (here `data/api/View
   Saved answers the server has not given again for a month are cleared away.
   The session's day may be old in a copy, so the phone's own
   date stands in until the server answers.
-- **Saving on the phone first.** Recording, changing, deleting and sorting an entry, and moving money between
-  envelopes, are done to the books on the phone at once, online or not (`data/books/Changes.kt`), and every page shows them.
+- **Saving on the phone first.** Recording, changing, deleting and sorting an entry, moving money between envelopes,
+  and adding, changing, closing or merging accounts, categories, envelopes and tags are done to the books on the phone at once, online or not (`data/books/Changes.kt`, `Keeping.kt`), and every page shows them.
   Each is an action that waits in the same SQLite file (`data/books/Waiting.kt`) and goes to `POST /api/sync` with its own
   key, oldest first, right away or when the network returns (`data/sync/OutboxWorker.kt` sends while the app is closed). A
   change stays on top of the copy until the server's rows come back with it, and leaves in the transaction that brings
@@ -97,9 +96,9 @@ The phone apps work without a network, the same way on both (here `data/api/View
   open. The person's own earlier changes are not clashes.
 - **When the server won't.** A change that is refused, clashes, or whose entry was deleted elsewhere leaves the pages
   (they show the server's books) and a bar over them asks: try again or discard; keep mine or the other; save it again
-  or leave it deleted. What was done after it to the same entry waits with it.
-- **Still the server's to do**: anything with a person on it, and adding or changing accounts, categories, envelopes,
-  tags and settings. What waits on the phone is sent first, so they are done in order. A *new* entry with a person
+  or leave it deleted. What was done after it to the same entry waits with it, and so does what was
+  done with an account, a category or an envelope that could not be added.
+- **Still the server's to do**: anything with a person on it, and the settings. What waits on the phone is sent first, so they are done in order. A *new* entry with a person
   recorded offline waits in the older queue (`data/api/Outbox.kt`, `POST /api/entries` with an `Idempotency-Key`), listed
   under "Waiting to sync" on Transactions.
 - **Signing out** on purpose deletes the books, the saved screens and anything still waiting; it asks first while

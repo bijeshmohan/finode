@@ -11,18 +11,18 @@ struct KeptProfile: Codable, Equatable {
 
 struct KeptAccount: Codable, Equatable {
     let id: String
-    let name: String
-    let details: String?
-    let parentId: String?
-    let type: String?
-    let systemKey: String?
-    let closedOn: String?
-    let statementDay: Int?
-    let dueDay: Int?
-    let billRounding: String
-    let contactId: String?
-    let icon: String?
-    let tint: String?
+    var name: String
+    var details: String?
+    var parentId: String?
+    var type: String?
+    var systemKey: String?
+    var closedOn: String?
+    var statementDay: Int?
+    var dueDay: Int?
+    var billRounding: String
+    var contactId: String?
+    var icon: String?
+    var tint: String?
 }
 
 struct KeptEntry: Codable, Equatable {
@@ -49,7 +49,7 @@ struct KeptLine: Codable, Equatable {
 
 struct KeptTag: Codable, Equatable {
     let id: String
-    let name: String
+    var name: String
 }
 
 struct KeptEntryTag: Codable, Equatable {
@@ -60,9 +60,10 @@ struct KeptEntryTag: Codable, Equatable {
 /// An envelope; finode's own carry a `systemKey` (Credit Dues, Unallocated, and Inflow and Outflow, never shown).
 struct KeptEnvelope: Codable, Equatable {
     let id: String
-    let name: String
-    let systemKey: String?
-    let closedOn: String?
+    var name: String
+    var details: String?
+    var systemKey: String?
+    var closedOn: String?
 }
 
 /// A move in the budget: the one an entry causes (`transactionId`), or one the person made.
@@ -77,8 +78,8 @@ struct KeptMove: Codable, Equatable {
 struct KeptLeg: Codable, Equatable {
     let id: String
     let moveId: String
-    let envelopeId: String
-    let amount: String
+    var envelopeId: String
+    var amount: String
 }
 
 struct KeptContact: Codable, Equatable {

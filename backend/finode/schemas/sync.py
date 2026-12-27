@@ -7,9 +7,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from .category import CategoryPart
+from .account import AccountCreate, AccountUpdate
+from .category import CategoryCreate, CategoryPart, CategoryUpdate
+from .day import Day
 from .entry import EntryForm
-from .envelope import EnvelopeMoveCreate, EnvelopePart
+from .envelope import EnvelopeCreate, EnvelopeMoveCreate, EnvelopePart, EnvelopeUpdate
 
 
 class SyncTotals(BaseModel):
@@ -91,8 +93,136 @@ class MoveMoney(BaseModel):
     move: EnvelopeMoveCreate
 
 
+class AddAccount(BaseModel):
+    """Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`,
+    against Opening Balances: `opening_id` is what a phone calls that account when it has not seen it yet."""
+
+    do: Literal["add_account"]
+    id: UUID
+    date: Day
+    entry_id: UUID
+    opening_id: UUID | None = None
+    account: AccountCreate
+
+
+class ChangeAccount(BaseModel):
+    """Change what `change` names of an account. A `balance` is what it held on `date`; the difference is recorded that
+    day, as the entry `entry_id` (`opening_id`: see `AddAccount`)."""
+
+    do: Literal["change_account"]
+    id: UUID
+    date: Day
+    entry_id: UUID
+    opening_id: UUID | None = None
+    change: AccountUpdate
+
+
+class CloseAccount(BaseModel):
+    do: Literal["close_account"]
+    id: UUID
+    date: Day
+
+
+class ReopenAccount(BaseModel):
+    do: Literal["reopen_account"]
+    id: UUID
+
+
+class DeleteAccount(BaseModel):
+    do: Literal["delete_account"]
+    id: UUID
+
+
+class AddCategory(BaseModel):
+    do: Literal["add_category"]
+    id: UUID
+    category: CategoryCreate
+
+
+class ChangeCategory(BaseModel):
+    do: Literal["change_category"]
+    id: UUID
+    change: CategoryUpdate
+    # Back to its icon's own colour: a phone leaves out what is null.
+    own_tint: bool = False
+
+
+class RemoveCategory(BaseModel):
+    """Delete an unused category, or close one with history, as of `date`."""
+
+    do: Literal["remove_category"]
+    id: UUID
+    date: Day
+
+
+class ReopenCategory(BaseModel):
+    do: Literal["reopen_category"]
+    id: UUID
+
+
+class AddEnvelope(BaseModel):
+    do: Literal["add_envelope"]
+    id: UUID
+    envelope: EnvelopeCreate
+
+
+class ChangeEnvelope(BaseModel):
+    do: Literal["change_envelope"]
+    id: UUID
+    change: EnvelopeUpdate
+
+
+class RemoveEnvelope(BaseModel):
+    """Delete an envelope nothing went through, or close one with history: what is in it goes back to Unallocated on
+    `date`, as the move `move_id`."""
+
+    do: Literal["remove_envelope"]
+    id: UUID
+    date: Day
+    move_id: UUID
+
+
+class MergeEnvelope(BaseModel):
+    do: Literal["merge_envelope"]
+    id: UUID
+    into: UUID
+
+
+class RenameTag(BaseModel):
+    """Tags go by their names: one made on a phone has another id there. Naming another tag makes the two one."""
+
+    do: Literal["rename_tag"]
+    tag: str = Field(max_length=100)
+    name: str = Field(max_length=100)
+
+
+class DeleteTag(BaseModel):
+    do: Literal["delete_tag"]
+    tag: str = Field(max_length=100)
+
+
 Action = Annotated[
-    Record | Change | Delete | SortCategories | SortEnvelopes | MoveMoney,
+    Record
+    | Change
+    | Delete
+    | SortCategories
+    | SortEnvelopes
+    | MoveMoney
+    | AddAccount
+    | ChangeAccount
+    | CloseAccount
+    | ReopenAccount
+    | DeleteAccount
+    | AddCategory
+    | ChangeCategory
+    | RemoveCategory
+    | ReopenCategory
+    | AddEnvelope
+    | ChangeEnvelope
+    | RemoveEnvelope
+    | MergeEnvelope
+    | RenameTag
+    | DeleteTag,
     Field(discriminator="do"),
 ]
 
@@ -113,9 +243,12 @@ class SyncSent(BaseModel):
     - `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.
     - `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.
     - `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.
-    - `gone`: the entry was deleted somewhere else.
+    - `gone`: what it changes (an entry, an account…) was deleted or merged away somewhere else.
     - `reset`: the books were erased since: download them again."""
 
     status: Literal["done", "refused", "clash", "gone", "reset"]
     revision: int | None = None
+    # With `done`, when it was made just now: the revision before it. Everything after that up to `revision` is this
+    # change, so what the person did next, looking at the books as of `before` or later, is based on `revision`.
+    before: int | None = None
     reason: str | None = None

@@ -104,6 +104,10 @@ class WorkedPagesTest {
             where == "views/todo" -> check(path, answer, pages.entries.todo())
             where == "tags/" -> check(path, answer, pages.entries.tags())
             where == "views/entry-form" -> check(path, answer, pages.forms.entry(asked["transaction_id"], asked - "transaction_id")!!)
+            where == "views/account-form" -> check(path, answer, pages.books.account(asked["account_id"])!!)
+            where == "views/category-form" -> check(path, answer, pages.books.category(asked["category_id"], asked["root"].orEmpty())!!)
+            where.startsWith("envelopes/") -> check(path, answer, pages.books.envelope(last)!!)
+            where == "tags/suggestions" -> check(path, answer, pages.books.tags(asked["payee"].orEmpty()))
             where == "categories/" -> check(path, open(answer), pages.forms.categories(asked.getValue("kind")))
             where == "transactions/payee-suggestions" -> check(path, answer, pages.forms.suggestions(asked["payee"].orEmpty(), peopleOnly = false))
             else -> {

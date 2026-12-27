@@ -40,11 +40,12 @@ private struct CategoryFields: View {
             title: categoryId != nil ? "Edit category" : "New \(kind) category",
             button: categoryId != nil ? "Save changes" : "Add category",
             name: form.name.isEmpty ? startName : form.name, details: nil, icon: form.icon, tint: form.tint,
-            iconFixed: form.iconFixed, tints: form.tints,
+            iconFixed: form.iconFixed,
             save: { name, _, icon, tint, tintChanged in
                 if let categoryId {
-                    try await api.updateCategory(categoryId, CategoryUpdate(name: name, icon: form.iconFixed ? nil : icon,
-                                                                            tint: tint, sendsTint: !form.iconFixed && tintChanged))
+                    try await api.updateCategory(categoryId, CategoryUpdate(name: name == form.name ? nil : name,
+                                                                            icon: form.iconFixed || icon == form.icon ? nil : icon,
+                                                                            tint: tintChanged ? tint : nil, sendsTint: !form.iconFixed && tintChanged))
                 } else if let icon {
                     try await api.newCategory(NewCategory(name: name, kind: kind, icon: icon, tint: tint))
                 }

@@ -126,6 +126,9 @@ struct BookPages: Sendable {
     var people: PeoplePages { PeoplePages(ledger: ledger) }
     var entries: EntryPages { EntryPages(ledger: ledger, today: today, sorting: sorting) }
     var forms: FormPages { FormPages(ledger: ledger, today: today, lists: lists, people: people, entries: entries) }
+    var books: BookForms { BookForms(ledger: ledger, today: today.iso) }
+    /// What the entries that put a balance right are posted against: a new name for it when the books have none yet.
+    var openingBalances: String { ledger.openingBalances ?? newId() }
 }
 
 /// The phone's own copy of the person's books: kept on a shelf, in memory as a `Ledger`, and brought up to date from the
@@ -181,8 +184,8 @@ actor Copy {
     private(set) var waiting: [Waiting] = [] {
         didSet { if waiting != oldValue { told(waiting) } }
     }
-    /// The revision each change made here came to, since the app started.
-    private var made: [String: Int] = [:]
+    /// What the server answered to each change made here, since the app started.
+    private var made: [String: SyncSent] = [:]
 
     /// Goes up when the person signs out: a sync still under way then keeps nothing.
     private var visit = 0
@@ -238,11 +241,15 @@ actor Copy {
         return now.iso == mark.phoneDay ? told : max(told, now)
     }
 
-    /// What the pages show of an entry now, for `make` to know what a form opened on: the revision, and what was done to it
-    /// here since. Taken before the entry is read, so it can only be too old, never too new.
+    /// What the pages show of an entry now, for `make` to know what a form opened on: the revision, and what was done
+    /// here since to it and to what it may be on (an envelope merged, a tag renamed). Taken before the entry is read, so it
+    /// can only be too old, never too new.
     func seen(_ entryId: String) -> String? {
         guard let mark = current()?.mark else { return nil }
-        return "\(mark.epoch) \(mark.revision) " + waiting.live.filter { $0.action.id == entryId }.map(\.key).joined(separator: ",")
+        let live = waiting.live
+        let here = live.filter { $0.action.id == entryId }.map(\.key).joined(separator: ",")
+        let around = live.filter { if case .books = $0.action { return true } else { return false } }.map(\.key).joined(separator: ",")
+        return "\(mark.epoch) \(mark.revision) \(here) \(around)"
     }
 
     /// The pages and what they show of one entry, both of the same moment.
@@ -255,8 +262,12 @@ actor Copy {
     /// have not seen it. Their own changes do.
     private func basis(_ seen: String) -> Int {
         let parts = seen.components(separatedBy: " ")
-        guard parts.count == 3, parts[0] == state?.mark.epoch, let revision = Int(parts[1]) else { return 0 }
-        return parts[2].components(separatedBy: ",").compactMap { made[$0] }.reduce(revision, max)
+        guard parts.count == 4, parts[0] == state?.mark.epoch, let revision = Int(parts[1]) else { return 0 }
+        let own = parts[2].components(separatedBy: ",").compactMap { made[$0]?.revision }.reduce(revision, max)
+        return parts[3].components(separatedBy: ",").compactMap { made[$0] }.reduce(own) { at, one in
+            guard let before = one.before, let upTo = one.revision, before <= at, at < upTo else { return at }
+            return upTo
+        }
     }
 
     /// Does something to the books here and now, all of it or nothing, and keeps it to be sent. `seen` is what the person
@@ -351,7 +362,7 @@ actor Copy {
             if answer.status == "reset" { return } // the books started anew: reading them says so too
             guard whose == visit, let mark = state?.mark else { return }
             let before = waiting
-            if answer.status == "done" { made[next.key] = answer.revision ?? 0 }
+            if answer.status == "done" { made[next.key] = answer }
             try wait(before.answered(next.key, answer).after(mark))
             if waiting == before { return }
         }

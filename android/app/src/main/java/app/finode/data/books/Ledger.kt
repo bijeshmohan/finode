@@ -72,6 +72,7 @@ data class LegRow(val id: String, @SerialName("move_id") val moveId: String, @Se
 data class EnvelopeRow(
     val id: String,
     val name: String,
+    val details: String? = null,
     @SerialName("system_key") val systemKey: String? = null,
     @SerialName("closed_on") val closedOn: String? = null,
 )

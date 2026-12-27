@@ -21,7 +21,8 @@ data class Waiting(
 @Serializable
 data class Stuck(val why: Why, val reason: String? = null)
 
-/** Refused: the rules say no. Clash: the entry was changed somewhere else meanwhile. Gone: it was deleted there. */
+/** Refused: the rules say no. Clash: the entry was changed somewhere else meanwhile. Gone: what it changes was deleted (or
+ * merged into another) there. */
 @Serializable
 enum class Why { REFUSED, CLASH, GONE }
 
@@ -30,14 +31,24 @@ enum class Why { REFUSED, CLASH, GONE }
 data class SyncSend(val epoch: String, val key: String, val action: Action)
 
 @Serializable
-data class SyncSent(val status: String, val revision: Long? = null, val reason: String? = null)
+data class SyncSent(
+    val status: String,
+    val revision: Long? = null,
+    val reason: String? = null,
+    /** Where the books stood just before it was made: from there to [revision] is this change and nothing else. */
+    val before: Long? = null,
+)
 
-/** What the pages show: everything but what is stuck, and what was done after it to the same entry. */
+/** What the pages show: everything but what is stuck, what was done after it to the same thing, and what names something
+ * that is not there because of it (spending from an account that could not be added). */
 internal fun List<Waiting>.live(): List<Waiting> {
     val held = mutableSetOf<String>()
+    val missing = mutableSetOf<String>()
     return filter {
-        if (it.stuck != null) held += it.action.id
-        it.action.id !in held
+        val action = it.action
+        if (it.stuck != null || action.names.any(missing::contains)) held += action.id
+        if (action.id in held && action.adds) missing += action.id
+        action.id !in held
     }
 }
 
@@ -59,6 +70,7 @@ internal fun List<Waiting>.answered(key: String, answer: SyncSent): List<Waiting
     val sent = firstOrNull { it.key == key } ?: return this
     if (answer.status == "done") {
         val revision = answer.revision ?: 0
+        val before = answer.before
         return map {
             val action = it.action
             when {
@@ -66,6 +78,9 @@ internal fun List<Waiting>.answered(key: String, answer: SyncSent): List<Waiting
                 // What was done next to the same entry was done to what this one made of it.
                 action is OnEntry && action.id == sent.action.id && it.saved == null ->
                     it.copy(action = action.basedOn(maxOf(action.basedOn, revision)))
+                // One change may touch many entries (an envelope merged, a tag renamed): that is no clash either.
+                action is OnEntry && it.saved == null && before != null && action.basedOn in before..<revision ->
+                    it.copy(action = action.basedOn(revision))
                 else -> it
             }
         }
@@ -97,7 +112,8 @@ internal fun List<Waiting>.after(mark: Mark, startedAnew: Boolean, entries: () -
     }
 }
 
-/** Without what is stuck on an entry, and what was done after it to the same entry. */
+/** Without what is stuck on an entry (an account, an envelope…), and what was done after it to the same one. What only
+ * names it is sent then: the server says why it cannot be, and the person decides on each. */
 internal fun List<Waiting>.without(id: String): List<Waiting> {
     val live = live().toSet()
     return filter { it.action.id != id || it in live }

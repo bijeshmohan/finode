@@ -109,6 +109,8 @@ final class Server: @unchecked Sendable {
     func make(_ action: Action) throws {
         let before = books()
         let after = try before.with(action, now: Date(timeIntervalSince1970: 1_789_000_000 + Double(latest)), today: "2026-09-10")
+        differ("accounts", before.accounts, after.accounts)
+        differ("envelopes", before.envelopes, after.envelopes)
         differ("tags", before.tags, after.tags)
         differ("transactions", before.entries, after.entries)
         differ("postings", before.lines, after.lines)
@@ -129,6 +131,14 @@ final class Server: @unchecked Sendable {
         for (key, row) in new where old[key] != row { put(row) }
     }
 
+    private func isThere(_ action: BooksAction) -> Bool {
+        let books = books()
+        switch action {
+        case .renameTag(let tag, _), .deleteTag(let tag): return books.tags.contains { $0.name == tag }
+        default: return books.accounts.contains { $0.id == action.id } || books.envelopes.contains { $0.id == action.id }
+        }
+    }
+
     func take(_ change: SyncSend) throws -> SyncSent {
         if change.epoch != epoch { return SyncSent(status: "reset") }
         if let made = receipts[change.key] { return SyncSent(status: "done", revision: made) }
@@ -139,9 +149,16 @@ final class Server: @unchecked Sendable {
             }
             if now > based { return SyncSent(status: "clash") }
         }
+        if case .books(let action) = change.action, !action.adds, !isThere(action) {
+            switch action {
+            case .deleteAccount, .removeCategory, .removeEnvelope, .mergeEnvelope, .deleteTag: return SyncSent(status: "done", revision: latest)
+            default: return SyncSent(status: "gone", revision: latest)
+            }
+        }
+        let before = latest
         do { try make(change.action) } catch let refusal as Refused { return SyncSent(status: "refused", reason: refusal.message) }
         receipts[change.key] = latest
-        return SyncSent(status: "done", revision: latest)
+        return SyncSent(status: "done", revision: latest, before: before)
     }
 }
 

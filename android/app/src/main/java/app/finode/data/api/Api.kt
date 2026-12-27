@@ -3,17 +3,32 @@ package app.finode.data.api
 import app.finode.BuildConfig
 import app.finode.data.auth.TokenStore
 import app.finode.data.books.Action
+import app.finode.data.books.AddAccount
+import app.finode.data.books.AddCategory
+import app.finode.data.books.AddEnvelope
+import app.finode.data.books.ChangeAccount
+import app.finode.data.books.ChangeCategory
 import app.finode.data.books.ChangeEntry
+import app.finode.data.books.ChangeEnvelope
+import app.finode.data.books.CloseAccount
 import app.finode.data.books.Copy
+import app.finode.data.books.DeleteAccount
 import app.finode.data.books.DeleteEntry
+import app.finode.data.books.DeleteTag
 import app.finode.data.books.Feed
 import app.finode.data.books.ListPages
+import app.finode.data.books.MergeEnvelope
 import app.finode.data.books.MoveForm
 import app.finode.data.books.MoveMoney
 import app.finode.data.books.NeedsServer
 import app.finode.data.books.Pages
 import app.finode.data.books.Record
 import app.finode.data.books.Refused
+import app.finode.data.books.RemoveCategory
+import app.finode.data.books.RemoveEnvelope
+import app.finode.data.books.RenameTag
+import app.finode.data.books.ReopenAccount
+import app.finode.data.books.ReopenCategory
 import app.finode.data.books.Said
 import app.finode.data.books.Shelf
 import app.finode.data.books.SortCategories
@@ -23,6 +38,7 @@ import app.finode.data.books.SyncSend
 import app.finode.data.books.SyncSent
 import app.finode.data.books.Waiting
 import app.finode.data.books.unsent
+import app.finode.entry.TagRules
 import java.io.IOException
 import java.time.LocalDate
 import java.util.Base64
@@ -85,10 +101,10 @@ private fun unreachable() = ApiError(UNREACHABLE, offline = true)
 
 /** The JSON API under /api, signed in with the bearer token from /api/auth/token (renewed with the refresh token when
  * the server answers 401). Every call runs off the main thread. The books are kept on the phone (on [shelf]) and the
- * pages worked out from them; the forms and Home, which the server still answers, are kept in [cache] and read from
- * there while there is no network. What the person does to an entry or an envelope is done to the books on the phone and
- * sent from there ([toSend] asks for that to happen even when the app is closed); what involves people, accounts,
- * categories or envelopes themselves goes to the server at once, and new entries with people wait in [outbox] while
+ * pages and forms worked out from them; Home and the forms about people, which the server still answers, are kept in
+ * [cache] and read from there while there is no network. What the person does to an entry, an account, a category, an
+ * envelope or a tag is done to the books on the phone and sent from there ([toSend] asks for that to happen even when the
+ * app is closed); what involves people goes to the server at once, and new entries with people wait in [outbox] while
  * there is no network. */
 class Api(
     baseUrl: String,
@@ -479,11 +495,15 @@ class Api(
 
     /** Money moved between envelopes today. */
     private fun moving(amount: String, from: String?, to: String?, allowShort: Boolean = false): Action {
-        val today = (books?.pages()?.today ?: LocalDate.now()).toString()
-        return MoveMoney(newId(), MoveForm(today, from, to, amount, allowShort = allowShort))
+        return MoveMoney(newId(), MoveForm(today(), from, to, amount, allowShort = allowShort))
     }
 
     private fun newId() = UUID.randomUUID().toString()
+
+    private fun today(): String = (books?.pages()?.today ?: LocalDate.now()).toString()
+
+    /** What Opening Balances is called on this phone (see `AddAccount`). */
+    private fun openingBalances(): String = books?.pages()?.openingBalances ?: newId()
 
     /** Fills several envelopes at once from Unallocated. */
     suspend fun fillEnvelopes(fills: Map<String, String>) {
@@ -513,28 +533,41 @@ class Api(
             .map { PickOption(it.id, it.name, icon = it.icon, tint = it.tint) }
 
     /** An envelope's own fields, and adding, changing or removing one (envelopes are apart from categories). */
-    suspend fun envelopeInfo(id: String): EnvelopeInfo = get("/api/envelopes/$id", EnvelopeInfo.serializer())
+    suspend fun envelopeInfo(id: String): EnvelopeInfo = local { it.books.envelope(id) } ?: get("/api/envelopes/$id", EnvelopeInfo.serializer())
 
     suspend fun newEnvelope(body: NewEnvelope) {
+        if (make(AddEnvelope(newId(), body))) return
         post("/api/envelopes/", body, NewEnvelope.serializer(), JsonElement.serializer())
     }
 
+    /** Only what the person changed: the last to change something of it is right. */
     suspend fun updateEnvelope(id: String, change: CategoryUpdate) {
+        if (change == CategoryUpdate() || make(ChangeEnvelope(id, change))) return
         patch("/api/envelopes/$id", json.encodeToString(CategoryUpdate.serializer(), change))
     }
 
-    /** Makes an envelope part of another; [dryRun] changes nothing and says what would move. */
-    suspend fun mergeEnvelope(id: String, into: String, dryRun: Boolean = false): EnvelopeMerge =
-        post(
-            "/api/envelopes/$id/merge",
-            EnvelopeMergeBody(into),
-            EnvelopeMergeBody.serializer(),
-            EnvelopeMerge.serializer(),
-            query = mapOf("dry_run" to dryRun.toString()),
-        )
+    /** What making an envelope part of another would do; nothing is changed. */
+    suspend fun envelopeMerge(id: String, into: String): EnvelopeMerge = local { it.books.merge(id, into) } ?: merge(id, into, dryRun = true)
 
-    suspend fun deleteEnvelope(id: String): EnvelopeDeleted =
-        call(Request.Builder().url(url("/api/envelopes/$id")).delete().build(), client, EnvelopeDeleted.serializer())
+    /** Makes an envelope part of another. */
+    suspend fun mergeEnvelope(id: String, into: String) {
+        if (!make(MergeEnvelope(id, into))) merge(id, into, dryRun = false)
+    }
+
+    private suspend fun merge(id: String, into: String, dryRun: Boolean) = post(
+        "/api/envelopes/$id/merge",
+        EnvelopeMergeBody(into),
+        EnvelopeMergeBody.serializer(),
+        EnvelopeMerge.serializer(),
+        query = mapOf("dry_run" to dryRun.toString()),
+    )
+
+    /** Removes an unused envelope for good, or closes one with history: the answer says which. */
+    suspend fun deleteEnvelope(id: String): EnvelopeDeleted {
+        val used = local(now = true) { it.books.envelopeUsed(id) }
+        if (used != null && make(RemoveEnvelope(id, today(), newId()))) return EnvelopeDeleted(if (used) "closed" else "deleted")
+        return call(Request.Builder().url(url("/api/envelopes/$id")).delete().build(), client, EnvelopeDeleted.serializer())
+    }
 
     suspend fun accounts(): AccountsView = local { it.accounts.accounts() } ?: get("/api/views/accounts", AccountsView.serializer())
 
@@ -655,29 +688,36 @@ class Api(
     suspend fun sharePreview(ask: SharePreviewAsk): SharePreview =
         post("/api/views/entry-share-preview", ask, SharePreviewAsk.serializer(), SharePreview.serializer())
 
-    // ---- actions (step 3): each answers once the server has saved it; the screens then read the books again.
+    // ---- the accounts and categories themselves
 
     suspend fun accountForm(accountId: String? = null): AccountFormView =
-        get("/api/views/account-form", AccountFormView.serializer(), mapOf("account_id" to accountId))
+        local { it.books.account(accountId) } ?: get("/api/views/account-form", AccountFormView.serializer(), mapOf("account_id" to accountId))
 
     private suspend fun patch(path: String, payload: String) =
         call(Request.Builder().url(url(path)).patch(payload.toRequestBody(jsonType)).build(), client, JsonElement.serializer())
 
+    /** Only what the person changed: the last to change something of it is right. */
     suspend fun updateAccount(id: String, change: AccountUpdate) {
+        if (change == AccountUpdate() || make(ChangeAccount(id, today(), newId(), openingBalances(), change))) return
         patch("/api/accounts/$id", json.encodeToString(AccountUpdate.serializer(), change))
     }
 
     /** `close` or `reopen`. */
     suspend fun accountAction(id: String, action: String) {
+        if (make(if (action == "close") CloseAccount(id, today()) else ReopenAccount(id))) return
         call(Request.Builder().url(url("/api/accounts/$id/$action")).post("{}".toRequestBody(jsonType)).build(), client, JsonElement.serializer())
     }
 
-    suspend fun deleteAccount(id: String) = send(Request.Builder().url(url("/api/accounts/$id")).delete().build())
+    suspend fun deleteAccount(id: String) {
+        if (!make(DeleteAccount(id))) send(Request.Builder().url(url("/api/accounts/$id")).delete().build())
+    }
 
     suspend fun categoryForm(categoryId: String?, root: String = "expense"): CategoryFormView =
-        get("/api/views/category-form", CategoryFormView.serializer(), mapOf("category_id" to categoryId, "root" to root))
+        local { it.books.category(categoryId, root) } ?: get("/api/views/category-form", CategoryFormView.serializer(), mapOf("category_id" to categoryId, "root" to root))
 
+    /** Only what the person changed: the last to change something of it is right. */
     suspend fun updateCategory(id: String, change: CategoryUpdate) {
+        if (change == CategoryUpdate() || make(ChangeCategory(id, change, ownTint = change.sendsTint && change.tint == null))) return
         // Nulls are left out of what is sent, but a colour going back to the icon's own is sent as null.
         val body = json.encodeToJsonElement(CategoryUpdate.serializer(), change).jsonObject.toMutableMap()
         if (change.sendsTint) body["tint"] = change.tint?.let { JsonPrimitive(it) } ?: JsonNull
@@ -685,18 +725,24 @@ class Api(
     }
 
     /** Removes an unused category for good, or closes one with history: the answer says which. */
-    suspend fun deleteCategory(id: String): CategoryDeleted =
-        call(Request.Builder().url(url("/api/categories/$id/delete")).post("{}".toRequestBody(jsonType)).build(), client, CategoryDeleted.serializer())
+    suspend fun deleteCategory(id: String): CategoryDeleted {
+        val used = local(now = true) { it.books.categoryUsed(id) }
+        if (used != null && make(RemoveCategory(id, today()))) return CategoryDeleted(if (used) "closed" else "deleted")
+        return call(Request.Builder().url(url("/api/categories/$id/delete")).post("{}".toRequestBody(jsonType)).build(), client, CategoryDeleted.serializer())
+    }
 
     suspend fun reopenCategory(id: String) {
+        if (make(ReopenCategory(id))) return
         call(Request.Builder().url(url("/api/categories/$id/reopen")).post("{}".toRequestBody(jsonType)).build(), client, JsonElement.serializer())
     }
 
     suspend fun newAccount(body: NewAccount) {
+        if (make(AddAccount(newId(), today(), newId(), openingBalances(), body))) return
         post("/api/accounts/", body, NewAccount.serializer(), JsonElement.serializer())
     }
 
     suspend fun newCategory(body: NewCategory) {
+        if (make(AddCategory(newId(), body))) return
         post("/api/categories/", body, NewCategory.serializer(), JsonElement.serializer())
     }
 
@@ -761,14 +807,16 @@ class Api(
     suspend fun tags(): List<TagRead> = local { it.entries.tags() } ?: get("/api/tags/", ListSerializer(TagRead.serializer()))
 
     /** The tags the Add page's row offers: the payee's usual ones first, then the most recent. */
-    suspend fun tagSuggestions(payee: String): List<String> =
-        get("/api/tags/suggestions", ListSerializer(String.serializer()), mapOf("payee" to payee))
+    suspend fun tagSuggestions(payee: String): List<String> = local(now = true) { it.books.tags(payee) } ?: get("/api/tags/suggestions", ListSerializer(String.serializer()), mapOf("payee" to payee))
 
     /** Renames a tag; naming another of your tags merges the two. Answers the tag as finode spells it. */
-    suspend fun renameTag(name: String, to: String): TagRead {
+    suspend fun renameTag(name: String, to: String): String {
+        if (make(RenameTag(name, to))) return TagRules.clean(to)
         val payload = json.encodeToString(TagRename.serializer(), TagRename(to)).toRequestBody(jsonType)
-        return call(Request.Builder().url(url("/api/tags/$name")).patch(payload).build(), client, TagRead.serializer())
+        return call(Request.Builder().url(url("/api/tags/$name")).patch(payload).build(), client, TagRead.serializer()).tag
     }
 
-    suspend fun deleteTag(name: String) = send(Request.Builder().url(url("/api/tags/$name")).delete().build())
+    suspend fun deleteTag(name: String) {
+        if (!make(DeleteTag(name))) send(Request.Builder().url(url("/api/tags/$name")).delete().build())
+    }
 }

@@ -77,7 +77,7 @@ private struct TagActions: ViewModifier {
                 TextField("Name", text: $newName).textInputAutocapitalization(.never)
                 Button("Rename") {
                     let to = newName.trimmingCharacters(in: .whitespaces)
-                    if !to.isEmpty && to != tag { act { try await api.renameTag(tag, to: to).tag } }
+                    if !to.isEmpty && to != tag { act { try await api.renameTag(tag, to: to) } }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in

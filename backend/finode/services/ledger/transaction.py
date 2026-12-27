@@ -723,6 +723,9 @@ class TransactionService:
         if new:
             ensure_room(self.tr.count_tags(), settings.max_tags, "tags", adding=len(new))
 
+    def has_tag(self, name: str) -> bool:
+        return bool(self.tr.existing_tags([clean_tag(name)]))
+
     def rename_tag(self, old: str, new: str) -> int:
         """Give a tag a new name; when the new name is another tag of the person's the two become one. Returns how many
         entries now carry it."""

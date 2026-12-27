@@ -586,7 +586,7 @@ struct EnvelopeMergeSheet: View {
             problem = nil
             guard let into else { return }
             do {
-                let found = try await api.mergeEnvelope(envelope.envelopeId, into: into, dryRun: true)
+                let found = try await api.envelopeMerge(envelope.envelopeId, into: into)
                 if !Task.isCancelled { preview = found }
             } catch {
                 if !Task.isCancelled { problem = error.localizedDescription }

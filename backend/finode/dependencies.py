@@ -312,9 +312,18 @@ def get_phone_service(
     entries: EntryService = Depends(get_entry_service),
     categorise: CategoriseService = Depends(get_categorise_service),
     envelopes: EnvelopeService = Depends(get_envelope_service),
+    accounts: AccountService = Depends(get_account_service),
+    categories: CategoryService = Depends(get_category_service),
 ) -> PhoneService:
     return PhoneService(
-        SyncRepository(db, user.id), MergeRepository(db, user.id), transactions, entries, categorise, envelopes
+        SyncRepository(db, user.id),
+        MergeRepository(db, user.id),
+        transactions,
+        entries,
+        categorise,
+        envelopes,
+        accounts,
+        categories,
     )
 
 

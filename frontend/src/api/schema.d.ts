@@ -2684,6 +2684,64 @@ export interface components {
              */
             transaction_id: string;
         };
+        /**
+         * AddAccount
+         * @description Add an account, under the id the phone gave it. What it holds is recorded on `date`, as the entry `entry_id`,
+         *     against Opening Balances: `opening_id` is what a phone calls that account when it has not seen it yet.
+         */
+        AddAccount: {
+            account: components["schemas"]["AccountCreate"];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "add_account";
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Opening Id */
+            opening_id?: string | null;
+        };
+        /** AddCategory */
+        AddCategory: {
+            category: components["schemas"]["CategoryCreate"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "add_category";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** AddEnvelope */
+        AddEnvelope: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "add_envelope";
+            envelope: components["schemas"]["EnvelopeCreate"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** AllocationIn */
         AllocationIn: {
             /** Amount */
@@ -3236,6 +3294,87 @@ export interface components {
             id: string;
         };
         /**
+         * ChangeAccount
+         * @description Change what `change` names of an account. A `balance` is what it held on `date`; the difference is recorded that
+         *     day, as the entry `entry_id` (`opening_id`: see `AddAccount`).
+         */
+        ChangeAccount: {
+            change: components["schemas"]["AccountUpdate"];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "change_account";
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Opening Id */
+            opening_id?: string | null;
+        };
+        /** ChangeCategory */
+        ChangeCategory: {
+            change: components["schemas"]["CategoryUpdate"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "change_category";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Own Tint
+             * @default false
+             */
+            own_tint: boolean;
+        };
+        /** ChangeEnvelope */
+        ChangeEnvelope: {
+            change: components["schemas"]["EnvelopeUpdate"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "change_envelope";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** CloseAccount */
+        CloseAccount: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "close_account";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
          * ClosedAccount
          * @description An account that was closed: the outermost of its closed branch.
          */
@@ -3590,6 +3729,29 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** DeleteAccount */
+        DeleteAccount: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "delete_account";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** DeleteTag */
+        DeleteTag: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "delete_tag";
+            /** Tag */
+            tag: string;
         };
         /** EntryForm */
         EntryForm: {
@@ -4548,6 +4710,24 @@ export interface components {
             /** Posted On */
             posted_on: string | null;
         };
+        /** MergeEnvelope */
+        MergeEnvelope: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "merge_envelope";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Into
+             * Format: uuid
+             */
+            into: string;
+        };
         /** MergeRequest */
         MergeRequest: {
             /**
@@ -5225,6 +5405,95 @@ export interface components {
              */
             id: string;
         };
+        /**
+         * RemoveCategory
+         * @description Delete an unused category, or close one with history, as of `date`.
+         */
+        RemoveCategory: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "remove_category";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * RemoveEnvelope
+         * @description Delete an envelope nothing went through, or close one with history: what is in it goes back to Unallocated on
+         *     `date`, as the move `move_id`.
+         */
+        RemoveEnvelope: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "remove_envelope";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+        };
+        /**
+         * RenameTag
+         * @description Tags go by their names: one made on a phone has another id there. Naming another tag makes the two one.
+         */
+        RenameTag: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "rename_tag";
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+        };
+        /** ReopenAccount */
+        ReopenAccount: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "reopen_account";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** ReopenCategory */
+        ReopenCategory: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "reopen_category";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** ResetPassword */
         ResetPassword: {
             /**
@@ -5754,7 +6023,7 @@ export interface components {
          */
         SyncSend: {
             /** Action */
-            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"];
+            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"] | components["schemas"]["AddAccount"] | components["schemas"]["ChangeAccount"] | components["schemas"]["CloseAccount"] | components["schemas"]["ReopenAccount"] | components["schemas"]["DeleteAccount"] | components["schemas"]["AddCategory"] | components["schemas"]["ChangeCategory"] | components["schemas"]["RemoveCategory"] | components["schemas"]["ReopenCategory"] | components["schemas"]["AddEnvelope"] | components["schemas"]["ChangeEnvelope"] | components["schemas"]["RemoveEnvelope"] | components["schemas"]["MergeEnvelope"] | components["schemas"]["RenameTag"] | components["schemas"]["DeleteTag"];
             /** Epoch */
             epoch: string;
             /** Key */
@@ -5767,10 +6036,12 @@ export interface components {
          *     - `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.
          *     - `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.
          *     - `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.
-         *     - `gone`: the entry was deleted somewhere else.
+         *     - `gone`: what it changes (an entry, an account…) was deleted or merged away somewhere else.
          *     - `reset`: the books were erased since: download them again.
          */
         SyncSent: {
+            /** Before */
+            before?: number | null;
             /** Reason */
             reason?: string | null;
             /** Revision */

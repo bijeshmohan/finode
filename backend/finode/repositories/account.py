@@ -2,7 +2,7 @@
 
 import builtins
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlmodel import Session, col, select
 
@@ -23,9 +23,11 @@ class AccountRepository:
         self,
         data: AccountBase,
         contact_id: UUID | None = None,
+        account_id: UUID | None = None,
     ) -> Account:
         values = data.model_dump()
         account = Account(
+            id=account_id or uuid4(),
             **values,
             contact_id=contact_id,
             user_id=self.uid,

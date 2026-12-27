@@ -123,10 +123,18 @@ internal class Server(example: JsonObject) : Feed {
         }.values.maxOf { it.first }
     }
 
+    private fun isThere(action: OnBooks): Boolean = when (action) {
+        is RenameTag -> all("tags").any { text(it, "name") == action.tag }
+        is DeleteTag -> all("tags").any { text(it, "name") == action.tag }
+        else -> (all("accounts") + all("envelopes")).any { text(it, "id") == action.id }
+    }
+
     /** Makes a change as anyone may, through the web or a phone. */
     fun make(action: Action) {
         val before = rows()
         val after = before.with(action, Instant.parse("2026-09-10T08:00:00Z").plusSeconds(latest), today)
+        differ("accounts", before.accounts, after.accounts, AccountRow.serializer())
+        differ("envelopes", before.envelopes, after.envelopes, EnvelopeRow.serializer())
         differ("tags", before.tags, after.tags, TagRow.serializer())
         differ("transactions", before.entries, after.entries, EntryRow.serializer())
         differ("postings", before.lines, after.lines, LineRow.serializer())
@@ -150,13 +158,18 @@ internal class Server(example: JsonObject) : Feed {
             val now = revisionOf(action.id) ?: return if (action is DeleteEntry) SyncSent("done", latest) else SyncSent("gone", latest)
             if (now > action.basedOn) return SyncSent("clash")
         }
+        if (action is OnBooks && !action.adds && !isThere(action)) {
+            val going = action is DeleteAccount || action is RemoveCategory || action is RemoveEnvelope || action is MergeEnvelope || action is DeleteTag
+            return SyncSent(if (going) "done" else "gone", latest)
+        }
+        val before = latest
         try {
             make(action)
         } catch (e: Refused) {
             return SyncSent("refused", reason = e.message)
         }
         receipts[change.key] = latest
-        return SyncSent("done", latest)
+        return SyncSent("done", latest, before = before)
     }
 
     companion object {

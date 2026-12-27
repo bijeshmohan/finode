@@ -14,7 +14,7 @@ Spending that is not (all) split across envelopes yet came out of Unallocated, a
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from ...clock import local_today
 from ...config import settings
@@ -405,7 +405,15 @@ class EnvelopeService:
             if other.id != exclude and other.name.casefold() == wanted:
                 raise EnvelopeError(f"you already have an envelope called '{other.name}'!")
 
-    def create(self, data: EnvelopeCreate) -> EnvelopeInfo:
+    def has(self, envelope_id: UUID) -> bool:
+        return self.er.envelope(envelope_id) is not None
+
+    def same(self, data: EnvelopeCreate) -> UUID | None:
+        """The person's open envelope of the same name (capitals aside), if there is one."""
+        wanted = data.name.casefold()
+        return next((e.id for e in self.er.envelopes() if e.closed_on is None and e.name.casefold() == wanted), None)
+
+    def create(self, data: EnvelopeCreate, envelope_id: UUID | None = None) -> EnvelopeInfo:
         try:
             ensure_room(len(self.er.envelopes()), settings.max_categories, "envelopes")
         except ValueError as e:
@@ -413,6 +421,7 @@ class EnvelopeService:
         self._check_name_free(data.name)
         made = self.er.add_envelope(
             Envelope(
+                id=envelope_id or uuid4(),
                 user_id=self.er.uid,
                 book_id=self.er.book_id(),
                 name=data.name,
@@ -434,15 +443,15 @@ class EnvelopeService:
         self.er.db.commit()
         return self.info(envelope)
 
-    def close(self, envelope_id: UUID) -> EnvelopeInfo:
+    def close(self, envelope_id: UUID, today: date | None = None, move_id: UUID | None = None) -> EnvelopeInfo:
         """No longer offered, history kept. What is left in it goes back to Unallocated (a take-back dated today); a
-        short envelope stays short until covered."""
+        short envelope stays short until covered. `move_id` is the id a phone already gave the take-back."""
         envelope = self._envelope(envelope_id)
         if envelope.closed_on is None:
-            today = local_today()
+            today = today or local_today()
             held = self._held(envelope_id, today)
             if held > 0:
-                self.er.add_fills([NewFill(today, envelope_id, None, held, "Closed")])
+                self.er.add_fills([NewFill(today, envelope_id, None, held, "Closed", move_id)])
             envelope.closed_on = today
             self.er.save_envelope(envelope)
         self.er.db.commit()
@@ -455,12 +464,14 @@ class EnvelopeService:
         self.er.db.commit()
         return self.info(envelope)
 
-    def delete(self, envelope_id: UUID) -> tuple[str, EnvelopeInfo]:
+    def delete(
+        self, envelope_id: UUID, today: date | None = None, move_id: UUID | None = None
+    ) -> tuple[str, EnvelopeInfo]:
         """Remove an envelope nothing ever went into or out of; one with history is closed instead. Returns
         ("deleted" or "closed", the envelope)."""
         envelope = self._envelope(envelope_id)
         if self.er.uses(envelope_id):
-            return "closed", self.close(envelope_id)
+            return "closed", self.close(envelope_id, today, move_id)
         before = self.info(envelope)
         self.er.delete_envelope(envelope)
         self.er.db.commit()
