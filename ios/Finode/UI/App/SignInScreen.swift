@@ -105,7 +105,7 @@ struct SignInScreen: View {
             Section {
                 Text("\(Text("This is a test. ").bold())This is a test version run by a person, not a company. Your data is stored on a server I can technically access, but I won't look at it unless you ask me to help with a problem. Data may be reset. Nothing here is financial advice.")
                     .font(.subheadline)
-                Toggle("I understand this is a test and have read the notice above.", isOn: $accept)
+                Toggle("I understand this is a test and have read the notice above.", isOn: $accept).switchGreen()
                     .font(.subheadline)
             }
         }

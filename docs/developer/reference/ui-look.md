@@ -139,6 +139,7 @@ Motion and haptics (2026-12-12, the owner's choice from the design audit) make t
 - **Toasts** rise in and fade away just before they go.
 - **On the iPhone** (2026-12-13) a screen's answer fades in with a small rise over its placeholder (`Load.phase`, `AnyTransition.arrive`), Budgets' rows sit together on one rounded card (`cardRow`), bars are 8pt, and dark mode is true black behind the cards (the mock-up's OLED dark; the web keeps its near-black).
 - **Presses show at once:** a row darkens, a primary button and the "+" shrink slightly.
+- **A switch on the iPhone is the system's green when it is on** (2026-12-27): `.switchGreen()` (`Theme.swift`) on every `Toggle` outside a menu, since the app's ink tint is near-white in dark mode and hid the knob. `SwitchTests.swift` draws Settings and looks.
 - **Haptics.** On the phones a save gives a success tap, a refusal a warning tap, and switching the Add screen's kind a light tick (iOS `UINotificationFeedbackGenerator` / `sensoryFeedback`, Android `HapticFeedbackType.Confirm` / `Reject` / `SegmentTick`). On the web a toast gives a short buzz where the browser can (`lib/haptics.ts`; Android Chrome only).
 
 Reduced motion turns all movement off (base.css stops every animation, so an entrance never shows its first frame or waits out a delay, and cuts every transition; iOS reads Reduce Motion; Android's Remove animations stops Compose's), and the web's buzz with it. The browser tests run with reduced motion so measured positions never catch a screen mid-move.

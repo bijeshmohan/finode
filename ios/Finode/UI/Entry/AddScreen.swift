@@ -691,7 +691,7 @@ private struct EntryEditor: View {
             Group {
                 if which == .income, kind == .income, canShare, let peopleGroup {
                     Section {
-                        Toggle("Shared with people", isOn: Binding(get: { sharesIncome }, set: { shareIncome($0) }))
+                        Toggle("Shared with people", isOn: Binding(get: { sharesIncome }, set: { shareIncome($0) })).switchGreen()
                         if sharesIncome { incomeRows(peopleGroup.options) }
                     } footer: {
                         Text(sharesIncome ? shareFooter : "").foregroundStyle(Tokens.muted)
@@ -757,7 +757,7 @@ private struct EntryEditor: View {
             amountRow(names[id] ?? "", text: Binding(get: { values[id] ?? "" }, set: { values[id] = $0 }))
         }
         if !people.isEmpty {
-            Toggle("Someone else received some of it for you", isOn: $othersReceived)
+            Toggle("Someone else received some of it for you", isOn: $othersReceived).switchGreen()
             if othersReceived {
                 ForEach(people, id: \.self) { id in
                     amountRow((names[id] ?? "") + " received", text: Binding(get: { received[id] ?? "" }, set: { received[id] = $0 }))

@@ -231,6 +231,10 @@ extension View {
         }
     }
 
+    /// A switch in the system's own green when it is on. Left alone it takes the app's tint, which is ink: near-white in
+    /// dark mode, where the white knob was lost on it (2026-12-27).
+    func switchGreen() -> some View { self.tint(.green) }
+
     /// A row that is not a card's: a switch, a row of buttons or a quiet line, straight on the page's paper.
     func onPaper() -> some View {
         self.listRowBackground(Color.clear)

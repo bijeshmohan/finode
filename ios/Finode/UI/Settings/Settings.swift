@@ -146,13 +146,13 @@ struct SettingsScreen: View {
                 }
                 if AppLock.available {
                     Section {
-                        Toggle("Lock finode", isOn: $lockOn)
+                        Toggle("Lock finode", isOn: $lockOn).switchGreen()
                     } footer: {
                         Text("Ask for \(AppLock.method) when finode opens, and when you come back after a minute away.")
                     }
                 }
                 Section {
-                    Toggle("Card bill reminders", isOn: $remindersOn)
+                    Toggle("Card bill reminders", isOn: $remindersOn).switchGreen()
                         .onChange(of: remindersOn) { _, on in
                             Task {
                                 if on, !(await BillReminders.ask()) { remindersOn = false }
@@ -163,7 +163,7 @@ struct SettingsScreen: View {
                     Text("A reminder at 9 in the morning on the two days before a card bill is due and on the day, and the morning after if it is overdue.")
                 }
                 Section {
-                    Toggle("Send crash reports", isOn: $crashReportsOn)
+                    Toggle("Send crash reports", isOn: $crashReportsOn).switchGreen()
                         .onChange(of: crashReportsOn) { _, on in CrashReports.shared.choose(on) }
                 } footer: {
                     Text("If finode crashes, tells us which part of the code failed, with the app’s version and the phone’s model. Never what you entered, or who you are.")
