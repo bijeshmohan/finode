@@ -31,6 +31,42 @@ extension Rows {
     }
 }
 
+/// How much is in some books, for the person to tell two apart.
+struct BooksSize: Equatable, Sendable {
+    let accounts: Int
+    let entries: Int
+}
+
+/// What books say, without the names their rows go by: the same for books restored from each other's backup.
+struct Likeness: Equatable, Sendable {
+    fileprivate let currency: String?
+    fileprivate let accounts: [String]
+    fileprivate let entries: [String]
+    fileprivate let envelopes: [String]
+    fileprivate let names: [String]
+}
+
+extension Rows {
+    /// nil while nothing was put in the books.
+    var size: BooksSize? {
+        begun ? BooksSize(accounts: accounts.filter { $0.type != nil && $0.systemKey == nil && $0.contactId == nil }.count, entries: entries.count) : nil
+    }
+
+    var likeness: Likeness {
+        func said(_ parts: String?...) -> String { parts.map { $0 ?? "" }.joined(separator: "\u{1F}") }
+        let names = Dictionary(accounts.map { ($0.id, said($0.type, $0.contactId == nil ? "" : "person", $0.name)) }, uniquingKeysWith: { a, _ in a })
+        let lines = Dictionary(grouping: lines, by: \.transactionId)
+            .mapValues { $0.map { said(names[$0.accountId], $0.side, "\(amountValue($0.amount))") as String }.sorted().joined(separator: "\u{1E}") }
+        let held = Dictionary(grouping: legs, by: \.envelopeId).mapValues { $0.map { amountValue($0.amount) }.total() }
+        return Likeness(
+            currency: profile.currency,
+            accounts: accounts.map { said(names[$0.id], $0.closedOn, $0.icon) }.sorted(),
+            entries: entries.map { said($0.date, $0.payee, $0.comment, lines[$0.id]) }.sorted(),
+            envelopes: envelopes.map { said($0.name, $0.closedOn, "\(held[$0.id] ?? 0)") }.sorted(),
+            names: contacts.map(\.name).sorted() + tags.map(\.name).sorted())
+    }
+}
+
 extension BookPages {
     /// The person's own settings, as the server tells them.
     var profile: ProfileRead {

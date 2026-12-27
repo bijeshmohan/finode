@@ -2,13 +2,13 @@ import SwiftUI
 
 private let minPassword = 8
 
-/// Sign in, or (where this server allows it) sign up: with an invite code, or with a code emailed to the person. The
-/// server checks everything again.
+/// Turns sync on: sign in, or (where this server allows it) sign up, with an invite code or with a code emailed to the
+/// person. The server checks everything again. When the phone and the account both have books, the person picks.
 struct SignInScreen: View {
     let api: Api
-    let onSignedIn: () -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var options = AuthOptions(signupEnabled: false, testNotice: false)
-    @State private var signingUp = false
+    @State private var signingUp: Bool
     @State private var email = ""
     @State private var password = ""
     @State private var confirm = ""
@@ -21,6 +21,13 @@ struct SignInScreen: View {
     @State private var error: String?
     @State private var note: String?
     @State private var web: WebPage?
+    /// What the phone and the account have, until the person picks one.
+    @State private var both: TwoBooks?
+
+    init(api: Api, new: Bool) {
+        self.api = api
+        _signingUp = State(initialValue: new)
+    }
 
     var body: some View {
         // iOS's own form, as Settings has: the fields are one group, the words around them its headings and notes.
@@ -31,27 +38,41 @@ struct SignInScreen: View {
                 Button("Help") { web = WebPage(url: api.web("/help")) }
             }
         }
-        .scrollContentBackground(.hidden)
+        .pageList()
         .scrollDismissesKeyboard(.interactively)
-        .background(Tokens.bg.ignoresSafeArea())
+        .navigationTitle(signingUp ? "Create an account" : "Sign in")
+        .bigTitle()
+        .alert("Your account already has books", isPresented: Binding(get: { both != nil }, set: { if !$0 { both = nil } }), presenting: both) { _ in
+            Button("Use my account’s") { keep(phones: false) }.keyboardShortcut(.defaultAction)
+            Button("Use this phone’s") { keep(phones: true) }
+            Button("Cancel", role: .cancel) { Task { await api.keepNeither() } }
+        } message: {
+            Text("This phone has \(said($0.phone)). Your account has \(said($0.account)). finode saves a backup of the ones you don’t keep in the Files app.")
+        }
         .sheet(item: $web) { WebSheet(page: $0).ignoresSafeArea() }
         .task { options = await api.options() }
     }
 
     private var isOpen: Bool { options.signupOpen == true }
 
-    private var intro: String {
-        if !signingUp { return "Sign in to your books" }
-        return isOpen ? "Create your account" : "Create your account. You need an invite code."
+    private func said(_ size: BooksSize) -> String {
+        (size.accounts == 1 ? "1 account" : "\(size.accounts) accounts") + " and "
+            + (size.entries == 1 ? "1 transaction" : "\(size.entries.formatted()) transactions")
     }
 
-    private func heading(_ words: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("finode").font(.largeTitle.weight(.bold)).foregroundStyle(Tokens.text).accessibilityAddTraits(.isHeader)
-            Text(words).font(.body).foregroundStyle(Tokens.muted)
+    /// Goes on with the books the person picked, once a backup of the others is safe on the phone.
+    private func keep(phones: Bool) {
+        run {
+            let (name, file) = try await api.leftBehind(phones: phones)
+            do {
+                let folder = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+                try file.write(to: folder.appendingPathComponent(name), options: .atomic)
+            } catch {
+                throw ApiError(message: "finode couldn’t save the backup on this phone, so nothing was changed. Free some space, then try again.")
+            }
+            try await api.keep(phones: phones)
+            dismiss()
         }
-        .textCase(nil)
-        .padding(.bottom, 10)
     }
 
     @ViewBuilder private var messages: some View {
@@ -77,8 +98,8 @@ struct SignInScreen: View {
                         .autocorrectionDisabled()
                 }
             }
-        } header: {
-            heading(intro)
+        } footer: {
+            if signingUp && !isOpen { Text("You need an invite code.") }
         }
         if signingUp && options.testNotice {
             Section {
@@ -101,7 +122,7 @@ struct SignInScreen: View {
         }
         Section {
             if options.signupEnabled || signingUp {
-                Button(signingUp ? "I have an account: sign in" : "New here? Create an account") {
+                Button(signingUp ? "I already have an account" : "Create an account") {
                     signingUp.toggle()
                     error = nil
                     note = nil
@@ -121,7 +142,7 @@ struct SignInScreen: View {
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
         } header: {
-            heading("Enter the code we emailed to \(email.trimmingCharacters(in: .whitespaces)).")
+            Text("Enter the code we emailed to \(email.trimmingCharacters(in: .whitespaces)).").textCase(nil)
         } footer: {
             Text("No email? Look in spam. If you already have an account, sign in instead.")
         }
@@ -178,15 +199,15 @@ struct SignInScreen: View {
                                           confirmPassword: confirm, inviteCode: invite.trimmingCharacters(in: .whitespaces),
                                           accept: accept)
                     switch try await api.signUp(form) {
-                    case .signedIn: onSignedIn()
+                    case .signedIn: dismiss()
                     case .codeEmailed: askForCode()
                     case .signInNext:
                         signingUp = false
                         note = "Your account is ready. Sign in to continue."
                     }
                 } else {
-                    try await api.signIn(email: email, password: password)
-                    onSignedIn()
+                    both = try await api.signIn(email: email, password: password)
+                    if both == nil { dismiss() }
                 }
             } catch let refused as ApiError where refused.code == "email-not-confirmed" {
                 askForCode() // signed up, but the emailed code was never entered
@@ -205,7 +226,7 @@ struct SignInScreen: View {
     private func confirmCode() {
         run {
             try await api.confirmSignUp(email: email, code: code, password: password)
-            onSignedIn()
+            dismiss()
         }
     }
 

@@ -3,7 +3,8 @@ import SwiftUI
 /// Who is signed in, for the avatar and Settings.
 struct Who {
     let email: String?
-    let initial: String
+    /// nil for someone who gave neither a name nor an email.
+    let initial: String?
 }
 
 /// Reads the profile again (after a change of name, currency or order in Settings).
@@ -15,11 +16,21 @@ struct Record { let run: () -> Void }
 extension EnvironmentValues {
     @Entry var record = Record {}
     @Entry var reloadProfile = ReloadProfile {}
+    /// Whether someone is signed in, so that the books sync. Without it the books are on this phone alone, or its sign-in
+    /// ran out.
+    @Entry var synced = false
 }
 
-/// Once signed in: who it is and how they write money, then the tabs.
-struct SignedIn: View {
+/// The currency of the phone's region, for books that begin here; Settings changes it.
+private func regionCurrency(_ api: Api) -> String {
+    let known = (try? api.currencies()) ?? []
+    return Locale.current.currency.flatMap { here in known.first { $0.code == here.identifier } }?.code ?? "USD"
+}
+
+/// The books on this phone, begun here when there are none: whose they are and how they write money, then the tabs.
+struct OpenBooks: View {
     let api: Api
+    @Environment(\.synced) private var synced
     @State private var load: Load<(Books, Who)> = .loading
     @State private var attempt = 0
 
@@ -32,21 +43,26 @@ struct SignedIn: View {
             }
         }
         .environment(\.reloadProfile, ReloadProfile { attempt += 1 })
-        .task(id: attempt) {
+        .task(id: "\(attempt)-\(synced)") {
             // Read again after a change in Settings without leaving the screen; only the first read shows loading.
             // The tabs open at once on what the phone kept from the last run, and take the server's answer when it
             // comes (2026-12-13).
+            if case .loaded = load {} else { load = .loading }
+            guard await api.open(currency: regionCurrency(api)) else {
+                if case .loaded = load { return }
+                load = .failed("Your books on this phone don’t open right now. Unlock the phone, then try again.")
+                return
+            }
             if case .loaded = load {} else {
-                load = .loading
                 if let s = await savedCopy({ try await api.session() }), let p = await savedCopy({ try await api.profile() }) {
-                    load = .loaded(signedIn(s, p, saved: true))
+                    load = .loaded(opened(s, p, saved: true))
                 }
             }
             do {
                 async let session = api.sessionOrSaved()
                 async let profile = api.profile()
                 let ((s, saved), p) = (try await session, try await profile)
-                load = .loaded(signedIn(s, p, saved: saved))
+                load = .loaded(opened(s, p, saved: saved))
             } catch {
                 if case .loaded = load { return }
                 load = .failed(error.localizedDescription)
@@ -55,10 +71,10 @@ struct SignedIn: View {
     }
 }
 
-/// Who is signed in and how they write money. A saved session's day may be days old: the phone's own date stands in
+/// Whose books they are and how they write money. A saved session's day may be days old: the phone's own date stands in
 /// until the server answers.
-private func signedIn(_ s: SessionRead, _ p: ProfileRead, saved: Bool) -> (Books, Who) {
-    let initial = (p.firstName ?? s.email)?.first.map { String($0).uppercased() } ?? "·"
+private func opened(_ s: SessionRead, _ p: ProfileRead, saved: Bool) -> (Books, Who) {
+    let initial = (p.firstName ?? s.email)?.first.map { String($0).uppercased() }
     let today = saved ? max(s.today, Day(local: Date()).iso) : s.today
     return (Books(today: today, currency: p.defaultCurrency), Who(email: s.email, initial: initial))
 }
@@ -68,7 +84,9 @@ enum AppTab: Hashable { case budgets, accounts, categories, tags, add }
 
 /// The pages pushed onto a tab's stack.
 enum Page: Hashable {
-    case transactions, settings, people, todo, toSort
+    case transactions, settings, sync, people, todo, toSort
+    /// Turning sync on; `new` begins with a new account.
+    case signIn(new: Bool)
     case tag(String)
     case entry(String), account(String), category(String), person(String), envelope(String)
 }
@@ -94,6 +112,9 @@ private struct Tabs: View {
     /// What was done to the books on this phone (`changes` above only counts the times the pages must be read again).
     @EnvironmentObject private var made: Changes
     @Environment(\.scenePhase) private var phase
+    @Environment(\.synced) private var synced
+    /// Whether to ask the server anything now. A phone that does not sync is never "offline".
+    private var reaches: Bool { synced && online.connected }
 
     /// iOS 26 sets a search tab apart in its own circle; iOS 27 keeps a search tab inside the bar (seen on an
     /// iPhone 16, 2026-12-12) and sets apart a prominent one instead.
@@ -173,7 +194,7 @@ private struct Tabs: View {
             quick.pending = nil
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if !online.connected {
+            if synced && !online.connected {
                 OfflineBar(waiting: made.unsent.count)
             } else if !made.stuck.isEmpty {
                 StuckBar(api: api, books: books, stuck: made.stuck)
@@ -181,8 +202,8 @@ private struct Tabs: View {
         }
         // What is done on the phone goes to the server right away, and again after a while if it could not. Each sending is
         // its own task, so that doing the next thing does not cut off this one.
-        .task(id: "\(online.connected)-\(phase == .active)-\(made.unsent.count)") {
-            guard online.connected, phase == .active, !made.unsent.isEmpty else { return }
+        .task(id: "\(reaches)-\(phase == .active)-\(made.unsent.count)") {
+            guard reaches, phase == .active, !made.unsent.isEmpty else { return }
             for wait in [0, 15, 60, 300] {
                 try? await Task.sleep(for: .seconds(wait))
                 if Task.isCancelled { return }
@@ -194,18 +215,19 @@ private struct Tabs: View {
         .onChange(of: made.stuck.count) { changes += 1 }
         .onChange(of: made.unsent.isEmpty) { _, all in if all { changes += 1 } }
         .onChange(of: online.connected) { _, up in
-            if up { changes += 1 } // back online: read the books again
+            if up, synced { changes += 1 } // back online: read the books again
         }
+        .onChange(of: synced) { changes += 1 } // sync was turned on or off: the pages show the books there are now
         // Online (at the start, back online, or back in front): bring the books on the phone up to date, what was
         // done here first.
-        .task(id: "\(online.connected)-\(phase == .active)") {
-            guard online.connected, phase == .active else { return }
+        .task(id: "\(reaches)-\(phase == .active)") {
+            guard reaches, phase == .active else { return }
             await Prefetch.run(api)
             await api.forgetOldCopies()
         }
         // Back on screen: what was recorded elsewhere meanwhile (the web, an assistant) comes in.
         .task(id: phase == .active) {
-            guard phase == .active, await api.hasBooks() else { return }
+            guard phase == .active, synced, await api.hasBooks() else { return }
             if (try? await api.refreshBooks()) == true { changes += 1 }
         }
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
@@ -213,7 +235,7 @@ private struct Tabs: View {
         .task(id: "\(changes)-\(phase == .active)") {
             // The books changed: the phone's copy comes up to date, so a page opened next shows the change at once
             // (the pages on screen read it themselves).
-            if changes > 0 { await Prefetch.run(api) }
+            if changes > 0, synced { await Prefetch.run(api) }
             await BillReminders.refresh(api: api, books: books)
             if phase == .active { await WidgetFeed.refresh(api: api, books: books) }
         }
@@ -248,7 +270,9 @@ private struct Stack<Root: View>: View {
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .transactions: TransactionsScreen(api: api, books: books, changes: changes)
-                    case .settings: SettingsScreen(api: api, books: books, who: who, changed: changed)
+                    case .settings: SettingsScreen(api: api, books: books, who: who, changes: changes, changed: changed)
+                    case .sync: SyncScreen(api: api, who: who)
+                    case .signIn(let new): SignInScreen(api: api, new: new)
                     case .people: PeopleScreen(api: api, books: books, changes: changes, changed: changed)
                     case .todo: TodoScreen(api: api, books: books, changes: changes)
                     case .toSort: ToSortScreen(api: api, books: books, changes: changes)

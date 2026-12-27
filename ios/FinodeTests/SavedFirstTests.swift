@@ -8,7 +8,7 @@ final class SavedFirstTests: XCTestCase {
     private let base = URL(string: "http://127.0.0.1:9")!
 
     private func api() -> Api {
-        Api(base: base, changes: Changes(), onSignedOut: {})
+        Api(base: base, changes: Changes(), onSession: { _ in })
     }
 
     override func tearDown() {

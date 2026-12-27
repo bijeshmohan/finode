@@ -53,19 +53,44 @@ struct EnvelopePages {
 
     private func balance(_ envelopeId: String?) -> Decimal { envelopeId.flatMap { held[$0] } ?? 0 }
 
-    /// Entries since budgeting started whose money left the budget and is not all in envelopes: what is left of each.
-    /// The part against Opening Balances is no spending, so it waits for no envelope.
+    /// Entries since budgeting started that are not all in envelopes: what is left of each.
     func waiting() -> [String: Decimal] {
         guard let started = fills.first?.move.date else { return [:] }
+        return unfiled().filter { $0.value.date >= started }.mapValues(\.amount)
+    }
+
+    /// This month at a glance, for the widgets (services/pages/home.py): what is left in envelopes, a short one counting
+    /// nothing, out of that and what the month spent.
+    func glance() -> HomeView {
+        let month = String(today.iso.prefix(7)), first = month + "-01"
+        let mine = ledger.envelopes.values.filter { $0.systemKey == nil }
+        let spent = mine.flatMap { spends[$0.id] ?? [] }.filter { $0.move.date >= first }.map { -$0.amount }.total()
+            + unfiled().values.filter { $0.date >= first }.map(\.amount).total()
+        let left = mine.map { balance($0.id) }.filter { $0 > 0 }.total()
+        let of = spent + left
+        var part = of > 0 ? min(max(spent / of, 0), 1) * 100 : 0, percent = Decimal()
+        NSDecimalRound(&percent, &part, 0, .down)
+        let expenses = ledger.rows.entries.filter { $0.date >= first && $0.date <= today.iso }.flatMap { ledger.lines(of: $0.id) }
+            .filter { ledger.root($0.accountId) == "Expenses" }.map { $0.debit ? $0.amount : -$0.amount }.total()
+        return HomeView(
+            month: month, spent: amountText(expenses),
+            glance: Glance(hasBudget: !fills.isEmpty, left: amountText(left), spent: amountText(spent), of: amountText(of),
+                           percent: NSDecimalNumber(decimal: percent).intValue,
+                           pace: Int((100 * Double(today.day) / Double(CalendarDay.length(today.year, today.month))).rounded())))
+    }
+
+    /// What left the budget in no envelope: of each entry the day, and how much. The part against Opening Balances is no
+    /// spending, so it waits for no envelope.
+    private func unfiled() -> [String: (date: String, amount: Decimal)] {
         let edge = Set(["inflow", "outflow", "credit"].compactMap { system[$0] }) // together, what crossed the budget's edge
-        var found: [String: Decimal] = [:]
+        var found: [String: (date: String, amount: Decimal)] = [:]
         for (entryId, on) in grouped(legs.filter { $0.move.transactionId != nil }, by: { $0.move.transactionId! }) {
-            guard on[0].move.date >= started, on.filter({ edge.contains($0.envelopeId) }).map(\.amount).total() > 0,
+            guard on.filter({ edge.contains($0.envelopeId) }).map(\.amount).total() > 0,
                   let taken = on.last(where: { $0.envelopeId == system["unallocated"] && $0.amount < 0 }) else { continue }
             let opening = ledger.lines(of: entryId).filter { $0.accountId == ledger.openingBalances }
                 .map { $0.debit ? $0.amount : -$0.amount }.total()
             let left = -taken.amount - max(opening, 0)
-            if left > 0 { found[entryId] = left }
+            if left > 0 { found[entryId] = (on[0].move.date, left) }
         }
         return found
     }

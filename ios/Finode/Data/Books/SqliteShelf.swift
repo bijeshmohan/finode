@@ -3,7 +3,7 @@ import SQLite3
 
 /// The phone's copy of the books in a SQLite file: the rows as the server sent them, by table and key, and how far the
 /// copy has come. One sync is one transaction, so a phone that stops half way still has the books as they were. The file
-/// is left out of backups; a damaged one is dropped and the books downloaded again. What was done on this phone waits in the
+/// is in the phone's own backup; a damaged one is put aside and the books downloaded again. What was done on this phone waits in the
 /// same file, so a sync drops a change in the very transaction that brings its rows.
 final class SqliteShelf: Shelf, @unchecked Sendable {
     struct Failure: Error {
@@ -46,14 +46,14 @@ final class SqliteShelf: Shelf, @unchecked Sendable {
 
     private func failure(_ db: OpaquePointer) -> Failure { Failure(message: String(cString: sqlite3_errmsg(db)), code: sqlite3_errcode(db)) }
 
-    /// Works on the open file; a damaged one is started again, empty.
+    /// Works on the open file; a damaged one is put aside, since its books may be nowhere else, and started again, empty.
     private func with<T>(_ work: (OpaquePointer) throws -> T) throws -> T {
         lock.lock()
         defer { lock.unlock() }
         do {
             return try work(try open())
         } catch let failure as Failure where failure.damaged {
-            delete()
+            putAside()
             return try work(try open())
         }
     }
@@ -170,6 +170,17 @@ final class SqliteShelf: Shelf, @unchecked Sendable {
     func clear() {
         lock.lock()
         defer { lock.unlock() }
+        delete()
+    }
+
+    private func putAside() {
+        sqlite3_close_v2(db)
+        db = nil
+        for end in ["", "-wal"] {
+            let aside = file.path + ".damaged" + end
+            try? FileManager.default.removeItem(atPath: aside)
+            try? FileManager.default.moveItem(atPath: file.path + end, toPath: aside)
+        }
         delete()
     }
 

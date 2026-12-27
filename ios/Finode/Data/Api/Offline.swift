@@ -1,21 +1,27 @@
 import Foundation
 
-/// Where the app keeps what it saves for offline use: Application Support, left out of iCloud and device backups.
-func offlineFolder(_ name: String) -> URL {
-    var folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+/// Where the app keeps what it saves for offline use, in Application Support. The books are in the phone's own backup
+/// (iCloud, or a computer's), since they may be nowhere else; what the server can answer again is left out of it.
+func offlineFolder(_ name: String, backedUp: Bool) -> URL {
+    let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("finode", isDirectory: true)
-    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var place = folder.appendingPathComponent(name, isDirectory: true)
+    try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+    var whole = folder // an app from before 2026-12-27 left the whole of it out
+    var kept = URLResourceValues()
+    kept.isExcludedFromBackup = false
+    try? whole.setResourceValues(kept)
     var values = URLResourceValues()
-    values.isExcludedFromBackup = true
-    try? folder.setResourceValues(values)
-    return folder.appendingPathComponent(name)
+    values.isExcludedFromBackup = !backedUp
+    try? place.setResourceValues(values)
+    return place
 }
 
 /// The last answer of what the app still reads from the server (GET under /api: the forms, the profile, Home), so it still
 /// opens while there is no network; the books themselves are in `Copy`.
 /// One file per address; cleared on signing out.
 final class ViewCache: @unchecked Sendable {
-    private let folder = offlineFolder("views")
+    private let folder = offlineFolder("views", backedUp: false)
     private let lock = NSLock()
 
     private func file(_ key: String) -> URL {
@@ -37,7 +43,6 @@ final class ViewCache: @unchecked Sendable {
     func write(_ key: String, _ data: Data) {
         lock.lock()
         defer { lock.unlock() }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? data.write(to: file(key), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
@@ -56,7 +61,10 @@ final class ViewCache: @unchecked Sendable {
     func clear() {
         lock.lock()
         defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: folder)
+        // The folder itself stays: it is what is left out of the phone's backup.
+        for file in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 }
 

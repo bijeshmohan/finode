@@ -395,11 +395,10 @@ final class CopyWaitingTests: XCTestCase {
         try await phone.make(.record(id: tea, form: paid("40.50", "Tea")))
         for change in [ProfileUpdate(firstName: " Asha ", lastName: "Rao", defaultCurrency: "EUR"),
                        ProfileUpdate(lastName: " ", accountTypeOrder: AccountTypes.all.reversed())] {
-            let changed = try await phone.copy.settle { try $0.take(change) }
-            XCTAssertTrue(changed)
+            try await phone.make(.books(.settings(change)))
         }
         do {
-            _ = try await phone.copy.settle { try $0.take(ProfileUpdate(firstName: String(repeating: "a", count: 41))) }
+            try await phone.make(.books(.settings(ProfileUpdate(firstName: String(repeating: "a", count: 41)))))
             XCTFail("the name is too long")
         } catch is Refused {}
         let before = try await phone.told()
@@ -421,8 +420,6 @@ final class CopyWaitingTests: XCTestCase {
             try await phone.make(.people(.add(id: newId(), person: NewPerson(name: "gita"))))
             XCTFail("the name is taken")
         } catch is Refused {}
-        let theirs = try await self.phone().copy.settle { $0.currency = "EUR" }
-        XCTAssertFalse(theirs, "not for books the server has")
 
         // Its backup file opens on another phone, but only over books with nothing in them.
         let kept = try await phone.copy.backup(), file = try XCTUnwrap(kept)
@@ -435,6 +432,43 @@ final class CopyWaitingTests: XCTestCase {
         await other.restart()
         let there = try await other.told(), here = try await phone.told()
         XCTAssertEqual(there, here)
+        let one = await other.copy.likeness, two = await phone.copy.likeness
+        XCTAssertEqual(one, two)
+        try await other.make(.delete(id: tea, basedOn: 0))
+        let less = await other.copy.likeness
+        XCTAssertNotEqual(less, two)
+    }
+
+    /// The name and the order of the types are changed at once, and sent like anything else.
+    func testSettingsChangedWithNoNetworkAreSentLater() async throws {
+        let phone = await phone()
+        phone.wire.cut = true
+        try await phone.make(.books(.settings(ProfileUpdate(firstName: "Asha"))))
+        let here = await phone.copy.pages()?.profile.firstName
+        XCTAssertEqual(here, "Asha")
+        phone.wire.cut = false
+        let synced = await phone.sync(), left = await phone.waiting()
+        XCTAssertTrue(synced)
+        XCTAssertEqual(left, [])
+        XCTAssertEqual(server.books().profile.firstName, "Asha")
+    }
+
+    /// Turning sync off leaves the books here, with what was not sent yet; the account's stay as they were.
+    func testSyncIsTurnedOff() async throws {
+        let phone = await phone()
+        try await phone.make(.record(id: tea, form: spent("40")))
+        await phone.sync()
+        phone.wire.cut = true
+        try await phone.make(.delete(id: tea, basedOn: 0))
+        let parted = try await phone.copy.part()
+        phone.wire.cut = false
+        await phone.restart()
+        let own = await phone.copy.own, owner = await phone.copy.owner, title = await phone.title(tea), synced = await phone.sync()
+        XCTAssertEqual([parted, own, synced], [true, true, true])
+        XCTAssertNil(owner)
+        XCTAssertNil(title)
+        XCTAssertEqual(payee(tea), "Tea")
+        XCTAssertEqual(phone.wire.sent.count, 1)
     }
 
     /// What the Add page says of a bill or an income as it is shared: each part, or why it can't be saved yet.
@@ -546,21 +580,6 @@ final class CopyWaitingTests: XCTestCase {
         let left = await two.waiting()
         XCTAssertEqual(left, [])
         XCTAssertEqual([home, spare].map { id in server.books().envelopes.contains { $0.id == id } }, [false, true])
-    }
-
-    func testSigningInAgainKeepsWhatWaitsAndAnyoneElsesGoes() async throws {
-        let phone = await phone()
-        await phone.copy.signedIn("ada")
-        await phone.sync()
-        try await phone.make(.record(id: tea, form: spent("120")))
-        await phone.restart()
-        await phone.copy.signedIn("ada")
-        let title = await phone.title(tea)
-        XCTAssertEqual(title, "Tea")
-        await phone.copy.signedIn("grace")
-        let none = await phone.title(tea)
-        XCTAssertNil(none)
-        XCTAssertEqual(phone.shelf.kept, [])
     }
 
     func testAFileThatDoesNotOpenForAWhileLosesNothing() async throws {

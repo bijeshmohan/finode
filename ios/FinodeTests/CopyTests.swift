@@ -38,7 +38,10 @@ final class Server: @unchecked Sendable {
     private var latest = 0
     private var rows: [RowKey: (revision: Int, row: StoredRow?)] = [:]
 
-    init() throws { workedRows(try workedExample("household")).forEach(put) }
+    init(_ example: String = "household") throws { workedRows(try workedExample(example)).forEach(put) }
+
+    /// The books as they were stored somewhere.
+    init(_ books: Stored) { books.rows.forEach(put) }
 
     func put(_ row: StoredRow) {
         latest += 1
@@ -109,6 +112,7 @@ final class Server: @unchecked Sendable {
     func make(_ action: Action) throws {
         let before = books()
         let after = try before.with(action, now: Date(timeIntervalSince1970: 1_789_000_000 + Double(latest)), today: "2026-09-10")
+        if let was = Server.row(before.profile), let now = Server.row(after.profile), was != now { put(now) }
         differ("accounts", before.accounts, after.accounts)
         differ("envelopes", before.envelopes, after.envelopes)
         differ("tags", before.tags, after.tags)
@@ -123,6 +127,10 @@ final class Server: @unchecked Sendable {
         differ("settlements", before.settlements, after.settlements)
         differ("splits", before.splits, after.splits)
         differ("shares", before.shares, after.shares)
+    }
+
+    private static func row(_ profile: KeptProfile) -> StoredRow? {
+        StoredRow(table: "profiles", row: try! JSONSerialization.jsonObject(with: Api.encoder.encode(profile)) as! [String: Any])
     }
 
     private func differ<Kept: Encodable>(_ table: String, _ before: [Kept], _ after: [Kept]) {
@@ -140,6 +148,7 @@ final class Server: @unchecked Sendable {
     private func isThere(_ action: BooksAction) -> Bool {
         let books = books()
         switch action {
+        case .settings: return true
         case .renameTag(let tag, _), .deleteTag(let tag): return books.tags.contains { $0.name == tag }
         default: return books.accounts.contains { $0.id == action.id } || books.envelopes.contains { $0.id == action.id }
         }

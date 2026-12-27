@@ -19,11 +19,14 @@ actor Api {
     private let tokens = TokenStore()
     private let session = URLSession(configuration: .ephemeral)
     private var renewing: Task<TokenPair?, Error>?
-    private let onSignedOut: @Sendable () -> Void
+    /// Told whenever sync is turned on or off, or the sign-in runs out.
+    private let onSession: @Sendable (Bool) -> Void
+    /// A sign-in that waits for the person to pick which books to keep.
+    private var joining: (join: Joining, pair: TokenPair)?
     private let cache = ViewCache()
     /// The person's books on this phone, brought up to date from the server's change feed.
     private lazy var books = Copy(
-        shelf: SqliteShelf(file: offlineFolder("books").appendingPathComponent("books.db")), told: { [changes] in changes.show($0) },
+        shelf: SqliteShelf(file: offlineFolder("books", backedUp: true).appendingPathComponent("books.db")), told: { [changes] in changes.show($0) },
         fetch: { [weak self] epoch, after in
             guard let self else { throw CancellationError() }
             return try await self.changes(epoch, after)
@@ -34,10 +37,10 @@ actor Api {
         })
     nonisolated let changes: Changes
 
-    init(base: URL, changes: Changes, onSignedOut: @escaping @Sendable () -> Void) {
+    init(base: URL, changes: Changes, onSession: @escaping @Sendable (Bool) -> Void) {
         self.base = base
         self.changes = changes
-        self.onSignedOut = onSignedOut
+        self.onSession = onSession
     }
 
     nonisolated var hasSession: Bool { TokenStore().load() != nil }
@@ -65,8 +68,8 @@ actor Api {
     }
 
     private func request(_ url: URL, method: String = "GET", body: Data? = nil, bearer: String? = nil,
-                         contentType: String = "application/json") -> URLRequest {
-        var r = URLRequest(url: url, timeoutInterval: 30)
+                         contentType: String = "application/json", wait: TimeInterval = 30) -> URLRequest {
+        var r = URLRequest(url: url, timeoutInterval: wait)
         r.httpMethod = method
         r.setValue("application/json", forHTTPHeaderField: "Accept")
         // Which app and version asks, for the server's log.
@@ -106,7 +109,7 @@ actor Api {
 
     private func signedOut() {
         tokens.clear()
-        onSignedOut()
+        onSession(false)
     }
 
     /// The renewed pair, or nil when the server refused to renew (signed out). No network throws instead: being
@@ -162,10 +165,19 @@ actor Api {
         }
     }
 
-    /// A page of the change feed. Never read from a saved copy: only the books themselves are kept.
-    private func changes(_ epoch: String?, _ after: Int) async throws -> SyncPage {
+    /// A page of the change feed, asked as whoever `bearer` is before they are signed in for good. Never read from a saved
+    /// copy: only the books themselves are kept.
+    private func changes(_ epoch: String?, _ after: Int, bearer: String? = nil) async throws -> SyncPage {
         let address = url("/api/sync", epoch == nil ? [:] : ["epoch": epoch, "after": String(after)])
-        guard let page = SyncPage(json: try await live(address, method: "GET", body: nil, contentType: "application/json")) else {
+        let data: Data
+        if let bearer {
+            let (answer, status) = try await send(request(address, bearer: bearer))
+            guard status == 200 else { throw refusal(answer, status) }
+            data = answer
+        } else {
+            data = try await live(address, method: "GET", body: nil, contentType: "application/json")
+        }
+        guard let page = SyncPage(json: data) else {
             throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
         }
         return page
@@ -183,6 +195,7 @@ actor Api {
     /// Sends what waits and reads what changed. False while something still waits to be sent.
     @discardableResult
     func sendWaiting() async throws -> Bool {
+        guard hasSession else { return true }
         try await books.sync()
         return await books.waiting.unsent.isEmpty
     }
@@ -225,6 +238,7 @@ actor Api {
     /// Brings the books on the phone up to date; true when that changed them. The first time, downloads them all.
     @discardableResult
     func refreshBooks() async throws -> Bool {
+        guard hasSession else { return false }
         let before = await books.revision
         try await books.freshen()
         return await books.revision != before
@@ -243,7 +257,7 @@ actor Api {
     /// wait at all (`now`).
     private func local<T>(now: Bool = false, _ work: @Sendable (BookPages) -> T?) async throws -> T? {
         guard let kept = await books.pages() else { return nil }
-        if now || SavedFirst.only { return work(kept) }
+        if now || SavedFirst.only || !hasSession { return work(kept) }
         try await books.freshen()
         return await books.pages().flatMap(work)
     }
@@ -278,20 +292,93 @@ actor Api {
         }
     }
 
-    func signIn(email: String, password: String) async throws {
+    /// Signs in and turns sync on. When the phone and the account both have books, nothing is changed yet: the answer says
+    /// how much is in each, and `keep` goes on with the ones the person picks.
+    func signIn(email: String, password: String) async throws -> TwoBooks? {
         let body = try Api.encoder.encode(SignInBody(email: email.trimmingCharacters(in: .whitespaces), password: password))
         let (data, status) = try await send(request(url("/api/auth/token"), method: "POST", body: body))
         guard status == 200 else { throw refusal(data, status) }
-        try await begin(data)
+        return try await begin(data, password)
     }
 
-    /// Someone signed in: keep the session the server answered.
-    private func begin(_ data: Data) async throws {
+    private func begin(_ data: Data, _ password: String) async throws -> TwoBooks? {
         guard let pair = try? Api.decoder.decode(TokenPair.self, from: data) else {
             throw ApiError(message: "Sign-in is currently unavailable. Please try again later.")
         }
-        await books.signedIn(Api.person(of: pair.accessToken)) // books left on the phone may be another person's
+        return try await begin(pair, password)
+    }
+
+    /// Someone signed in: the phone's books and the account's become the same ones, and only then is the sign-in kept.
+    private func begin(_ pair: TokenPair, _ password: String) async throws -> TwoBooks? {
+        let bearer = pair.accessToken
+        let join = Joining(
+            who: Api.person(of: bearer), phone: books,
+            fetch: { epoch, after in try await self.changes(epoch, after, bearer: bearer) },
+            restore: { file, instead in try await self.give(file, bearer: bearer, password: instead ? password : nil) })
+        if let both = try await join.begin() {
+            joining = (join, pair)
+            return both
+        }
+        await stay(pair)
+        return nil
+    }
+
+    private func stay(_ pair: TokenPair) async {
+        joining = nil
+        cache.clear()
         tokens.save(pair)
+        await books.touch()
+        onSession(true)
+    }
+
+    /// Puts the phone's books in the account: `password` says they take the place of what it has.
+    private func give(_ file: Data, bearer: String, password: String?) async throws {
+        let form = UploadForm(file: file, name: "backup.json", fields: password.map { ["password": $0] } ?? [:])
+        let (data, status) = try await send(request(url("/api/restore"), method: "POST", body: form.body, bearer: bearer, contentType: form.type, wait: 300))
+        guard status == 200, let answer = try? Api.decoder.decode(RestoreSummary.self, from: data) else { throw refusal(data, status) }
+        if let error = answer.errors.first { throw ApiError(message: error) }
+    }
+
+    /// The books that `keep` would leave behind, as a backup file: its name and what is in it.
+    func leftBehind(phones: Bool) async throws -> (name: String, file: Data) {
+        guard let joining else { throw ApiError(message: "Something went wrong.") }
+        return (backupName(phones ? "account" : "phone"), try await joining.join.leftBehind(phones: phones))
+    }
+
+    /// Goes on with one of the two: the phone's books take the place of the account's, or the other way round.
+    func keep(phones: Bool) async throws {
+        guard let joining else { throw ApiError(message: "Something went wrong.") }
+        try await joining.join.keep(phones: phones)
+        await stay(joining.pair)
+    }
+
+    /// Neither: the phone stays as it was, not signed in.
+    func keepNeither() { joining = nil }
+
+    /// Turns sync off: the books stay on this phone, with what was not sent yet, and the account's stay on the server.
+    func stopSync() async throws {
+        _ = try? await sendWaiting() // what the server does not get stays here with the rest
+        guard try await books.part() else { throw ApiError(message: "Your books aren't on this phone yet. Try again once they are.") }
+        cache.clear()
+        signedOut()
+    }
+
+    private func backupName(_ of: String? = nil) -> String {
+        (["finode-backup", of, Day(local: Date()).iso].compactMap { $0 }).joined(separator: "-") + ".json"
+    }
+
+    /// Everything in the books, as a file: made on the phone, whether they are synced or not.
+    func backup() async throws -> (name: String, file: Data) {
+        _ = try? await refreshBooks()
+        if let file = try await books.backup() { return (backupName(), file) }
+        return (backupName(), try await download("/api/backup"))
+    }
+
+    /// The books as a file other programs read: `csv` for a spreadsheet, or a `ledger` journal. Made on the phone.
+    func export(_ kind: String) async throws -> (name: String, file: Data) {
+        let name = "finode-\(await today()).\(kind)"
+        if let text = try await local({ kind == "csv" ? $0.export.csv() : $0.export.journal() }) { return (name, Data(text.utf8)) }
+        return (name, try await download("/api/export", ["format": kind]))
     }
 
     /// What the sign-in screen offers on this server (sign-up may be by invite, open or off).
@@ -302,7 +389,7 @@ actor Api {
         return options
     }
 
-    /// Signs up. With an invite code the person is signed in straight away (or signs in next, when that failed); where
+    /// Signs up, for an account that has no books yet: the phone's become its books. With an invite code the person is signed in straight away (or signs in next, when that failed); where
     /// sign-up is open a code is emailed, and `confirmSignUp` finishes with it.
     func signUp(_ form: SignUpBody) async throws -> SignUpOutcome {
         let (data, status) = try await send(request(url("/api/auth/token/sign-up"), method: "POST", body: try Api.encoder.encode(form)))
@@ -312,8 +399,7 @@ actor Api {
         }
         if answer.checkEmail == true { return .codeEmailed }
         guard let pair = answer.session else { return .signInNext }
-        await books.signedIn(Api.person(of: pair.accessToken))
-        tokens.save(pair)
+        _ = try await begin(pair, form.password)
         return .signedIn
     }
 
@@ -323,7 +409,7 @@ actor Api {
             SignUpConfirmBody(email: email.trimmingCharacters(in: .whitespaces), code: code, password: password))
         let (data, status) = try await send(request(url("/api/auth/token/sign-up/confirm"), method: "POST", body: body))
         guard status == 200 else { throw refusal(data, status) }
-        try await begin(data)
+        _ = try await begin(data, password)
     }
 
     /// Emails a new sign-up code.
@@ -333,12 +419,11 @@ actor Api {
         guard status == 202 else { throw refusal(data, status) }
     }
 
-    /// Signing out on purpose: nothing of the person's stays on the phone (the books, what was not sent yet, saved screens).
-    func signOut() async {
+    /// The account is gone: nothing of the person's stays on the phone (the books, what was not sent yet, saved screens).
+    func forgetAccount() async {
         await books.forget()
         cache.clear()
         UserDefaults.standard.removeObject(forKey: "homeGreeting") // kept by Home before it was put off (2026-12-23)
-        Task { @MainActor in WidgetFeed.clear() }
         signedOut()
     }
 
@@ -346,7 +431,7 @@ actor Api {
     func leaveIfDeleted() async {
         guard let current = tokens.load() else { return }
         do {
-            if try await renew(after: current.accessToken) == nil { await signOut() }
+            if try await renew(after: current.accessToken) == nil { await forgetAccount() }
         } catch {} // no answer: still signed in, as far as anyone knows
     }
 
@@ -354,7 +439,7 @@ actor Api {
 
     /// The session, and whether it is the copy kept on the phone (so its day may be an old one).
     func sessionOrSaved() async throws -> (SessionRead, Bool) {
-        if await ownBooks(), let pages = await books.pages() { return (SessionRead(email: nil, today: pages.today.iso), false) }
+        if !hasSession, let pages = await books.pages() { return (SessionRead(email: nil, today: pages.today.iso), false) }
         let (data, saved) = try await fetchSaved(url("/api/auth/session"))
         guard let session = try? Api.decoder.decode(SessionRead.self, from: data) else {
             throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
@@ -363,17 +448,30 @@ actor Api {
     }
 
     func profile() async throws -> ProfileRead {
-        if await ownBooks(), let pages = await books.pages() { return pages.profile }
+        if let pages = await books.pages() { return pages.profile }
         return try await call(url("/api/profile/"))
     }
 
-    /// Whether the books are only this phone's: nobody is signed in, and the server is never asked.
+    /// Whether the books are only this phone's. A phone that is not signed in has the server's when its sign-in ran out.
     func ownBooks() async -> Bool { await books.own }
 
-    /// Starts books that only this phone has, for someone with no account.
-    func begin(currency: String) async throws -> Bool { try await books.begin(currency: currency) }
+    /// Whether anything was put in the books yet, or an account's are here.
+    func begun() async -> Bool {
+        if await books.own { return await books.size != nil }
+        return true
+    }
 
-    func home() async throws -> HomeView { try await call(url("/api/views/home")) }
+    /// Opens the books: the phone's, or new ones in `currency` when it has none and nobody is signed in. False when the
+    /// phone can't open what it has just now.
+    func open(currency: String) async -> Bool {
+        if await books.pages() != nil || hasSession { return true }
+        return (try? await books.begin(currency: currency)) ?? false
+    }
+
+    func home() async throws -> HomeView {
+        if let page = try await local({ $0.envelopes.glance() }) { return page }
+        return try await call(url("/api/views/home"))
+    }
 
     /// A month's list: at least `shown` of its entries, read together, as an account's page is.
     func transactions(month: String? = nil, shown: Int = 0, filter: ListFilter = ListFilter()) async throws -> TransactionsView {
@@ -648,10 +746,11 @@ actor Api {
 
     // MARK: The accounts and categories themselves
 
-    /// Says that finode crashed. On its own, apart from the books: it neither waits for what is still to be sent nor
+    /// Says that finode crashed, not who says so. On its own, apart from the books: it neither waits for what is still to be sent nor
     /// has the pages read again.
     func crashed(_ report: CrashReport) async throws {
-        _ = try await live(url("/api/crashes"), method: "POST", body: try Api.encoder.encode(report), contentType: "application/json")
+        let (data, status) = try await send(request(url("/api/crashes"), method: "POST", body: try Api.encoder.encode(report)))
+        guard (200..<300).contains(status) else { throw refusal(data, status) }
     }
 
     private func write<B: Encodable>(_ path: String, _ body: B, method: String = "POST") async throws {
@@ -725,11 +824,7 @@ actor Api {
     }
 
     func updateProfile(_ change: ProfileUpdate) async throws -> ProfileRead {
-        do {
-            if try await books.settle({ try $0.take(change) }) { return try await profile() }
-        } catch let refusal as Refused {
-            throw ApiError(message: refusal.message, status: 400)
-        }
+        if try await make([.books(.settings(change))]) { return try await profile() }
         return try await call(url("/api/profile/"), method: "PATCH", body: try Api.encoder.encode(change))
     }
 
@@ -744,22 +839,32 @@ actor Api {
 
     /// Sends a file to import or restore as a form upload: `dryRun` only says what it would do.
     private func upload<T: Decodable>(_ path: String, name: String, file: Data, dryRun: Bool) async throws -> T {
-        let boundary = "finode-\(UUID().uuidString)"
-        var body = Data()
-        body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\n".data(using: .utf8)!)
-        body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
-        body.append(file)
-        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
-        return try await call(url(path, ["dry_run": dryRun ? "true" : "false"]), method: "POST", body: body,
-                              contentType: "multipart/form-data; boundary=\(boundary)")
+        let form = UploadForm(file: file, name: name)
+        return try await call(url(path, ["dry_run": dryRun ? "true" : "false"]), method: "POST", body: form.body, contentType: form.type)
     }
 
     func importFile(name: String, file: Data, dryRun: Bool) async throws -> ImportSummary {
         try await upload("/api/import", name: name, file: file, dryRun: dryRun)
     }
 
+    /// Opens a backup's books here, in place of ones with nothing in them yet; `dryRun` only says what is in it. Read on the
+    /// phone when the books are only here, and by the server when it has them too.
     func restoreFile(name: String, file: Data, dryRun: Bool) async throws -> RestoreSummary {
-        try await upload("/api/restore", name: name, file: file, dryRun: dryRun)
+        guard hasSession else {
+            do {
+                var found = try await books.inBackup(file)
+                let own = await books.own
+                if await books.size != nil || !own {
+                    found.errors = ["There is something in your books already. A backup opens only in empty ones."]
+                } else if !dryRun, try await !books.restore(file) {
+                    throw ApiError(message: "Something went wrong.")
+                }
+                return found
+            } catch let refusal as Refused {
+                return RestoreSummary(errors: [refusal.message])
+            }
+        }
+        return try await upload("/api/restore", name: name, file: file, dryRun: dryRun)
     }
 
     // MARK: Tags
@@ -791,6 +896,27 @@ actor Api {
         let body = Settlement(direction: theyPay ? "received" : "sent", amount: amount, date: await today(), accountId: accountId)
         if try await make([.people(.settle(id: newId(), personId: contactId, settlement: body))]) { return }
         try await write("/api/contacts/\(contactId)/settlements", body)
+    }
+}
+
+/// A file, and what is said with it, as a form upload.
+private struct UploadForm {
+    let body: Data
+    let type: String
+
+    init(file: Data, name: String, fields: [String: String] = [:]) {
+        let boundary = "finode-\(UUID().uuidString)"
+        var body = Data()
+        func say(_ text: String) { body.append(Data(text.utf8)) }
+        for (key, value) in fields {
+            say("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n\(value)\r\n")
+        }
+        say("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\n")
+        say("Content-Type: application/octet-stream\r\n\r\n")
+        body.append(file)
+        say("\r\n--\(boundary)--\r\n")
+        self.body = body
+        type = "multipart/form-data; boundary=\(boundary)"
     }
 }
 

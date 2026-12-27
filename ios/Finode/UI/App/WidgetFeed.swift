@@ -31,10 +31,4 @@ enum WidgetFeed {
             updated: .now)
         if snapshot.save() { WidgetCenter.shared.reloadAllTimelines() }
     }
-
-    /// Signing out: the widgets go back to "Open finode".
-    static func clear() {
-        WidgetSnapshot.clear()
-        WidgetCenter.shared.reloadAllTimelines()
-    }
 }

@@ -259,6 +259,7 @@ struct FormPages {
             case .mergeEnvelope(let id, let into): return Said(what: "Merged envelopes", payee: "\(envelope(id)) into \(envelope(into))")
             case .renameTag(let tag, let name): return Said(what: "Renamed tag", payee: "\(tag) to \(name)")
             case .deleteTag(let tag): return Said(what: "Deleted tag", payee: tag)
+            case .settings: return Said(what: "Changed settings")
             }
         case .people(let action):
             switch action {

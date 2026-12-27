@@ -38,7 +38,6 @@ final class WorkedPagesTests: XCTestCase {
         (answer as! [[String: Any]]).filter { $0["system_key"] is NSNull }.map { one in one.merging(["label": one["name"]!]) { $1 } }
     }
 
-    /// False for a page the phone does not work out itself yet.
     private func page(_ pages: BookPages, _ path: String, _ answer: Any) throws -> Bool {
         let parts = path.split(separator: "?", maxSplits: 1).map(String.init)
         var address = URLComponents()
@@ -62,6 +61,7 @@ final class WorkedPagesTests: XCTestCase {
         case "/api/views/categories": try check(path, answer, pages.sorting.categories(asked["tab"]!))
         case "/api/views/people": try check(path, answer, pages.people.people(show: asked["show"]!))
         case "/api/views/coming-up": try check(path, answer, pages.entries.comingUp())
+        case "/api/views/home": try check(path, answer, pages.envelopes.glance())
         case "/api/views/todo": try check(path, answer, pages.entries.todo())
         case "/api/tags/": try check(path, answer, pages.entries.tags())
         case "/api/views/entry-form":
@@ -95,8 +95,7 @@ final class WorkedPagesTests: XCTestCase {
         case (let of, _) where of.hasPrefix("views/people/") && of.hasSuffix("/entries"):
             try check(path, answer, pages.people.entry(String(of.split(separator: "/")[2]), last))
         default:
-            // What the phone still asks the server for: Home (the widgets).
-            XCTAssertEqual(last, "home", "\(path) is not compared")
+            XCTFail("\(path) is not compared")
             return false
         }
         return true
@@ -105,6 +104,11 @@ final class WorkedPagesTests: XCTestCase {
     private func compare(_ name: String) throws {
         let example = try workedExample(name)
         let ledger = Ledger(try Tables().with(workedRows(example), without: []).rows)
+        let exports = (example["exports"] as! [String: [String]]).mapValues { $0.joined(separator: "\n") }
+        let first = exports["ledger"]!.split(separator: "\n")[0], day = CalendarDay(String(first.split(separator: " ").last!))!
+        let made = Export(ledger: ledger, today: day)
+        XCTAssertEqual(made.csv(), "\u{FEFF}" + exports["csv"]!, "\(name).csv")
+        XCTAssertEqual(made.journal(), exports["ledger"], "\(name).ledger")
         var compared = 0
         for day in example["days"] as! [[String: Any]] {
             let pages = BookPages(ledger: ledger, today: CalendarDay(day["today"] as! String)!)

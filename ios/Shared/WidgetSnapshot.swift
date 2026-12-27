@@ -51,8 +51,6 @@ struct WidgetSnapshot: Codable, Equatable {
         return true
     }
 
-    static func clear() { store?.removeObject(forKey: key) }
-
     private func sameShown(as other: WidgetSnapshot) -> Bool {
         label == other.label && figure == other.figure && over == other.over && percent == other.percent
             && pace == other.pace && month == other.month && coming == other.coming && comingCount == other.comingCount

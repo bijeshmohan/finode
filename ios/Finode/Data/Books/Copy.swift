@@ -127,6 +127,7 @@ struct BookPages: Sendable {
     var entries: EntryPages { EntryPages(ledger: ledger, today: today, sorting: sorting) }
     var forms: FormPages { FormPages(ledger: ledger, today: today, lists: lists, people: people, entries: entries) }
     var dealings: PeopleForms { PeopleForms(ledger: ledger, today: today, people: people, forms: forms) }
+    var export: Export { Export(ledger: ledger, today: today) }
     var books: BookForms { BookForms(ledger: ledger, today: today.iso) }
     /// What the entries that put a balance right are posted against: a new name for it when the books have none yet.
     var openingBalances: String { ledger.openingBalances ?? newId() }
@@ -238,9 +239,10 @@ actor Copy {
     /// Whether the books are this phone's own: nothing is sent, and nothing waits.
     var own: Bool { current()?.mark.isOwn ?? false }
 
-    /// Starts books that only this phone has. False when it has some already, or can't open what it has.
+    /// Starts books that only this phone has. False when it has some already, or can't open what it has: books that can't
+    /// be read are never written over, since they may be nowhere else.
     func begin(currency: String) throws -> Bool {
-        guard current() == nil, opened else { return false }
+        guard current() == nil, opened, let kept = try? shelf.read() == nil, kept else { return false }
         try start(Rows.new(currency: currency))
         return true
     }
@@ -263,13 +265,56 @@ actor Copy {
         try keepOwn(rows, from: State(Mark(epoch: Mark.own, revision: 0, today: day, phoneDay: day), Tables(), []))
     }
 
-    /// Changes the person's own settings in books that only this phone has. False for books the server has too.
-    func settle(_ change: @Sendable (inout KeptProfile) throws -> Void) throws -> Bool {
-        guard let from = current(), from.mark.isOwn else { return false }
-        var rows = from.shown
-        try change(&rows.profile)
-        try keepOwn(rows, from: from)
+    /// Whose books these are, as the server knows them; nil for the phone's own.
+    var owner: String? { own ? nil : (try? shelf.owner()) ?? nil }
+
+    /// How much the person has put in the books; nil for nothing yet, or no books.
+    var size: BooksSize? { current()?.shown.size }
+
+    /// What the books say, for two copies to be told apart (`Rows.likeness`).
+    var likeness: Likeness? { current()?.shown.likeness }
+
+    /// Puts the server's books of `who`, as they were just downloaded, in place of the phone's.
+    func take(_ books: Stored, of who: String?) throws {
+        let tables = try Tables().with(books.rows, without: [])
+        try shelf.write(Change(mark: books.mark, startOver: true, rows: books.rows, deleted: []), waiting: [])
+        try shelf.own(who)
+        leave()
+        opened = true
+        state = State(books.mark, tables, [])
+    }
+
+    /// Keeps the books on this phone alone from now on, as they are shown: the server's stay as they are. False when the
+    /// phone has none yet.
+    func part() throws -> Bool {
+        guard let from = current() else { return false }
+        if from.mark.isOwn { return true }
+        try start(from.shown)
+        leave()
+        try shelf.own(nil)
         return true
+    }
+
+    /// What a sync under way still brings, and what was sent before, no longer counts.
+    private func leave() {
+        visit += 1
+        arrived = []
+        arrivedFrom = nil
+        made = [:]
+        waiting = []
+        distrusted = false
+        touched += 1
+    }
+
+    /// What a backup file holds, for the person to see before they open it. Throws `Refused` when the file is not a backup,
+    /// or is damaged.
+    func inBackup(_ file: Data) throws -> RestoreSummary {
+        let rows = try Backup.read(file).rows(now: clock())
+        let roots = Set(rows.accounts.filter { $0.parentId == nil && Ledger.isCategoryRoot($0.name) }.map(\.id))
+        return RestoreSummary(
+            errors: [], accounts: rows.size?.accounts ?? 0, categories: rows.accounts.filter { $0.parentId.map(roots.contains) == true }.count,
+            contacts: rows.contacts.count, transactions: rows.entries.count, recurringLeftOut: 0, tags: rows.tags.count,
+            dateFrom: rows.entries.map(\.date).min())
     }
 
     /// Keeps the phone's own books as they are now: only the rows that changed are written.
@@ -484,14 +529,6 @@ actor Copy {
         distrusted = false
         touched += 1
         shelf.clear()
-    }
-
-    /// Someone signed in (`who` is their id). Their own books, and what still waits to be sent, are kept from before the
-    /// sign-in ran out; anyone else's go.
-    func signedIn(_ who: String?) {
-        if who == nil || (try? shelf.owner()) != who { forget() }
-        try? shelf.own(who)
-        touched += 1
     }
 
     /// Says whose the books are, where a sign-in from before they were kept did not.

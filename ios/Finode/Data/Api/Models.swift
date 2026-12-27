@@ -22,7 +22,7 @@ struct ProfileRead: Decodable {
 }
 
 /// A change to the profile: only what is set is sent (a blank name clears it).
-struct ProfileUpdate: Encodable {
+struct ProfileUpdate: Codable, Equatable {
     var firstName: String? = nil
     var lastName: String? = nil
     var defaultCurrency: String? = nil

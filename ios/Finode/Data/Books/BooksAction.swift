@@ -25,6 +25,8 @@ enum BooksAction: Equatable {
     /// Tags go by their names: one made on this phone has another id on the server.
     case renameTag(tag: String, name: String)
     case deleteTag(tag: String)
+    /// The person's own settings: their name, the currency, the order of the account types. What is nil stays.
+    case settings(ProfileUpdate)
 
     var id: String {
         switch self {
@@ -32,6 +34,7 @@ enum BooksAction: Equatable {
              .addCategory(let id, _), .changeCategory(let id, _), .removeCategory(let id, _), .reopenCategory(let id),
              .addEnvelope(let id, _), .changeEnvelope(let id, _), .removeEnvelope(let id, _, _), .mergeEnvelope(let id, _): return id
         case .renameTag(let tag, _), .deleteTag(let tag): return "tag:\(tag)"
+        case .settings: return "settings"
         }
     }
 
@@ -73,6 +76,7 @@ extension BooksAction: Codable {
         case "remove_envelope": self = .removeEnvelope(id: try text(.id), date: try text(.date), moveId: try text(.moveId))
         case "merge_envelope": self = .mergeEnvelope(id: try text(.id), into: try text(.into))
         case "rename_tag": self = .renameTag(tag: try text(.tag), name: try text(.name))
+        case "settings": self = .settings(try box.decode(ProfileUpdate.self, forKey: .change))
         case "delete_tag": self = .deleteTag(tag: try text(.tag))
         default: throw DecodingError.dataCorruptedError(forKey: .what, in: box, debugDescription: "'\(what)' is not an action")
         }
@@ -134,6 +138,9 @@ extension BooksAction: Codable {
         case .deleteTag(let tag):
             try name("delete_tag", id: false)
             try box.encode(tag, forKey: .tag)
+        case .settings(let change):
+            try name("settings", id: false)
+            try box.encode(change, forKey: .change)
         }
     }
 }
