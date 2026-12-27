@@ -72,6 +72,7 @@ from ..ledger.category import CategoryService
 from ..ledger.envelope_split import spends_from_categories
 from ..people.contact import ROLE_OF_TYPE
 from .cash_flow import CashFlowConversion
+from .erase import EraseService
 from .flatten import flat_category_names
 
 ROOTS = ("Assets", "Liabilities", "Equity", "Income", "Expenses")
@@ -318,7 +319,8 @@ class BackupService:
             and not self.er.envelopes()
         )
 
-    def restore(self, raw: dict, dry_run: bool = False) -> RestoreSummary:
+    def restore(self, raw: dict, dry_run: bool = False, replace: bool = False) -> RestoreSummary:
+        """`replace`: the books there now go, in the same commit (nothing goes when the file is refused)."""
         summary = RestoreSummary()
         try:
             file = BackupFile.model_validate(raw)
@@ -333,7 +335,7 @@ class BackupService:
                 f"this backup is version {file.version}; this finode reads versions {', '.join(map(str, READS))}."
             ]
             return summary
-        if not self.can_restore():
+        if not replace and not self.can_restore():
             summary.errors = [
                 "a backup can only be restored into an empty ledger: you already have accounts, transactions "
                 "or a budget."
@@ -372,7 +374,7 @@ class BackupService:
             summary.date_to = max(t.date for t in file.transactions)
         if summary.errors or dry_run:
             return summary
-        self._apply(file)
+        self._apply(file, replace)
         return summary
 
     @staticmethod
@@ -769,9 +771,12 @@ class BackupService:
                 )
         db.flush()
 
-    def _apply(self, file: BackupFile) -> None:
+    def _apply(self, file: BackupFile, replace: bool) -> None:
         db = self.tr.db
         try:
+            if replace:
+                EraseService(db, self.tr.uid).make_room()
+                self.accounts.reset_defaults()
             profile = self.pr.get_or_create()
             fields = file.profile
             profile.first_name, profile.last_name = fields.first_name, fields.last_name

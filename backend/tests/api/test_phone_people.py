@@ -202,3 +202,17 @@ def test_opening_balances_made_with_a_person(client):
         assert send(client, phone, action)["status"] == "done"
     phone.pull()
     assert [a["id"] for a in phone.tables["accounts"].values() if a["name"] == "Opening Balances"] == [called]
+
+
+def test_settings_are_changed_from_a_phone(client, books):
+    phone = pulled(client)
+    order = ["liabilities.loan", "assets.cash", "liabilities.cards", "assets.investment"]
+    named = {"first_name": " Asha ", "last_name": "Rao", "account_type_order": order}
+    first = send(client, phone, {"do": "settings", "change": named}, "the-same-key")
+    assert first["status"] == "done"
+    assert send(client, phone, {"do": "settings", "change": named}, "the-same-key") == again(first)
+    assert send(client, phone, {"do": "settings", "change": {"last_name": ""}})["status"] == "done"
+    kept = client.get("/api/profile/").json()
+    assert (kept["first_name"], kept["last_name"], kept["account_type_order"]) == ("Asha", None, order)
+    unknown = send(client, phone, {"do": "settings", "change": {"default_currency": "XYZ"}})
+    assert (unknown["status"], unknown["reason"]) == ("refused", "unknown currency 'XYZ'!")

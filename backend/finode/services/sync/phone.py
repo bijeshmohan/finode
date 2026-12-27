@@ -25,6 +25,7 @@ from ...schemas.sync import (
     ChangeEnvelope,
     ChangeOpening,
     ChangePerson,
+    ChangeSettings,
     CloseAccount,
     Delete,
     DeleteAccount,
@@ -52,6 +53,7 @@ from ..entries.entry import EntryService
 from ..ledger.account import AccountService, Dated
 from ..ledger.categorise import CategoriseService
 from ..ledger.category import CategoryService
+from ..ledger.profile import ProfileService
 from ..ledger.transaction import TransactionService
 from ..people.contact import ContactService
 
@@ -87,6 +89,7 @@ class PhoneService:
         accounts: AccountService,
         categories: CategoryService,
         contacts: ContactService,
+        profiles: ProfileService,
     ):
         self.sr = sr
         self.merges = merges
@@ -97,6 +100,7 @@ class PhoneService:
         self.accounts = accounts
         self.categories = categories
         self.contacts = contacts
+        self.profiles = profiles
 
     def send(self, sent: SyncSend) -> SyncSent:
         """Make one change, or say why not. The change and its receipt are saved in one commit."""
@@ -137,7 +141,7 @@ class PhoneService:
         match action:
             case Record() | MoveMoney() | AddAccount() | AddCategory() | AddEnvelope():
                 return None
-            case AddPerson() | OpenBalance() | Settle() | LetGo():
+            case AddPerson() | OpenBalance() | Settle() | LetGo() | ChangeSettings():
                 return None
             case ChangePerson() | ArchivePerson() | RestorePerson() | RemovePerson():
                 if self.contacts.has(action.id):
@@ -260,6 +264,8 @@ class PhoneService:
                 self.transactions.rename_tag(action.tag, action.name)
             case DeleteTag():
                 self.transactions.delete_tag(action.tag)
+            case ChangeSettings():
+                self.profiles.update(action.change)
             case _:
                 self._make_account(action)
 

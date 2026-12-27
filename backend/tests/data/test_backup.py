@@ -6,9 +6,11 @@ from uuid import UUID
 import pytest
 from sqlmodel import select
 
+from finode.auth.flows import FlowError
 from finode.auth.identity import CurrentUser, require_authenticated_user
 from finode.main import app
 from finode.models.book import Book
+from finode.routers import data as data_router
 from finode.schemas.backup import BackupFile
 from tests.books import fill, leg, new_envelope, post_account, split
 from tests.conftest import TEST_USER_ID
@@ -447,6 +449,41 @@ def test_a_restore_is_only_for_an_empty_ledger(client, rich):
     doc = client.get("/api/backup").json()
     refused = client.post("/api/restore", files={"file": ("b.json", json.dumps(doc), "application/json")})
     assert refused.status_code == 400 and "empty ledger" in str(refused.json()["detail"])
+
+
+def test_with_the_password_a_backup_takes_the_place_of_the_books(client, rich, monkeypatch):
+    """A phone that starts to sync, whose person keeps the phone's books and not the account's."""
+    tried = []
+
+    def sign_in(client_address, email, password):
+        tried.append(password)
+        if password != "right":
+            raise FlowError("Invalid email or password.", 401)
+
+    monkeypatch.setattr(data_router, "password_sign_in", sign_in)
+    doc = client.get("/api/backup").json()
+    epoch = client.get("/api/sync").json()["epoch"]
+    account = {"name": "Till", "type": "assets.cash", "balance": "5"}
+    assert client.post("/api/accounts/", json=account).status_code == 201
+
+    def post(body, password):
+        files = {"file": ("b.json", json.dumps(body), "application/json")}
+        return client.post("/api/restore", files=files, data={"password": password})
+
+    wrong = post(doc, "wrong")
+    assert wrong.status_code == 403 and wrong.json()["detail"] == "Invalid email or password."
+    unbalanced = json.loads(json.dumps(doc))
+    unbalanced["transactions"][0]["postings"][0]["amount"] = "1"
+    assert post(unbalanced, "right").status_code == 400
+    assert "Till" in {a["name"] for a in client.get("/api/backup").json()["accounts"]}, "refused, and nothing went"
+    assert client.get("/api/sync").json()["epoch"] == epoch
+
+    assert post(doc, "right").status_code == 200
+    again = client.get("/api/backup").json()
+    assert {a["name"] for a in again["accounts"]} == {a["name"] for a in doc["accounts"]}
+    assert len(again["transactions"]) == len(doc["transactions"]) and len(again["contacts"]) == len(doc["contacts"])
+    assert client.get("/api/sync").json()["epoch"] != epoch, "the other phones start again"
+    assert tried == ["wrong", "right", "right"]
 
 
 def test_a_broken_file_is_refused_and_saves_nothing(client, rich):
