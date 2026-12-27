@@ -247,7 +247,12 @@ struct EmptyMonth {
     init(_ view: TransactionsView, today: String, tag: String? = nil) {
         let thisMonth = String(today.prefix(7))
         let name = monthLabel(view.month, thisMonth: thisMonth)
-        if let only = view.applied.first {
+        let ofTag = view.applied.count == 1 && view.applied[0].key == "tag" ? view.applied[0].name : nil
+        if let ofTag, let nearest = view.nearest {
+            // A tag's list is a page of its own: its quiet month says where the tag was used, as a category's does.
+            let says = EmptyPeriod(month: view.month, nearest: nearest, today: today, noun: "\(ofTag) transaction")
+            (symbol, title, text, way) = ("calendar", says.title, says.text, .month(String(nearest.prefix(7))))
+        } else if let only = view.applied.first {
             let many = view.applied.count > 1
             symbol = "magnifyingglass"
             title = many ? "Nothing matches in \(name)" : "No \(only.name) in \(name)"

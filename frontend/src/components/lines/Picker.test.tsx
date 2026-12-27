@@ -37,6 +37,19 @@ describe("Picker", () => {
     expect(screen.getByRole("button", { name: /Visa/ })).toHaveTextContent("Credit");
   });
 
+  it("a search with no match says so, unless a new one can be made of it", async () => {
+    picker();
+    await userEvent.type(await screen.findByLabelText("Search"), "petrl");
+    expect(screen.getByText("No match for “petrl”.")).toBeInTheDocument();
+  });
+
+  it("a search with no match offers to make it", async () => {
+    picker({ onNew: { noun: "account", open: vi.fn() } });
+    await userEvent.type(await screen.findByLabelText("Search"), "petrl");
+    expect(screen.getByRole("button", { name: "＋ New account “petrl”" })).toBeInTheDocument();
+    expect(screen.queryByText(/No match/)).not.toBeInTheDocument();
+  });
+
   it("chooses and greys the other side's choice", async () => {
     const onChange = picker({ otherSide: ids.card });
     expect(await screen.findByRole("button", { name: /Visa/ })).toBeDisabled();

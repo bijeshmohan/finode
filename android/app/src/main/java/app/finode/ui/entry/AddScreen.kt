@@ -112,6 +112,7 @@ import app.finode.ui.components.Piece
 import app.finode.ui.components.pieceColors
 import app.finode.ui.components.pieceShapes
 import app.finode.ui.envelopes.EnvelopeFormSheet
+import app.finode.ui.people.PersonFormSheet
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -257,6 +258,9 @@ private fun EntryEditor(
     // Who shares a bill you paid (2026-12-22), set in its own sheet; it is shared while anyone is ticked.
     var bill by remember { mutableStateOf(if (sharedWith != null) BillSplit(people = listOf(sharedWith)) else startBill(form)) }
     var splittingBill by remember { mutableStateOf(false) }
+    // The first person is being added, from the split sheet; then whether they were, until the form comes back with them.
+    var meeting by remember { mutableStateOf(false) }
+    var met by remember { mutableStateOf(false) }
     // The payee is being typed, in its place under the amount.
     var naming by rememberSaveable { mutableStateOf(false) }
     // The Tags row shows what can be chosen.
@@ -280,7 +284,9 @@ private fun EntryEditor(
     val kind = card.kind
     val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
     val peopleGroup = groups.firstOrNull { it.title == "People" }
-    val canShare = peopleGroup != null && kind != Kind.TRANSFER
+    val friends = peopleGroup?.options.orEmpty()
+    // Also before there is anyone to share with: the sheet then offers to add them.
+    val canShare = kind != Kind.TRANSFER
     val sharesBill = canShare && kind == Kind.EXPENSE && bill.people.isNotEmpty()
     val sharedIncome = canShare && kind == Kind.INCOME && sharesIncome
     val isShared = sharesBill || sharedIncome
@@ -329,6 +335,17 @@ private fun EntryEditor(
         card = card.asDrawn(part, laid).ticked(ids, part)
         val rows = card[part]
         typing = rows.firstOrNull { it.amount.isEmpty() }?.takeIf { rows.size > 1 }?.let { TypingRow(part, it.id) }
+    }
+
+    // The first person is there: an income's sharing opens on them, a bill's sheet has them ticked.
+    LaunchedEffect(friends.isEmpty()) {
+        if (!met || friends.isEmpty()) return@LaunchedEffect
+        met = false
+        if (splittingBill && kind == Kind.INCOME) {
+            splittingBill = false
+            people = friends.map { it.id }
+            shareIncome(true)
+        }
     }
 
     // What was just made goes on the row it was made for.
@@ -441,7 +458,7 @@ private fun EntryEditor(
     }
     fun shareWith() {
         rest()
-        if (kind == Kind.EXPENSE) splittingBill = true else if (sharesIncome) panel = Panel.INCOME else shareIncome(true)
+        if (kind == Kind.EXPENSE || friends.isEmpty()) splittingBill = true else if (sharesIncome) panel = Panel.INCOME else shareIncome(true)
     }
     val labels = tagsOf(tags)
     // The first account still to choose: where the number pad's Next goes.
@@ -532,7 +549,7 @@ private fun EntryEditor(
     ) {
         val shared = if (!canShare) null else if (!isShared) SharedWith(emptyList(), null, none = true) { shareWith() } else {
             val shares = worked?.expense?.shares.orEmpty().associate { it.contactId to it.shareAmount }
-            val chosen = peopleGroup?.options.orEmpty().filter { it.id in (if (sharesBill) bill.people else people) }
+            val chosen = friends.filter { it.id in (if (sharesBill) bill.people else people) }
             SharedWith(chosen.map { it.label to shares[it.id] }, sharedNote(chosen.isEmpty(), worked, previewNote, draftShare, money), mine = worked?.expense?.userShare) { shareWith() }
         }
         EntryCardView(
@@ -612,10 +629,20 @@ private fun EntryEditor(
         }
     }
 
-    if (splittingBill && peopleGroup != null) {
-        BillSplitSheet(api, books, peopleGroup.options, card.total, date, bill, onDismiss = { splittingBill = false }) {
+    if (splittingBill && friends.isEmpty()) {
+        NobodySheet(if (card.total.isEmpty()) "Split" else "Split ${money(card.total)}", onDismiss = { splittingBill = false }) { meeting = true }
+    } else if (splittingBill && kind == Kind.EXPENSE) {
+        // Whoever was just added is ticked right away.
+        val start = if (met) BillSplit(people = friends.map { it.id }) else bill
+        BillSplitSheet(api, books, friends, card.total, date, start, onDismiss = { splittingBill = false }) {
             bill = it
             splittingBill = false
+        }
+    }
+    if (meeting) {
+        PersonFormSheet(api, books, null, onDismiss = { meeting = false }) {
+            met = true
+            reload()
         }
     }
 

@@ -10,6 +10,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, case, not_, or_, update
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import Session, col, func, select
 
 from ..clock import LAST_DAY
@@ -318,13 +319,7 @@ class TransactionRepository:
         if payee:  # exactly this payee, capitals aside
             statement = statement.where(func.lower(Transaction.payee) == without_nul(payee).strip().lower())
         if tag:
-            statement = statement.where(
-                col(Transaction.id).in_(
-                    select(TransactionTag.transaction_id)
-                    .join(Tag, Tag.id == TransactionTag.tag_id)
-                    .where(Tag.user_id == self.uid, Tag.name == clean_tag(tag))
-                )
-            )
+            statement = statement.where(self._tagged(tag))
         if source:
             statement = statement.where(Transaction.source == without_nul(source).strip().lower())
         if external_id:
@@ -368,19 +363,28 @@ class TransactionRepository:
         transactions = self.db.exec(statement).all()
         return transactions
 
-    def nearest_day(self, first: date, last: date, today: date) -> date | None:
+    def nearest_day(self, first: date, last: date, today: date, tag: str | None = None) -> date | None:
         """The day of the entry nearest to a stretch of days that has none: the latest before `first`, or else the
-        earliest after `last`, up to today. None when there is nothing at all."""
+        earliest after `last`, up to today; with a `tag`, among its entries only. None when there is nothing at all."""
         day = col(Transaction.date)
-        before, after = self.db.exec(
-            select(
-                func.max(case((day < first, day))),
-                func.min(case((and_(day > last, day <= today), day))),
-            ).where(Transaction.user_id == self.uid)
-        ).one()
+        statement = select(
+            func.max(case((day < first, day))),
+            func.min(case((and_(day > last, day <= today), day))),
+        ).where(Transaction.user_id == self.uid)
+        if tag:
+            statement = statement.where(self._tagged(tag))
+        before, after = self.db.exec(statement).one()
         return before or after
 
     # ---- tags ------------------------------------------------------------------------------------------------------
+
+    def _tagged(self, tag: str) -> ColumnElement[bool]:
+        """That an entry carries this tag."""
+        return col(Transaction.id).in_(
+            select(TransactionTag.transaction_id)
+            .join(Tag, Tag.id == TransactionTag.tag_id)
+            .where(Tag.user_id == self.uid, Tag.name == clean_tag(tag))
+        )
 
     def tag_names(self, transaction_id: UUID) -> builtins.list[str]:
         """The names of the tags on one entry, A to Z."""

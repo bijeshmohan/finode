@@ -24,9 +24,10 @@ struct PickerPage: View {
 
     private var noun: String { makes == "account" ? "account" : makes == "envelope" ? "envelope" : "category" }
 
+    private var wanted: String { typed.trimmingCharacters(in: .whitespaces) }
+
     private var shown: [PickGroup] {
-        let wanted = typed.trimmingCharacters(in: .whitespaces)
-        return groups.compactMap { group in
+        groups.compactMap { group in
             let options = group.options.filter { option in
                 (ticked != nil || !taken.contains(option.id)) && (wanted.isEmpty || option.label.localizedStandardContains(wanted))
             }
@@ -36,7 +37,7 @@ struct PickerPage: View {
 
     var body: some View {
         List {
-            if groups.allSatisfy(\.options.isEmpty) && makes == nil {
+            if groups.allSatisfy(\.options.isEmpty) && makes == nil && wanted.isEmpty {
                 Text("Nothing to choose yet: add one in finode first.").foregroundStyle(Tokens.muted)
             }
             ForEach(shown, id: \.title) { group in
@@ -51,6 +52,10 @@ struct PickerPage: View {
                 let name = typed.trimmingCharacters(in: .whitespaces)
                 Button(name.isEmpty ? "New \(noun)" : "New \(noun) “\(name)”", systemImage: "plus") { onNew(name) }
             }
+        }
+        .overlay {
+            // Nothing of that name, and nothing to make of it: the system's own words for it.
+            if shown.isEmpty, !wanted.isEmpty, makes == nil || ticked != nil { ContentUnavailableView.search(text: wanted) }
         }
         .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: makes == nil ? "Search" : "Search or add new")
         .navigationTitle(ticked.map { "\($0.count) selected" } ?? title)

@@ -21,7 +21,7 @@ interface QuickAddProps {
   /** The name typed in the picker's search, to start with. */
   startName?: string;
   accountTypes: AccountTypeOption[];
-  onMade: (id: string) => void;
+  onMade: (id: string, name: string) => void;
   onClose: () => void;
 }
 
@@ -45,8 +45,8 @@ export function QuickAdd({ making, startName = "", accountTypes, onMade, onClose
   const [problem, setProblem] = useState<string | null>(null);
   const pending = addAccount.isPending || addCategory.isPending || addEnvelope.isPending;
   const error = addAccount.error ?? addCategory.error ?? addEnvelope.error;
-  const made = (created: { id: string }) => {
-    onMade(created.id);
+  const made = (created: { id: string; name: string }) => {
+    onMade(created.id, created.name);
     onClose();
   };
 

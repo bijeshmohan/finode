@@ -75,6 +75,7 @@ struct LeftToSpendWidget: Widget {
         StaticConfiguration(kind: "LeftToSpend", provider: SnapshotProvider()) { entry in
             LeftToSpendView(snapshot: entry.snapshot)
                 .containerBackground(.fill.tertiary, for: .widget)
+                .widgetURL(URL(string: "finode:budgets"))
         }
         .configurationDisplayName("Left to spend")
         .description("What is left in this month's budget.")
@@ -90,11 +91,14 @@ struct LeftToSpendView: View {
         if let s = snapshot {
             switch family {
             case .accessoryInline:
-                Text("\(s.figure) \(s.over ? "over" : "left")")
+                if s.hint != nil { Text(s.figure) } else if s.percent == nil { Text("\(s.label) \(s.figure)") } else {
+                    Text("\(s.figure) \(s.over ? "over" : "left")")
+                }
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s.label).font(.caption2).foregroundStyle(.secondary)
                     Text(s.figure).font(.system(.title3, weight: .semibold).monospacedDigit())
+                    if let hint = s.hint { Text(hint).font(.caption2).foregroundStyle(.secondary) }
                     if let percent = s.percent { Bar(percent: percent, pace: s.pace, over: s.over) }
                 }
             default:
@@ -102,15 +106,16 @@ struct LeftToSpendView: View {
                     HStack {
                         Text(s.label).font(.caption.weight(.medium)).foregroundStyle(Ink.muted)
                         Spacer()
-                        Text(s.month).font(.caption).foregroundStyle(Ink.muted)
+                        if s.hint == nil { Text(s.month).font(.caption).foregroundStyle(Ink.muted) }
                     }
                     Spacer(minLength: 0)
                     Text(s.figure)
-                        .font(.system(size: family == .systemSmall ? 30 : 36, weight: .semibold).monospacedDigit())
+                        .font(s.hint != nil ? .headline : .system(size: family == .systemSmall ? 30 : 36, weight: .semibold).monospacedDigit())
                         .foregroundStyle(s.over ? Ink.negative : Ink.text)
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                         .contentTransition(.numericText())
+                    if let hint = s.hint { Text(hint).font(.footnote).foregroundStyle(Ink.muted) }
                     if let percent = s.percent { Bar(percent: percent, pace: s.pace, over: s.over) }
                     if family == .systemMedium, let next = s.coming.first {
                         Text("Next: \(next.title) · \(next.amount) · \(next.day)")

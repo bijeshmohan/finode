@@ -63,6 +63,13 @@ enum SplitWhat: String, Identifiable {
     var id: String { rawValue }
 }
 
+/// What the first envelope is for, made from an entry of `whole`: money that left the budget comes out of it, money that
+/// came in goes into it.
+func firstEnvelope(_ whole: String, out: Bool, spent: Bool) -> String {
+    if !out { return "Make one, and the \(whole) goes into it." }
+    return "\(spent ? "Make one for what this was spent on" : "Make one"), and the \(whole) comes out of it."
+}
+
 /// The Split sheet: a row per category or envelope with its amount; what the rows leave is shown live ("All ₹1,000 is
 /// in envelopes", "₹400 with no category yet"). Saving sends the whole split; the server checks it.
 struct SplitSheet: View {
@@ -78,6 +85,12 @@ struct SplitSheet: View {
     @State private var lines: [SplitLine] = []
     @State private var groups: [PickGroup] = []
     @State private var problem: String?
+    @State private var making = false
+
+    /// No envelope to file it in: the first one is made here, and takes the whole of it.
+    private var noEnvelopes: Bool {
+        what == .envelopes && lines.isEmpty && !groups.isEmpty && groups.allSatisfy(\.options.isEmpty)
+    }
 
     private var total: String {
         what == .categories ? (details.categories?.total ?? "0") : (details.envelopes?.flow ?? "0")
@@ -85,31 +98,47 @@ struct SplitSheet: View {
 
     var body: some View {
         ActionSheet {
-            ActionForm(title: what == .categories ? "Categories" : "Envelopes", button: "Save", check: {
-                if lines.contains(where: { $0.category == nil && !$0.amount.isEmpty }) {
-                    return what == .categories ? "Choose a category for each row" : "Choose an envelope for each row"
+            if noEnvelopes {
+                EmptyPage(symbol: "envelope", title: "No envelopes yet",
+                          text: firstEnvelope(plain(total, books), out: details.envelopes?.direction != "in", spent: details.categories?.kind == "expense")) {
+                    Button("New envelope") { making = true }.buttonStyle(.inkProminent)
                 }
-                let ids = lines.compactMap(\.category)
-                if Set(ids).count != ids.count { return "Each one only once" }
-                if sign(of: leftToAllocate(total, lines)) == .outgoing { return "The rows add up to more than \(plain(total, books))" }
-                return problem
-            }, save: save, done: done) {
-                Section {
-                    ForEach($lines) { $line in
-                        PickRow(title: what == .categories ? "Category" : "Envelope", groups: groups, books: books,
-                                selection: $line.category)
-                        AmountRow(title: "Amount", amount: $line.amount)
-                    }
-                    .onDelete { lines.remove(atOffsets: $0) }
-                    Button(what == .categories ? "Add a category" : "Add an envelope", systemImage: "plus") {
-                        lines.append(SplitLine(amount: lines.isEmpty ? total : startLeft()))
-                    }
-                } footer: {
-                    Text(status).foregroundStyle(sign(of: leftToAllocate(total, lines)) == .outgoing ? Tokens.negative : Tokens.muted)
-                }
+                .navigationTitle("Envelopes")
+                .navigationBarTitleDisplayMode(.inline)
+            } else {
+                form
             }
         }
         .task { await start() }
+        .sheet(isPresented: $making) {
+            EnvelopeFormSheet(api: api) { Task { await takeMade() } }
+        }
+    }
+
+    private var form: some View {
+        ActionForm(title: what == .categories ? "Categories" : "Envelopes", button: "Save", check: {
+            if lines.contains(where: { $0.category == nil && !$0.amount.isEmpty }) {
+                return what == .categories ? "Choose a category for each row" : "Choose an envelope for each row"
+            }
+            let ids = lines.compactMap(\.category)
+            if Set(ids).count != ids.count { return "Each one only once" }
+            if sign(of: leftToAllocate(total, lines)) == .outgoing { return "The rows add up to more than \(plain(total, books))" }
+            return problem
+        }, save: save, done: done) {
+            Section {
+                ForEach($lines) { $line in
+                    PickRow(title: what == .categories ? "Category" : "Envelope", groups: groups, books: books,
+                            selection: $line.category)
+                    AmountRow(title: "Amount", amount: $line.amount)
+                }
+                .onDelete { lines.remove(atOffsets: $0) }
+                Button(what == .categories ? "Add a category" : "Add an envelope", systemImage: "plus") {
+                    lines.append(SplitLine(amount: lines.isEmpty ? total : startLeft()))
+                }
+            } footer: {
+                Text(status).foregroundStyle(sign(of: leftToAllocate(total, lines)) == .outgoing ? Tokens.negative : Tokens.muted)
+            }
+        }
     }
 
     /// What the rows leave, as the sheet's last line.
@@ -141,15 +170,26 @@ struct SplitSheet: View {
             }
         } else if let e = details.envelopes {
             lines = e.parts.map { SplitLine(category: $0.envelopeId, amount: cleanAmount($0.amount, places: 2)) }
-            do {
-                let v = try await api.envelopes()
-                groups = [PickGroup(title: "Envelopes", options: (v.short + v.rows).map {
-                    PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance)
-                })]
-            } catch {
-                problem = error.localizedDescription
-            }
+            await readEnvelopes()
         }
+    }
+
+    private func readEnvelopes() async {
+        do {
+            let v = try await api.envelopes()
+            groups = [PickGroup(title: "Envelopes", options: (v.short + v.rows).map {
+                PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance)
+            })]
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    /// The envelope just made is chosen for the whole of the entry.
+    private func takeMade() async {
+        await readEnvelopes()
+        guard lines.isEmpty, let made = groups.first?.options.first else { return }
+        lines = [SplitLine(category: made.id, amount: cleanAmount(total, places: 2))]
     }
 
     private func save() async throws {

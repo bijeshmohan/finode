@@ -70,6 +70,7 @@ import app.finode.ui.components.lineText
 import app.finode.ui.components.loadsMore
 import app.finode.ui.components.pieceColors
 import app.finode.ui.components.pieceShapes
+import app.finode.ui.components.quietMonth
 import app.finode.ui.components.rememberSaving
 import app.finode.ui.entry.FilledField
 import app.finode.ui.tags.DeleteTagDialog
@@ -275,6 +276,12 @@ fun emptyMonth(view: TransactionsView, today: String, tag: String? = null): Empt
     val only = view.applied.firstOrNull()
     if (only != null) {
         val many = view.applied.size > 1
+        val used = view.nearest
+        if (!many && only.key == "tag" && used != null) {
+            // A tag's list is a page of its own: its quiet month says where the tag was used, as a category's does.
+            val says = quietMonth(view.month, used, today, "${only.name} transaction")
+            return EmptyMonth("calendar", says.title, says.text, EmptyWay.Month(used.substring(0, 7)))
+        }
         val title = if (many) "Nothing matches in $name" else "No ${only.name} in $name"
         if (!many && only.key == "tag" && only.name == tag) return EmptyMonth("search", title, "Try another month.", null)
         return EmptyMonth("search", title, "Try another month, or take the ${if (many) "filters" else "filter"} off.", EmptyWay.Clear(many))

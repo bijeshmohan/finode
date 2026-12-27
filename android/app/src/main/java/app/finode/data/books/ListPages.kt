@@ -53,9 +53,16 @@ class ListPages(private val ledger: Ledger, private val today: LocalDate) {
                 val spent = on.filter { it.kind == "expense" }
                 if (on.size > 1 && spent.isNotEmpty()) DayTotal(date, spent.total { it.amount }) else null
             },
-            nearest = if (found.isEmpty() && !narrowing(filter) && text.isBlank() && kind.isNullOrEmpty()) nearestDay(ledger.entries.map { it.date }, first, last, day) else null,
+            nearest = if (found.isEmpty() && wholeList(filter) && text.isBlank() && kind.isNullOrEmpty()) {
+                nearestDay(ledger.entries.filter(matches).map { it.date }, first, last, day)
+            } else {
+                null
+            },
         )
     }
+
+    /** Everything, or all of one tag: a list with a page of its own, whose quiet month says where to go next. */
+    private fun wholeList(filter: ListFilter) = listOf(filter.account, filter.category, filter.merchant?.trim()).all { it.isNullOrEmpty() }
 
     private fun <T> List<T>.total(amount: (T) -> String): String =
         fold(ZERO) { sum, item -> sum + BigDecimal(amount(item)) }.toPlainString()

@@ -16,14 +16,26 @@ interface EmptyPeriodProps {
   /** This month, or the cycle still running. */
   current: boolean;
   noun?: "transaction" | "entry";
+  /** Whose they are, where nothing else on the page's sentence says it: a tag's name ("goa-trip"). */
+  of?: string | undefined;
   /** Where the button leads ("November"), and to which address; none when there is no such place to show. */
   there: { name: string; to: string } | null;
   /** Under a card, rather than alone on the page. */
   under?: boolean;
 }
 
-export function EmptyPeriod({ title, nearest, start, current, noun = "transaction", there, under }: EmptyPeriodProps) {
+export function EmptyPeriod({
+  title,
+  nearest,
+  start,
+  current,
+  noun = "transaction",
+  of,
+  there,
+  under,
+}: EmptyPeriodProps) {
   const day = longDate(nearest, useToday());
+  const one = of === undefined ? noun : `${of} ${noun}`;
   return (
     <EmptyState
       icon="calendar"
@@ -38,9 +50,9 @@ export function EmptyPeriod({ title, nearest, start, current, noun = "transactio
       }
     >
       {nearest > start
-        ? `The first ${noun} was on ${day}.`
+        ? `The first ${one} was on ${day}.`
         : current
-          ? `The last ${noun} was on ${day}.`
+          ? `The last ${one} was on ${day}.`
           : `The last one before it was on ${day}.`}
     </EmptyState>
   );
@@ -51,7 +63,7 @@ export function EmptyMonth({
   month,
   address,
   ...rest
-}: Pick<EmptyPeriodProps, "nearest" | "noun" | "under"> & {
+}: Pick<EmptyPeriodProps, "nearest" | "noun" | "of" | "under"> & {
   month: string;
   /** The page's address for a month. */
   address: (month: string) => string;

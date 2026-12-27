@@ -47,6 +47,29 @@ def test_an_entry_is_sorted_from_to_sort(signed_in_page: Page, api: Api, books):
     assert (split["left"], split["parts"][0]["amount"]) == ("400.00", "600.00")
 
 
+def test_with_no_envelopes_the_first_is_made_from_the_entry(signed_in_page: Page, api: Api):
+    page = signed_in_page
+    roots = {a["name"]: a["id"] for a in api.get("/accounts/") if a["parent_id"] is None}
+    bank = api.post("/accounts/", name="Checking", parent_id=roots["Assets"], balance="5000")
+    lines = [leg({"id": roots["Expenses"]}, "debit", "3000"), leg(bank, "credit", "3000")]
+    entry = api.post("/transactions/", payee="Big Bazaar", postings=lines)
+    page.goto("/transactions")
+    page.locator("main").get_by_role("button", name=re.compile("^Big Bazaar")).click()
+    sheet = page.get_by_role("dialog").first
+    sheet.get_by_role("region", name="Envelope").get_by_role("button", name=re.compile("^None yet")).click()
+    expect(sheet.get_by_role("heading", name="No envelopes yet")).to_be_visible()
+    expect(sheet).to_contain_text("Make one for what this was spent on, and the ₹3,000 comes out of it.")
+    sheet.get_by_role("button", name="New envelope").click()
+    form = page.get_by_role("dialog", name="New envelope")
+    form.get_by_label("Name").fill("Groceries")
+    form.get_by_role("button", name="Add envelope").click()
+    expect(sheet.get_by_role("status")).to_have_text("All ₹3,000 is in envelopes")
+    sheet.get_by_role("button", name="Save").click()
+    expect(sheet.get_by_role("region", name="Envelope")).to_contain_text("Groceries")
+    split = api.get(f"/views/transactions/{entry['id']}")["envelopes"]
+    assert [(p["name"], p["amount"]) for p in split["parts"]] == [("Groceries", "3000.00")]
+
+
 def test_the_categories_page_switches_between_income_and_expense(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/categories")

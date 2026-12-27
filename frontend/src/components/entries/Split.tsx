@@ -7,9 +7,11 @@ import { useId, useState } from "react";
 import { messageOf } from "../../api/messages";
 import { useGrouping, usePlaces, useSignedMoney } from "../../hooks/currency";
 import { AmountField } from "../AmountField";
+import { EmptyAction, EmptyState } from "../EmptyState";
 import { CategoryIconTile } from "../CategoryIcon";
 import form from "../Forms.module.css";
 import { Icon } from "../Icon";
+import { QuickAdd } from "../lines/QuickAdd";
 import { allocation, positive } from "../../lib/split";
 import type { Part } from "./queries";
 import styles from "./Split.module.css";
@@ -34,6 +36,8 @@ interface SplitProps {
   total: string;
   /** What the whole is ("left the budget", "in all"). */
   totalNote: string;
+  /** What a first envelope made from here is for, and what becomes of the money. */
+  firstEnvelope?: string;
   parts: { id: string; amount: string }[];
   choices: Choice[];
   saving: boolean;
@@ -42,7 +46,18 @@ interface SplitProps {
   onBack: () => void;
 }
 
-export function Split({ what, total, totalNote, parts, choices, saving, error, onSave, onBack }: SplitProps) {
+export function Split({
+  what,
+  total,
+  totalNote,
+  firstEnvelope,
+  parts,
+  choices,
+  saving,
+  error,
+  onSave,
+  onBack,
+}: SplitProps) {
   const cash = useSignedMoney();
   const grouping = useGrouping();
   const places = usePlaces();
@@ -55,6 +70,7 @@ export function Split({ what, total, totalNote, parts, choices, saving, error, o
     }),
   );
   const [adding, setAdding] = useState(rows.length === 0);
+  const [making, setMaking] = useState(false);
   const state = allocation(
     total,
     rows.map((r) => r.amount),
@@ -70,17 +86,56 @@ export function Split({ what, total, totalNote, parts, choices, saving, error, o
     setAdding(false);
   };
 
+  const head = (
+    <div className={styles.editorHead}>
+      <button type="button" className={styles.back} aria-label="Back to the entry" onClick={onBack}>
+        <Icon name="back" />
+      </button>
+      <h2>{what === "categories" ? "Categories" : "Envelopes"}</h2>
+      <p>
+        {money(total)} {totalNote}
+      </p>
+    </div>
+  );
+  // No envelope to file it in: the first one is made here, and takes the whole of it.
+  if (what === "envelopes" && choices.length === 0 && rows.length === 0)
+    return (
+      <>
+        {head}
+        <EmptyState
+          icon="mail"
+          title="No envelopes yet"
+          compact
+          action={
+            <EmptyAction
+              onClick={() => {
+                setMaking(true);
+              }}
+            >
+              New envelope
+            </EmptyAction>
+          }
+        >
+          {firstEnvelope}
+        </EmptyState>
+        {making && (
+          <QuickAdd
+            making={{ what: "envelope" }}
+            accountTypes={[]}
+            onMade={(made, name) => {
+              add({ id: made, name });
+            }}
+            onClose={() => {
+              setMaking(false);
+            }}
+          />
+        )}
+      </>
+    );
+
   return (
     <>
-      <div className={styles.editorHead}>
-        <button type="button" className={styles.back} aria-label="Back to the entry" onClick={onBack}>
-          <Icon name="back" />
-        </button>
-        <h2>{what === "categories" ? "Categories" : "Envelopes"}</h2>
-        <p>
-          {money(total)} {totalNote}
-        </p>
-      </div>
+      {head}
       <div className={styles.part}>
         {rows.map((r, i) => (
           <div key={r.id} className={styles.editRow}>
@@ -145,10 +200,8 @@ export function Split({ what, total, totalNote, parts, choices, saving, error, o
             ))}
           </div>
         )}
-        {choices.length === 0 && (
-          <p className={styles.note}>
-            No {what} yet: add one from the {what === "categories" ? "Categories" : "Envelopes"} page.
-          </p>
+        {choices.length === 0 && what === "categories" && (
+          <p className={styles.note}>No {what} yet: add one from the Categories page.</p>
         )}
       </div>
       <p

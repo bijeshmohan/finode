@@ -129,3 +129,7 @@
   transform: rotate(45deg);
   content: "";
 }
+.noMatch {
+  margin: var(--space-4) 0;
+  color: var(--muted);
+}

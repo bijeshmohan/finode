@@ -3,10 +3,15 @@ package app.finode.ui.components
 import app.finode.data.api.AppliedFilter
 import app.finode.data.api.CardCycle
 import app.finode.data.api.CycleChoice
+import app.finode.data.api.Glance
+import app.finode.data.api.HomeView
 import app.finode.data.api.TransactionsView
 import app.finode.data.books.nearestDay
+import app.finode.money.Grouping
 import app.finode.ui.transactions.EmptyWay
 import app.finode.ui.transactions.emptyMonth
+import app.finode.ui.transactions.firstEnvelope
+import app.finode.widget.WidgetFeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -65,6 +70,32 @@ class EmptyScreensTest {
     fun `an empty stretch is named alone under the title`() {
         assertEquals("December", periodLine("December", 0, "entry", "entries", null))
         assertEquals("December · 2 entries · closed", periodLine("December", 2, "entry", "entries", "closed"))
+    }
+
+    @Test
+    fun `a tag's quiet month leads to where it was used`() {
+        val trip = AppliedFilter("tag", "Tag", "goa-trip")
+        val now = empty("2026-12", nearest = "2026-11-25", applied = listOf(trip), tag = "goa-trip")
+        assertEquals("Nothing in December", now.title)
+        assertEquals("The last goa-trip transaction was on 25 November.", now.text)
+        assertEquals(EmptyWay.Month("2026-11"), now.way)
+    }
+
+    @Test
+    fun `the first envelope says what becomes of the money`() {
+        assertEquals("Make one for what this was spent on, and the ₹3,000 comes out of it.", firstEnvelope("₹3,000", out = true, spent = true))
+        assertEquals("Make one, and the ₹3,000 comes out of it.", firstEnvelope("₹3,000", out = true, spent = false))
+        assertEquals("Make one, and the ₹3,000 goes into it.", firstEnvelope("₹3,000", out = false, spent = false))
+    }
+
+    @Test
+    fun `the widget has no zero before a budget`() {
+        fun widget(budget: Boolean, spent: String) =
+            WidgetFeed.snapshotOf(HomeView("2026-12", spent, Glance(budget, "18240", spent, "0", 0)), emptyList(), Grouping.INDIAN, "INR")
+        val nothing = widget(budget = false, spent = "0.00")
+        assertEquals(listOf("Left to spend", "No budget yet", "Fill an envelope to see what is left."), listOf(nothing.label, nothing.figure, nothing.hint))
+        assertEquals(listOf("Spent", "₹500", null), widget(budget = false, spent = "500.00").let { listOf(it.label, it.figure, it.hint) })
+        assertEquals("₹18,240", widget(budget = true, spent = "0").figure)
     }
 
     @Test

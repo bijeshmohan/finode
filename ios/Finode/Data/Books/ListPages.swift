@@ -34,8 +34,13 @@ struct ListPages {
             summary: narrowing(filter) ? summary(found) : nil, upcoming: ahead,
             upcomingTotal: ahead.isEmpty || ahead.contains { $0.kind == "income" } ? nil : total(ahead.map(\.amount)),
             applied: applied(filter), days: days(shown),
-            nearest: found.isEmpty && !narrowing(filter) && text.isEmpty && kind == nil 
-                ? nearestDay(ledger.entries.map(\.date), picked.iso, last, today: today.iso) : nil)
+            nearest: found.isEmpty && wholeList(filter) && text.isEmpty && kind == nil
+                ? nearestDay(ledger.entries.filter(matches).map(\.date), picked.iso, last, today: today.iso) : nil)
+    }
+
+    /// Everything, or all of one tag: a list with a page of its own, whose quiet month says where to go next.
+    private func wholeList(_ filter: ListFilter) -> Bool {
+        [filter.account, filter.category, filter.merchant].allSatisfy { ListPages.filled($0) == nil }
     }
 
     private func total(_ amounts: [String]) -> String { amountText(amounts.reduce(Decimal(0)) { $0 + amountValue($1) }) }
