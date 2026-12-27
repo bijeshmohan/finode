@@ -31,6 +31,21 @@ final class SwitchTests: XCTestCase {
         }
     }
 
+    /// Temporary: what a switch without the fix looks like to the same check.
+    func testPlain() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .dark
+        self.window = window
+        window.rootViewController = UIHostingController(rootView: List { Toggle("Plain", isOn: .constant(true)) }.tint(Tokens.text))
+        window.makeKeyAndVisible()
+        try await Task.sleep(for: .milliseconds(2000))
+        let on = try XCTUnwrap(views(UISwitch.self, in: window).first)
+        let at = on.convert(on.bounds, to: window)
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        print("PLAIN \(try colour(picture, CGPoint(x: at.minX + at.width * 0.2, y: at.midY)))")
+    }
+
     /// The colour of Settings' switch that is on, left of its knob.
     private func track(_ look: UIUserInterfaceStyle) async throws -> (Int, Int, Int) {
         let made = Changes()
@@ -57,6 +72,10 @@ final class SwitchTests: XCTestCase {
         let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
+        let name = look == .dark ? "dark" : "light"
+        let jpeg = try XCTUnwrap(picture.jpegData(compressionQuality: 0.6)).base64EncodedString()
+        var rest = Substring(jpeg)
+        while !rest.isEmpty { print("PICTURE \(name) \(rest.prefix(900))"); rest = rest.dropFirst(900) }
         return try colour(picture, CGPoint(x: at.minX + at.width * 0.2, y: at.midY))
     }
 
