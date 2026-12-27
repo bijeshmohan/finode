@@ -160,13 +160,13 @@ struct Tabs: View {
     let api: Api
     let books: Books
     let who: Who
-    @State private var at = Whereabouts()
+    @State var at = Whereabouts()
     /// Whether the side panel is open.
     @State var menu = false
     // Bumped after a save, so the lists read the books again.
     @State private var changes = 0
     @StateObject private var online = Online()
-    @ObservedObject private var quick = QuickActions.shared
+    @ObservedObject var quick = QuickActions.shared
     /// The + asks which kind first (2026-12-13); the pick opens the record form in a sheet over the tabs.
     @State private var askingKind = false
     @State private var picked: Kind?

@@ -65,25 +65,37 @@ final class SidePanelTests: XCTestCase {
     }
 
     func testTheTransactionsShortcutOpensItsTab() async throws {
-        let bar = try await tabBar(menu: true)
-        QuickActions.shared.pending = "transactions"
+        // Its own: the app that hosts the tests is open too, and takes what the shared one is asked.
+        let quick = QuickActions()
+        let bar = try await tabBar(menu: true, quick: quick)
+        quick.pending = "transactions"
         try await Task.sleep(for: .milliseconds(1500))
         XCTAssertEqual(bar.selectedItem?.title, "Transactions")
         XCTAssertEqual(try left(of: bar), 0, accuracy: 1, "The panel stayed open")
-        XCTAssertNil(QuickActions.shared.pending)
+        XCTAssertNil(quick.pending)
+    }
+
+    /// Picked from the panel, People is a main page: no Back, and the ≡ in its place.
+    func testPeopleFromThePanelHasTheMenuNotBack() async throws {
+        let bar = try await tabBar(at: Whereabouts(tab: .accounts, paths: [.accounts: [.mainPeople]]))
+        XCTAssertEqual(bar.selectedItem?.title, "Accounts")
+        let tops = views(UINavigationBar.self, in: try XCTUnwrap(window)).compactMap(\.topItem)
+        let people = try XCTUnwrap(tops.first { $0.title == "People" }, "\(tops.map(\.title))")
+        XCTAssertTrue(people.hidesBackButton)
+        XCTAssertFalse(people.leadingItemGroups.isEmpty, "The menu button is missing")
     }
 
     // MARK: - Parts
 
-    private func tabBar(menu: Bool, dark: Bool = false) async throws -> UITabBar {
+    private func tabBar(at: Whereabouts = Whereabouts(), menu: Bool = false, quick: QuickActions = QuickActions()) async throws -> UITabBar {
         let made = Changes()
         let api = Api(base: URL(string: "http://127.0.0.1:9")!, changes: made, booksFile: noBooks(), onSession: { _ in })
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        window.overrideUserInterfaceStyle = .light
         self.window = window
         window.rootViewController = UIHostingController(rootView:
-            Tabs(api: api, books: Books(today: "2026-12-27", currency: "INR"), who: Who(email: nil), menu: menu)
+            Tabs(api: api, books: Books(today: "2026-12-27", currency: "INR"), who: Who(email: nil), at: at, menu: menu, quick: quick)
                 .environmentObject(made).tint(Tokens.text))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
@@ -96,18 +108,5 @@ final class SidePanelTests: XCTestCase {
 
     private func views<V: UIView>(_ type: V.Type, in view: UIView) -> [V] {
         ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap { views(type, in: $0) }
-    }
-
-    // TEMPORARY: pictures for review, taken out before merging.
-    func testPictures() async throws {
-        for (name, menu, dark) in [("closed", false, false), ("open", true, false), ("dark", true, true)] {
-            _ = try await tabBar(menu: menu, dark: dark)
-            let window = try XCTUnwrap(window)
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let picture = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-            let text = try XCTUnwrap(picture.jpegData(compressionQuality: 0.7)).base64EncodedString(options: .lineLength76Characters)
-            for line in text.split(whereSeparator: \.isNewline) { print("PIC-\(name) \(line)") }
-        }
     }
 }
