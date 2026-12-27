@@ -26,7 +26,7 @@ actor Api {
     private let cache = ViewCache()
     /// The person's books on this phone, brought up to date from the server's change feed.
     private lazy var books = Copy(
-        shelf: SqliteShelf(file: offlineFolder("books", backedUp: true).appendingPathComponent("books.db")), told: { [changes] in changes.show($0) },
+        shelf: SqliteShelf(file: booksFile ?? offlineFolder("books", backedUp: true).appendingPathComponent("books.db")), told: { [changes] in changes.show($0) },
         fetch: { [weak self] epoch, after in
             guard let self else { throw CancellationError() }
             return try await self.changes(epoch, after)
@@ -36,10 +36,13 @@ actor Api {
             return try await self.deliver(change)
         })
     nonisolated let changes: Changes
+    private let booksFile: URL?
 
-    init(base: URL, changes: Changes, onSession: @escaping @Sendable (Bool) -> Void) {
+    /// `booksFile`: where the books are, when not in the app's own place (a test's are its own).
+    init(base: URL, changes: Changes, booksFile: URL? = nil, onSession: @escaping @Sendable (Bool) -> Void) {
         self.base = base
         self.changes = changes
+        self.booksFile = booksFile
         self.onSession = onSession
     }
 

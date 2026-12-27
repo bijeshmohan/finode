@@ -148,7 +148,7 @@ final class TitleGapTests: XCTestCase {
 
     private let made = Changes()
 
-    private func api() -> Api { Api(base: URL(string: base)!, changes: made, onSession: { _ in }) }
+    private func api() -> Api { Api(base: URL(string: base)!, changes: made, booksFile: noBooks(), onSession: { _ in }) }
 
     private func save(_ path: String, _ answer: Any) throws {
         ViewCache().write(base + path, try JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed))

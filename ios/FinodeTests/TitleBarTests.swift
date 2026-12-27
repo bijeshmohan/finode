@@ -73,7 +73,7 @@ final class TitleBarTests: XCTestCase {
     // MARK: - Parts
 
     private func api() -> Api {
-        Api(base: URL(string: base)!, changes: Changes(), onSession: { _ in })
+        Api(base: URL(string: base)!, changes: Changes(), booksFile: noBooks(), onSession: { _ in })
     }
 
     /// Shows the page as a tab does (its stack, the avatar in the toolbar) and waits for its list.
