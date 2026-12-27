@@ -249,6 +249,7 @@ class FormPages(
             is MergeEnvelope -> Said("Merged envelopes", "${envelope(action.id)} into ${envelope(action.into)}")
             is RenameTag -> Said("Renamed tag", "${action.tag} to ${action.name}")
             is DeleteTag -> Said("Deleted tag", action.tag)
+            is ChangeSettings -> Said("Changed settings")
             is AddPerson -> Said("New person", action.person.name)
             is ChangePerson -> Said("Changed person", action.change.name ?: person(action.id))
             is ArchivePerson -> Said("Archived person", person(action.id))

@@ -2,6 +2,7 @@ package app.finode.data.books
 
 import app.finode.data.api.ApiError
 import app.finode.data.api.ProfileRead
+import app.finode.data.api.RestoreSummary
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -164,16 +165,67 @@ class Copy(
         return start(Backup.read(text).rows(Instant.ofEpochMilli(clock())))
     }
 
+    /** What a backup file holds, for the person to see before they open it.
+     *
+     * @throws Refused when the file is not a backup, or is damaged. */
+    fun inBackup(text: String): RestoreSummary {
+        val file = Backup.read(text)
+        val rows = file.rows(Instant.ofEpochMilli(clock()))
+        return RestoreSummary(
+            accounts = rows.size()?.accounts ?: 0,
+            categories = file.categories.size,
+            contacts = file.contacts.size,
+            transactions = rows.entries.size,
+            tags = rows.tags.size,
+            dateFrom = rows.entries.minOfOrNull { it.date },
+        )
+    }
+
     private fun start(rows: Rows): Boolean {
         val day = phoneDay().toString()
         return keepOwn(rows, State(Mark(OWN, 0, day, day), Tables(), lazy { Rows() }, lazy { Ledger(Rows()) }))
     }
 
-    /** Changes the person's own settings in books that only this phone has. False for books the server has too. */
+    /** Whose books these are, as the server knows them; null for the phone's own. */
+    val owner: String? get() = if (own) null else shelf.owner
+
+    /** How much the person has put in the books; null for nothing yet, or no books. */
+    val size: BooksSize? get() = current()?.shown?.value?.size()
+
+    /** Whether [other] holds the same books, whatever each calls its rows: one was made from the other's backup. */
+    fun sameAs(other: Copy): Boolean = current()?.shown?.value?.likeness() == other.current()?.shown?.value?.likeness()
+
+    /** Puts the server's books of [who], as they were just downloaded, in place of the phone's. */
     @Synchronized
-    fun settle(change: (ProfileRow) -> ProfileRow): Boolean {
-        val from = current()?.takeIf { it.mark.epoch == OWN } ?: return false
-        return keepOwn(from.shown.value.copy(profile = change(from.shown.value.profile)), from)
+    fun take(books: Stored, who: String?) {
+        leave()
+        shelf.write(Change(books.mark, startOver = true, books.rows, emptyList()), emptyList())
+        shelf.owner = who
+        opened = true
+        state = state(books.mark, Tables.of(books.rows), emptyList())
+        touch()
+    }
+
+    /** Keeps the books on this phone alone from now on, as they are shown: the server's stay as they are. */
+    @Synchronized
+    fun part(): Boolean {
+        val from = current() ?: return false
+        if (from.mark.epoch == OWN) return true
+        val rows = from.shown.value
+        leave()
+        start(rows)
+        shelf.owner = null
+        return true
+    }
+
+    /** What a sync under way still brings, and what was sent before, no longer counts. */
+    private fun leave() {
+        visit++
+        arrived = emptyList()
+        arrivedFrom = null
+        made.clear()
+        queue.value = emptyList()
+        distrusted = false
     }
 
     /** Keeps the phone's own books as they are now: only the rows that changed are written. */
@@ -378,15 +430,6 @@ class Copy(
         shelf.clear()
     }
 
-    /** Someone signed in ([who] is their id). Their own books, and what still waits to be sent, are kept from before the
-     * sign-in ran out; anyone else's go. */
-    @Synchronized
-    fun signedIn(who: String?) {
-        if (who == null || shelf.owner != who) forget()
-        shelf.owner = who
-        touch()
-    }
-
     /** Says whose the books are, where a sign-in from before they were kept did not. */
     @Synchronized
     fun belongTo(who: String?) {
@@ -431,6 +474,22 @@ class Copy(
             }
         }
     }
+}
+
+/** A shelf that only passes the server's books on: they are read whole before anything on the phone is changed. */
+internal class Passing : Shelf {
+    var stored: Stored? = null
+        private set
+    override var owner: String? = null
+    override fun read(): Stored? = null
+    override fun waiting(): List<Waiting> = emptyList()
+    override fun write(change: Change?, waiting: List<Waiting>) {
+        if (change != null) stored = Stored(change.mark, change.rows)
+    }
+    override fun drop() {
+        stored = null
+    }
+    override fun clear() = drop()
 }
 
 /** The pages the phone works out itself. */

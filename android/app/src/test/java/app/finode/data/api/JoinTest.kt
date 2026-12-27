@@ -1,0 +1,208 @@
+package app.finode.data.api
+
+import app.finode.data.books.BooksSize
+import app.finode.data.books.Copy
+import app.finode.data.books.MemoryShelf
+import app.finode.data.books.Server
+import app.finode.data.books.Stored
+import app.finode.data.books.SyncPage
+import app.finode.data.books.SyncSend
+import app.finode.data.books.SyncSent
+import java.io.File
+import java.util.Base64
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Turning sync on: the phone's books and the account's become the same ones, and nothing is lost on the way. */
+class JoinTest {
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+
+    private class Kept : SignInStore {
+        var pair: TokenPair? = null
+        override fun load() = pair
+        override fun save(tokens: TokenPair) { pair = tokens }
+        override fun clear() { pair = null }
+    }
+
+    /** finode's server, as far as signing in and syncing go: [books] are the account's. */
+    private inner class Site(var books: Server) : Interceptor {
+        val restored = mutableListOf<Map<String, String>>()
+        val asked = mutableListOf<String>()
+        var failRead = false
+        /** What the account holds once a file was restored. */
+        var after: Server = books
+
+        override fun intercept(chain: Interceptor.Chain): Response = with(chain.request()) {
+            val path = url.encodedPath
+            asked += path
+            val (status, body) = runBlocking {
+                when {
+                    path == "/api/auth/token" -> 200 to json.encodeToString(TokenPair.serializer(), pair("asha"))
+                    path == "/api/restore" -> {
+                        restored += (body as MultipartBody).parts.associate { part ->
+                            Regex("name=\"(\\w+)\"").find(part.headers.toString())!!.groupValues[1] to Buffer().also(part.body::writeTo).readUtf8()
+                        }
+                        books = after
+                        200 to "{}"
+                    }
+                    path == "/api/sync" && failRead -> 503 to "{}"
+                    path == "/api/sync" && method == "GET" ->
+                        200 to json.encodeToString(SyncPage.serializer(), books.read(url.queryParameter("epoch"), url.queryParameter("after")?.toLong() ?: 0))
+                    path == "/api/sync" ->
+                        200 to json.encodeToString(SyncSent.serializer(), books.send(json.decodeFromString(SyncSend.serializer(), Buffer().also(body!!::writeTo).readUtf8())))
+                    else -> 404 to "{}"
+                }
+            }
+            Response.Builder().request(this).protocol(Protocol.HTTP_1_1).code(status).message("").body(body.toResponseBody("application/json".toMediaType())).build()
+        }
+    }
+
+    private fun pair(who: String): TokenPair {
+        val claims = Base64.getUrlEncoder().withoutPadding().encodeToString("""{"sub": "$who"}""".encodeToByteArray())
+        return json.decodeFromString(TokenPair.serializer(), """{"access_token": "a.$claims.c", "refresh_token": "r", "expires_in": 3600}""")
+    }
+
+    private fun example(name: String) = Json.parseToJsonElement(File(System.getProperty("finode.worked")!!, "$name.json").readText()).jsonObject
+
+    private val shelf = MemoryShelf()
+    private val kept = Kept()
+    private fun phone(site: Site) =
+        Api("http://finode.test", kept, shelf = shelf, http = OkHttpClient.Builder().addInterceptor(site).build()).also { runBlocking { assertTrue(it.open { "INR" }) } }
+
+    /** The books the phone's own backup makes on the server. */
+    private fun restored(api: Api): Server {
+        val there = MemoryShelf()
+        val copy = Copy(there, feed = Server(JsonObject(mapOf("rows" to JsonObject(emptyMap())))))
+        copy.pages()
+        assertTrue(copy.restore(runBlocking { api.backup() }.second.decodeToString()))
+        return server(there.stored!!)
+    }
+
+    private fun server(stored: Stored) = Server(
+        JsonObject(mapOf("rows" to JsonObject(stored.rows.groupBy { it.table }.mapValues { (_, rows) -> JsonArray(rows.map { Json.parseToJsonElement(it.body) }) }))),
+    )
+
+    private fun Api.names() = runBlocking { accounts() }.toString()
+
+    private val household get() = Server(example("household"))
+    private val empty get() = Server(example("new-person"))
+
+    @Test
+    fun `an account with no books takes the phone's`() = runBlocking {
+        val site = Site(empty)
+        val api = phone(site)
+        assertEquals("the server is not asked for anything", emptyList<String>(), site.asked)
+        api.newAccount(NewAccount("Axis", "assets.cash", balance = "100"))
+        assertEquals(emptyList<String>(), site.asked)
+        site.after = restored(api)
+
+        assertNull(api.signIn("asha@example.com", "secret"))
+        assertNull("no password: nothing is written over", site.restored.single()["password"])
+        assertTrue(api.signedIn.value)
+        assertFalse(api.ownBooks())
+        assertEquals("asha", shelf.owner)
+        assertEquals(
+            "the server's names are used from now on",
+            site.books.rows().accounts.map { it.id }.toSet(),
+            server(shelf.stored!!).rows().accounts.map { it.id }.toSet(),
+        )
+    }
+
+    @Test
+    fun `a phone with nothing in it takes the account's`() = runBlocking {
+        val site = Site(household)
+        val api = phone(site)
+        assertNull(api.signIn("asha@example.com", "secret"))
+        assertEquals(emptyList<Any>(), site.restored)
+        assertTrue(api.names().contains("HDFC"))
+    }
+
+    @Test
+    fun `books in both places wait for the person's choice`() = runBlocking {
+        val site = Site(household)
+        val api = phone(site)
+        api.newAccount(NewAccount("Axis", "assets.cash", balance = "100"))
+        val both = api.signIn("asha@example.com", "secret")!!
+        assertEquals(BooksSize(1, 1), both.phone)
+        assertTrue(both.account.entries > 10)
+        assertFalse("not signed in until one is chosen", api.signedIn.value)
+        assertTrue(api.leftBehind(phones = false).second.decodeToString().contains("Axis"))
+        assertTrue(api.leftBehind(phones = true).second.decodeToString().contains("HDFC"))
+        api.keepNeither()
+        assertTrue(api.ownBooks())
+        assertThrows(ApiError::class.java) { runBlocking { api.keep(phones = true) } }
+
+        api.signIn("asha@example.com", "secret")
+        site.after = restored(api)
+        api.keep(phones = true)
+        assertEquals("secret", site.restored.single()["password"])
+        assertTrue(api.names().contains("Axis"))
+        assertFalse(api.names().contains("HDFC"))
+
+        // Off again: the books stay, and signing in later finds the same ones and asks nothing.
+        api.stopSync()
+        assertTrue(api.ownBooks())
+        assertNull(kept.pair)
+        assertTrue(api.names().contains("Axis"))
+        assertNull(api.signIn("asha@example.com", "secret"))
+        assertEquals(1, site.restored.size)
+    }
+
+    @Test
+    fun `the account's books take the place of the phone's`() = runBlocking {
+        val api = phone(Site(household))
+        api.newAccount(NewAccount("Axis", "assets.cash", balance = "100"))
+        api.signIn("asha@example.com", "secret")
+        api.keep(phones = false)
+        assertFalse(api.names().contains("Axis"))
+        assertTrue(api.names().contains("HDFC"))
+    }
+
+    @Test
+    fun `a server that fails half way leaves the phone as it was`() = runBlocking {
+        val site = Site(household)
+        val api = phone(site)
+        api.newAccount(NewAccount("Axis", "assets.cash", balance = "100"))
+        site.failRead = true
+        assertThrows(ApiError::class.java) { runBlocking { api.signIn("asha@example.com", "secret") } }
+        assertFalse(api.signedIn.value)
+        assertTrue(api.ownBooks())
+        assertTrue(api.names().contains("Axis"))
+    }
+
+    /** The sign-in ran out: the books stay in use, and what was done meanwhile is sent once the person signs in again. */
+    @Test
+    fun `signing in again sends what was done meanwhile`() = runBlocking {
+        val site = Site(household)
+        var api = phone(site)
+        api.signIn("asha@example.com", "secret")
+        kept.pair = null
+        api = phone(site)
+        val asked = site.asked.size
+        api.newAccount(NewAccount("Axis", "assets.cash", balance = "100"))
+        assertTrue(api.sendWaiting())
+        assertEquals(asked, site.asked.size)
+        assertFalse(api.ownBooks())
+        assertNull(api.signIn("asha@example.com", "secret"))
+        assertTrue(api.sendWaiting())
+        assertTrue(site.books.rows().accounts.any { it.name == "Axis" })
+        assertEquals(emptyList<Any>(), site.restored)
+    }
+}

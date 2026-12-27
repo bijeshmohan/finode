@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import app.finode.data.api.SignInStore
 import app.finode.data.api.TokenPair
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -14,11 +15,11 @@ import kotlinx.serialization.json.Json
 
 /** The sign-in, sealed with an AES key that never leaves this phone's Android Keystore and kept in private app storage
  * (excluded from backups). Losing the key (a restore to a new phone) only means signing in again. */
-class TokenStore(context: Context) {
+class TokenStore(context: Context) : SignInStore {
     private val prefs = context.getSharedPreferences("finode_session", Context.MODE_PRIVATE)
 
     @Synchronized
-    fun load(): TokenPair? {
+    override fun load(): TokenPair? {
         val sealed = prefs.getString(KEY, null) ?: return null
         return try {
             val bytes = Base64.decode(sealed, Base64.NO_WRAP)
@@ -33,7 +34,7 @@ class TokenStore(context: Context) {
     }
 
     @Synchronized
-    fun save(tokens: TokenPair) {
+    override fun save(tokens: TokenPair) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val sealed = cipher.iv + cipher.doFinal(Json.encodeToString(TokenPair.serializer(), tokens).encodeToByteArray())
@@ -41,7 +42,7 @@ class TokenStore(context: Context) {
     }
 
     @Synchronized
-    fun clear() {
+    override fun clear() {
         prefs.edit().remove(KEY).apply()
     }
 

@@ -50,6 +50,7 @@ internal class Keeping(private val rows: Rows, private val now: Instant, private
             val tag = tag(action.tag)
             rows.copy(tags = rows.tags - tag, entryTags = rows.entryTags.filterNot { it.tagId == tag.id })
         }
+        is ChangeSettings -> rows.copy(profile = rows.profile.with(action.change))
     }
 
     private fun put(account: AccountRow) = rows.copy(accounts = rows.accounts.filterNot { it.id == account.id } + account)

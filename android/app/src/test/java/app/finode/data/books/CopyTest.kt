@@ -125,6 +125,7 @@ internal class Server(example: JsonObject) : Feed {
 
     private fun isThere(action: OnBooks): Boolean = when (action) {
         is RenameTag -> all("tags").any { text(it, "name") == action.tag }
+        is ChangeSettings -> true
         is DeleteTag -> all("tags").any { text(it, "name") == action.tag }
         else -> (all("accounts") + all("envelopes")).any { text(it, "id") == action.id }
     }
@@ -133,6 +134,7 @@ internal class Server(example: JsonObject) : Feed {
     fun make(action: Action) {
         val before = rows()
         val after = before.with(action, Instant.parse("2026-09-10T08:00:00Z").plusSeconds(latest), today)
+        if (after.profile != before.profile) put("profiles", json.encodeToJsonElement(ProfileRow.serializer(), after.profile).jsonObject)
         differ("accounts", before.accounts, after.accounts, AccountRow.serializer())
         differ("envelopes", before.envelopes, after.envelopes, EnvelopeRow.serializer())
         differ("tags", before.tags, after.tags, TagRow.serializer())

@@ -10,6 +10,7 @@ import app.finode.data.api.NewAccount
 import app.finode.data.api.NewCategory
 import app.finode.data.api.NewEnvelope
 import app.finode.data.api.OpeningBalance
+import app.finode.data.api.ProfileUpdate
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -199,6 +200,13 @@ data class RenameTag(val tag: String, val name: String) : OnBooks {
 @SerialName("delete_tag")
 data class DeleteTag(val tag: String) : OnBooks {
     override val id get() = "tag:$tag"
+}
+
+/** The person's own settings: their name, the currency, the order of the account types. What is null stays. */
+@Serializable
+@SerialName("settings")
+data class ChangeSettings(val change: ProfileUpdate) : OnBooks {
+    override val id get() = "settings"
 }
 
 /** An action on someone, or on what is owed between them and the person. Money lent, borrowed and shared is an entry's

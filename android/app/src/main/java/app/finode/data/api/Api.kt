@@ -1,7 +1,6 @@
 package app.finode.data.api
 
 import app.finode.BuildConfig
-import app.finode.data.auth.TokenStore
 import app.finode.data.books.Action
 import app.finode.data.books.AddAccount
 import app.finode.data.books.AddCategory
@@ -19,6 +18,9 @@ import app.finode.data.books.Copy
 import app.finode.data.books.DeleteAccount
 import app.finode.data.books.DeleteEntry
 import app.finode.data.books.DeleteTag
+import app.finode.data.books.Passing
+import app.finode.data.books.BooksSize
+import app.finode.data.books.ChangeSettings
 import app.finode.data.books.Feed
 import app.finode.data.books.LetGo
 import app.finode.data.books.ListPages
@@ -32,7 +34,7 @@ import app.finode.data.books.Pages
 import app.finode.data.books.PersonChange
 import app.finode.data.books.Record
 import app.finode.data.books.Refused
-import app.finode.data.books.with
+import app.finode.data.books.Stored
 import app.finode.data.books.RemoveCategory
 import app.finode.data.books.RemoveEnvelope
 import app.finode.data.books.RemovePerson
@@ -112,6 +114,16 @@ private const val UNREACHABLE = "Can't reach finode. Check your connection and t
 
 private fun unreachable() = ApiError(UNREACHABLE, offline = true)
 
+/** Where the sign-in is kept between runs. */
+interface SignInStore {
+    fun load(): TokenPair?
+    fun save(tokens: TokenPair)
+    fun clear()
+}
+
+/** What the phone and the account have in their books, when both have some. */
+data class TwoBooks(val phone: BooksSize, val account: BooksSize)
+
 /** The JSON API under /api, signed in with the bearer token from /api/auth/token (renewed with the refresh token when
  * the server answers 401). Every call runs off the main thread. The books are kept on the phone (on [shelf]) and the
  * pages and forms worked out from them; Home, which the server still answers, is kept in [cache] and read from there while
@@ -119,11 +131,12 @@ private fun unreachable() = ApiError(UNREACHABLE, offline = true)
  * to happen even when the app is closed). */
 class Api(
     baseUrl: String,
-    private val tokens: TokenStore,
+    private val tokens: SignInStore,
     private val cache: ViewCache? = null,
     shelf: Shelf? = null,
     private val currencyFile: () -> String = { "[]" },
     private val toSend: () -> Unit = {},
+    http: OkHttpClient = OkHttpClient(),
 ) {
     private val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
@@ -134,7 +147,7 @@ class Api(
     /** False once the person signs out or the refresh token stops working: the app shows its sign-in again. */
     val signedIn: StateFlow<Boolean> = signedInState
 
-    private val plain = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS)
+    private val plain = http.newBuilder().callTimeout(30, TimeUnit.SECONDS)
         // Which app and version asks, for the server's log.
         .addInterceptor { it.proceed(it.request().newBuilder().header("X-Finode-Client", "android/$appVersion").build()) }
         .build()
@@ -214,17 +227,20 @@ class Api(
 
     /** The person's books on this phone, brought up to date from the server's change feed. */
     private val books: Copy? = shelf?.let { kept ->
-        Copy(kept, feed = object : Feed {
-            override suspend fun read(epoch: String?, after: Long): SyncPage {
-                val query = if (epoch == null) emptyMap() else mapOf("epoch" to epoch, "after" to after.toString())
-                return call(Request.Builder().url(url("/api/sync", query)).get().build(), client, SyncPage.serializer())
-            }
+        Copy(kept, feed = ServerFeed(client))
+    }
 
-            override suspend fun send(change: SyncSend): SyncSent {
-                val payload = json.encodeToString(SyncSend.serializer(), change).toRequestBody(jsonType)
-                return answer(Request.Builder().url(url("/api/sync")).post(payload).build(), client, SyncSent.serializer())
-            }
-        })
+    /** The change feed, asked as whoever [http] is signed in as. */
+    private inner class ServerFeed(private val http: OkHttpClient) : Feed {
+        override suspend fun read(epoch: String?, after: Long): SyncPage {
+            val query = if (epoch == null) emptyMap() else mapOf("epoch" to epoch, "after" to after.toString())
+            return call(Request.Builder().url(url("/api/sync", query)).get().build(), http, SyncPage.serializer())
+        }
+
+        override suspend fun send(change: SyncSend): SyncSent {
+            val payload = json.encodeToString(SyncSend.serializer(), change).toRequestBody(jsonType)
+            return answer(Request.Builder().url(url("/api/sync")).post(payload).build(), http, SyncSent.serializer())
+        }
     }
 
     /** What was done on this phone and is not back from the server yet, oldest first. */
@@ -232,7 +248,7 @@ class Api(
 
     /** Sends what waits and reads what changed. False while something still waits to be sent. */
     suspend fun sendWaiting(): Boolean = withContext(Dispatchers.IO) {
-        val copy = books ?: return@withContext true
+        val copy = books?.takeIf { signedIn.value } ?: return@withContext true
         copy.pages() // opens the books: what waits is read with them
         copy.sync()
         copy.waiting.value.unsent().isEmpty()
@@ -268,7 +284,7 @@ class Api(
 
     /** Brings the books on the phone up to date; true when that changed them. The first time, downloads them all. */
     suspend fun refreshBooks(): Boolean = withContext(Dispatchers.IO) {
-        val copy = books ?: return@withContext false
+        val copy = books?.takeIf { signedIn.value } ?: return@withContext false
         val before = copy.revision
         copy.freshen()
         copy.revision != before
@@ -288,7 +304,7 @@ class Api(
     private suspend fun <T> local(now: Boolean = false, work: (Pages) -> T?): T? = withContext(Dispatchers.IO) {
         val copy = books ?: return@withContext null
         if (copy.pages() == null) return@withContext null
-        if (!now && coroutineContext[SavedFirst] == null) copy.freshen()
+        if (!now && signedIn.value && coroutineContext[SavedFirst] == null) copy.freshen()
         copy.pages()?.let(work)
     }
 
@@ -401,17 +417,124 @@ class Api(
         return call(Request.Builder().url(url(path, query)).post(payload).build(), http, read)
     }
 
-    suspend fun signIn(email: String, password: String) {
+    /** Signs in and turns sync on. When the phone and the account both have books, nothing is changed yet: the answer says
+     * how much is in each, and [keep] goes on with the ones the person picks. */
+    suspend fun signIn(email: String, password: String): TwoBooks? {
         val pair = post("/api/auth/token", SignInBody(email.trim(), password), SignInBody.serializer(), TokenPair.serializer(), plain)
-        begin(pair)
+        return begin(pair, password)
     }
 
-    /** Someone signed in: books left on the phone may be another person's. */
-    private suspend fun begin(pair: TokenPair) {
-        withContext(Dispatchers.IO) { books?.signedIn(personOf(pair.accessToken)) }
+    /** Someone who signed in, before any of it is kept: their books as the server has them, read whole. */
+    private inner class Joining(val pair: TokenPair, val password: String) {
+        val who = personOf(pair.accessToken)
+        val http: OkHttpClient = plain.newBuilder().callTimeout(5, TimeUnit.MINUTES).readTimeout(5, TimeUnit.MINUTES).addInterceptor {
+            it.proceed(it.request().newBuilder().header("Authorization", "Bearer ${pair.accessToken}").build())
+        }.build()
+        private var shelf = Passing()
+        lateinit var theirs: Copy
+            private set
+        val rows: Stored get() = shelf.stored ?: throw ApiError("Something went wrong.")
+
+        /** Reads the account's books, all of them. */
+        suspend fun read() {
+            shelf = Passing()
+            theirs = Copy(shelf, feed = ServerFeed(http))
+            theirs.sync()
+            if (theirs.pages() == null) throw ApiError("finode couldn't read your account's books. Please try again.")
+        }
+    }
+
+    private var joining: Joining? = null
+
+    /** Someone signed in: the phone's books and the account's become the same ones, and only then is the sign-in kept. A
+     * phone that stops before that still has its own books as they were. */
+    private suspend fun begin(pair: TokenPair, password: String): TwoBooks? = withContext(Dispatchers.IO) {
+        val join = Joining(pair, password)
+        val copy = books
+        copy?.pages()
+        if (copy == null || (join.who != null && copy.owner == join.who)) { // signing in again: what waits is sent
+            copy?.touch()
+            stay(pair)
+            return@withContext null
+        }
+        join.read()
+        val here = copy.size
+        val there = join.theirs.size
+        when {
+            there == null && copy.pages() != null -> hand(copy, join, instead = false)
+            here == null || copy.sameAs(join.theirs) -> take(copy, join)
+            else -> {
+                joining = join
+                return@withContext TwoBooks(here, there!!)
+            }
+        }
+        null
+    }
+
+    /** Gives the account the phone's books, [instead] of its own (which takes the password), and reads them back: from
+     * then on both go by the server's names. */
+    private suspend fun hand(copy: Copy, join: Joining, instead: Boolean) {
+        val file = copy.backup() ?: throw ApiError("Something went wrong.")
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", "backup.json", file.encodeToByteArray().toRequestBody("application/octet-stream".toMediaType()))
+            .apply { if (instead) addFormDataPart("password", join.password) }
+            .build()
+        val answer = call(Request.Builder().url(url("/api/restore")).post(body).build(), join.http, RestoreSummary.serializer())
+        answer.errors.firstOrNull()?.let { throw ApiError(it) }
+        join.read()
+        take(copy, join)
+    }
+
+    private fun take(copy: Copy, join: Joining) {
+        copy.take(join.rows, join.who)
+        joining = null
+        stay(join.pair)
+    }
+
+    private fun stay(pair: TokenPair) {
+        cache?.clear()
         tokens.save(pair)
         signedInState.value = true
     }
+
+    /** The books that [keep] would leave behind, as a backup file: its name and what is in it. */
+    suspend fun leftBehind(phones: Boolean): Pair<String, ByteArray> = withContext(Dispatchers.IO) {
+        val join = joining ?: throw ApiError("Something went wrong.")
+        backupFile(if (phones) join.theirs else books, if (phones) "account" else "phone")
+    }
+
+    /** Goes on with one of the two: the phone's books take the place of the account's, or the other way round. */
+    suspend fun keep(phones: Boolean) = withContext(Dispatchers.IO) {
+        val join = joining ?: throw ApiError("Something went wrong.")
+        val copy = books ?: throw ApiError("Something went wrong.")
+        if (phones) hand(copy, join, instead = true) else take(copy, join)
+    }
+
+    /** Neither: the phone stays as it was, not signed in. */
+    fun keepNeither() {
+        joining = null
+    }
+
+    /** Turns sync off: the books stay on this phone, with what was not sent yet, and the account's stay on the server. */
+    suspend fun stopSync() = withContext(Dispatchers.IO) {
+        try {
+            sendWaiting()
+        } catch (_: ApiError) {
+            // What the server does not get stays here with the rest.
+        }
+        if (books?.part() == false) throw ApiError("Your books aren't on this phone yet. Try again once they are.")
+        cache?.clear()
+        signOutLocally()
+        Unit
+    }
+
+    private fun backupFile(copy: Copy?, of: String? = null): Pair<String, ByteArray> {
+        val text = copy?.backup() ?: throw ApiError("Your books aren't on this phone yet. Try again once they are.")
+        return listOfNotNull("finode-backup", of, LocalDate.now()).joinToString("-") + ".json" to text.encodeToByteArray()
+    }
+
+    /** Everything in the books, as a file: made on the phone, whether they are synced or not. */
+    suspend fun backup(): Pair<String, ByteArray> = withContext(Dispatchers.IO) { backupFile(books) }
 
     /** Whose token it is: the id in it, the same at every sign-in. */
     private fun personOf(token: String): String? = runCatching {
@@ -423,19 +546,19 @@ class Api(
     suspend fun options(): AuthOptions =
         call(Request.Builder().url(url("/api/auth/options")).get().build(), plain, AuthOptions.serializer())
 
-    /** Signs up. With an invite code the person is signed in straight away (or signs in next, when that failed); where
-     * sign-up is open a code is emailed, and [confirmSignUp] finishes with it. */
+    /** Signs up, for an account that has no books yet: the phone's become its books. With an invite code the person is signed
+     * in straight away (or signs in next, when that failed); where sign-up is open a code is emailed, and [confirmSignUp] finishes with it. */
     suspend fun signUp(body: SignUpBody): SignUpOutcome {
         val answer = post("/api/auth/token/sign-up", body.copy(email = body.email.trim()), SignUpBody.serializer(), TokenSignUpResult.serializer(), plain)
         if (answer.checkEmail) return SignUpOutcome.CodeEmailed
-        begin(answer.session ?: return SignUpOutcome.SignInNext)
+        begin(answer.session ?: return SignUpOutcome.SignInNext, body.password)
         return SignUpOutcome.SignedIn
     }
 
     /** Finishes an open sign-up with the emailed code. The account keeps the password sent here. */
     suspend fun confirmSignUp(email: String, code: String, password: String) {
         val body = SignUpConfirmBody(email.trim(), code, password)
-        begin(post("/api/auth/token/sign-up/confirm", body, SignUpConfirmBody.serializer(), TokenPair.serializer(), plain))
+        begin(post("/api/auth/token/sign-up/confirm", body, SignUpConfirmBody.serializer(), TokenPair.serializer(), plain), password)
     }
 
     /** Emails a new sign-up code. */
@@ -443,7 +566,7 @@ class Api(
         post("/api/auth/token/sign-up/code", SignUpCodeBody(email.trim()), SignUpCodeBody.serializer(), JsonElement.serializer(), plain)
     }
 
-    /** Signing out on purpose: nothing of the person's stays on the phone (the books, what was not sent yet, saved screens). */
+    /** The account is gone: nothing of the person's stays on the phone (the books, what was not sent yet, saved screens). */
     fun signOut() {
         books?.forget()
         cache?.clear()
@@ -454,17 +577,19 @@ class Api(
 
     /** The session, and whether it is the copy kept on the phone (so its day may be an old one). */
     suspend fun sessionOrSaved(): Pair<SessionRead, Boolean> =
-        if (ownBooks()) SessionRead(today = today()) to false else fetch("/api/auth/session", SessionRead.serializer())
+        if (!signedIn.value) SessionRead(today = today()) to false else fetch("/api/auth/session", SessionRead.serializer())
 
-    suspend fun profile(): ProfileRead = ownProfile() ?: get("/api/profile/", ProfileRead.serializer())
+    suspend fun profile(): ProfileRead = local(now = true) { it.profile } ?: get("/api/profile/", ProfileRead.serializer())
 
-    /** Whether the books are only this phone's: nobody is signed in, and the server is never asked. */
+    /** Whether the books are only this phone's. A phone that is not signed in has the server's when its sign-in ran out. */
     suspend fun ownBooks(): Boolean = withContext(Dispatchers.IO) { books?.own == true }
 
-    /** Starts books that only this phone has, for someone with no account. */
-    suspend fun begin(currency: String): Boolean = withContext(Dispatchers.IO) { books?.begin(currency) == true }
-
-    private suspend fun ownProfile(): ProfileRead? = if (ownBooks()) local(now = true) { it.profile } else null
+    /** Opens the books: the phone's, or new ones in [currency] when it has none and nobody is signed in. False when the
+     * phone can't open what it has just now. */
+    suspend fun open(currency: () -> String): Boolean = withContext(Dispatchers.IO) {
+        val copy = books ?: return@withContext true
+        copy.pages() != null || signedIn.value || copy.begin(currency())
+    }
 
     suspend fun home(): HomeView = get("/api/views/home", HomeView.serializer())
 
@@ -799,12 +924,7 @@ class Api(
     fun web(path: String, row: String? = null): String = base.newBuilder().encodedPath(path).fragment(row).build().toString()
 
     suspend fun updateProfile(change: ProfileUpdate): ProfileRead {
-        val kept = try {
-            withContext(Dispatchers.IO) { books?.settle { it.with(change) } == true }
-        } catch (e: Refused) {
-            throw ApiError(e.message ?: "Something went wrong.", 400)
-        }
-        if (kept) return profile()
+        if (make(ChangeSettings(change))) return profile()
         val payload = json.encodeToString(ProfileUpdate.serializer(), change).toRequestBody(jsonType)
         return call(Request.Builder().url(url("/api/profile/")).patch(payload).build(), client, ProfileRead.serializer())
     }
@@ -840,8 +960,25 @@ class Api(
     suspend fun importFile(name: String, bytes: ByteArray, dryRun: Boolean): ImportSummary =
         upload("/api/import", name, bytes, dryRun, ImportSummary.serializer())
 
-    suspend fun restoreFile(name: String, bytes: ByteArray, dryRun: Boolean): RestoreSummary =
-        upload("/api/restore", name, bytes, dryRun, RestoreSummary.serializer())
+    /** Opens a backup's books here, in place of ones with nothing in them yet; `dryRun` only says what is in it. Read on the
+     * phone when the books are only here, and by the server when it has them too. */
+    suspend fun restoreFile(name: String, bytes: ByteArray, dryRun: Boolean): RestoreSummary {
+        if (signedIn.value) return upload("/api/restore", name, bytes, dryRun, RestoreSummary.serializer())
+        return withContext(Dispatchers.IO) {
+            try {
+                val copy = books ?: throw ApiError("Something went wrong.")
+                val text = bytes.decodeToString()
+                val found = copy.inBackup(text)
+                when {
+                    copy.size != null || !copy.own -> found.copy(errors = listOf("There is something in your books already. A backup opens only in empty ones."))
+                    !dryRun && !copy.restore(text) -> throw ApiError("Something went wrong.")
+                    else -> found
+                }
+            } catch (e: Refused) {
+                RestoreSummary(errors = listOf(e.message ?: "This is not a finode backup file."))
+            }
+        }
+    }
 
     // ---- tags
 
