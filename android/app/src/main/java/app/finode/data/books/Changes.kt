@@ -243,11 +243,9 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
         return if (flow.signum() < 0) merged else merged.mapValues { ZERO - it.value }
     }
 
-    /** Writes the entry's move in the budget: what it added to what is owed on Credit goes to Credit Dues, what left Cash
-     * to Outflow, what reached it comes from Inflow, the split says which envelopes paid, and the rest is Unallocated's. */
-    private fun post(on: Rows, entry: EntryRow, lines: List<LineRow>, parts: Map<String, BigDecimal>): Rows {
-        val old = on.moves.filter { it.entryId == entry.id }
-        val gone = old.mapTo(mutableSetOf()) { it.id }
+    /** What an entry moves in the budget: what it added to what is owed on Credit goes to Credit Dues, what left Cash to
+     * Outflow, what reached it comes from Inflow, the split says which envelopes paid, and the rest is Unallocated's. */
+    internal fun legs(lines: List<LineRow>, parts: Map<String, BigDecimal>): Map<String, BigDecimal> {
         val owed = ZERO - total(lines, setOf("liabilities.cards"))
         val cash = flow(lines) + owed
         val legs = linkedMapOf<String, BigDecimal>()
@@ -255,7 +253,14 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
         legs[own("credit")] = owed
         for ((id, amount) in parts) legs[id] = (legs[id] ?: ZERO) - amount
         legs[own("unallocated")] = ZERO - legs.values.fold(ZERO, BigDecimal::add)
-        val real = legs.filterValues { it.signum() != 0 }
+        return legs.filterValues { it.signum() != 0 }
+    }
+
+    /** Writes the entry's move in the budget. */
+    private fun post(on: Rows, entry: EntryRow, lines: List<LineRow>, parts: Map<String, BigDecimal>): Rows {
+        val old = on.moves.filter { it.entryId == entry.id }
+        val real = legs(lines, parts)
+        val gone = old.mapTo(mutableSetOf()) { it.id }
         val move = (old.firstOrNull() ?: MoveRow(newId(), entry.id, entry.date, created = moment(0))).copy(date = entry.date)
         return on.copy(
             moves = on.moves.filterNot { it.id in gone } + if (real.isEmpty()) emptyList() else listOf(move),

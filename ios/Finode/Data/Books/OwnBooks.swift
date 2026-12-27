@@ -22,6 +22,13 @@ extension Rows {
         ].map { KeptEnvelope(id: newId(), name: $0.1, details: $0.2, systemKey: $0.0) }
         return Rows(profile: KeptProfile(currency: currency), accounts: roots + types, envelopes: envelopes)
     }
+
+    /// Whether the person has put anything in the books yet.
+    var begun: Bool {
+        let categories = Set(accounts.filter { $0.parentId == nil && Ledger.isCategoryRoot($0.name) }.map(\.id))
+        return !entries.isEmpty || !moves.isEmpty || !contacts.isEmpty || envelopes.contains { $0.systemKey == nil }
+            || accounts.contains { $0.type != nil || $0.parentId.map(categories.contains) == true }
+    }
 }
 
 extension BookPages {

@@ -423,6 +423,18 @@ final class CopyWaitingTests: XCTestCase {
         } catch is Refused {}
         let theirs = try await self.phone().copy.settle { $0.currency = "EUR" }
         XCTAssertFalse(theirs, "not for books the server has")
+
+        // Its backup file opens on another phone, but only over books with nothing in them.
+        let kept = try await phone.copy.backup(), file = try XCTUnwrap(kept)
+        let overOwn = try await phone.copy.restore(file), overTheirs = try await self.phone().copy.restore(file)
+        XCTAssertEqual([overOwn, overTheirs], [false, false])
+        let other = Phone(server)
+        other.wire.cut = true
+        let empty = try await other.copy.begin(currency: "USD"), restored = try await other.copy.restore(file)
+        XCTAssertEqual([empty, restored], [true, true])
+        await other.restart()
+        let there = try await other.told(), here = try await phone.told()
+        XCTAssertEqual(there, here)
     }
 
     /// What the Add page says of a bill or an income as it is shared: each part, or why it can't be saved yet.

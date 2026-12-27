@@ -382,6 +382,19 @@ class CopyWaitingTest {
         assertFalse("nothing of what was deleted stays", phone.shelf.stored!!.rows.any { it.table in setOf("splits", "shares", "obligations", "dealings") })
         assertThrows(Refused::class.java) { phone.make(AddPerson(newId(), NewPerson("gita"))) }
         assertFalse("not for books the server has", phone().copy.settle { it })
+
+        // Its backup file opens on another phone, but only over books with nothing in them.
+        val file = phone.copy.backup()!!
+        assertFalse(phone.copy.restore(file))
+        assertFalse(phone().copy.restore(file))
+        val other = Phone()
+        other.line.cut = true
+        assertTrue(other.copy.begin("USD"))
+        assertTrue(other.copy.restore(file))
+        other.restart()
+        assertEquals(before, other.copy.pages()!!.accounts.accounts())
+        assertEquals(open().profile, other.copy.pages()!!.profile)
+        assertTrue(Phone().copy.restore(file))
     }
 
     /** What the Add page says of a bill or an income as it is shared: each part, or why it can't be saved yet. */

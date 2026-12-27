@@ -72,13 +72,8 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         put(ContactRow(action.id, name, detail(new.email), detail(new.phone), detail(new.notes)))
         for (type in TYPES) {
             val key = "$type.contacts"
-            val parent = rows.accounts.firstOrNull { it.systemKey == key } ?: AccountRow(
-                newId(),
-                "Contacts",
-                details = if (type.startsWith("assets")) "What people owe you" else "What you owe people",
-                parentId = rows.accounts.first { it.systemKey == type }.id,
-                systemKey = key,
-            ).also { rows = rows.copy(accounts = rows.accounts + it) }
+            val parent = rows.accounts.firstOrNull { it.systemKey == key } ?: contactsParent(type, rows.accounts.first { it.systemKey == type }.id)
+                .also { rows = rows.copy(accounts = rows.accounts + it) }
             rows = rows.copy(accounts = rows.accounts + AccountRow(newId(), name, parentId = parent.id, type = type, contactId = action.id))
         }
     }
@@ -676,6 +671,15 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     }
 
     companion object {
+        /** What holds the people's accounts of a type, made with the first person. */
+        fun contactsParent(type: String, typeId: String) = AccountRow(
+            newId(),
+            "Contacts",
+            details = if (type.startsWith("assets")) "What people owe you" else "What you owe people",
+            parentId = typeId,
+            systemKey = "$type.contacts",
+        )
+
         const val RECEIVABLE = "receivable"
         const val PAYABLE = "payable"
         private const val MOST_NAME = 30

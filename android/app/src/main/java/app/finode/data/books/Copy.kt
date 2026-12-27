@@ -148,10 +148,25 @@ class Copy(
 
     /** Starts books that only this phone has. False when it has some already, or can't open what it has. */
     @Synchronized
-    fun begin(currency: String): Boolean {
-        if (current() != null || !opened) return false
+    fun begin(currency: String): Boolean = current() == null && opened && start(newBooks(currency))
+
+    /** Everything in the books, as the backup file's text; null when the phone has none. */
+    fun backup(): String? = current()?.shown?.value?.backup(Instant.ofEpochMilli(clock()))?.text()
+
+    /** Opens a backup file's books on this phone, in place of its own while those are still empty. False when they are
+     * not, or the server has the books.
+     *
+     * @throws Refused when the file is not a backup, or is damaged. */
+    @Synchronized
+    fun restore(text: String): Boolean {
+        val now = current()
+        if (!opened || (now != null && (now.mark.epoch != OWN || now.shown.value.begun()))) return false
+        return start(Backup.read(text).rows(Instant.ofEpochMilli(clock())))
+    }
+
+    private fun start(rows: Rows): Boolean {
         val day = phoneDay().toString()
-        return keepOwn(newBooks(currency), State(Mark(OWN, 0, day, day), Tables(), lazy { Rows() }, lazy { Ledger(Rows()) }))
+        return keepOwn(rows, State(Mark(OWN, 0, day, day), Tables(), lazy { Rows() }, lazy { Ledger(Rows()) }))
     }
 
     /** Changes the person's own settings in books that only this phone has. False for books the server has too. */

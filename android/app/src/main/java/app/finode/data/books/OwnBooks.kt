@@ -23,6 +23,13 @@ internal fun newBooks(currency: String): Rows {
     return Rows(ProfileRow(currency = currency), accounts = roots.values + types, envelopes = envelopes)
 }
 
+/** Whether the person has put anything in the books yet. */
+internal fun Rows.begun(): Boolean {
+    val categories = accounts.filter { it.parentId == null && it.name in CATEGORY_ROOTS }.map { it.id }
+    return entries.isNotEmpty() || moves.isNotEmpty() || contacts.isNotEmpty() || envelopes.any { it.systemKey == null } ||
+        accounts.any { it.type != null || it.parentId in categories }
+}
+
 /** The settings once [change] is made to them (`ProfileUpdate` on the server): a blank name clears it. */
 internal fun ProfileRow.with(change: ProfileUpdate): ProfileRow {
     val names = listOf(change.firstName, change.lastName).map { it?.trim() }

@@ -241,9 +241,26 @@ actor Copy {
     /// Starts books that only this phone has. False when it has some already, or can't open what it has.
     func begin(currency: String) throws -> Bool {
         guard current() == nil, opened else { return false }
-        let day = phoneDay().iso
-        try keepOwn(Rows.new(currency: currency), from: State(Mark(epoch: Mark.own, revision: 0, today: day, phoneDay: day), Tables(), []))
+        try start(Rows.new(currency: currency))
         return true
+    }
+
+    /// Everything in the books, as a backup file; nil when the phone has none.
+    func backup() throws -> Data? { try current()?.shown.backup(now: clock()).file() }
+
+    /// Opens a backup file's books on this phone, in place of its own while those are still empty. False when they are not,
+    /// or the server has the books. Throws `Refused` when the file is not a backup, or is damaged.
+    func restore(_ file: Data) throws -> Bool {
+        let now = current()
+        if !opened { return false }
+        if let now, !now.mark.isOwn || now.shown.begun { return false }
+        try start(Backup.read(file).rows(now: clock()))
+        return true
+    }
+
+    private func start(_ rows: Rows) throws {
+        let day = phoneDay().iso
+        try keepOwn(rows, from: State(Mark(epoch: Mark.own, revision: 0, today: day, phoneDay: day), Tables(), []))
     }
 
     /// Changes the person's own settings in books that only this phone has. False for books the server has too.
