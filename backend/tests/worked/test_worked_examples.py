@@ -88,7 +88,16 @@ def test_the_server_answers_as_the_examples_say(name, frozen, client, session, r
     backup = client.get("/api/backup").json()
     del backup["exported_at"]
     exports = {kind: client.get(f"/api/export?format={kind}").content.decode("utf-8-sig") for kind in ("csv", "ledger")}
-    text = _text({"about": example.about, "rows": rows, "totals": feed["totals"], "backup": backup, "exports": exports, "days": days})
+    text = _text(
+        {
+            "about": example.about,
+            "rows": rows,
+            "totals": feed["totals"],
+            "backup": backup,
+            "exports": exports,
+            "days": days,
+        }
+    )
 
     file = FOLDER / f"{name}.json"
     if os.environ.get("FINODE_WRITE_EXAMPLES"):

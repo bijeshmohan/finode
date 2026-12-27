@@ -215,7 +215,7 @@ For the phone apps' own copy of the books ([reference/sync.md](reference/sync.md
 
 | Method | Path | What it does |
 |---|---|---|
-| `POST` | `/crashes` | An app stopped working, sent only if the person allowed it: the `app` (`web`, `ios`, `android`), its `version`, the `system` and `device` model, the `error`'s type (never its message) and the `places` in the code, innermost first. It becomes one error in the server's log, without who sent it, and is kept nowhere else ([reference/observability.md](reference/observability.md), "Crash reports"). Answers 204; 429 after twenty a day |
+| `POST` | `/crashes` | An app stopped working, sent only if the person allowed it: the `app` (`web`, `ios`, `android`), its `version`, the `system` and `device` model, the `error`'s type (never its message) and the `places` in the code, innermost first. It becomes one error in the server's log, without who sent it, and is kept nowhere else ([reference/observability.md](reference/observability.md), "Crash reports"). Needs no sign-in. Answers 204; 429 after twenty a day from one address |
 
 ## Views
 
