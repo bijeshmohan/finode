@@ -291,7 +291,7 @@ private struct CurrencyList: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Loaded(key: "currencies", load: { try await api.currencies() }) { (list: [CurrencyRead]) in
+        Loaded(key: "currencies", load: { try api.currencies() }) { (list: [CurrencyRead]) in
             List {
                 if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 ForEach(list) { c in

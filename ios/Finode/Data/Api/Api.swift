@@ -350,17 +350,29 @@ actor Api {
         } catch {} // no answer: still signed in, as far as anyone knows
     }
 
-    func session() async throws -> SessionRead { try await call(url("/api/auth/session")) }
+    func session() async throws -> SessionRead { try await sessionOrSaved().0 }
 
     /// The session, and whether it is the copy kept on the phone (so its day may be an old one).
     func sessionOrSaved() async throws -> (SessionRead, Bool) {
+        if await ownBooks(), let pages = await books.pages() { return (SessionRead(email: nil, today: pages.today.iso), false) }
         let (data, saved) = try await fetchSaved(url("/api/auth/session"))
         guard let session = try? Api.decoder.decode(SessionRead.self, from: data) else {
             throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
         }
         return (session, saved)
     }
-    func profile() async throws -> ProfileRead { try await call(url("/api/profile/")) }
+
+    func profile() async throws -> ProfileRead {
+        if await ownBooks(), let pages = await books.pages() { return pages.profile }
+        return try await call(url("/api/profile/"))
+    }
+
+    /// Whether the books are only this phone's: nobody is signed in, and the server is never asked.
+    func ownBooks() async -> Bool { await books.own }
+
+    /// Starts books that only this phone has, for someone with no account.
+    func begin(currency: String) async throws -> Bool { try await books.begin(currency: currency) }
+
     func home() async throws -> HomeView { try await call(url("/api/views/home")) }
 
     /// A month's list: at least `shown` of its entries, read together, as an account's page is.
@@ -713,10 +725,19 @@ actor Api {
     }
 
     func updateProfile(_ change: ProfileUpdate) async throws -> ProfileRead {
-        try await call(url("/api/profile/"), method: "PATCH", body: try Api.encoder.encode(change))
+        do {
+            if try await books.settle({ try $0.take(change) }) { return try await profile() }
+        } catch let refusal as Refused {
+            throw ApiError(message: refusal.message, status: 400)
+        }
+        return try await call(url("/api/profile/"), method: "PATCH", body: try Api.encoder.encode(change))
     }
 
-    func currencies() async throws -> [CurrencyRead] { try await call(url("/api/profile/currencies")) }
+    /// The currencies to choose from, the same as the server's (shared/currencies.json).
+    nonisolated func currencies() throws -> [CurrencyRead] {
+        guard let file = Bundle.main.url(forResource: "currencies", withExtension: "json") else { return [] }
+        return try Api.decoder.decode([CurrencyRead].self, from: Data(contentsOf: file))
+    }
 
     /// A file to download (export, backup), as the server sends it.
     func download(_ path: String, _ query: [String: String?] = [:]) async throws -> Data { try await fetch(url(path, query)) }

@@ -235,9 +235,40 @@ actor Copy {
         return state
     }
 
+    /// Whether the books are this phone's own: nothing is sent, and nothing waits.
+    var own: Bool { current()?.mark.isOwn ?? false }
+
+    /// Starts books that only this phone has. False when it has some already, or can't open what it has.
+    func begin(currency: String) throws -> Bool {
+        guard current() == nil, opened else { return false }
+        let day = phoneDay().iso
+        try keepOwn(Rows.new(currency: currency), from: State(Mark(epoch: Mark.own, revision: 0, today: day, phoneDay: day), Tables(), []))
+        return true
+    }
+
+    /// Changes the person's own settings in books that only this phone has. False for books the server has too.
+    func settle(_ change: @Sendable (inout KeptProfile) throws -> Void) throws -> Bool {
+        guard let from = current(), from.mark.isOwn else { return false }
+        var rows = from.shown
+        try change(&rows.profile)
+        try keepOwn(rows, from: from)
+        return true
+    }
+
+    /// Keeps the phone's own books as they are now: only the rows that changed are written.
+    private func keepOwn(_ rows: Rows, from: State) throws {
+        let (changed, gone) = try from.tables.changes(to: rows)
+        let old = from.mark
+        let mark = Mark(epoch: old.epoch, revision: old.revision + 1, today: old.today, phoneDay: old.phoneDay)
+        let tables = try from.tables.with(changed, without: gone)
+        try shelf.write(Change(mark: mark, startOver: old.revision == 0, rows: changed, deleted: gone), waiting: [])
+        state = State(mark, tables, [])
+    }
+
     /// The server's day; once the phone's day has moved on since the last sync, whichever is later.
     private func today(_ mark: Mark) -> CalendarDay {
         let now = phoneDay()
+        if mark.isOwn { return now }
         let told = CalendarDay(mark.today) ?? now
         return now.iso == mark.phoneDay ? told : max(told, now)
     }
@@ -282,7 +313,11 @@ actor Copy {
             Waiting(key: newId(), action: action.basedOn == nil ? action : action.based(on: basis(seen ?? self.seen(action.id) ?? "")),
                     made: now.addingTimeInterval(Double(i) / 1000), today: today)
         }
-        _ = try added.reduce(from.shown) { try $0.with($1.action, now: $1.made, today: today) }
+        let rows = try added.reduce(from.shown) { try $0.with($1.action, now: $1.made, today: today) }
+        if from.mark.isOwn {
+            try keepOwn(rows, from: from)
+            return true
+        }
         try wait(actions.reduce(waiting) { $0.without($1.id) } + added)
         return true
     }
@@ -322,7 +357,7 @@ actor Copy {
     func sync(force: Bool = true) async throws {
         while let running { _ = await running.result }
         let isFresh = current() != nil && seen >= touched && clock().timeIntervalSince(syncedAt) < Copy.fresh && waiting.unsent.isEmpty
-        if distrusted || !opened || (!force && isFresh) { return }
+        if distrusted || !opened || own || (!force && isFresh) { return }
         let task = Task {
             defer { running = nil }
             try await bringUpToDate()
@@ -504,6 +539,37 @@ struct Tables {
         try take("splits", \.splits)
         try take("shares", \.shares)
         return next
+    }
+
+    /// What makes these books into `rows`: the rows that are new or changed, and the ones that are gone.
+    func changes(to rows: Rows) throws -> (changed: [StoredRow], gone: [RowKey]) {
+        var changed: [StoredRow] = [], gone: [RowKey] = []
+        func compare<Row: KeptRow>(_ table: String, _ before: [String: Row], _ now: [Row]) throws {
+            var left = Set(before.keys)
+            for row in now {
+                let key = row.key
+                left.remove(key)
+                if before[key] == row { continue }
+                changed.append(StoredRow(table: table, key: key, body: String(decoding: try Api.encoder.encode(row), as: UTF8.self)))
+            }
+            gone += left.map { RowKey(table: table, key: $0) }
+        }
+        try compare("profiles", profiles, [rows.profile])
+        try compare("accounts", accounts, rows.accounts)
+        try compare("transactions", entries, rows.entries)
+        try compare("postings", lines, rows.lines)
+        try compare("tags", tags, rows.tags)
+        try compare("transaction_tags", entryTags, rows.entryTags)
+        try compare("legs", legs, rows.legs)
+        try compare("envelopes", envelopes, rows.envelopes)
+        try compare("moves", moves, rows.moves)
+        try compare("contacts", contacts, rows.contacts)
+        try compare("dealings", dealings, rows.dealings)
+        try compare("obligations", obligations, rows.obligations)
+        try compare("settlements", settlements, rows.settlements)
+        try compare("splits", splits, rows.splits)
+        try compare("shares", shares, rows.shares)
+        return (changed, gone)
     }
 
     /// Whether every account and envelope comes to what the server says, to the last paisa.

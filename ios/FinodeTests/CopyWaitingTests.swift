@@ -363,6 +363,68 @@ final class CopyWaitingTests: XCTestCase {
         XCTAssertEqual(fresh, "50.00")
     }
 
+    /// A phone that never syncs: books of its own, whole after every start, that ask nothing of the server.
+    func testBooksThatOnlyThePhoneHasNeedNoServer() async throws {
+        let phone = Phone(server)
+        phone.wire.cut = true
+        let none = await phone.copy.own, begun = try await phone.copy.begin(currency: "USD"), again = try await phone.copy.begin(currency: "INR")
+        XCTAssertEqual([none, begun, again], [false, true, false])
+        // As the server makes them for someone new.
+        func told(_ rows: Rows) -> Set<[String?]> {
+            let names = Dictionary(uniqueKeysWithValues: rows.accounts.map { ($0.id, $0.name) })
+            return Set(rows.accounts.map { [$0.name, $0.details, $0.parentId.flatMap { names[$0] }, $0.systemKey, $0.type] }
+                + rows.envelopes.map { [$0.name, $0.details, $0.systemKey] })
+        }
+        func kept() throws -> Rows { try Tables().with(XCTUnwrap(phone.shelf.stored).rows, without: []).rows }
+        let new = try Tables().with(workedRows(workedExample("new-person")), without: []).rows
+        XCTAssertEqual(told(new), told(try kept()))
+
+        let (gita, food, bill) = (newId(), newId(), newId())
+        try await phone.make(bank("Axis"))
+        try await phone.make(.books(.addCategory(id: food, category: NewCategory(name: "Food", kind: "expense", icon: "utensils"))),
+                             .people(.add(id: gita, person: NewPerson(name: "Gita"))))
+        func paid(_ amount: String, _ payee: String) -> EntryForm {
+            EntryForm(kind: "expense", date: "2026-09-10", payee: payee, comment: nil,
+                      rows: [EntryRow(choice: food, side: "debit", amount: amount), EntryRow(choice: axis, side: "credit", amount: amount)])
+        }
+        var dinner = paid("30", "Dinner")
+        dinner.total = "30"
+        dinner.share = Share(kind: "expense", method: "equal", people: [SharePerson(contactId: gita)])
+        try await phone.make(.record(id: bill, form: dinner))
+        try await phone.make(.delete(id: bill, basedOn: 0))
+        try await phone.make(.record(id: tea, form: paid("40.50", "Tea")))
+        for change in [ProfileUpdate(firstName: " Asha ", lastName: "Rao", defaultCurrency: "EUR"),
+                       ProfileUpdate(lastName: " ", accountTypeOrder: AccountTypes.all.reversed())] {
+            let changed = try await phone.copy.settle { try $0.take(change) }
+            XCTAssertTrue(changed)
+        }
+        do {
+            _ = try await phone.copy.settle { try $0.take(ProfileUpdate(firstName: String(repeating: "a", count: 41))) }
+            XCTFail("the name is too long")
+        } catch is Refused {}
+        let before = try await phone.told()
+        await phone.restart()
+        let synced = await phone.sync(), own = await phone.copy.own, after = try await phone.told()
+        XCTAssertEqual([synced, own], [true, true])
+        XCTAssertEqual(before, after)
+        let held = await holds(phone), owed = await phone.copy.pages()?.people.person(gita)?.net, left = await phone.waiting()
+        XCTAssertEqual(held, "59.50")
+        XCTAssertEqual(owed, "0.00")
+        let pages = await phone.copy.pages(), settings = try XCTUnwrap(pages).profile
+        XCTAssertEqual([settings.defaultCurrency, settings.firstName, settings.lastName], ["EUR", "Asha", nil])
+        XCTAssertEqual(settings.accountTypeOrder, AccountTypes.all.reversed())
+        XCTAssertEqual(left, [])
+        XCTAssertTrue(phone.wire.sent.isEmpty)
+        let gone: Set = ["splits", "shares", "obligations", "dealings"]
+        XCTAssertFalse(phone.shelf.stored!.rows.contains { gone.contains($0.table) }, "nothing of what was deleted stays")
+        do {
+            try await phone.make(.people(.add(id: newId(), person: NewPerson(name: "gita"))))
+            XCTFail("the name is taken")
+        } catch is Refused {}
+        let theirs = try await self.phone().copy.settle { $0.currency = "EUR" }
+        XCTAssertFalse(theirs, "not for books the server has")
+    }
+
     /// What the Add page says of a bill or an income as it is shared: each part, or why it can't be saved yet.
     func testSharingSaysEachPartBeforeAnythingIsSaved() async throws {
         let phone = await phone()

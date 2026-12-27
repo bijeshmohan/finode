@@ -31,6 +31,9 @@ targets:
       # The category icon set, from its one source in the web app (the icons a category can have).
       - path: ../shared/icons/category-icons.json
         buildPhase: resources
+      # The currencies a person can choose, held to the server's own list by its tests.
+      - path: ../shared/currencies.json
+        buildPhase: resources
     dependencies:
       - target: FinodeWidgets
     # A build for the store that talks to nobody's localhost: stopped here rather than found by a reviewer.

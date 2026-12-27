@@ -19,19 +19,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** The rows of a worked example's books. */
+internal fun workedRows(name: String): Rows {
+    val example = Json.parseToJsonElement(File(System.getProperty("finode.worked")!!, "$name.json").readText()).jsonObject
+    val stored = example.getValue("rows").jsonObject.flatMap { (table, all) ->
+        all.jsonArray.map { StoredRow(table, Copy.keyOf(table, it.jsonObject), it.toString()) }
+    }
+    return Tables.of(stored).rows()
+}
+
 /** shared/examples/worked/changes.json: what each change does to the books on the server. Made on the phone's own rows, one
  * after another, each must come to the same, and be refused in the same words. */
 class WorkedChangesTest {
     private val json = Json { ignoreUnknownKeys = true; classDiscriminator = "do" }
     private val folder = File(System.getProperty("finode.worked")!!)
-
-    private fun rows(): Rows {
-        val found = json.parseToJsonElement(File(folder, "household.json").readText()).jsonObject.getValue("rows").jsonObject
-        val stored = found.flatMap { (table, all) ->
-            all.jsonArray.map { StoredRow(table, Copy.keyOf(table, it.jsonObject), it.toString()) }
-        }
-        return Tables.of(stored).rows()
-    }
 
     private fun text(value: String?): JsonElement = value?.let(::JsonPrimitive) ?: JsonNull
 
@@ -159,7 +160,7 @@ class WorkedChangesTest {
     fun `every change does what it does on the server`() {
         val example = json.parseToJsonElement(File(folder, "changes.json").readText()).jsonObject
         val today = example.getValue("today").jsonPrimitive.content
-        var rows = rows()
+        var rows = workedRows("household")
         var now = Instant.parse("2026-09-10T06:00:00Z")
         val steps = example.getValue("steps").jsonArray.map { it.jsonObject }
         assertTrue("nothing to compare", steps.size > 150)

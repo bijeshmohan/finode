@@ -11,6 +11,8 @@ import app.finode.data.api.NewAccount
 import app.finode.data.api.NewCategory
 import app.finode.data.api.NewEnvelope
 import app.finode.data.api.OpeningBalance
+import app.finode.data.api.ProfileRead
+import app.finode.data.api.ProfileUpdate
 import app.finode.data.api.Share
 import app.finode.data.api.SharePerson
 import app.finode.data.api.SharePreviewAsk
@@ -334,6 +336,52 @@ class CopyWaitingTest {
         assertTrue(phone.sync())
         assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
         assertEquals("50.00", phone().copy.pages()!!.people.person(gita)!!.net)
+    }
+
+    /** A phone that never syncs: books of its own, whole after every start, that ask nothing of the server. */
+    @Test
+    fun `books that only the phone has need no server`() {
+        val phone = Phone()
+        phone.line.cut = true
+        assertFalse(phone.copy.own)
+        assertTrue(phone.copy.begin("USD"))
+        assertFalse("there are books already", phone.copy.begin("INR"))
+        // As the server makes them for someone new.
+        fun told(rows: Rows): Set<List<String?>> {
+            val names = rows.accounts.associate { it.id to it.name }
+            return (rows.accounts.map { listOf(it.name, it.details, it.parentId?.let(names::get), it.systemKey, it.type) } +
+                rows.envelopes.map { listOf(it.name, it.details, it.systemKey) }).toSet()
+        }
+        val new = workedRows("new-person")
+        assertEquals(told(new), told(Tables.of(phone.shelf.stored!!.rows).rows()))
+
+        val (gita, food, bill) = listOf(newId(), newId(), newId())
+        fun open() = phone.copy.pages()!!
+        phone.make(bank("Axis"))
+        phone.make(AddCategory(food, NewCategory("Food", "expense", "utensils")), AddPerson(gita, NewPerson("Gita")))
+        phone.make(Record(bill, EntryForm(
+            "expense", "2026-09-10", "Dinner", rows = listOf(FormLine(food, "debit", "30"), FormLine(axis, "credit", "30")), total = "30",
+            share = Share("expense", method = "equal", people = listOf(SharePerson(gita))),
+        )))
+        phone.make(DeleteEntry(bill, 0))
+        phone.make(Record(tea, EntryForm("expense", "2026-09-10", "Tea", rows = listOf(FormLine(food, "debit", "40.50"), FormLine(axis, "credit", "40.50")))))
+        fun change(change: ProfileUpdate) = assertTrue(phone.copy.settle { it.with(change) })
+        change(ProfileUpdate(firstName = " Asha ", lastName = "Rao", currency = "EUR"))
+        change(ProfileUpdate(lastName = " ", accountTypeOrder = TYPE_NAMES.keys.reversed()))
+        assertThrows(Refused::class.java) { change(ProfileUpdate(firstName = "a".repeat(41))) }
+        val before = open().accounts.accounts()
+        phone.restart()
+        assertTrue(phone.sync())
+        assertTrue(phone.copy.own)
+        assertEquals(before, open().accounts.accounts())
+        assertEquals("59.50", open().books.account(axis)!!.balance)
+        assertEquals("0.00", open().people.person(gita)!!.net)
+        assertEquals(ProfileRead("EUR", "Asha", null, TYPE_NAMES.keys.reversed()), open().profile)
+        assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
+        assertEquals(emptyList<SyncSend>(), phone.line.sent)
+        assertFalse("nothing of what was deleted stays", phone.shelf.stored!!.rows.any { it.table in setOf("splits", "shares", "obligations", "dealings") })
+        assertThrows(Refused::class.java) { phone.make(AddPerson(newId(), NewPerson("gita"))) }
+        assertFalse("not for books the server has", phone().copy.settle { it })
     }
 
     /** What the Add page says of a bill or an income as it is shared: each part, or why it can't be saved yet. */

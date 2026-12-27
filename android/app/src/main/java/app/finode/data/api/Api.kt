@@ -32,6 +32,7 @@ import app.finode.data.books.Pages
 import app.finode.data.books.PersonChange
 import app.finode.data.books.Record
 import app.finode.data.books.Refused
+import app.finode.data.books.with
 import app.finode.data.books.RemoveCategory
 import app.finode.data.books.RemoveEnvelope
 import app.finode.data.books.RemovePerson
@@ -121,6 +122,7 @@ class Api(
     private val tokens: TokenStore,
     private val cache: ViewCache? = null,
     shelf: Shelf? = null,
+    private val currencyFile: () -> String = { "[]" },
     private val toSend: () -> Unit = {},
 ) {
     private val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
@@ -448,12 +450,21 @@ class Api(
         signOutLocally()
     }
 
-    suspend fun session(): SessionRead = get("/api/auth/session", SessionRead.serializer())
+    suspend fun session(): SessionRead = sessionOrSaved().first
 
     /** The session, and whether it is the copy kept on the phone (so its day may be an old one). */
-    suspend fun sessionOrSaved(): Pair<SessionRead, Boolean> = fetch("/api/auth/session", SessionRead.serializer())
+    suspend fun sessionOrSaved(): Pair<SessionRead, Boolean> =
+        if (ownBooks()) SessionRead(today = today()) to false else fetch("/api/auth/session", SessionRead.serializer())
 
-    suspend fun profile(): ProfileRead = get("/api/profile/", ProfileRead.serializer())
+    suspend fun profile(): ProfileRead = ownProfile() ?: get("/api/profile/", ProfileRead.serializer())
+
+    /** Whether the books are only this phone's: nobody is signed in, and the server is never asked. */
+    suspend fun ownBooks(): Boolean = withContext(Dispatchers.IO) { books?.own == true }
+
+    /** Starts books that only this phone has, for someone with no account. */
+    suspend fun begin(currency: String): Boolean = withContext(Dispatchers.IO) { books?.begin(currency) == true }
+
+    private suspend fun ownProfile(): ProfileRead? = if (ownBooks()) local(now = true) { it.profile } else null
 
     suspend fun home(): HomeView = get("/api/views/home", HomeView.serializer())
 
@@ -788,11 +799,19 @@ class Api(
     fun web(path: String, row: String? = null): String = base.newBuilder().encodedPath(path).fragment(row).build().toString()
 
     suspend fun updateProfile(change: ProfileUpdate): ProfileRead {
+        val kept = try {
+            withContext(Dispatchers.IO) { books?.settle { it.with(change) } == true }
+        } catch (e: Refused) {
+            throw ApiError(e.message ?: "Something went wrong.", 400)
+        }
+        if (kept) return profile()
         val payload = json.encodeToString(ProfileUpdate.serializer(), change).toRequestBody(jsonType)
         return call(Request.Builder().url(url("/api/profile/")).patch(payload).build(), client, ProfileRead.serializer())
     }
 
-    suspend fun currencies(): List<CurrencyRead> = get("/api/profile/currencies", ListSerializer(CurrencyRead.serializer()))
+    /** The currencies to choose from, the same as the server's (shared/currencies.json). */
+    suspend fun currencies(): List<CurrencyRead> =
+        withContext(Dispatchers.IO) { json.decodeFromString(ListSerializer(CurrencyRead.serializer()), currencyFile()) }
 
     /** A file the server sends to download (export, backup): its name and its bytes. */
     suspend fun download(path: String, query: Map<String, String?> = emptyMap()): Pair<String, ByteArray> =

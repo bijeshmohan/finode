@@ -19,6 +19,7 @@ class FinodeApplication : Application() {
             TokenStore(this),
             ViewCache(File(noBackupFilesDir, "views")),
             SqliteShelf(File(noBackupFilesDir, "books/books.db")),
+            currencyFile = { assets.open("currencies.json").bufferedReader().use { it.readText() } },
             toSend = { SendWorker.schedule(this) },
         )
     }

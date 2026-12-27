@@ -11,9 +11,9 @@ val apiUrl = providers.gradleProperty("finodeApiUrl").get()
 val keyFile = providers.gradleProperty("finodeKeyFile").orNull
 
 /** The web app's icon sets, copied into the assets so the app draws the same marks from their one source. */
-abstract class CopyIcons : DefaultTask() {
+abstract class CopyShared : DefaultTask() {
     @get:InputFiles
-    abstract val icons: ConfigurableFileCollection
+    abstract val files: ConfigurableFileCollection
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
@@ -22,20 +22,21 @@ abstract class CopyIcons : DefaultTask() {
     fun copy() {
         val out = outputDir.get().asFile
         out.mkdirs()
-        icons.forEach { it.copyTo(out.resolve(it.name), overwrite = true) }
+        files.forEach { it.copyTo(out.resolve(it.name), overwrite = true) }
     }
 }
 
-val copyIcons = tasks.register<CopyIcons>("copyIcons") {
-    icons.from(
+val copyShared = tasks.register<CopyShared>("copyShared") {
+    files.from(
         rootProject.file("../shared/icons/icons.json"),
         rootProject.file("../shared/icons/category-icons.json"),
+        rootProject.file("../shared/currencies.json"),
     )
 }
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(copyIcons, CopyIcons::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyShared, CopyShared::outputDir)
     }
 }
 

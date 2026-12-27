@@ -6,6 +6,8 @@ import Foundation
 
 struct KeptProfile: Codable, Equatable {
     var currency: String?
+    var firstName: String?
+    var lastName: String?
     var accountTypeOrder: String?
 }
 
