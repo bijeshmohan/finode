@@ -92,3 +92,4 @@ jobs:
       - uses: actions/checkout@v5
       - run: docker build -t finode backend
       - run: docker build -t finode-web -f frontend/Dockerfile .
+      - run: scripts/check-backup.sh

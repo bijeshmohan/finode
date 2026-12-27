@@ -91,7 +91,7 @@ A group uses only the ones named here, never the other way round (`backend/tests
 
 | File | Job |
 |---|---|
-| `scripts/db-backup.sh` | nightly `pg_dump` in the `backup` service |
+| `scripts/db-backup.sh`, `scripts/backup.Dockerfile` | nightly `pg_dump` in the `backup` service, and its encrypted copy elsewhere; `scripts/check-backup.sh` takes one and restores it |
 | `scripts/browser-tests.sh` | runs the browser tests in Playwright's container |
 | `scripts/check-web-image.sh` | builds the app's image and checks what it serves (deep links, caching, 404s, headers, no address of ours built in, no secrets) |
 | `backend/Dockerfile`, `compose.yaml` | the API's image and the `migrate`, `app`, `web`, `backup` services (Traefik: the API's paths to `app`, the rest of the address to `web`) |

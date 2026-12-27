@@ -34,7 +34,7 @@ updates:
       interval: weekly
 
   - package-ecosystem: docker
-    directories: [/backend, /frontend]
+    directories: [/backend, /frontend, /scripts]
     target-branch: develop
     schedule:
       interval: weekly

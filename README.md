@@ -178,9 +178,53 @@ kept; a failed run is logged (`docker compose logs backup`) and leaves the
 older files alone. Set `BACKUP_UID`/`BACKUP_GID` to your own (`id -u`, `id -g`)
 so you own the files. Logins live in Supabase Auth and are not in the dump.
 
-A dump on the same machine does not survive losing the machine: copy
-`./backups` somewhere else (for example `rclone sync backups remote:finode`
-from cron).
+#### A copy off the server
+
+A dump on the same machine does not survive losing the machine. Once `.env` says
+where, each night's dump is also encrypted with [restic](https://restic.net) and
+stored somewhere else, for as many days as the dumps are kept. Any storage with an
+S3 address will do; choose one that is not the company your server is with.
+Backblaze B2 gives the first 10 GB for free:
+
+1. At backblaze.com, make an account and choose its region (it can't be changed
+   later). Create a bucket: private, and under **Lifecycle Settings** "Keep only
+   the last version of the file", so that what is deleted is really gone. Note
+   its endpoint (`s3.<region>.backblazeb2.com`).
+2. Under **Application Keys**, add a key for that bucket only, with read and write
+   access. It is shown once.
+3. Make the password with `openssl rand -base64 32` and **save it, the key and the
+   repository's address in your password manager**. Without the password nobody can
+   read the copies, you included, and the server may be what you lost.
+4. In the server's `.env`:
+
+   ```
+   RESTIC_REPOSITORY=s3:https://s3.<region>.backblazeb2.com/<bucket>
+   RESTIC_PASSWORD=<the password>
+   AWS_ACCESS_KEY_ID=<keyID>
+   AWS_SECRET_ACCESS_KEY=<applicationKey>
+   ```
+
+5. Start it and take the first one now:
+
+   ```bash
+   docker compose up -d --build backup
+   docker compose run --rm -e BACKUP_ONCE=1 backup     # says "copied off the server"
+   docker compose run --rm --entrypoint restic backup snapshots
+   ```
+
+A copy that fails is logged as an error, and the dump on the server is kept either
+way. Every night a fourteenth of what is stored is read back and checked. Whoever
+gets into the server can also delete the copies, since it holds the key: download
+one now and then.
+
+To get the last copy back, on the server or on any computer with restic and the
+same four settings:
+
+```bash
+docker compose run --rm --entrypoint restic backup dump latest finode.sql | gzip > finode-latest.sql.gz
+```
+
+#### Restoring
 
 To restore into an empty Postgres (rehearsed against production data; the
 restored row counts matched). On Supabase the `auth` schema already exists:
@@ -233,7 +277,7 @@ ios/                     the iPhone app (Swift + SwiftUI; ios/README.md)
 android/                 the Android app (Kotlin + Compose; android/README.md)
 shared/                  files several of them read: icons, the API's schema, worked examples (shared/README.md)
 docs/                    user guide, architecture, developer reference
-scripts/                 browser tests in Docker, the web image check, the nightly database dump
+scripts/                 browser tests in Docker, the web image check, the nightly backup and its check
 compose.yaml, .env       production: the API, the app, migrations and backups behind Traefik
 Makefile                 every task for both halves (`make help`)
 ```

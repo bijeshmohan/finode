@@ -58,9 +58,10 @@ export function PrivacyPage() {
           <h2>Who else handles it</h2>
           <ul>
             <li>
-              <strong>Supabase</strong> provides the database and the sign-in, and a hosting company runs the server. An
-              email service delivers the codes and links finode emails you. They handle the data only to provide those
-              services, and must protect it as this policy does.
+              <strong>Supabase</strong> provides the database and the sign-in, and a hosting company runs the server.
+              Copies of the database&apos;s backups may be kept with a storage company, encrypted so that it can&apos;t
+              read them. An email service delivers the codes and links finode emails you. They handle the data only to
+              provide those services, and must protect it as this policy does.
             </li>
             <li>
               <strong>AI assistants, only if you connect one.</strong> An assistant you connect can read or change your
