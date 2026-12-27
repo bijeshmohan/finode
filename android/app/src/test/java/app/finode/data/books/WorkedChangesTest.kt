@@ -42,7 +42,13 @@ class WorkedChangesTest {
     }
 
     private fun sorted(all: List<List<String?>>): JsonArray =
-        buildJsonArray { all.sortedBy { it.joinToString("|") }.forEach { one -> add(buildJsonArray { one.forEach { add(text(it)) } }) } }
+        buildJsonArray { all.sortedBy { it.joinToString("\u0000") }.forEach { one -> add(buildJsonArray { one.forEach { add(text(it)) } }) } }
+
+    /** A phone leaves out what the person did not change, so it clears a detail with an empty text, not with null. */
+    private fun cleared(action: JsonObject): Map<String, JsonElement> {
+        if (action.getValue("do").jsonPrimitive.content !in setOf("change_person", "change_opening")) return emptyMap()
+        return mapOf("change" to JsonObject(action.getValue("change").jsonObject.mapValues { if (it.value is JsonNull) JsonPrimitive("") else it.value }))
+    }
 
     private fun after(rows: Rows, action: Action): JsonObject = buildJsonObject {
         if (action is MoveMoney) {
@@ -71,6 +77,10 @@ class WorkedChangesTest {
             else -> {}
         }
         val names = rows.tags.associate { it.id to it.name }
+        when (action) {
+            is AddPerson, is ChangePerson, is ArchivePerson, is RestorePerson, is RemovePerson -> return@buildJsonObject
+            else -> {}
+        }
         if (action is OnBooks) { // a tag
             put("on", sorted(rows.entryTags.map { listOf(names.getValue(it.tagId), it.entryId) }))
             put("tags", texts(names.values.toList()))
@@ -86,14 +96,49 @@ class WorkedChangesTest {
     private fun Rows.entry(id: String?): JsonElement {
         val names = tags.associate { it.id to it.name }
         val entry = entries.firstOrNull { it.id == id } ?: return JsonNull
+        val owners = accounts.filter { it.contactId != null }.associate { it.id to "${it.type}:${it.contactId}" }
         return buildJsonObject {
             put("comment", text(entry.comment))
             put("date", text(entry.date))
-            put("lines", sorted(lines.filter { it.entryId == entry.id }.map { listOf(it.accountId, it.side, it.amount, it.postedOn) }))
+            put("lines", sorted(lines.filter { it.entryId == entry.id }.map { listOf(owners[it.accountId] ?: it.accountId, it.side, it.amount, it.postedOn) }))
             put("moves", buildJsonArray { moves.filter { it.entryId == entry.id }.forEach { add(move(it)) } })
             put("payee", text(entry.payee))
             put("related_id", text(entry.relatedId))
+            splits.firstOrNull { it.entryId == entry.id }?.let { split -> put("split", split(split)) }
             put("tags", texts(entryTags.filter { it.entryId == entry.id }.map { names.getValue(it.tagId) }))
+        }
+    }
+
+    /** How a bill is shared. */
+    private fun Rows.split(split: SplitRow) = buildJsonObject {
+        put("date", text(split.date))
+        put("description", text(split.description))
+        put("shares", sorted(shares.filter { it.splitId == split.id }.map { listOf(it.contactId.orEmpty(), it.amount, it.value) }))
+        put("split_method", text(split.method))
+        put("total", text(split.total))
+    }
+
+    /** Everyone, by id: who they are, their accounts, what is owed and what it came from. */
+    private fun people(rows: Rows): Map<String, JsonObject> {
+        val evened = rows.dealings.filter { it.purpose == "netoff" }.mapTo(mutableSetOf()) { it.entryId }
+        val dates = rows.entries.associate { it.id to it.date }
+        fun entry(id: String) = if (id in evened) "evened" else id
+        fun debt(o: ObligationRow) = listOf(o.direction, if (o.outside) "outside" else "inside", o.sourceType, entry(o.entryId))
+        return rows.contacts.associate { contact ->
+            val owed = rows.obligations.filter { it.contactId == contact.id }.associateBy { it.id }
+            contact.id to buildJsonObject {
+                put("accounts", sorted(rows.accounts.filter { it.contactId == contact.id }.map { listOf(it.type, it.name) }))
+                put("cleared", sorted(rows.settlements.mapNotNull { s -> owed[s.obligationId]?.let { debt(it) + entry(s.entryId) + dates[s.entryId] + s.amount } }))
+                put("done", sorted(rows.dealings.filter { it.contactId == contact.id }.map { listOf(it.purpose, it.direction, entry(it.entryId)) }))
+                put("is", buildJsonObject {
+                    put("archived", JsonPrimitive(contact.archivedAt != null))
+                    put("email", text(contact.email))
+                    put("name", text(contact.name))
+                    put("notes", text(contact.notes))
+                    put("phone", text(contact.phone))
+                })
+                put("owed", sorted(owed.values.map { debt(it) + it.amount }))
+            }
         }
     }
 
@@ -117,13 +162,14 @@ class WorkedChangesTest {
         var rows = rows()
         var now = Instant.parse("2026-09-10T06:00:00Z")
         val steps = example.getValue("steps").jsonArray.map { it.jsonObject }
-        assertTrue("nothing to compare", steps.size > 90)
+        assertTrue("nothing to compare", steps.size > 150)
+        var known = people(rows)
         for (step in steps) {
             val about = step.getValue("about").jsonPrimitive.content
             val asked = step.getValue("action").jsonObject
             // What only a phone says, the examples leave out.
             val phones = mapOf("based_on" to JsonPrimitive(1), "opening_id" to JsonPrimitive("unused"))
-            val action = json.decodeFromJsonElement(Action.serializer(), JsonObject(phones + asked))
+            val action = json.decodeFromJsonElement(Action.serializer(), JsonObject(phones + asked + cleared(asked)))
             now = now.plusSeconds(1)
             val refused = try {
                 rows = rows.with(action, now, today)
@@ -132,7 +178,12 @@ class WorkedChangesTest {
                 e.message
             }
             assertEquals(about, step.getValue("refused").jsonPrimitive.contentOrNull, refused)
-            assertEquals(about, step.getValue("after"), after(rows, action))
+            val people = people(rows)
+            val others = (people.keys + known.keys).filter { people[it] != known[it] }.associateWith { people[it] ?: JsonNull }
+            known = people
+            val expected = step.getValue("after").jsonObject
+            assertEquals(about, JsonObject(expected - "people"), after(rows, action))
+            assertEquals("$about: people", expected["people"]?.jsonObject.orEmpty(), others)
             assertTrue("$about: the budget's moves add up to zero", rows.legs.groupBy { it.moveId }.values.all { legs -> legs.sumOf { BigDecimal(it.amount) }.signum() == 0 })
         }
     }

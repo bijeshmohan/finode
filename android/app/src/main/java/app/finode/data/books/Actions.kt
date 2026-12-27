@@ -5,9 +5,11 @@ import app.finode.data.api.CategoryPartBody
 import app.finode.data.api.CategoryUpdate
 import app.finode.data.api.EntryForm
 import app.finode.data.api.EnvelopePartBody
+import app.finode.data.api.Forgive
 import app.finode.data.api.NewAccount
 import app.finode.data.api.NewCategory
 import app.finode.data.api.NewEnvelope
+import app.finode.data.api.OpeningBalance
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -19,7 +21,7 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 @Serializable
 @JsonClassDiscriminator("do")
 sealed interface Action {
-    /** What this is about: an entry, a move between envelopes, an account, a category, an envelope or a tag. */
+    /** What this is about: an entry, a move between envelopes, an account, a category, an envelope, a tag or a person. */
     val id: String
 
     /** Whether it adds what it is about: until the server has it, nothing there goes by that id. */
@@ -30,7 +32,8 @@ sealed interface Action {
 }
 
 private val EntryForm.names: List<String>
-    get() = rows.flatMap { listOfNotNull(it.choice, it.categoryId) } + envelopes.orEmpty().map { it.envelopeId } + listOfNotNull(relatedId)
+    get() = rows.flatMap { listOfNotNull(it.choice, it.categoryId) } + envelopes.orEmpty().map { it.envelopeId } + listOfNotNull(relatedId, payeeContact) +
+        share?.let { s -> s.people.map { it.contactId } + listOfNotNull(s.categoryId, s.accountId) }.orEmpty()
 
 /** An action on an entry that was there before: [basedOn] is the revision of the books the person was looking at. */
 sealed interface OnEntry : Action {
@@ -196,4 +199,89 @@ data class RenameTag(val tag: String, val name: String) : OnBooks {
 @SerialName("delete_tag")
 data class DeleteTag(val tag: String) : OnBooks {
     override val id get() = "tag:$tag"
+}
+
+/** An action on someone, or on what is owed between them and the person. Money lent, borrowed and shared is an entry's
+ * form ([Record], [ChangeEntry]), and undoing any of it is [DeleteEntry]. */
+sealed interface OnPeople : Action
+
+/** Someone new; what they already owed is an [OpenBalance] after it. */
+@Serializable
+data class NewPerson(val name: String, val email: String? = null, val phone: String? = null, val notes: String? = null)
+
+/** What the person changed of someone: an empty detail clears it, null leaves it. */
+@Serializable
+data class PersonChange(val name: String? = null, val email: String? = null, val phone: String? = null, val notes: String? = null)
+
+@Serializable
+@SerialName("add_person")
+data class AddPerson(override val id: String, val person: NewPerson) : OnPeople {
+    override val adds get() = true
+}
+
+@Serializable
+@SerialName("change_person")
+data class ChangePerson(override val id: String, val change: PersonChange) : OnPeople
+
+@Serializable
+@SerialName("archive_person")
+data class ArchivePerson(override val id: String) : OnPeople
+
+@Serializable
+@SerialName("restore_person")
+data class RestorePerson(override val id: String) : OnPeople
+
+/** Deletes someone nothing was ever done with, or archives them. */
+@Serializable
+@SerialName("remove_person")
+data class RemovePerson(override val id: String) : OnPeople
+
+/** What was owed before finode, as the entry [id] ([openingId]: see [AddAccount]). */
+@Serializable
+@SerialName("open_balance")
+data class OpenBalance(
+    override val id: String,
+    @SerialName("person_id") val personId: String,
+    @SerialName("opening_id") val openingId: String,
+    val opening: OpeningBalance,
+) : OnPeople {
+    override val adds get() = true
+    override val names get() = listOf(personId)
+}
+
+@Serializable
+data class OpeningChange(val direction: String? = null, val amount: String? = null, val date: String? = null, val description: String? = null)
+
+@Serializable
+@SerialName("change_opening")
+data class ChangeOpening(override val id: String, @SerialName("based_on") override val basedOn: Long, val change: OpeningChange) : OnPeople, OnEntry {
+    override fun basedOn(revision: Long) = copy(basedOn = revision)
+}
+
+/** Money that pays back what is owed: `received` when they pay the person, `sent` when the person pays them.
+ * Never more than is owed: what is more is recorded as an entry with them. */
+@Serializable
+data class Settlement(
+    val direction: String,
+    val amount: String,
+    val date: String,
+    @SerialName("account_id") val accountId: String,
+    val description: String? = null,
+    val outside: Boolean = false,
+)
+
+/** What is owed is paid back, the oldest first, as the entry [id]. */
+@Serializable
+@SerialName("settle")
+data class Settle(override val id: String, @SerialName("person_id") val personId: String, val settlement: Settlement) : OnPeople {
+    override val adds get() = true
+    override val names get() = listOf(personId, settlement.accountId)
+}
+
+/** What is owed is let go, as the entry [id]. */
+@Serializable
+@SerialName("forgive")
+data class LetGo(override val id: String, @SerialName("person_id") val personId: String, val forgive: Forgive) : OnPeople {
+    override val adds get() = true
+    override val names get() = listOfNotNull(personId, forgive.categoryId)
 }

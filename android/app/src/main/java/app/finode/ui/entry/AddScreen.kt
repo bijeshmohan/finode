@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -115,17 +114,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-
-internal const val SAVED_OFFLINE = "Saved on this phone. It will sync when you're back online."
-
-/** Keeps a new entry with a person on it on the phone to send when the network returns, and asks for that to happen even if the app is
- * closed by then. False when this app has nowhere to keep it. */
-internal fun keepOffline(api: Api, context: android.content.Context, form: EntryForm, payee: String, kind: Kind, amount: String): Boolean {
-    val outbox = api.outbox ?: return false
-    outbox.add(form, payee.trim().ifEmpty { kind.label }, amount, kind.key)
-    app.finode.data.sync.OutboxWorker.schedule(context)
-    return true
-}
 
 /** The Add screen: a kind, an amount, where it came from and went, a day, a payee and a note; one Save. */
 @Composable
@@ -237,7 +225,6 @@ private fun EntryEditor(
 ) {
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val groups = form.groups
     val envelopes = form.envelopes
     var card by rememberSaveable(stateSaver = cardSaver) {
@@ -366,7 +353,7 @@ private fun EntryEditor(
         }
     }
 
-    // What sharing the bill or income would do, as the server works it out, once there is enough to ask about.
+    // What sharing the bill or income would do, as finode works it out, once there is enough to ask about.
     LaunchedEffect(previewKey) {
         previewNote = null
         if (!isShared || previewKey == previewOf || draftShare !is ShareDraft.Ready) return@LaunchedEffect
@@ -401,7 +388,7 @@ private fun EntryEditor(
         } else {
             entry = entry.copy(payeeContact = if (canName) person?.id else null, outside = laid.person && outside)
         }
-        // Until the server has worked out your share of a bill, one category stands for all of it; a split and an
+        // Until your share of a bill is worked out, one category stands for all of it; a split and an
         // envelope need its figures.
         val waiting = share != null && share.mine.isEmpty()
         if (waiting && (card.to.size > 1 || card.to.any { it.amount.isNotEmpty() } || card.envelopes.isNotEmpty())) {
@@ -427,14 +414,8 @@ private fun EntryEditor(
                 if (editId != null) api.updateEntry(editId, entry, seen) else api.saveEntry(entry)
                 onSaved("Saved")
             } catch (e: ApiError) {
-                // An entry with a person on it is the server's to save. Offline, a new one waits to be sent; a change
-                // needs the server there and then.
-                if (e.offline && editId == null && keepOffline(api, context, entry, payee, kind, card.total)) {
-                    onSaved(SAVED_OFFLINE)
-                } else {
-                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                    problem = e.message
-                }
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                problem = e.message
             } finally {
                 saving = false
             }

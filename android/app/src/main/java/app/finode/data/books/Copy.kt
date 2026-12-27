@@ -397,6 +397,7 @@ class Pages(ledger: Ledger, val today: LocalDate) {
     val entries = EntryPages(ledger, today, sorting)
     val forms = FormPages(ledger, today, lists, people, entries)
     val books = BookForms(ledger, today)
+    val dealings = PeopleForms(ledger, today, people, forms)
 
     /** What the entries that put a balance right are posted against: a new name for it when the books have none yet. */
     val openingBalances: String = ledger.openingBalances ?: newId()

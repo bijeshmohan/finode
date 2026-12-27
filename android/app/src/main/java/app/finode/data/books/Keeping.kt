@@ -254,13 +254,13 @@ internal class Keeping(private val rows: Rows, private val now: Instant, private
         ).map { it.toInt() }
 
         /** A name as it is kept (schemas/account.py clean_name). */
-        fun cleanName(typed: String): String {
+        fun cleanName(typed: String, most: Int = MOST_NAME): String {
             val name = typed.trim()
             val kinds = name.codePoints().toArray().map(Character::getType)
             if (kinds.all { it in UNSEEN }) throw Refused("name must not be empty!")
             if (Character.CONTROL.toInt() in kinds) throw Refused("name must be on one line, without control characters!")
             if (':' in name) throw Refused("name must not contain ':'!")
-            if (kinds.size > MOST_NAME) throw Refused("a name can have at most $MOST_NAME letters!")
+            if (kinds.size > most) throw Refused("a name can have at most $most letters!")
             return name
         }
     }

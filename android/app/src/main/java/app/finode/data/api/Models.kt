@@ -601,7 +601,7 @@ data class Forgive(
     val direction: String,
     val amount: String,
     // None outside the budget, where no category is taken.
-    @SerialName("category_id") val categoryId: String?,
+    @SerialName("category_id") val categoryId: String? = null,
     val date: String,
     val description: String? = null,
     val outside: Boolean = false,
@@ -909,9 +909,6 @@ data class NewCategory(
     val icon: String,
     val tint: String? = null,
 )
-
-@Serializable
-data class Settle(val direction: String, val amount: String, @SerialName("account_id") val accountId: String)
 
 // ---- tags
 

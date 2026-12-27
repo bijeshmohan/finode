@@ -30,7 +30,6 @@ import app.finode.data.api.ApiError
 import app.finode.data.api.AppliedFilter
 import app.finode.data.api.FilterOptions
 import app.finode.data.api.ListFilter
-import app.finode.data.api.Pending
 import app.finode.data.api.TransactionsView
 import app.finode.data.api.savedCopy
 import app.finode.data.books.ListPages
@@ -43,9 +42,6 @@ import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
 import app.finode.ui.app.RECORD
-import app.finode.ui.app.WaitingDialog
-import app.finode.ui.app.rememberWaiting
-import app.finode.ui.app.waitingToSync
 import app.finode.ui.components.ActionButton
 import app.finode.ui.components.ActionButtons
 import app.finode.ui.components.ActionSheet
@@ -108,10 +104,6 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     val saving = rememberSaving()
     var upcomingOpen by rememberSaveable { mutableStateOf(false) }
     val t = LocalTokens.current
-    // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
-    val waiting = rememberWaiting(api).takeIf { tag == null && filter.count == 0 }.orEmpty()
-    var chosen by remember { mutableStateOf<Pending?>(null) }
-    chosen?.let { WaitingDialog(api, it) { chosen = null } }
 
     LaunchedEffect(month, changes, attempt, filter, shown) {
         error = null
@@ -142,7 +134,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     val upcoming = view?.upcoming.orEmpty()
     val applied = view?.applied.orEmpty()
     // Nothing stands between the title and the days.
-    val daysFirst = applied.isEmpty() && waiting.isEmpty() && upcoming.isEmpty() && !rows.isNullOrEmpty()
+    val daysFirst = applied.isEmpty() && upcoming.isEmpty() && !rows.isNullOrEmpty()
     val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
     val found = view?.summary
     val count = found?.count ?: total
@@ -176,7 +168,6 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 }
             }
         }
-        waitingToSync(books, waiting, first = applied.isEmpty()) { chosen = it }
         if (upcoming.isNotEmpty()) {
             item {
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
@@ -213,7 +204,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 val message = error
                 if (message != null) emptyPage { LoadError(message) { attempt++ } } else item { Placeholder(hero = false, rows = 8) }
             }
-            list.isEmpty() -> emptyPage(alone = applied.isEmpty() && waiting.isEmpty() && upcoming.isEmpty()) {
+            list.isEmpty() -> emptyPage(alone = applied.isEmpty() && upcoming.isEmpty()) {
                 val empty = emptyMonth(view!!, books.today, called)
                 EmptyPage(
                     empty.icon,

@@ -99,6 +99,8 @@ class WorkedPagesTest {
             where.startsWith("views/people/") && "/entries/" in where ->
                 check(path, answer, pages.people.entry(where.split('/')[2], last)!!)
             where.startsWith("views/people/") && last != "forgive" -> check(path, answer, pages.people.person(last)!!)
+            last == "forgive" -> check(path, answer, pages.dealings.forgive(where.split('/')[2], asked["outside"] == "true")!!)
+            where == "views/opening-form" -> check(path, answer, pages.dealings.opening(asked.getValue("contact_id"), asked["transaction_id"])!!)
             where.startsWith("views/transactions/") -> check(path, answer, pages.entries.entry(last)!!)
             where == "views/coming-up" -> check(path, answer, pages.entries.comingUp())
             where == "views/todo" -> check(path, answer, pages.entries.todo())
@@ -111,7 +113,7 @@ class WorkedPagesTest {
             where == "categories/" -> check(path, open(answer), pages.forms.categories(asked.getValue("kind")))
             where == "transactions/payee-suggestions" -> check(path, answer, pages.forms.suggestions(asked["payee"].orEmpty(), peopleOnly = false))
             else -> {
-                assertTrue("$path is not compared", where in FROM_THE_SERVER || last == "forgive")
+                assertTrue("$path is not compared", where in FROM_THE_SERVER)
                 false
             }
         }

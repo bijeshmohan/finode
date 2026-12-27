@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -32,23 +29,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.finode.data.api.Api
 import app.finode.data.api.DetailRow
-import app.finode.data.api.Pending
 import app.finode.data.api.savedCopy
 import app.finode.data.books.ChangeEntry
 import app.finode.data.books.OnBooks
+import app.finode.data.books.OnPeople
 import app.finode.data.books.Said
 import app.finode.data.books.Waiting
 import app.finode.data.books.Why
-import app.finode.data.sync.OutboxWorker
-import app.finode.money.dateChip
 import app.finode.money.shortDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.ui.components.Books
-import app.finode.ui.components.ListPiece
-import app.finode.ui.components.ListRow
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.SectionHeading
 import kotlinx.coroutines.launch
 
 /** Whether the phone has a network now; follows it as it comes and goes. */
@@ -163,7 +155,7 @@ fun StuckDialog(api: Api, books: Books, change: Waiting, onClose: () -> Unit) {
                     Why.CLASH -> "On this phone:\n$here\n\nSomewhere else:\n" +
                         theirs?.let { entry(it.title, it.amount, it.kind, it.date) }.orEmpty()
                     Why.GONE -> "On this phone:\n$here\n\n" +
-                        if (change.action is OnBooks) "It was deleted, or merged into another, somewhere else." else "The entry itself was deleted somewhere else."
+                        if (change.action is OnBooks || change.action is OnPeople) "It was deleted, or merged into another, somewhere else." else "The entry itself was deleted somewhere else."
                 },
             )
         },
@@ -187,63 +179,4 @@ fun StuckDialog(api: Api, books: Books, change: Waiting, onClose: () -> Unit) {
 fun rememberChanges(api: Api): List<Waiting> {
     val changes by api.waiting.collectAsState()
     return changes
-}
-
-/** The entries with people saved on the phone and not yet sent, as rows at the top of a list. One the server refused shows its
- * reason; tapping a row offers Try again and Delete. Nothing shows while nothing waits. */
-fun LazyListScope.waitingToSync(books: Books, waiting: List<Pending>, first: Boolean = false, choose: (Pending) -> Unit) {
-    if (waiting.isEmpty()) return
-    item(key = "waiting-heading") { SectionHeading("Waiting to sync", Modifier.padding(horizontal = 16.dp), first = first) }
-    itemsIndexed(waiting, key = { _, x -> "waiting-${x.id}" }) { i, item ->
-        val t = LocalTokens.current
-        ListPiece(i, waiting.size) {
-            ListRow(
-                icon = "smartphone",
-                title = item.title,
-                line = item.problem?.let { "Not saved: $it" } ?: "${dateChip(item.form.date, books.today)} · on this phone",
-                figure = signedMoney(item.amount, books.grouping, books.currency, signOfKind(item.kind)),
-                figureColor = if (item.kind == "income") t.positive else t.text,
-                onClick = { choose(item) },
-            )
-        }
-    }
-}
-
-/** What can be done with an entry waiting on the phone: send it again (after a refusal) or delete it for good. */
-@Composable
-fun WaitingDialog(api: Api, item: Pending, onClose: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(item.title) },
-        text = {
-            Text(
-                item.problem?.let { "finode didn't save this entry: $it" }
-                    ?: "This entry is saved on this phone and will be sent to finode when you're back online.",
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                api.outbox?.retry(item.id)
-                OutboxWorker.schedule(context)
-                scope.launch { api.outbox?.sync(api) }
-                onClose()
-            }) { Text("Try again") }
-        },
-        dismissButton = {
-            TextButton(onClick = {
-                api.outbox?.remove(item.id)
-                onClose()
-            }) { Text("Delete") }
-        },
-    )
-}
-
-/** The entries waiting on the phone, followed as they come and go. */
-@Composable
-fun rememberWaiting(api: Api): List<Pending> {
-    val outbox = api.outbox ?: return emptyList()
-    val items by outbox.items.collectAsState()
-    return items
 }

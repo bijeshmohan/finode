@@ -130,7 +130,15 @@ data class SettlementRow(
 
 /** A bill shared with people. */
 @Serializable
-data class SplitRow(val id: String, @SerialName("transaction_id") val entryId: String? = null)
+data class SplitRow(
+    val id: String,
+    @SerialName("transaction_id") val entryId: String? = null,
+    val description: String = "",
+    val date: String = "",
+    @SerialName("total_amount") val total: String = "0",
+    /** `equal`, `exact`, `percentage` or `shares`. */
+    @SerialName("split_method") val method: String = "equal",
+)
 
 /** What one person, or the owner ([isSelf]), is responsible for in a shared bill. */
 @Serializable
@@ -140,6 +148,8 @@ data class ShareRow(
     @SerialName("contact_id") val contactId: String? = null,
     @SerialName("is_self") val isSelf: Boolean = false,
     @SerialName("share_amount") val amount: String,
+    /** The percentage, weight or amount it was worked out from; null for an equal split. */
+    @SerialName("share_value") val value: String? = null,
     val created: String,
 )
 
@@ -179,7 +189,7 @@ class Leg(val move: MoveRow, val envelopeId: String, val amount: BigDecimal)
 
 /** The person's books in memory, never changed once made: a sync makes new ones. The pages are worked out from here by
  * the same rules as the server's (backend/finode/services), and shared/examples/worked holds both to the same answers. */
-class Ledger(rows: Rows) {
+class Ledger(val rows: Rows) {
     val profile: ProfileRow = rows.profile
     val accounts: Map<String, AccountRow> = rows.accounts.associateBy { it.id }
     val children: Map<String, List<AccountRow>> = rows.accounts.filter { it.parentId != null }.groupBy { it.parentId!! }
