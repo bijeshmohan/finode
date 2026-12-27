@@ -1,6 +1,6 @@
 # Sync: the phones' own copy of the books
 
-The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the forms of accounts, categories and people and the widgets' Home still come from the server. What the person does to an entry or an envelope on Android is done to the phone's copy first and sent from there ("Sending changes" below); iOS is next.
+The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the forms about people, the settings and the widgets' Home still come from the server. What the person does to an entry, an account, a category, an envelope or a tag is done to the phone's copy first and sent from there ("Sending changes" below).
 
 ## What the server records
 
@@ -45,21 +45,34 @@ One change a request, oldest first: `{epoch, key, action}`. An action is **what 
 | `change`, `delete` | An entry: `id`, `based_on`, and for a change the whole `form` |
 | `categories`, `envelopes` | An entry's whole split: `id`, `based_on`, `parts` |
 | `move` | Filling an envelope or moving money between two: `id` (the phone's choice) and the `move` of `/api/envelopes/moves` |
+| `add_account` | A new account: `id`, the `account` of `/api/accounts/`, the `date` it holds that balance on, and `entry_id` and `opening_id`: what the phone calls the opening entry and Opening Balances |
+| `change_account` | What the person changed of one (`change`); a balance is what is in it on `date`, recorded as the entry `entry_id` |
+| `close_account`, `reopen_account`, `delete_account` | An account: `id`, and for closing the `date` |
+| `add_category`, `change_category` | `id`, and the `category` or what changed of it (`change`; `own_tint` for a colour that goes back to its icon's own) |
+| `remove_category`, `reopen_category` | `id`; removing takes a `date`: an unused one is deleted, one with history is closed that day |
+| `add_envelope`, `change_envelope` | `id`, and the `envelope` or its `change` |
+| `remove_envelope` | `id`, `date` and `move_id`: what the phone calls the move that takes what it holds back to Unallocated |
+| `merge_envelope` | `id`, and the envelope it goes `into` |
+| `rename_tag`, `delete_tag` | The `tag` by its name, and its new `name` |
 
 The answer is 200 with a `status`:
 
 | `status` | What the phone does |
 |---|---|
-| `done` | Drops it from its queue. `revision` is what its next change to the same entry is `based_on` |
+| `done` | Drops it from its queue. `revision` is what its next change to the same entry is `based_on`; `before` is where the books stood just before this change (left out when it was made earlier and only answered again) |
 | `refused` | Shows `reason`. It is not remembered, so the same change may be sent again once what was wrong is put right |
 | `clash` | Someone changed the entry after `based_on`: downloads the change, shows both, and the person picks. To have their way it sends the change again, based on the revision it now has |
-| `gone` | The entry was deleted elsewhere: offers to record it again |
+| `gone` | What it changes was deleted elsewhere: offers to record an entry again; for the rest there is only letting go |
 | `reset` | The books were erased: downloads them again |
 
 - **`based_on` is the revision the phone's copy stood at when the person made the change**, or the `revision` answered to its own last change to that entry, whichever is later. Never move it forward because of a download: that is how someone else's change would be lost.
 - **Made once.** The change and its row in `receipts` are saved in one commit, so a change whose answer was lost is answered `done` again and not made twice, also when the entry was deleted since. `tests/api/test_phone_changes.py` holds every action to a single commit: a service that commits twice would leave a change without its receipt.
 - **One writer at a time.** The request locks the person's `sync_states` row before it reads anything, so what it checks is what it changes, and two phones cannot deadlock.
 - An entry counts as changed when the entry, a line, a tag, its gift or its envelopes changed. Changes to different entries never clash, and moves between envelopes never clash.
+- **Accounts, categories, envelopes and tags never clash.** The phone sends only what the person changed, and whoever changes a field last is right: a name changed on one phone and a note on another are both kept. Taking away what is already gone is `done`.
+- **One change can touch many entries** (merging an envelope, renaming a tag). Between `before` and `revision` lies this change and nothing else, so a waiting change to an entry `based_on` a revision in between is moved on to `revision`: the person's own merge is no clash with what they did next.
+- **The same thing added twice** (a category "Gym" on two phones that were offline): the second is read as the first, and what was done with it follows, as after a merge. An account is taken for the other only when it was added with nothing in it; otherwise it is refused, since two balances would be one too many. Opening Balances is made under the phone's `opening_id` when the books have none, or read as the one there is.
+- **What names something that could not be added waits with it.** When adding an account is refused, spending from it is neither shown nor sent until the person has decided; trying again brings it all along. Discarding the account sends the rest, and the server says of each why it cannot be.
 - **A date is required**: "today" may be over when the change arrives.
 - **Nothing with a person on it**: a loan, a gift, a shared bill or income is refused and stays with the ordinary, online routes.
 - **A merge is followed.** An account, a category or an envelope merged into another since the person made the change is read as the one it went into, however many merges later (`merges`, written by the merge itself; `PhoneService._followed`). Parts of a split that meet in one are added up. The phone needs to know nothing of it: it sends what waits before it downloads. What no longer makes sense (a transfer between the two that are now one) is refused with its reason, and a change to an entry the merge itself moved is a `clash` like any other: the person's choice to have theirs follows the merge too.
@@ -75,7 +88,7 @@ A phone that works its pages out itself must come to the server's figures to the
 - A test fails when an answer changes. If the change is meant, `make worked-examples` writes the files again: read the difference, then commit it. The phones' own tests then fail until they agree.
 - The phones' tests (`WorkedPagesTest.kt`, `WorkedPagesTests.swift`) read the same files and compare every page they work out themselves; pages still read from the server are skipped there.
 
-- `changes.json` is the other direction: actions a phone can take, one after another on the `household` books, and what each did to the entry or the move it names, or why it was refused (`test_worked_changes.py`; the server makes them through `POST /api/sync`). A phone makes the same actions on its own rows and must come to the same, in the same words (`WorkedChangesTest.kt`, `WorkedChangesTests.swift`).
+- `changes.json` is the other direction: actions a phone can take, one after another on the `household` books, and what each did to the entry, move, account, category, envelope or tag it names, or why it was refused (`test_worked_changes.py`; the server makes them through `POST /api/sync`). A phone makes the same actions on its own rows and must come to the same, in the same words (`WorkedChangesTest.kt`, `WorkedChangesTests.swift`).
 
 ## Changing what is synced
 
