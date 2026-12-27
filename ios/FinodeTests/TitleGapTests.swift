@@ -119,6 +119,36 @@ final class TitleGapTests: XCTestCase {
         XCTAssertLessThan(try unevenEnds(in: window), 0.01)
     }
 
+    // TEMP
+    private func picker() -> some View {
+        Picker("K", selection: .constant("income")) { Text("Income").tag("income"); Text("Expense").tag("expense") }.pickerStyle(.segmented)
+    }
+    private func probeRows() -> some View { ForEach(0..<5) { n in NavigationLink(value: n) { ListRow(icon: "utensils", title: "Row \(n)", compact: true) } } }
+    private func probe(_ name: String, _ page: some View) async throws {
+        for style in [UIUserInterfaceStyle.dark, .light] {
+            let window = try await show(page.navigationTitle("Categories").bigTitle(), style)
+            let bar = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window).maxY } ?? 0
+            let control = views(UISegmentedControl.self, in: window).first.map { $0.convert($0.bounds, to: window) } ?? .zero
+            let cells = views(UICollectionViewCell.self, in: window).map { $0.convert($0.bounds, to: window) }.sorted { $0.minY < $1.minY }
+            print("PROBE \(name) bar \(bar) control \(control) cells \(cells.prefix(3)) uneven \((try? unevenEnds(in: window)) ?? -1)")
+            let area = CGRect(x: 0, y: 0, width: window.bounds.width, height: 420)
+            let picture = UIGraphicsImageRenderer(bounds: area).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            print("JPEG \(name)-\(style == .dark ? "dark" : "light") \(picture.jpegData(compressionQuality: 0.8)!.base64EncodedString())")
+        }
+    }
+    func testProbe() async throws {
+        try save("/api/views/categories?tab=income", XCTUnwrap(answers["/api/views/categories?tab=income"]))
+        try await probe("now", CategoriesScreen(api: api(), changes: 0, changed: {}))
+        try await probe("header", List { Section { probeRows() } header: { picker().listRowInsets(EdgeInsets()) } }.pageList())
+        try await probe("headerplain", List { Section { probeRows() } header: { picker() } }.pageList())
+        try await probe("headerpad", List { Section { probeRows() } header: { picker().padding(.bottom, 16).listRowInsets(EdgeInsets()) } }.pageList())
+        try await probe("headerempty", List { Section { EmptyView() } header: { picker().listRowInsets(EdgeInsets()) } }.pageList())
+        try await probe("margins", List {
+            Section { picker().padding(.horizontal, 16).frame(minHeight: 52, alignment: .top).onPaper() }.listSectionMargins(.horizontal, 0).listSectionSpacing(0)
+            Section { probeRows() }
+        }.pageList())
+    }
+
     // MARK: - Parts
 
     /// How tall an entry's card is with this many categories.
