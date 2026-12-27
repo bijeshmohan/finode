@@ -44,7 +44,9 @@ The interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are off unless `FI
 
 ## Automatic backups
 
-`scripts/db-backup.sh` runs in the `backup` compose service (postgres image): nightly `pg_dump --schema=public` gzipped into `./backups`, verified (gzip test and the ledger tables present) before it replaces a `.partial` file, old files removed after `BACKUP_KEEP_DAYS`. Restoring was rehearsed into a scratch Postgres (row counts equal to production); the dump references `auth.users`, so a restore needs Supabase or a stand-in table. The copy off the machine is not automated yet.
+`scripts/db-backup.sh` runs in the `backup` compose service (postgres image): nightly `pg_dump --schema=public` gzipped into `./backups`, verified (gzip test and the ledger tables present) before it replaces a `.partial` file, old files removed after `BACKUP_KEEP_DAYS`. Restoring was rehearsed into a scratch Postgres (row counts equal to production); the dump references `auth.users`, so a restore needs Supabase or a stand-in table. A dump cut off halfway is a failure (`pipefail`).
+
+**The copy off the server** (2026-12-27) is made by the same script right after the dump, with restic, once `.env` has `RESTIC_REPOSITORY` (any S3 storage; setting it up and restoring: [README](../../../README.md), "Backups"). It is encrypted on the server, so whoever stores it cannot read it. Copies are kept `BACKUP_KEEP_DAYS` too, because the privacy policy says how long a deleted person stays in backups. The image is `scripts/backup.Dockerfile`: Postgres' own, with restic's program in it. `scripts/check-backup.sh` loses a database and gets it back from the copy alone; CI runs it.
 
 ## Docker
 

@@ -84,9 +84,13 @@ services:
       traefik.http.services.finode-web.loadbalancer.server.port: "8080"
 
   # Nightly dump of the database into ./backups (kept BACKUP_KEEP_DAYS days,
-  # default 14). Restore notes: README, "Backups".
+  # default 14), and an encrypted copy elsewhere once .env says where
+  # (RESTIC_REPOSITORY). Setting it up and restoring: README, "Backups".
   backup:
-    image: postgres:17-alpine
+    image: finode-backup:latest
+    build:
+      context: scripts
+      dockerfile: backup.Dockerfile
     env_file: .env
     logging: *logging
     restart: unless-stopped
@@ -94,6 +98,7 @@ services:
     entrypoint: ["/bin/sh", "/backup.sh"]
     environment:
       BACKUP_DIR: /backups
+      RESTIC_CACHE_DIR: /tmp/restic
     volumes:
       - ./scripts/db-backup.sh:/backup.sh:ro
       - ${BACKUP_PATH:-./backups}:/backups

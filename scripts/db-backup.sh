@@ -1,14 +1,20 @@
 #!/bin/sh
 # Nightly dump of the finode database (the "public" schema: every person's
-# books and settings). Runs inside the postgres image, see compose.yaml.
+# books and settings), and an encrypted copy of it kept somewhere else.
+# Runs in its own image (scripts/backup.Dockerfile), see compose.yaml.
 #
 #   BACKUP_DIR        where files go (default /backups)
 #   BACKUP_KEEP_DAYS  how long to keep them (default 14)
 #   BACKUP_HOUR       hour (UTC, 0-23) of the nightly run (default 2)
 #   BACKUP_ONCE=1     dump once and exit (used to test)
+#   RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#                     where the copy goes, what it is encrypted with and what lets us in there, in restic's own
+#                     names (README, "Backups"). Without the first there is no copy.
 #
 # Logins live in Supabase Auth (not in this dump); Supabase keeps those.
 set -eu
+# A dump cut off halfway is a failure, not a short file.
+set -o pipefail
 
 dir="${BACKUP_DIR:-/backups}"
 keep="${BACKUP_KEEP_DAYS:-14}"
@@ -38,6 +44,33 @@ dump() {
         say ERROR "backup failed"
         return 1
     fi
+    [ -z "${RESTIC_REPOSITORY:-}" ] || copy "$out"
+}
+
+# The copy off this machine: encrypted here, so whoever keeps it cannot read it. Copies are kept as long as the dumps
+# are, which is what the privacy policy promises. Its messages name no secret.
+copy() {
+    if new_store \
+        && restic unlock --quiet \
+        && gzip -dc "$1" | restic backup --quiet --host finode --stdin --stdin-filename finode.sql \
+        && restic forget --quiet --group-by '' --keep-within "${keep}d" --prune \
+        && restic check --quiet --read-data-subset "$(($(date -u +%s) / 86400 % 14 + 1))/14"; then
+        say INFO "copied off the server"
+    else
+        say ERROR "the copy off the server failed"
+        return 1
+    fi
+}
+
+# Makes the store the first time. Only restic's own "there is none" (10) does: anything else is a failure to report.
+new_store() {
+    found=0
+    why=$(restic cat config --quiet 2>&1 > /dev/null) || found=$?
+    case "$found" in
+        0) ;;
+        10) restic init --quiet ;;
+        *) printf '%s\n' "$why" >&2; return "$found" ;;
+    esac
 }
 
 mkdir -p "$dir"
