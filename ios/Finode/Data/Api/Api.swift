@@ -11,10 +11,9 @@ struct ApiError: LocalizedError {
 
 /// The JSON API under /api, signed in with the bearer token from /api/auth/token and renewed with the refresh token
 /// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time. The books are kept on
-/// the phone (`books`) and the pages and forms worked out from them; Home and the forms about people, which the server still
-/// answers, are kept in `cache` and read from there while there is no network. What the person does to an entry, an account,
-/// a category, an envelope or a tag is done to the books on the phone and sent from there (`changes` shows what waits); what
-/// involves people goes to the server at once, and new entries with people wait in `outbox` while there is no network.
+/// the phone (`books`) and the pages and forms worked out from them; Home, which the server still answers, is kept in `cache`
+/// and read from there while there is no network. What the person does is done to the books on the phone and sent from there
+/// (`changes` shows what waits).
 actor Api {
     private let base: URL
     private let tokens = TokenStore()
@@ -33,12 +32,10 @@ actor Api {
             guard let self else { throw CancellationError() }
             return try await self.deliver(change)
         })
-    nonisolated let outbox: Outbox
     nonisolated let changes: Changes
 
-    init(base: URL, outbox: Outbox, changes: Changes, onSignedOut: @escaping @Sendable () -> Void) {
+    init(base: URL, changes: Changes, onSignedOut: @escaping @Sendable () -> Void) {
         self.base = base
-        self.outbox = outbox
         self.changes = changes
         self.onSignedOut = onSignedOut
     }
@@ -135,13 +132,11 @@ actor Api {
 
     /// A signed-in call's answer as it came, renewed once on a 401; signed out when renewing fails. A screen's data
     /// (GET) is kept on the phone, and read from there when there is no network; `saved` says when it was.
-    private func fetch(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json",
-                       headers: [String: String] = [:]) async throws -> Data {
-        try await fetchSaved(url, method: method, body: body, contentType: contentType, headers: headers).0
+    private func fetch(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json") async throws -> Data {
+        try await fetchSaved(url, method: method, body: body, contentType: contentType).0
     }
 
-    private func fetchSaved(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json",
-                            headers: [String: String] = [:]) async throws -> (Data, Bool) {
+    private func fetchSaved(_ url: URL, method: String = "GET", body: Data? = nil, contentType: String = "application/json") async throws -> (Data, Bool) {
         if SavedFirst.only && method == "GET" {
             guard let copy = cache.read(url.absoluteString) else { throw ApiError(message: "Not saved on this phone yet.", offline: true) }
             return (copy, true)
@@ -151,7 +146,7 @@ actor Api {
         do {
             let data: Data
             do {
-                data = try await live(url, method: method, body: body, contentType: contentType, headers: headers)
+                data = try await live(url, method: method, body: body, contentType: contentType)
             } catch {
                 if method != "GET" { await books.touch() } // refused or never answered: it may have been saved all the same
                 throw error
@@ -170,7 +165,7 @@ actor Api {
     /// A page of the change feed. Never read from a saved copy: only the books themselves are kept.
     private func changes(_ epoch: String?, _ after: Int) async throws -> SyncPage {
         let address = url("/api/sync", epoch == nil ? [:] : ["epoch": epoch, "after": String(after)])
-        guard let page = SyncPage(json: try await live(address, method: "GET", body: nil, contentType: "application/json", headers: [:])) else {
+        guard let page = SyncPage(json: try await live(address, method: "GET", body: nil, contentType: "application/json")) else {
             throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
         }
         return page
@@ -178,7 +173,7 @@ actor Api {
 
     /// Sends one change made on the phone.
     private func deliver(_ change: SyncSend) async throws -> SyncSent {
-        let data = try await live(url("/api/sync"), method: "POST", body: try Api.encoder.encode(change), contentType: "application/json", headers: [:])
+        let data = try await live(url("/api/sync"), method: "POST", body: try Api.encoder.encode(change), contentType: "application/json")
         guard let answer = try? Api.decoder.decode(SyncSent.self, from: data) else {
             throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
         }
@@ -193,12 +188,12 @@ actor Api {
     }
 
     /// Does something to the books on the phone, to be sent when it can be. False when only the server can do it: the
-    /// phone has no books yet or no room to keep it, or a person is on the entry.
+    /// phone has no books yet or no room to keep it.
     private func make(_ actions: [Action], seen: String? = nil) async throws -> Bool {
         await books.belong(to: tokens.load().flatMap { Api.person(of: $0.accessToken) })
         do {
             return try await books.make(actions, seen: seen)
-        } catch let refusal as Refused where !refusal.needsServer {
+        } catch let refusal as Refused {
             throw ApiError(message: refusal.message, status: 400)
         } catch {
             return false
@@ -253,15 +248,13 @@ actor Api {
         return await books.pages().flatMap(work)
     }
 
-    private func live(_ url: URL, method: String, body: Data?, contentType: String, headers: [String: String]) async throws -> Data {
+    private func live(_ url: URL, method: String, body: Data?, contentType: String) async throws -> Data {
         guard let access = tokens.load()?.accessToken else {
             signedOut()
             throw ApiError(message: "Please sign in again.", status: 401)
         }
         func ask(_ bearer: String) -> URLRequest {
-            var r = request(url, method: method, body: body, bearer: bearer, contentType: contentType)
-            for (name, value) in headers { r.setValue(value, forHTTPHeaderField: name) }
-            return r
+            request(url, method: method, body: body, bearer: bearer, contentType: contentType)
         }
         var (data, status) = try await send(ask(access))
         if status == 401 {
@@ -340,14 +333,12 @@ actor Api {
         guard status == 202 else { throw refusal(data, status) }
     }
 
-    /// Signing out on purpose: nothing of the person's stays on the phone (the books, saved screens, entries not yet sent).
+    /// Signing out on purpose: nothing of the person's stays on the phone (the books, what was not sent yet, saved screens).
     func signOut() async {
         await books.forget()
         cache.clear()
         UserDefaults.standard.removeObject(forKey: "homeGreeting") // kept by Home before it was put off (2026-12-23)
         Task { @MainActor in WidgetFeed.clear() }
-        let outbox = outbox
-        Task { @MainActor in outbox.clear() }
         signedOut()
     }
 
@@ -527,34 +518,58 @@ actor Api {
         if let page = try await local({ $0.people.entry(contactId, transactionId) }) { return page }
         return try await call(url("/api/views/people/\(contactId)/entries/\(transactionId)"))
     }
-    func addPerson(_ body: ContactWrite) async throws { try await write("/api/contacts/", body) }
-    func updatePerson(_ id: String, _ body: ContactWrite) async throws {
-        var change = body
-        change.opening = nil
+    func addPerson(_ body: ContactWrite) async throws {
+        let id = newId()
+        var actions = [Action.people(.add(id: id, person: NewPerson(name: body.name, email: body.email, phone: body.phone, notes: body.notes)))]
+        if let opening = body.opening { actions.append(await openingAction(id, opening)) }
+        if try await make(actions) { return }
+        try await write("/api/contacts/", body)
+    }
+    private func openingAction(_ contactId: String, _ opening: OpeningBalance) async -> Action {
+        .people(.open(id: newId(), personId: contactId, openingId: await openingBalances(), opening: opening))
+    }
+    /// Only what the person changed: the last to change something of it is right.
+    func updatePerson(_ id: String, _ change: PersonChange) async throws {
+        if change == PersonChange() { return }
+        if try await make([.people(.change(id: id, change: change))]) { return }
         try await write("/api/contacts/\(id)", change, method: "PATCH")
     }
     /// `archive` or `restore`.
-    func personAction(_ id: String, _ action: String) async throws { try await write("/api/contacts/\(id)/\(action)", NoBody()) }
+    func personAction(_ id: String, _ action: String) async throws {
+        if try await make([.people(action == "archive" ? .archive(id: id) : .restore(id: id))]) { return }
+        try await write("/api/contacts/\(id)/\(action)", NoBody())
+    }
     /// Removes someone never dealt with; anyone else is archived. The answer says which: deleted or archived.
     func removePerson(_ id: String) async throws -> String {
+        if let known = try await local(now: true, { $0.dealings.dealtWith(id) }),
+           try await make([.people(.remove(id: id))]) { return known ? "archived" : "deleted" }
         let answer: ContactDeleted = try await call(url("/api/contacts/\(id)"), method: "DELETE")
         return answer.outcome
     }
     func openingForm(_ contactId: String, transactionId: String? = nil) async throws -> OpeningFormView {
-        try await call(url("/api/views/opening-form", ["contact_id": contactId, "transaction_id": transactionId]))
+        if let form = try await local({ $0.dealings.opening(contactId, transactionId) }) { return form }
+        return try await call(url("/api/views/opening-form", ["contact_id": contactId, "transaction_id": transactionId]))
     }
     func addOpening(_ contactId: String, _ body: OpeningBalance) async throws {
+        if try await make([await openingAction(contactId, body)]) { return }
         try await write("/api/contacts/\(contactId)/opening-balance", body)
     }
-    func updateOpening(_ transactionId: String, _ body: OpeningBalance) async throws {
-        try await write("/api/transfers/\(transactionId)", body, method: "PATCH")
+    func updateOpening(_ transactionId: String, _ change: OpeningChange, seen: String? = nil) async throws {
+        if change == OpeningChange() { return }
+        if try await make([.people(.changeOpening(id: transactionId, basedOn: 0, change: change))], seen: seen) { return }
+        try await write("/api/transfers/\(transactionId)", change, method: "PATCH")
     }
     func forgiveForm(_ contactId: String, outside: Bool = false) async throws -> ForgiveFormView {
-        try await call(url("/api/views/people/\(contactId)/forgive", ["outside": outside ? "true" : nil]))
+        if let form = try await local({ $0.dealings.forgive(contactId, outside: outside) }) { return form }
+        return try await call(url("/api/views/people/\(contactId)/forgive", ["outside": outside ? "true" : nil]))
     }
-    func forgive(_ contactId: String, _ body: Forgive) async throws { try await write("/api/contacts/\(contactId)/forgive", body) }
-    /// Undoes an entry with a person (it records the opposite); the server answers with no body.
-    func reverseEntry(_ contactId: String, _ transactionId: String) async throws {
+    func forgive(_ contactId: String, _ body: Forgive) async throws {
+        if try await make([.people(.forgive(id: newId(), personId: contactId, forgive: body))]) { return }
+        try await write("/api/contacts/\(contactId)/forgive", body)
+    }
+    /// Undoes an entry with a person: it goes, and what it moved goes back. The server answers with no body.
+    func reverseEntry(_ contactId: String, _ transactionId: String, seen: String? = nil) async throws {
+        if try await make([.delete(id: transactionId, basedOn: 0)], seen: seen) { return }
         let _: Empty = try await call(url("/api/contacts/\(contactId)/entries/\(transactionId)/reverse"), method: "POST",
                                       body: try Api.encoder.encode(NoBody()))
     }
@@ -608,17 +623,15 @@ actor Api {
         let _: EntrySaved = try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
     }
 
-    /// The body the server is sent for a new entry, as one with a person on it saved offline keeps it.
-    nonisolated func body(_ form: EntryForm) throws -> Data { try Api.encoder.encode(form) }
-
-    /// Sends an entry saved offline with its own key: sent again, the server answers with the entry it already has.
-    func send(entry body: Data, key: String) async throws {
-        _ = try await fetch(url("/api/entries"), method: "POST", body: body, headers: ["Idempotency-Key": key])
-    }
-
-    /// What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved.
+    /// What sharing a bill or an income with people would do, with nothing saved; refused with the reason while it can't be
+    /// saved.
     func sharePreview(_ ask: SharePreviewAsk) async throws -> SharePreview {
-        try await call(url("/api/views/entry-share-preview"), method: "POST", body: try Api.encoder.encode(ask))
+        do {
+            if let books = await books.pages() { return try books.dealings.share(ask) }
+        } catch let refusal as Refused {
+            throw ApiError(message: refusal.message, status: 400)
+        }
+        return try await call(url("/api/views/entry-share-preview"), method: "POST", body: try Api.encoder.encode(ask))
     }
 
     // MARK: The accounts and categories themselves
@@ -626,7 +639,7 @@ actor Api {
     /// Says that finode crashed. On its own, apart from the books: it neither waits for what is still to be sent nor
     /// has the pages read again.
     func crashed(_ report: CrashReport) async throws {
-        _ = try await live(url("/api/crashes"), method: "POST", body: try Api.encoder.encode(report), contentType: "application/json", headers: [:])
+        _ = try await live(url("/api/crashes"), method: "POST", body: try Api.encoder.encode(report), contentType: "application/json")
     }
 
     private func write<B: Encodable>(_ path: String, _ body: B, method: String = "POST") async throws {
@@ -753,7 +766,9 @@ actor Api {
     }
 
     /// Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them.
-    func settle(_ contactId: String, _ body: Settle) async throws {
+    func settle(_ contactId: String, theyPay: Bool, amount: String, accountId: String) async throws {
+        let body = Settlement(direction: theyPay ? "received" : "sent", amount: amount, date: await today(), accountId: accountId)
+        if try await make([.people(.settle(id: newId(), personId: contactId, settlement: body))]) { return }
         try await write("/api/contacts/\(contactId)/settlements", body)
     }
 }

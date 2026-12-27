@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import app.finode.data.api.Api
 import app.finode.data.api.PersonView
 import app.finode.data.api.PickGroup
-import app.finode.data.api.Settle
 import app.finode.entry.BUDGET_GROUPS
 import app.finode.money.Sign
 import app.finode.money.formatMoney
@@ -54,7 +53,7 @@ fun SettleUpSheet(api: Api, books: Books, person: PersonView, onDismiss: () -> U
                     amount.isEmpty() -> saving.problem = "Enter an amount"
                     a == null -> saving.problem = if (theyOwe) "Choose where it came in" else "Choose where it went from"
                     else -> saving.run {
-                        api.settle(person.id, Settle(if (theyOwe) "received" else "sent", amount, a))
+                        api.settle(person.id, theyPay = theyOwe, amount, a)
                         onDismiss()
                         done("Settled")
                     }

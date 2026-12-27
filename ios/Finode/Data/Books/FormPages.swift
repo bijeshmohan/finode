@@ -224,13 +224,14 @@ struct FormPages {
     func said(_ action: Action) -> Said {
         func form(_ what: String, _ form: EntryForm) -> Said {
             Said(what: what, payee: form.payee?.isEmpty == true ? nil : form.payee,
-                 amount: amountText(form.rows.filter { $0.side == "debit" }.map { amountValue($0.amount) }.total()), kind: form.kind, date: form.date)
+                 amount: form.total ?? amountText(form.rows.filter { $0.side == "debit" }.map { amountValue($0.amount) }.total()), kind: form.kind, date: form.date)
         }
         func parts(_ what: String, _ names: [String?]) -> Said {
             Said(what: "\(what): " + (names.isEmpty ? "none" : names.map { $0 ?? "?" }.joined(separator: ", ")))
         }
         func envelope(_ id: String?) -> String { id.map { ledger.envelopes[$0]?.name ?? "?" } ?? "Unallocated" }
         func account(_ id: String) -> String? { ledger.accounts[id]?.name }
+        func person(_ id: String) -> String? { ledger.contacts[id]?.name }
         switch action {
         case .record(_, let made): return form("New entry", made)
         case .change(_, _, let made): return form("Changed", made)
@@ -258,6 +259,18 @@ struct FormPages {
             case .mergeEnvelope(let id, let into): return Said(what: "Merged envelopes", payee: "\(envelope(id)) into \(envelope(into))")
             case .renameTag(let tag, let name): return Said(what: "Renamed tag", payee: "\(tag) to \(name)")
             case .deleteTag(let tag): return Said(what: "Deleted tag", payee: tag)
+            }
+        case .people(let action):
+            switch action {
+            case .add(_, let new): return Said(what: "New person", payee: new.name)
+            case .change(let id, let change): return Said(what: "Changed person", payee: change.name ?? person(id))
+            case .archive(let id): return Said(what: "Archived person", payee: person(id))
+            case .restore(let id): return Said(what: "Restored person", payee: person(id))
+            case .remove(let id): return Said(what: "Removed person", payee: person(id))
+            case .open(_, let who, _, let opening): return Said(what: "Owed before finode", payee: person(who), amount: opening.amount, date: opening.date)
+            case .changeOpening(_, _, let change): return Said(what: "Changed what was owed before finode", amount: change.amount, date: change.date)
+            case .settle(_, let who, let made): return Said(what: "Settled up", payee: person(who), amount: made.amount, date: made.date)
+            case .forgive(_, let who, let made): return Said(what: "Forgiven", payee: person(who), amount: made.amount, date: made.date)
             }
         }
     }

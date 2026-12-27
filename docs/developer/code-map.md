@@ -56,7 +56,7 @@ A group uses only the ones named here, never the other way round (`backend/tests
 | `pages/` | what each screen reads: `home`, `accounts_view`, `categories_view`, `budget_view`, `people_view`, `coming_up_view`, `transaction_rows` (how every list's rows read), `pickers`, `todo` (the to-do bell) | `ledger`, `budget`, `people` |
 | `entries/` | saving an entry from a form: `entry`, `entry_share`, `entry_form` (where the form starts), `payee_suggestions`, `validation` | `ledger`, `people`, `pages` |
 | `data/` | `backup`, `data` (import and export), `erase`, `cash_flow` and `flatten` (older files) | `ledger`, `people` |
-| `sync/` | `sync` (the change feed), `phone` (the changes a phone sends) | `ledger`, `budget`, `entries` |
+| `sync/` | `sync` (the change feed), `phone` (the changes a phone sends) | `ledger`, `budget`, `people`, `entries` |
 | `access/` | `api_token`, `oauth_grant` | nothing |
 
 ## Tests

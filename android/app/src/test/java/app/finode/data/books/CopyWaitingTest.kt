@@ -10,6 +10,10 @@ import app.finode.data.api.EnvelopePartBody
 import app.finode.data.api.NewAccount
 import app.finode.data.api.NewCategory
 import app.finode.data.api.NewEnvelope
+import app.finode.data.api.OpeningBalance
+import app.finode.data.api.Share
+import app.finode.data.api.SharePerson
+import app.finode.data.api.SharePreviewAsk
 import java.io.File
 import java.time.LocalDate
 import kotlin.random.Random
@@ -91,6 +95,15 @@ class CopyWaitingTest {
 
     private fun spent(amount: String, payee: String = "Tea", from: String = hdfc) = EntryForm(
         "expense", "2026-09-10", payee, rows = listOf(FormLine(food, "debit", amount), FormLine(from, "credit", amount)),
+    )
+
+    private fun lent(to: String, amount: String) =
+        EntryForm("transfer", "2026-09-10", rows = listOf(FormLine(to, "debit", amount), FormLine(hdfc, "credit", amount)))
+
+    /** A bill paid from HDFC and halved with someone. */
+    private fun shared(with: String, amount: String) = EntryForm(
+        "expense", "2026-09-10", "Dinner", rows = listOf(FormLine(hdfc, "credit", amount)), total = amount,
+        share = Share("expense", method = "equal", people = listOf(SharePerson(with))),
     )
 
     private val tea = "11111111-1111-4111-8111-111111111111"
@@ -294,6 +307,56 @@ class CopyWaitingTest {
         assertEquals("60.00", phone().copy.pages()!!.books.account(axis)!!.balance)
     }
 
+    /** Someone new, money lent, a bill shared and what is owed settled in part, all before the server has heard of any. */
+    @Test
+    fun `everything done with a person works with no network`() {
+        val phone = phone()
+        val (gita, loan, bill) = listOf(newId(), newId(), newId())
+        phone.line.cut = true
+        phone.make(AddPerson(gita, NewPerson("Gita", phone = "98")), OpenBalance(newId(), gita, "unused", OpeningBalance("payable", "30", "2026-09-01")))
+        phone.make(Record(loan, lent(gita, "100")))
+        phone.make(Record(bill, shared(gita, "50.01")))
+        phone.make(Settle(newId(), gita, Settlement("received", "20", "2026-09-10", hdfc)))
+        phone.make(ChangePerson(gita, PersonChange("Gita K", phone = "")))
+        assertFalse(phone.sync())
+        phone.restart()
+        fun person() = phone.copy.pages()!!.people.person(gita)!!
+        // 100 lent and 25 of the bill, less the 30 owed to her (evened out) and the 20 she paid back.
+        assertEquals("75.00", person().net)
+        assertEquals("Gita K", person().name)
+        assertNull(person().phone)
+        assertEquals("75.00", phone.copy.pages()!!.dealings.forgive(gita, outside = false)!!.owed)
+        assertThrows(Refused::class.java) { phone.copy.make(listOf(DeleteEntry(loan, 0))) }
+        phone.make(DeleteEntry(bill, 0))
+        assertEquals("50.00", person().net)
+
+        phone.line.cut = false
+        assertTrue(phone.sync())
+        assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
+        assertEquals("50.00", phone().copy.pages()!!.people.person(gita)!!.net)
+    }
+
+    /** What the Add page says of a bill or an income as it is shared: each part, or why it can't be saved yet. */
+    @Test
+    fun `sharing says each part before anything is saved`() {
+        val phone = phone()
+        val (gita, bala) = newId() to newId()
+        phone.make(AddPerson(gita, NewPerson("Gita")), AddPerson(bala, NewPerson("Bala")))
+        fun ask(total: String, share: Share) = phone.copy.pages()!!.dealings.share(SharePreviewAsk(total, "2026-09-10", "", share))
+        val both = listOf(SharePerson(gita), SharePerson(bala))
+        val bill = ask("100", Share("expense", method = "equal", people = both)).expense!!
+        assertEquals(listOf("You" to "33.34", "Gita" to "33.33", "Bala" to "33.33"), bill.shares.map { it.name to it.shareAmount })
+        assertEquals("66.66", bill.othersOwe)
+        val income = ask("900", Share("income", accountId = hdfc, people = listOf(SharePerson(gita, theirs = "200"), SharePerson(bala, received = "300")))).income!!
+        assertEquals("700.00", income.yourIncome)
+        assertEquals(listOf("Gita" to "200.00"), income.theirs.map { it.name to it.amount })
+        assertEquals(listOf("Bala" to "300.00"), income.receivedBy.map { it.name to it.amount })
+        fun why(total: String, share: Share) = assertThrows(Refused::class.java) { ask(total, share) }.message
+        assertEquals("choose who shares it!", why("100", Share("expense", method = "equal", people = emptyList())))
+        val typed = listOf(SharePerson(gita, "50"))
+        assertEquals("the percentages add up to 90, not 100!", why("100", Share("expense", method = "percentage", selfValue = "40", people = typed)))
+    }
+
     /** Its name was taken on the web meanwhile: what was spent from it is not sent on its own, to be refused for want of the
      * account, but waits for the person's choice too. */
     @Test
@@ -416,10 +479,15 @@ class CopyWaitingTest {
             val envelopes = mutableListOf(envelope("Shop"))
             var made = 0
             var dropped = 0
+            val gita = newId()
+            books.make(AddPerson(gita, NewPerson("Gita")))
             fun some(): Action? {
                 val id = entries.randomOrNull(dice)
                 val amount = "${dice.nextInt(1, 90)}.${dice.nextInt(10, 99)}"
-                return when (dice.nextInt(12)) {
+                return when (dice.nextInt(15)) {
+                    12 -> Record(newId().also { entries += it }, lent(gita, amount))
+                    13 -> Record(newId().also { entries += it }, shared(gita, amount))
+                    14 -> Settle(newId().also { entries += it }, gita, Settlement("received", "1", "2026-09-10", hdfc))
                     7 -> AddEnvelope(newId().also { envelopes += it }, NewEnvelope("Envelope $made"))
                     8 -> envelopes.randomOrNull(dice)?.let { MoveMoney(newId(), MoveForm("2026-09-10", to = it, amount = amount)) }
                     9 -> envelopes.randomOrNull(dice)?.let { from -> MergeEnvelope(from, envelopes.random(dice)) }

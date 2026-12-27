@@ -11,7 +11,7 @@ enum BackgroundSend {
     /// The app went off the screen.
     @MainActor
     static func leaving(api: Api) {
-        guard !api.changes.unsent.isEmpty || api.outbox.items.contains(where: { $0.problem == nil }) else { return }
+        guard !api.changes.unsent.isEmpty else { return }
         ask()
         let time = LeavingTime()
         time.start(id)
@@ -30,10 +30,7 @@ enum BackgroundSend {
     /// True when nothing waits any more.
     @discardableResult
     private static func send(_ api: Api) async -> Bool {
-        let sent = (try? await api.sendWaiting()) ?? false
-        await api.outbox.sync(api: api)
-        let left = await api.outbox.items.contains { $0.problem == nil }
-        return sent && !left
+        (try? await api.sendWaiting()) ?? false
     }
 
     private static func ask() { try? BGTaskScheduler.shared.submit(BGAppRefreshTaskRequest(identifier: id)) }

@@ -10,29 +10,38 @@ from ...observability.refusals import note_refusal
 from ...repositories.merges import MergeRepository
 from ...repositories.sync import SyncRepository
 from ...schemas.category import CategoryPart
-from ...schemas.entry import EntryForm
+from ...schemas.entry import EntryForm, ExpenseShare, IncomeShare
 from ...schemas.envelope import EnvelopePart
 from ...schemas.sync import (
     Action,
     AddAccount,
     AddCategory,
     AddEnvelope,
+    AddPerson,
+    ArchivePerson,
     Change,
     ChangeAccount,
     ChangeCategory,
     ChangeEnvelope,
+    ChangeOpening,
+    ChangePerson,
     CloseAccount,
     Delete,
     DeleteAccount,
     DeleteTag,
+    LetGo,
     MergeEnvelope,
     MoveMoney,
+    OpenBalance,
     Record,
     RemoveCategory,
     RemoveEnvelope,
+    RemovePerson,
     RenameTag,
     ReopenAccount,
     ReopenCategory,
+    RestorePerson,
+    Settle,
     SortCategories,
     SortEnvelopes,
     SyncSend,
@@ -44,12 +53,26 @@ from ..ledger.account import AccountService, Dated
 from ..ledger.categorise import CategoriseService
 from ..ledger.category import CategoryService
 from ..ledger.transaction import TransactionService
-
-ONLINE = "an entry with a person on it can only be saved while you are online!"
+from ..people.contact import ContactService
 
 
 def _now(merged: dict[UUID, UUID], named: UUID | None) -> UUID | None:
     return None if named is None else merged.get(named, named)
+
+
+def _share_now(merged: dict[UUID, UUID], share: ExpenseShare | IncomeShare | None) -> ExpenseShare | IncomeShare | None:
+    if share is None:
+        return None
+    people = [p.model_copy(update={"contact_id": _now(merged, p.contact_id)}) for p in share.people]
+    ends = {n: _now(merged, getattr(share, n)) for n in ("category_id", "account_id") if isinstance(share, IncomeShare)}
+    return share.model_copy(update={"people": people, **ends})
+
+
+def _dated(form: EntryForm) -> EntryForm:
+    """A form a phone may send later says its day, because "today" is over by the time it arrives."""
+    if form.date is None:
+        raise ValueError("say which day this was!")
+    return form
 
 
 class PhoneService:
@@ -63,6 +86,7 @@ class PhoneService:
         envelopes: EnvelopeService,
         accounts: AccountService,
         categories: CategoryService,
+        contacts: ContactService,
     ):
         self.sr = sr
         self.merges = merges
@@ -72,6 +96,7 @@ class PhoneService:
         self.envelopes = envelopes
         self.accounts = accounts
         self.categories = categories
+        self.contacts = contacts
 
     def send(self, sent: SyncSend) -> SyncSent:
         """Make one change, or say why not. The change and its receipt are saved in one commit."""
@@ -90,6 +115,8 @@ class PhoneService:
         try:
             with self.sr.receipted(sent.key):
                 self._make(self._followed(sent.action))
+                if self.sr.receipt(sent.key) is None:  # it was so already (archived on two phones): nothing was saved
+                    self.sr.db.commit()
         except IntegrityError as e:
             note_refusal(e)
             self.transactions.discard()
@@ -105,12 +132,17 @@ class PhoneService:
 
     def _overtaken(self, action: Action) -> SyncSent | None:
         """What someone else did since the phone last looked, when that stands in the way. Only an entry can clash: a
-        change to an account, a category, an envelope or a tag says just what the person changed of it, and the last one
-        to say it is right."""
+        change to an account, a category, an envelope, a tag or a person says just what was changed of it, and the last
+        one to say it is right."""
         match action:
             case Record() | MoveMoney() | AddAccount() | AddCategory() | AddEnvelope():
                 return None
-            case Change() | Delete() | SortCategories() | SortEnvelopes():
+            case AddPerson() | OpenBalance() | Settle() | LetGo():
+                return None
+            case ChangePerson() | ArchivePerson() | RestorePerson() | RemovePerson():
+                if self.contacts.has(action.id):
+                    return None
+            case Change() | Delete() | SortCategories() | SortEnvelopes() | ChangeOpening():
                 if self.sr.has_entry(action.id):
                     clash = self.sr.entry_revision(action.id) > action.based_on
                     return SyncSent(status="clash") if clash else None
@@ -124,7 +156,7 @@ class PhoneService:
                 if self.accounts.ar.read(action.id) is not None:
                     return None
         # Gone there and here: both wanted the same, and there is nothing left to do.
-        going = Delete | DeleteAccount | RemoveCategory | RemoveEnvelope | MergeEnvelope | DeleteTag
+        going = Delete | DeleteAccount | RemoveCategory | RemoveEnvelope | MergeEnvelope | DeleteTag | RemovePerson
         return SyncSent(status="done" if isinstance(action, going) else "gone", revision=self.sr.head())
 
     def _followed(self, action: Action) -> Action:
@@ -132,13 +164,24 @@ class PhoneService:
         into. Parts of a split that meet there are added up, as the merge itself adds them up in an entry."""
         match action:
             case Record() | Change():
-                rows = action.form.rows
-                now = self.merges.where(x for r in rows for x in (r.choice, r.category_id) if x is not None)
+                rows, share = action.form.rows, action.form.share
+                named = [action.form.payee_contact, *(x for r in rows for x in (r.choice, r.category_id))]
+                if share is not None:
+                    named += [p.contact_id for p in share.people]
+                if isinstance(share, IncomeShare):
+                    named += [share.category_id, share.account_id]
+                now = self.merges.where(x for x in named if x is not None)
                 moved = [
                     r.model_copy(update={"choice": _now(now, r.choice), "category_id": _now(now, r.category_id)})
                     for r in rows
                 ]
-                form = action.form.model_copy(update={"rows": moved})
+                form = action.form.model_copy(
+                    update={
+                        "rows": moved,
+                        "payee_contact": _now(now, action.form.payee_contact),
+                        "share": _share_now(now, share),
+                    }
+                )
                 if form.envelopes:
                     form = form.model_copy(update={"envelopes": self._envelopes_now(form.envelopes)})
                 return action.model_copy(update={"form": form})
@@ -153,11 +196,25 @@ class PhoneService:
                 now = self.merges.where(x for x in ends.values() if x is not None)
                 moved = {name: _now(now, x) for name, x in ends.items()}
                 return action.model_copy(update={"move": action.move.model_copy(update=moved)})
+            case OpenBalance():
+                return action.model_copy(update={"person_id": self._place(action.person_id)})
+            case Settle():
+                paid = action.settlement.model_copy(update={"account_id": self._place(action.settlement.account_id)})
+                return action.model_copy(update={"person_id": self._place(action.person_id), "settlement": paid})
+            case LetGo():
+                category = action.forgive.category_id
+                on = {"category_id": None if category is None else self._place(category)}
+                return action.model_copy(
+                    update={"person_id": self._place(action.person_id), "forgive": action.forgive.model_copy(update=on)}
+                )
             case MergeEnvelope():
                 into = self.merges.where([action.into]).get(action.into, action.into)
                 return action.model_copy(update={"into": into})
             case _:
                 return action
+
+    def _place(self, named: UUID) -> UUID:
+        return self.merges.where([named]).get(named, named)
 
     def _envelopes_now(self, parts: list[EnvelopePart]) -> list[EnvelopePart]:
         sums = self._added_up([(p.envelope_id, p.amount) for p in parts])
@@ -178,13 +235,11 @@ class PhoneService:
     def _make(self, action: Action) -> None:
         match action:
             case Record():
-                self.entries.create(self._ordinary(action.form), transaction_id=action.id)
+                self.entries.create(_dated(action.form), transaction_id=action.id)
             case Change():
-                self._ordinary(action.form)
-                self._not_with_people(action.id)
-                self.entries.update(action.id, action.form)
+                self.entries.update(action.id, _dated(action.form))
             case Delete():
-                self.transactions.delete(action.id)
+                self.entries.delete(action.id)
             case SortCategories():
                 self.categorise.set_split(action.id, action.parts)
             case SortEnvelopes():
@@ -197,6 +252,10 @@ class PhoneService:
                 self._make_envelope(action)
             case AddCategory() | ChangeCategory() | RemoveCategory() | ReopenCategory():
                 self._make_category(action)
+            case AddPerson() | ChangePerson() | ArchivePerson() | RestorePerson() | RemovePerson():
+                self._make_person(action)
+            case OpenBalance() | ChangeOpening() | Settle() | LetGo():
+                self._make_owed(action)
             case RenameTag():
                 self.transactions.rename_tag(action.tag, action.name)
             case DeleteTag():
@@ -224,10 +283,46 @@ class PhoneService:
     def _dated(self, action: AddAccount | ChangeAccount) -> Dated:
         """The day and the ids of a balance set on a phone. When there is an Opening Balances account by now, what the
         phone called it means that one from here on (saved with the change)."""
-        there, called = self.accounts.find_opening_balances(), action.opening_id
+        self._call_opening_balances(action.opening_id)
+        return Dated(action.date, action.entry_id, action.opening_id)
+
+    def _call_opening_balances(self, called: UUID | None) -> None:
+        there = self.accounts.find_opening_balances()
         if called is not None and there is not None and there != called and not self.merges.where([called]):
             self.merges.record(called, there)
-        return Dated(action.date, action.entry_id, action.opening_id)
+
+    def _make_person(self, action: AddPerson | ChangePerson | ArchivePerson | RestorePerson | RemovePerson) -> None:
+        match action:
+            case AddPerson():
+                same = self.contacts.same(action.person.name)
+                if same is not None:
+                    self._is_there(action.id, same)
+                    return
+                self.contacts.create(action.person, action.id)
+            case ChangePerson():
+                self.contacts.update(action.id, action.change)
+            case ArchivePerson():
+                self.contacts.archive(action.id)
+            case RestorePerson():
+                self.contacts.restore(action.id)
+            case RemovePerson():
+                self.contacts.delete(action.id)
+
+    def _make_owed(self, action: OpenBalance | ChangeOpening | Settle | LetGo) -> None:
+        """What is owed between the person and someone else: opened, changed, paid back or let go."""
+        transfers = self.entries.transfers
+        match action:
+            case OpenBalance():
+                self._call_opening_balances(action.opening_id)
+                transfers.opening_balance(
+                    action.person_id, action.opening, transaction_id=action.id, opening_id=action.opening_id
+                )
+            case ChangeOpening():
+                transfers.update_opening(action.id, action.change)
+            case Settle():
+                transfers.settlements.record(action.person_id, action.settlement, transaction_id=action.id)
+            case LetGo():
+                transfers.settlements.forgive(action.person_id, action.forgive, transaction_id=action.id)
 
     def _make_category(self, action: AddCategory | ChangeCategory | RemoveCategory | ReopenCategory) -> None:
         match action:
@@ -265,15 +360,3 @@ class PhoneService:
         they went on to do with it on the phone follows it there, as after a merge."""
         self.merges.record(made_here, same)
         self.merges.db.commit()
-
-    def _ordinary(self, form: EntryForm) -> EntryForm:
-        """A form a phone may send later: nobody on it, and dated, because "today" is over by the time it arrives."""
-        if self.entries.with_people(form):
-            raise ValueError(ONLINE)
-        if form.date is None:
-            raise ValueError("say which day this was!")
-        return form
-
-    def _not_with_people(self, transaction_id: UUID) -> None:
-        if self.entries.contacts.made_of(transaction_id):
-            raise ValueError(ONLINE)

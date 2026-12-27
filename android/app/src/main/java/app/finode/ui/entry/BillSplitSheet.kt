@@ -62,7 +62,7 @@ import kotlinx.coroutines.delay
 
 /** Who shares a bill you paid, and how (2026-12-22, mock-up split-flow/android.png). You are always in it; tick the
  * others. It says only that: what the bill was paid from is the page's own "Paid from", and what your share was for is
- * said later on the entry's page. Every figure is the server's (the share preview). Done keeps it, swiping it away
+ * said later on the entry's page. Every figure is the share preview's. Done keeps it, swiping it away
  * leaves it as it was. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +86,7 @@ internal fun BillSplitSheet(
     val valued = split.method != Method.EQUAL
     val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
 
-    // The shares as the server works them out, once there is enough to ask about.
+    // The shares, once there is enough to ask about.
     LaunchedEffect(split) {
         preview = null
         note = null

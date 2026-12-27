@@ -71,6 +71,7 @@ final class WorkedPagesTests: XCTestCase {
         case "/api/tags/suggestions": try check(path, answer, pages.books.tags(asked["payee"] ?? ""))
         case "/api/categories/": try check(path, choices(answer), pages.forms.categories(asked["kind"]!))
         case "/api/transactions/payee-suggestions": try check(path, answer, pages.forms.suggestions(asked["payee"] ?? "", peopleOnly: false))
+        case "/api/views/opening-form": try check(path, answer, pages.dealings.opening(asked["contact_id"]!, asked["transaction_id"]))
         default: return try one(pages, parts[0], asked, path, answer)
         }
         return true
@@ -85,6 +86,8 @@ final class WorkedPagesTests: XCTestCase {
         case ("envelopes/entries", _): try check(path, answer, pages.envelopes.split(last))
         case ("envelopes", _): try check(path, answer, pages.books.envelope(last))
         case ("views/categories", _): try check(path, answer, pages.sorting.category(last, month: asked["month"]))
+        case (let of, "forgive") where of.hasPrefix("views/people/"):
+            try check(path, answer, pages.dealings.forgive(String(of.split(separator: "/").last!), outside: asked["outside"] == "true"))
         case ("views/people", _): try check(path, answer, pages.people.person(last))
         case ("views/transactions", _): try check(path, answer, pages.entries.entry(last))
         case (let of, "categories") where of.hasPrefix("transactions/"):
@@ -93,7 +96,7 @@ final class WorkedPagesTests: XCTestCase {
             try check(path, answer, pages.people.entry(String(of.split(separator: "/")[2]), last))
         default:
             // What the phone still asks the server for: Home (the widgets).
-            XCTAssert(["home", "forgive"].contains(last), "\(path) is not compared")
+            XCTAssertEqual(last, "home", "\(path) is not compared")
             return false
         }
         return true

@@ -27,7 +27,7 @@ struct SettleUpSheet: View {
                     return nil
                 }, save: {
                     guard let account else { return }
-                    try await api.settle(person.id, Settle(direction: theyOwe ? "received" : "sent", amount: amount, accountId: account))
+                    try await api.settle(person.id, theyPay: theyOwe, amount: amount, accountId: account)
                 }, done: done) {
                     Section {
                         AmountRow(title: "Amount", amount: $amount)

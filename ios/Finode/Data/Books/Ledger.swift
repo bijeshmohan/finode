@@ -84,35 +84,36 @@ struct KeptLeg: Codable, Equatable {
 
 struct KeptContact: Codable, Equatable {
     let id: String
-    let name: String
-    let email: String?
-    let phone: String?
-    let notes: String?
-    let archivedAt: String?
+    var name: String
+    var email: String?
+    var phone: String?
+    var notes: String?
+    var archivedAt: String?
 }
 
 /// What an entry was with a person: a loan, a shared bill, a settlement…
 struct KeptDealing: Codable, Equatable {
     let id: String
-    let contactId: String
+    var contactId: String
     let transactionId: String
-    let purpose: String
-    let direction: String
+    var purpose: String
+    var direction: String
     let created: String
 }
 
 struct KeptObligation: Codable, Equatable {
     let id: String
-    let contactId: String
+    var contactId: String
     let sourceTransactionId: String
-    let sourceType: String
-    let direction: String
-    let outside: Bool
-    let originalAmount: String
+    var sourceType: String
+    var direction: String
+    var outside: Bool
+    var originalAmount: String
     let created: String
 }
 
 struct KeptSettlement: Codable, Equatable {
+    let id: String
     let obligationId: String
     let settlementTransactionId: String
     let amount: String
@@ -122,6 +123,11 @@ struct KeptSettlement: Codable, Equatable {
 struct KeptSplit: Codable, Equatable {
     let id: String
     let transactionId: String?
+    let description: String
+    let date: String
+    let totalAmount: String
+    /// `equal`, `exact`, `percentage` or `shares`.
+    let splitMethod: String
 }
 
 /// What one person, or the owner (`isSelf`), is responsible for in a shared bill.
@@ -131,6 +137,8 @@ struct KeptShare: Codable, Equatable {
     let contactId: String?
     let isSelf: Bool
     let shareAmount: String
+    /// The percentage, weight or amount it was worked out from; nil for an equal split.
+    let shareValue: String?
     let created: String
 }
 
@@ -214,6 +222,7 @@ let uncategorisedName = "Uncategorised"
 /// The person's books in memory, never changed once made: a sync makes new ones. The pages are worked out from here by
 /// the same rules as the server's (backend/finode/services), and shared/examples/worked holds both to the same answers.
 final class Ledger: @unchecked Sendable {
+    let rows: Rows
     let accounts: [String: KeptAccount]
     let children: [String: [KeptAccount]]
     /// Oldest first: by day, then by when it was recorded.
@@ -243,6 +252,7 @@ final class Ledger: @unchecked Sendable {
     private var debitsByDay: [String: [String: Decimal]] = [:]
 
     init(_ rows: Rows) {
+        self.rows = rows
         let accounts = Dictionary(rows.accounts.map { ($0.id, $0) }) { _, last in last }
         self.accounts = accounts
         children = Dictionary(grouping: rows.accounts.filter { $0.parentId != nil }) { $0.parentId! }

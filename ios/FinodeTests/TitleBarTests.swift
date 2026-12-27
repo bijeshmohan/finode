@@ -73,9 +73,7 @@ final class TitleBarTests: XCTestCase {
     // MARK: - Parts
 
     private func api() -> Api {
-        Api(base: URL(string: base)!,
-            outbox: Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json")),
-            changes: Changes(), onSignedOut: {})
+        Api(base: URL(string: base)!, changes: Changes(), onSignedOut: {})
     }
 
     /// Shows the page as a tab does (its stack, the avatar in the toolbar) and waits for its list.

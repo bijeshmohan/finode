@@ -14,7 +14,7 @@ import app.finode.data.api.ApiError
 import java.util.concurrent.TimeUnit
 
 /** Sends what was done on the phone once there is a network, even when the app is closed by then. */
-class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+class SendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val api = (applicationContext as FinodeApplication).api
         if (!api.signedIn.value) return Result.success()
@@ -23,9 +23,8 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         } catch (_: ApiError) {
             false
         }
-        api.outbox?.sync(api)
         // Something still waiting that the server has not refused (the network dropped again, the server was busy).
-        return if (sent && api.outbox?.items?.value.orEmpty().none { it.problem == null }) Result.success() else Result.retry()
+        return if (sent) Result.success() else Result.retry()
     }
 
     companion object {
@@ -33,7 +32,7 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         /** Asks to send what is waiting as soon as there is a network (one job at a time). */
         fun schedule(context: Context) {
-            val request = OneTimeWorkRequestBuilder<OutboxWorker>()
+            val request = OneTimeWorkRequestBuilder<SendWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()

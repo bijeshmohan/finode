@@ -816,7 +816,7 @@ private struct EntryEditor: View {
         suggestions = (try? await api.payeeSuggestions(typed, peopleOnly: editId != nil)) ?? PayeeSuggestions()
     }
 
-    /// What sharing the bill or income would do, as the server works it out, once there is enough to ask about.
+    /// What sharing the bill or income would do, as finode works it out, once there is enough to ask about.
     private func askPreview() async {
         previewNote = nil
         let key = previewKey
@@ -852,7 +852,7 @@ private struct EntryEditor: View {
             entry.payeeContact = canName ? person?.id : nil
             entry.outside = laid.person && outside
         }
-        // Until the server has worked out your share of a bill, one category stands for all of it; a split and an
+        // Until your share of a bill is worked out, one category stands for all of it; a split and an
         // envelope need its figures.
         let waiting = share?.mine.isEmpty == true
         if waiting, card.to.count > 1 || card.to.contains(where: \.typed) || !card.envelopes.isEmpty {
@@ -880,12 +880,8 @@ private struct EntryEditor: View {
                 if let editId { try await api.update(editId, entry, seen: seen) } else { try await api.save(entry) }
                 finished()
             } catch {
-                if keepOffline(entry, error) {
-                    finished()
-                } else {
-                    Haptics.refused()
-                    problem = error.localizedDescription
-                }
+                Haptics.refused()
+                problem = error.localizedDescription
             }
             saving = false
         }
@@ -895,15 +891,6 @@ private struct EntryEditor: View {
         card.total = ""
         Haptics.saved()
         onSaved()
-    }
-
-    /// An entry with a person on it is the server's to save. Offline, a new one waits on the phone and is sent when the
-    /// network returns (Transactions lists it until then). A change needs the server there and then. False when it was not
-    /// kept.
-    private func keepOffline(_ entry: EntryForm, _ error: Error) -> Bool {
-        guard (error as? ApiError)?.offline == true, editId == nil, let body = try? api.body(entry) else { return false }
-        api.outbox.add(body: body, title: entry.payee ?? kind.label, amount: card.total, kind: kind.rawValue, date: entry.date)
-        return true
     }
 }
 

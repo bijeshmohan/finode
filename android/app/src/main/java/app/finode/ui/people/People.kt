@@ -36,6 +36,8 @@ import app.finode.data.api.OpeningFormView
 import app.finode.data.api.PeopleView
 import app.finode.data.api.PersonEntryView
 import app.finode.data.api.PersonView
+import app.finode.data.books.OpeningChange
+import app.finode.data.books.PersonChange
 import app.finode.money.Sign
 import app.finode.money.cleanAmount
 import app.finode.money.dateChip
@@ -375,7 +377,7 @@ private fun PersonFormSheet(api: Api, books: Books, person: PersonView?, onDismi
                 opening = if (person == null && !isZero(amount)) OpeningBalance(direction, amount, date) else null,
             )
             saving.run {
-                if (person == null) api.addPerson(body) else api.updatePerson(person.id, body)
+                if (person == null) api.addPerson(body) else api.updatePerson(person.id, changed(person, body))
                 onDismiss()
                 done(if (person == null) "Person added" else "Saved")
             }
@@ -383,18 +385,35 @@ private fun PersonFormSheet(api: Api, books: Books, person: PersonView?, onDismi
     }
 }
 
+/** What the form says that [person] did not: an empty detail clears it. */
+private fun changed(person: PersonView, form: ContactWrite) = PersonChange(
+    name = form.name.takeIf { it != person.name },
+    email = form.email.takeIf { it != person.email.orEmpty() },
+    phone = form.phone.takeIf { it != person.phone.orEmpty() },
+    notes = form.notes.takeIf { it != person.notes.orEmpty() },
+)
+
 /** What a person already owed before finode: a new opening balance, or one to change ([transactionId]). */
 @Composable
 private fun OpeningSheet(api: Api, books: Books, contactId: String, transactionId: String?, onDismiss: () -> Unit, done: Done) {
     ActionSheet(if (transactionId == null) "Opening balance" else "Edit opening balance", onDismiss) {
-        SheetData("opening-$contactId-$transactionId", load = { api.openingForm(contactId, transactionId) }) { form: OpeningFormView ->
-            OpeningFields(api, books, contactId, transactionId, form, onDismiss, done)
+        SheetData("opening-$contactId-$transactionId", load = { transactionId?.let { api.seen(it) } to api.openingForm(contactId, transactionId) }) { (seen, form): Pair<String?, OpeningFormView> ->
+            OpeningFields(api, books, contactId, transactionId, seen, form, onDismiss, done)
         }
     }
 }
 
 @Composable
-private fun OpeningFields(api: Api, books: Books, contactId: String, transactionId: String?, form: OpeningFormView, onDismiss: () -> Unit, done: Done) {
+private fun OpeningFields(
+    api: Api,
+    books: Books,
+    contactId: String,
+    transactionId: String?,
+    seen: String?,
+    form: OpeningFormView,
+    onDismiss: () -> Unit,
+    done: Done,
+) {
     val t = LocalTokens.current
     var direction by rememberSaveable { mutableStateOf(form.direction) }
     var amount by rememberSaveable { mutableStateOf(cleanAmount(form.amount ?: "", 2)) }
@@ -428,9 +447,18 @@ private fun OpeningFields(api: Api, books: Books, contactId: String, transaction
             saving.problem = "Enter an amount"
             return@SaveButton
         }
-        val body = OpeningBalance(direction, amount, date, note.trim(), outside)
         saving.run {
-            if (transactionId == null) api.addOpening(contactId, body) else api.updateOpening(transactionId, body)
+            if (transactionId == null) {
+                api.addOpening(contactId, OpeningBalance(direction, amount, date, note.trim(), outside))
+            } else {
+                val change = OpeningChange(
+                    direction = direction.takeIf { it != form.direction },
+                    amount = amount.takeIf { it != cleanAmount(form.amount ?: "", 2) },
+                    date = date.takeIf { it != form.date },
+                    description = note.trim().takeIf { it != form.description },
+                )
+                api.updateOpening(transactionId, change, seen)
+            }
             onDismiss()
             done("Opening balance saved")
         }
@@ -508,7 +536,7 @@ private fun PersonEntrySheet(
     val saving = rememberSaving()
     var asking by remember { mutableStateOf(false) }
     ActionSheet("Entry", onDismiss) {
-        SheetData("person-entry-$contactId-$transactionId", load = { api.personEntry(contactId, transactionId) }) { e: PersonEntryView ->
+        SheetData("person-entry-$contactId-$transactionId", load = { api.seen(transactionId) to api.personEntry(contactId, transactionId) }) { (seen, e): Pair<String?, PersonEntryView> ->
             Text(e.title, color = t.text, style = MaterialTheme.typography.titleMedium)
             Text(shortDate(e.date, books.today) + " · " + withCurrency(formatMoney(e.amount, books.grouping), books.currency), color = t.muted, style = MaterialTheme.typography.bodyMedium)
             e.notes.forEach { Text(it, color = t.text, style = MaterialTheme.typography.bodyMedium) }
@@ -533,7 +561,7 @@ private fun PersonEntrySheet(
                         TextButton(onClick = {
                             asking = false
                             saving.run {
-                                api.reverseEntry(contactId, e.transactionId)
+                                api.reverseEntry(contactId, e.transactionId, seen)
                                 onDismiss()
                                 done("Reversed")
                             }

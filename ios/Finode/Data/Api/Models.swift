@@ -525,13 +525,25 @@ struct ContactWrite: Encodable {
 }
 
 /// What a person already owed before finode: `receivable` they owe you, `payable` you owe them.
-struct OpeningBalance: Encodable {
+struct OpeningBalance: Codable, Equatable {
     let direction: String
     let amount: String
     let date: String
     var description: String = ""
     /// Owed outside the budget: it does not count in Unallocated.
     var outside: Bool = false
+
+    init(direction: String, amount: String, date: String, description: String = "", outside: Bool = false) {
+        (self.direction, self.amount, self.date) = (direction, amount, date)
+        (self.description, self.outside) = (description, outside)
+    }
+
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(direction: try box.decode(String.self, forKey: .direction), amount: try box.decode(String.self, forKey: .amount),
+                  date: try box.decode(String.self, forKey: .date), description: try box.decodeIfPresent(String.self, forKey: .description) ?? "",
+                  outside: try box.decodeIfPresent(Bool.self, forKey: .outside) ?? false)
+    }
 }
 
 struct OpeningFormView: Decodable {
@@ -558,7 +570,7 @@ struct ForgiveFormView: Decodable {
     var outside: Bool? = nil
 }
 
-struct Forgive: Encodable {
+struct Forgive: Codable, Equatable {
     let direction: String
     let amount: String
     /// None outside the budget, where no category is taken.
@@ -566,6 +578,18 @@ struct Forgive: Encodable {
     let date: String
     var description: String? = nil
     var outside: Bool = false
+
+    init(direction: String, amount: String, categoryId: String?, date: String, description: String? = nil, outside: Bool = false) {
+        (self.direction, self.amount, self.categoryId) = (direction, amount, categoryId)
+        (self.date, self.description, self.outside) = (date, description, outside)
+    }
+
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(direction: try box.decode(String.self, forKey: .direction), amount: try box.decode(String.self, forKey: .amount),
+                  categoryId: try box.decodeIfPresent(String.self, forKey: .categoryId), date: try box.decode(String.self, forKey: .date),
+                  description: try box.decodeIfPresent(String.self, forKey: .description), outside: try box.decodeIfPresent(Bool.self, forKey: .outside) ?? false)
+    }
 }
 
 struct ContactDeleted: Decodable { let outcome: String }
@@ -869,8 +893,6 @@ struct NewCategory: Codable, Equatable {
     let icon: String
     var tint: String? = nil
 }
-
-struct Settle: Encodable { let direction: String; let amount: String; let accountId: String }
 
 // MARK: - Sign-up
 

@@ -67,10 +67,9 @@ struct SettingsScreen: View {
     @State private var problem: String?
     @State private var busy = false
     @State private var leaving = false
-    @EnvironmentObject private var outbox: Outbox
     @EnvironmentObject private var made: Changes
     /// What signing out would lose: the server does not have it yet.
-    private var unsaved: Int { made.unsent.count + made.stuck.count + outbox.items.count }
+    private var unsaved: Int { made.unsent.count + made.stuck.count }
 
     var body: some View {
         Loaded(key: "\(reread)", load: { try await api.profile() }) { (p: ProfileRead) in

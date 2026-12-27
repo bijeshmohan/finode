@@ -1157,6 +1157,31 @@
         "title": "AddEnvelope",
         "type": "object"
       },
+      "AddPerson": {
+        "description": "Add a person, under the id the phone gave them. What they already owed is an `open_balance` after it.",
+        "properties": {
+          "do": {
+            "const": "add_person",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "person": {
+            "$ref": "#/components/schemas/ContactNew"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "person"
+        ],
+        "title": "AddPerson",
+        "type": "object"
+      },
       "AllocationIn": {
         "properties": {
           "amount": {
@@ -1385,6 +1410,26 @@
           "name"
         ],
         "title": "AppliedFilter",
+        "type": "object"
+      },
+      "ArchivePerson": {
+        "properties": {
+          "do": {
+            "const": "archive_person",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "ArchivePerson",
         "type": "object"
       },
       "AssistantsRead": {
@@ -2635,6 +2680,61 @@
         "title": "ChangeEnvelope",
         "type": "object"
       },
+      "ChangeOpening": {
+        "properties": {
+          "based_on": {
+            "minimum": 0.0,
+            "title": "Based On",
+            "type": "integer"
+          },
+          "change": {
+            "$ref": "#/components/schemas/OpeningBalanceUpdate"
+          },
+          "do": {
+            "const": "change_opening",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "based_on",
+          "change"
+        ],
+        "title": "ChangeOpening",
+        "type": "object"
+      },
+      "ChangePerson": {
+        "description": "Change what `change` names of a person; an empty email, phone or note clears it.",
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/ContactUpdate"
+          },
+          "do": {
+            "const": "change_person",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "change"
+        ],
+        "title": "ChangePerson",
+        "type": "object"
+      },
       "CloseAccount": {
         "properties": {
           "date": {
@@ -3074,6 +3174,56 @@
           "contact"
         ],
         "title": "ContactDeleteResult",
+        "type": "object"
+      },
+      "ContactNew": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "maxLength": 30,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ContactNew",
         "type": "object"
       },
       "ContactRead": {
@@ -3540,6 +3690,7 @@
         "type": "object"
       },
       "Delete": {
+        "description": "Delete an entry, or undo what was done with a person.",
         "properties": {
           "based_on": {
             "minimum": 0.0,
@@ -6074,6 +6225,37 @@
         "title": "KindRow",
         "type": "object"
       },
+      "LetGo": {
+        "description": "Forgive what is owed, either way: the entry `id`.",
+        "properties": {
+          "do": {
+            "const": "forgive",
+            "title": "Do",
+            "type": "string"
+          },
+          "forgive": {
+            "$ref": "#/components/schemas/ForgiveCreate"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "person_id",
+          "forgive"
+        ],
+        "title": "LetGo",
+        "type": "object"
+      },
       "LinePartRead": {
         "description": "One piece of a row's second line (services/pages/transaction_rows.LinePart): `joint` goes before it (\" \u00b7 \", \" to \",\n\" \u00b7 with \"), then the `icon` of the account type or person it names, if any, then `text` (\"HDFC Card (+1)\").",
         "properties": {
@@ -6409,6 +6591,49 @@
           "status"
         ],
         "title": "ObligationRead",
+        "type": "object"
+      },
+      "OpenBalance": {
+        "description": "What a person already owed, or was owed, before finode: the entry `id` (`opening_id`: see `AddAccount`).",
+        "properties": {
+          "do": {
+            "const": "open_balance",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "opening": {
+            "$ref": "#/components/schemas/OpeningBalanceCreate"
+          },
+          "opening_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Id"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "person_id",
+          "opening"
+        ],
+        "title": "OpenBalance",
         "type": "object"
       },
       "OpenRowRead": {
@@ -7634,7 +7859,7 @@
         "type": "object"
       },
       "Record": {
-        "description": "Record a new entry, under the id the phone gave it.",
+        "description": "Record a new entry, under the id the phone gave it: an ordinary one, money to or from a person, or a bill or an\nincome shared with people.",
         "properties": {
           "do": {
             "const": "record",
@@ -7953,6 +8178,27 @@
         "title": "RemoveEnvelope",
         "type": "object"
       },
+      "RemovePerson": {
+        "description": "Delete a person nothing was ever done with, or archive one with history.",
+        "properties": {
+          "do": {
+            "const": "remove_person",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "RemovePerson",
+        "type": "object"
+      },
       "RenameTag": {
         "description": "Tags go by their names: one made on a phone has another id there. Naming another tag makes the two one.",
         "properties": {
@@ -8039,6 +8285,26 @@
           }
         },
         "title": "ResetPassword",
+        "type": "object"
+      },
+      "RestorePerson": {
+        "properties": {
+          "do": {
+            "const": "restore_person",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "RestorePerson",
         "type": "object"
       },
       "RestoreSummary": {
@@ -8277,6 +8543,37 @@
           "can_delete_login"
         ],
         "title": "SessionRead",
+        "type": "object"
+      },
+      "Settle": {
+        "description": "Pay back what is owed, or be paid back, oldest first: the entry `id`.",
+        "properties": {
+          "do": {
+            "const": "settle",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "settlement": {
+            "$ref": "#/components/schemas/SettlementCreate"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "person_id",
+          "settlement"
+        ],
+        "title": "Settle",
         "type": "object"
       },
       "SettlementCreate": {
@@ -9171,24 +9468,33 @@
                 "add_account": "#/components/schemas/AddAccount",
                 "add_category": "#/components/schemas/AddCategory",
                 "add_envelope": "#/components/schemas/AddEnvelope",
+                "add_person": "#/components/schemas/AddPerson",
+                "archive_person": "#/components/schemas/ArchivePerson",
                 "categories": "#/components/schemas/SortCategories",
                 "change": "#/components/schemas/Change",
                 "change_account": "#/components/schemas/ChangeAccount",
                 "change_category": "#/components/schemas/ChangeCategory",
                 "change_envelope": "#/components/schemas/ChangeEnvelope",
+                "change_opening": "#/components/schemas/ChangeOpening",
+                "change_person": "#/components/schemas/ChangePerson",
                 "close_account": "#/components/schemas/CloseAccount",
                 "delete": "#/components/schemas/Delete",
                 "delete_account": "#/components/schemas/DeleteAccount",
                 "delete_tag": "#/components/schemas/DeleteTag",
                 "envelopes": "#/components/schemas/SortEnvelopes",
+                "forgive": "#/components/schemas/LetGo",
                 "merge_envelope": "#/components/schemas/MergeEnvelope",
                 "move": "#/components/schemas/MoveMoney",
+                "open_balance": "#/components/schemas/OpenBalance",
                 "record": "#/components/schemas/Record",
                 "remove_category": "#/components/schemas/RemoveCategory",
                 "remove_envelope": "#/components/schemas/RemoveEnvelope",
+                "remove_person": "#/components/schemas/RemovePerson",
                 "rename_tag": "#/components/schemas/RenameTag",
                 "reopen_account": "#/components/schemas/ReopenAccount",
-                "reopen_category": "#/components/schemas/ReopenCategory"
+                "reopen_category": "#/components/schemas/ReopenCategory",
+                "restore_person": "#/components/schemas/RestorePerson",
+                "settle": "#/components/schemas/Settle"
               },
               "propertyName": "do"
             },
@@ -9255,6 +9561,33 @@
               },
               {
                 "$ref": "#/components/schemas/DeleteTag"
+              },
+              {
+                "$ref": "#/components/schemas/AddPerson"
+              },
+              {
+                "$ref": "#/components/schemas/ChangePerson"
+              },
+              {
+                "$ref": "#/components/schemas/ArchivePerson"
+              },
+              {
+                "$ref": "#/components/schemas/RestorePerson"
+              },
+              {
+                "$ref": "#/components/schemas/RemovePerson"
+              },
+              {
+                "$ref": "#/components/schemas/OpenBalance"
+              },
+              {
+                "$ref": "#/components/schemas/ChangeOpening"
+              },
+              {
+                "$ref": "#/components/schemas/Settle"
+              },
+              {
+                "$ref": "#/components/schemas/LetGo"
               }
             ],
             "title": "Action"

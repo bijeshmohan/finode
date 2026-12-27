@@ -1,6 +1,6 @@
 # Sync: the phones' own copy of the books
 
-The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the forms about people, the settings and the widgets' Home still come from the server. What the person does to an entry, an account, a category, an envelope or a tag is done to the phone's copy first and sent from there ("Sending changes" below).
+The iOS and Android apps are to keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"); the settings and the widgets' Home still come from the server. What the person does to an entry, an account, a category, an envelope, a tag or with a person is done to the phone's copy first and sent from there ("Sending changes" below).
 
 ## What the server records
 
@@ -53,6 +53,11 @@ One change a request, oldest first: `{epoch, key, action}`. An action is **what 
 | `add_envelope`, `change_envelope` | `id`, and the `envelope` or its `change` |
 | `remove_envelope` | `id`, `date` and `move_id`: what the phone calls the move that takes what it holds back to Unallocated |
 | `merge_envelope` | `id`, and the envelope it goes `into` |
+| `add_person`, `change_person` | `id`, and the `person` (name, email, phone, notes) or what changed of them (`change`; an empty detail clears it) |
+| `archive_person`, `restore_person`, `remove_person` | `id`; removing deletes someone nothing was ever done with and archives anyone else |
+| `open_balance` | What was owed before finode, as the entry `id`: the `person_id`, the `opening` and the `opening_id` (as for `add_account`) |
+| `change_opening` | What the person changed of one: `id`, `based_on`, `change` |
+| `settle`, `forgive` | What is owed is paid back or let go, as the entry `id`: the `person_id` and the `settlement` or `forgive`, never more than is owed |
 | `rename_tag`, `delete_tag` | The `tag` by its name, and its new `name` |
 
 The answer is 200 with a `status`:
@@ -71,10 +76,10 @@ The answer is 200 with a `status`:
 - An entry counts as changed when the entry, a line, a tag, its gift or its envelopes changed. Changes to different entries never clash, and moves between envelopes never clash.
 - **Accounts, categories, envelopes and tags never clash.** The phone sends only what the person changed, and whoever changes a field last is right: a name changed on one phone and a note on another are both kept. Taking away what is already gone is `done`.
 - **One change can touch many entries** (merging an envelope, renaming a tag). Between `before` and `revision` lies this change and nothing else, so a waiting change to an entry `based_on` a revision in between is moved on to `revision`: the person's own merge is no clash with what they did next.
-- **The same thing added twice** (a category "Gym" on two phones that were offline): the second is read as the first, and what was done with it follows, as after a merge. An account is taken for the other only when it was added with nothing in it; otherwise it is refused, since two balances would be one too many. Opening Balances is made under the phone's `opening_id` when the books have none, or read as the one there is.
+- **The same thing added twice** (a category "Gym", or someone called Asha, on two phones that were offline): the second is read as the first, and what was done with it follows, as after a merge. An account is taken for the other only when it was added with nothing in it; otherwise it is refused, since two balances would be one too many. Opening Balances is made under the phone's `opening_id` when the books have none, or read as the one there is.
 - **What names something that could not be added waits with it.** When adding an account is refused, spending from it is neither shown nor sent until the person has decided; trying again brings it all along. Discarding the account sends the rest, and the server says of each why it cannot be.
 - **A date is required**: "today" may be over when the change arrives.
-- **Nothing with a person on it**: a loan, a gift, a shared bill or income is refused and stays with the ordinary, online routes.
+- **People are entries too**: money lent, borrowed or given and a bill or an income shared is a `record` or `change` like any other, its `form` as `/api/entries` takes it, and undoing any of it is a `delete`. What follows from it (paying back the oldest first, evening out who is owed both ways) is worked out by each side for itself, so the entry that evens out has an id of the phone's own until the server's comes. Someone's details never clash, like an account's.
 - **A merge is followed.** An account, a category or an envelope merged into another since the person made the change is read as the one it went into, however many merges later (`merges`, written by the merge itself; `PhoneService._followed`). Parts of a split that meet in one are added up. The phone needs to know nothing of it: it sends what waits before it downloads. What no longer makes sense (a transfer between the two that are now one) is refused with its reason, and a change to an entry the merge itself moved is a `clash` like any other: the person's choice to have theirs follows the merge too.
 - An account, category or envelope closed or deleted since is a refusal, with its reason.
 

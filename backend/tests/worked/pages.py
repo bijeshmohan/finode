@@ -154,5 +154,8 @@ def _people(read) -> Iterator[tuple[str, Any]]:
         yield where, answer
         for done in answer["activity"]:
             yield read(f"views/people/{person['id']}/entries/{done['transaction_id']}")
+            if done["title"] == "Opening balance":
+                yield read("views/opening-form", contact_id=person["id"], transaction_id=done["transaction_id"])
+        yield read("views/opening-form", contact_id=person["id"])
         for outside in (False, True):
             yield read(f"views/people/{person['id']}/forgive", outside=str(outside).lower())

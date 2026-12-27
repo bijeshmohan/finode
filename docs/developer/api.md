@@ -209,7 +209,7 @@ For the phone apps' own copy of the books ([reference/sync.md](reference/sync.md
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/sync` | What changed after revision `?after=` of `?epoch=`, a page at a time (`?limit=`, at most 2000 changes, or one revision if it is larger): rows, deleted keys, and on the last page the totals to check against. Everything when neither is given |
-| `POST` | `/sync` | Make one change the person made on their phone: `epoch`, the phone's own `key` for it, and the `action` (`do`: `record`, `change`, `delete`, `categories`, `envelopes` or `move` for entries and money in envelopes; `add_…`, `change_…`, `remove_…` and the like for accounts, categories, envelopes and tags, all listed in [reference/sync.md](reference/sync.md#sending-changes-post-apisync)). The same key is made once. Answers 200 with a `status`: `done` (the `revision`, and where the books stood `before`), `refused` (and the `reason`), `clash`, `gone` or `reset` |
+| `POST` | `/sync` | Make one change the person made on their phone: `epoch`, the phone's own `key` for it, and the `action` (`do`: `record`, `change`, `delete`, `categories`, `envelopes` or `move` for entries and money in envelopes; `add_…`, `change_…`, `remove_…` and the like for accounts, categories, envelopes, tags and people, `settle` and `forgive`, all listed in [reference/sync.md](reference/sync.md#sending-changes-post-apisync)). The same key is made once. Answers 200 with a `status`: `done` (the `revision`, and where the books stood `before`), `refused` (and the `reason`), `clash`, `gone` or `reset` |
 
 ## Crash reports
 

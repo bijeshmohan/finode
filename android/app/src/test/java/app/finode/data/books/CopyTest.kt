@@ -141,6 +141,12 @@ internal class Server(example: JsonObject) : Feed {
         differ("transaction_tags", before.entryTags, after.entryTags, EntryTagRow.serializer())
         differ("moves", before.moves, after.moves, MoveRow.serializer())
         differ("legs", before.legs, after.legs, LegRow.serializer())
+        differ("contacts", before.contacts, after.contacts, ContactRow.serializer())
+        differ("dealings", before.dealings, after.dealings, DealingRow.serializer())
+        differ("obligations", before.obligations, after.obligations, ObligationRow.serializer())
+        differ("settlements", before.settlements, after.settlements, SettlementRow.serializer())
+        differ("splits", before.splits, after.splits, SplitRow.serializer())
+        differ("shares", before.shares, after.shares, ShareRow.serializer())
     }
 
     private fun <T> differ(table: String, before: List<T>, after: List<T>, write: KSerializer<T>) {
@@ -161,6 +167,9 @@ internal class Server(example: JsonObject) : Feed {
         if (action is OnBooks && !action.adds && !isThere(action)) {
             val going = action is DeleteAccount || action is RemoveCategory || action is RemoveEnvelope || action is MergeEnvelope || action is DeleteTag
             return SyncSent(if (going) "done" else "gone", latest)
+        }
+        if (action is OnPeople && action !is OnEntry && !action.adds && all("contacts").none { text(it, "id") == action.id }) {
+            return SyncSent(if (action is RemovePerson) "done" else "gone", latest)
         }
         val before = latest
         try {

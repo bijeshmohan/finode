@@ -219,13 +219,14 @@ class FormPages(
         fun form(what: String, form: EntryForm) = Said(
             what,
             form.payee?.ifEmpty { null },
-            form.rows.filter { it.side == "debit" }.fold(ZERO) { sum, row -> sum + (row.amount.toBigDecimalOrNull() ?: ZERO) }.toPlainString(),
+            form.total ?: form.rows.filter { it.side == "debit" }.fold(ZERO) { sum, row -> sum + (row.amount.toBigDecimalOrNull() ?: ZERO) }.toPlainString(),
             form.kind,
             form.date,
         )
         fun parts(what: String, names: List<String?>) = Said(if (names.isEmpty()) "$what: none" else "$what: ${names.joinToString(", ") { it ?: "?" }}")
         fun envelope(id: String?) = if (id == null) "Unallocated" else ledger.envelopes[id]?.name ?: "?"
         fun account(id: String) = ledger.accounts[id]?.name
+        fun person(id: String) = ledger.contacts[id]?.name
         return when (action) {
             is Record -> form("New entry", action.form)
             is ChangeEntry -> form("Changed", action.form)
@@ -248,6 +249,15 @@ class FormPages(
             is MergeEnvelope -> Said("Merged envelopes", "${envelope(action.id)} into ${envelope(action.into)}")
             is RenameTag -> Said("Renamed tag", "${action.tag} to ${action.name}")
             is DeleteTag -> Said("Deleted tag", action.tag)
+            is AddPerson -> Said("New person", action.person.name)
+            is ChangePerson -> Said("Changed person", action.change.name ?: person(action.id))
+            is ArchivePerson -> Said("Archived person", person(action.id))
+            is RestorePerson -> Said("Restored person", person(action.id))
+            is RemovePerson -> Said("Removed person", person(action.id))
+            is OpenBalance -> with(action.opening) { Said("Owed before finode", person(action.personId), amount, date = date) }
+            is ChangeOpening -> Said("Changed what was owed before finode", amount = action.change.amount, date = action.change.date)
+            is Settle -> with(action.settlement) { Said("Settled up", person(action.personId), amount, date = date) }
+            is LetGo -> with(action.forgive) { Said("Forgiven", person(action.personId), amount, date = date) }
         }
     }
 

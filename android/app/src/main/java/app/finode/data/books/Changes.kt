@@ -13,9 +13,6 @@ import java.util.UUID
 /** The rules say no, in the server's words. */
 open class Refused(message: String) : Exception(message)
 
-/** The phone does not do this by itself: it goes to the server while the person waits. */
-class NeedsServer(message: String) : Refused(message)
-
 /** The books once [action] is made, [now], on the day [today]: what the server will make of it, so the pages show it
  * before the server has it. shared/examples/worked/changes.json holds both to the same outcome. The phone checks what a
  * form can get wrong; the server checks everything again.
@@ -26,15 +23,23 @@ fun Rows.with(action: Action, now: Instant, today: String): Rows = Changing(this
 internal class Changing(private val rows: Rows, private val now: Instant, private val today: String) {
     private val accounts = rows.accounts.associateBy { it.id }
     private val envelopes = rows.envelopes.associateBy { it.id }
+    private val people get() = Dealings(rows, now, today)
     private fun own(key: String) = rows.envelopes.first { it.systemKey == key }.id
 
     fun make(action: Action): Rows = when (action) {
         is Record -> {
             if (rows.entries.any { it.id == action.id }) throw Refused("this was already saved: check it before saving it again!")
-            write(entry(EntryRow(action.id, date = action.form.date, created = moment(0)), action.form), action.form)
+            if (people.concerns(action.form)) {
+                people.record(action.id, action.form)
+            } else {
+                ordinary(EntryRow(action.id, date = action.form.date, created = moment(0)), action.form)
+            }
         }
-        is ChangeEntry -> write(entry(the(action.id), action.form), action.form)
-        is DeleteEntry -> delete(the(action.id).id)
+        is ChangeEntry -> {
+            val entry = the(action.id)
+            if (people.concerns(entry.id) || people.concerns(action.form)) people.change(entry, action.form) else ordinary(entry, action.form)
+        }
+        is DeleteEntry -> the(action.id).let { if (people.concerns(it.id)) people.delete(it.id) else erased(it.id) }
         is SortCategories -> sortCategories(the(action.id), action.parts)
         is SortEnvelopes -> {
             val entry = the(action.id)
@@ -42,6 +47,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
         }
         is MoveMoney -> move(action.id, action.move)
         is OnBooks -> Keeping(rows, now, today).make(action)
+        is OnPeople -> people.make(action)
     }
 
     /** Records an entry of finode's own: what an account holds, put right. */
@@ -56,17 +62,16 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
 
     // ---- an entry --------------------------------------------------------------------------------
 
-    private fun entry(before: EntryRow, form: EntryForm): EntryRow {
-        val people = rows.contacts.mapTo(mutableSetOf()) { it.id }
-        val owned = rows.dealings.any { it.entryId == before.id && it.purpose != "gift" }
-        if (owned || form.share != null || form.payeeContact != null || form.rows.any { it.choice in people || it.categoryId != null }) throw NeedsServer(ONLINE)
-        return before.copy(
+    /** Writes an entry as its form says it: its rows are accounts and categories, no people. */
+    fun ordinary(before: EntryRow, form: EntryForm): Rows = write(
+        before.copy(
             date = form.date,
             payee = form.payee?.trim()?.split(SPACES)?.joinToString(" ")?.ifEmpty { null },
             comment = form.comment?.trim()?.ifEmpty { null },
             relatedId = form.relatedId,
-        )
-    }
+        ),
+        form,
+    )
 
     private fun write(entry: EntryRow, form: EntryForm): Rows {
         val before = linesOf(entry.id)
@@ -117,8 +122,8 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
     private fun rootOf(account: AccountRow): AccountRow = generateSequence(account) { it.parentId?.let(accounts::get) }.last()
     private fun isCategory(account: AccountRow) = account.parentId != null && rootOf(account).name in CATEGORY_ROOTS
 
-    private fun delete(id: String): Rows {
-        if (rows.dealings.any { it.entryId == id && it.purpose != "gift" }) throw NeedsServer(ONLINE)
+    /** The books without an entry. */
+    fun erased(id: String): Rows {
         val moves = rows.moves.filter { it.entryId == id }.mapTo(mutableSetOf()) { it.id }
         return rows.copy(
             entries = rows.entries.filterNot { it.id == id }.map { if (it.relatedId == id) it.copy(relatedId = null) else it },
@@ -190,6 +195,17 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
         val move = rows.moves.firstOrNull { it.entryId == entryId } ?: return emptyMap()
         return rows.legs.filter { it.moveId == move.id && envelopes[it.envelopeId]?.systemKey == null }
             .associate { it.envelopeId to ZERO - BigDecimal(it.amount) }
+    }
+
+    /** An entry's split cut down in proportion to what crosses now, when that is less than its envelopes hold: sharing a
+     * bill leaves only the person's own share to pay for. Null when it still fits, or there is none. */
+    fun shrunk(entryId: String, form: List<FormLine>): List<EnvelopePartBody>? {
+        val spent = spends(entryId)
+        val flow = flow(form.map { LineRow("", entryId, it.choice!!, it.side, it.amount, created = "") })
+        val held = spent.values.fold(ZERO, BigDecimal::add)
+        if (flow.signum() == 0 || (flow.signum() < 0) != (held.signum() > 0) || held.abs() <= flow.abs()) return null
+        val parts = shared(flow.abs(), spent.values.map { it.abs() }, decimalsOf(rows.profile.currency))
+        return spent.keys.zip(parts).filter { it.second.signum() > 0 }.map { (id, amount) -> EnvelopePartBody(id, amount.toPlainString()) }
     }
 
     /** Whether a split must go because no money crosses the edge any more, or it crosses the other way. */
@@ -284,7 +300,6 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
     }
 }
 
-private const val ONLINE = "an entry with a person on it can only be saved while you are online!"
 private val SPACES = Regex("\\s+")
 private val MOMENT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC)
 

@@ -36,7 +36,7 @@ struct Keeping {
             return put(KeptAccount(id: id, name: name, parentId: try self.root(root), billRounding: "none", icon: new.icon, tint: new.tint))
         case .changeCategory(let id, let change):
             var found = try category(id)
-            let name = try change.name.map(Keeping.clean) ?? found.name
+            let name = try change.name.map { try Keeping.clean($0) } ?? found.name
             if name != found.name { try checkCategory(name, rootName(found), but: id) }
             found.name = name
             found.icon = change.icon ?? found.icon
@@ -58,7 +58,7 @@ struct Keeping {
             return put(KeptEnvelope(id: id, name: name, details: try note(new.details)))
         case .changeEnvelope(let id, let change):
             var found = try envelope(id)
-            let name = try change.name.map(Keeping.clean) ?? found.name
+            let name = try change.name.map { try Keeping.clean($0) } ?? found.name
             if name != found.name { try checkEnvelope(name, but: id) }
             found.name = name
             found.details = try note(change.details) ?? found.details
@@ -98,13 +98,13 @@ struct Keeping {
     private static let lastDay = "2999-12-31"
 
     /// A name as it is kept (schemas/account.py clean_name).
-    static func clean(_ typed: String) throws -> String {
+    static func clean(_ typed: String, most: Int = mostName) throws -> String {
         let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         let kinds = name.unicodeScalars.map(\.properties.generalCategory)
         if kinds.allSatisfy({ [.format, .spaceSeparator, .lineSeparator, .paragraphSeparator].contains($0) }) { throw Refused("name must not be empty!") }
         if kinds.contains(.control) { throw Refused("name must be on one line, without control characters!") }
         if name.contains(":") { throw Refused("name must not contain ':'!") }
-        if kinds.count > mostName { throw Refused("a name can have at most \(mostName) letters!") }
+        if kinds.count > most { throw Refused("a name can have at most \(most) letters!") }
         return name
     }
 
@@ -135,7 +135,7 @@ struct Keeping {
     }
 
     private func amount(_ text: String) throws -> Decimal {
-        guard let amount = changing.value(text) else { throw Refused("the balance must be an amount!") }
+        guard let amount = Changing.value(text) else { throw Refused("the balance must be an amount!") }
         return amount
     }
 
@@ -151,7 +151,7 @@ struct Keeping {
 
     private func change(_ before: KeptAccount, _ change: AccountUpdate, _ date: String, _ entryId: String, _ openingId: String) throws -> Rows {
         var account = before
-        account.name = try change.name.map(Keeping.clean) ?? before.name
+        account.name = try change.name.map { try Keeping.clean($0) } ?? before.name
         account.details = try note(change.details) ?? before.details
         account.statementDay = change.statementDay ?? before.statementDay
         account.dueDay = change.dueDay ?? before.dueDay

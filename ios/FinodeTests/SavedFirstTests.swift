@@ -8,8 +8,7 @@ final class SavedFirstTests: XCTestCase {
     private let base = URL(string: "http://127.0.0.1:9")!
 
     private func api() -> Api {
-        Api(base: base, outbox: Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json")),
-            changes: Changes(), onSignedOut: {})
+        Api(base: base, changes: Changes(), onSignedOut: {})
     }
 
     override func tearDown() {

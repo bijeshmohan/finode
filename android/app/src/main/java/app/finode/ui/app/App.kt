@@ -139,7 +139,6 @@ fun App(api: Api) {
                 val profile = async { api.profile() }
                 val (s, saved) = session.await()
                 val p = profile.await()
-                api.outbox?.claim(s.email)
                 take(s, p, saved)
             }
         } catch (e: ApiError) {
@@ -208,7 +207,6 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
     val online = rememberOnline()
     CrashQuestion(api, online)
     var wasOffline by remember { mutableStateOf(false) }
-    val waiting = rememberWaiting(api)
     val made = rememberChanges(api)
     val unsent = made.unsent()
     val stuck = made.filter { it.stuck != null }
@@ -232,7 +230,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             onDismissRequest = { leaving = false },
             title = { Text("Sign out without saving?") },
             text = {
-                val count = unsent.size + stuck.size + waiting.size
+                val count = unsent.size + stuck.size
                 Text(if (count == 1) "1 change on this phone hasn't reached finode yet. Signing out loses it." else "$count changes on this phone haven't reached finode yet. Signing out loses them.")
             },
             confirmButton = { TextButton(onClick = { api.signOut() }) { Text("Sign out", color = t.danger) } },
@@ -244,9 +242,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             wasOffline = true
             return@LaunchedEffect
         }
-        // Online (at the start, or back): send what was saved offline, then bring the books on the phone up to
-        // date.
-        api.outbox?.sync(api)
+        // Online (at the start, or back): bring the books on the phone up to date, what was done here first.
         if (wasOffline) {
             wasOffline = false
             changes++ // back online: read the books again
@@ -267,16 +263,10 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             if (changed) changes++
         }
     }
-    // An entry the server now has (sent here or by the background job): the lists read the books again.
-    var lastWaiting by remember { mutableIntStateOf(waiting.size) }
-    LaunchedEffect(waiting.size) {
-        if (waiting.size < lastWaiting) changes++
-        lastWaiting = waiting.size
-    }
 
     Scaffold(
         containerColor = t.bg,
-        topBar = { if (!online) OfflineBar(waiting.size + unsent.size) else if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
+        topBar = { if (!online) OfflineBar(unsent.size) else if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (page != "settings" && !bare) {
@@ -333,7 +323,7 @@ private fun Tabs(api: Api, books: Books, who: Who, onProfileChanged: () -> Unit)
             val id = place.substringAfterLast("|").substringAfter("/", "")
             when (route) {
                 "transactions" -> TransactionsScreen(api, books, changes, modifier, open, back)
-                "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { if (unsent.isEmpty() && stuck.isEmpty() && waiting.isEmpty()) api.signOut() else leaving = true })
+                "settings" -> SettingsScreen(api, books, who.email, modifier, open, back, onProfileChanged, done, onSignOut = { if (unsent.isEmpty() && stuck.isEmpty()) api.signOut() else leaving = true })
                 "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id, done = done)
                 "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open) { saved("Deleted") } }
                 // The pick from the + menu.

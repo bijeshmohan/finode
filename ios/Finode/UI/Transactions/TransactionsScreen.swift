@@ -31,7 +31,6 @@ struct TransactionsScreen: View {
     @State private var filtering = false
     @State private var choosingMonth = false
     @State private var upcomingOpen = false
-    @EnvironmentObject private var outbox: Outbox
     @Environment(\.record) private var record
 
     private var thisMonth: String { String(books.today.prefix(7)) }
@@ -156,7 +155,7 @@ struct TransactionsScreen: View {
     private func list(_ view: TransactionsView) -> some View {
         let rows = view.rows
         // In the middle of the page when it is all there is, else under what is there.
-        let alone = rows.isEmpty && view.upcoming.isEmpty && view.applied.isEmpty && (tag != nil || outbox.items.isEmpty)
+        let alone = rows.isEmpty && view.upcoming.isEmpty && view.applied.isEmpty
         let early = rows.count < view.total ? LoadsMore.early(rows) : nil
         let more = { shown = rows.count + ListPages.page }
         List {
@@ -169,8 +168,6 @@ struct TransactionsScreen: View {
                         .accessibilityLabel("Clear \(a.label)")
                 }
             }
-            // Entries saved offline show at the top of the whole list (not a tag's or a filter's) until finode has them.
-            if tag == nil && view.applied.isEmpty { WaitingToSync(api: api, books: books) }
             if !view.upcoming.isEmpty {
                 Section {
                     DisclosureGroup(isExpanded: $upcomingOpen) {

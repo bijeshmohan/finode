@@ -342,10 +342,11 @@ class ExpenseSharingService:
         tags: builtins.list[str] | None = None,
         related_id: UUID | None = None,
         envelopes: builtins.list[EnvelopePart] | None = None,
+        transaction_id: UUID | None = None,
     ) -> SharedExpenseRead:
         """Save a shared expense and record it: the ledger entry, what each contact owes or is owed, and their activity,
         all in one commit. `comment`, `tags`, `related_id` and `envelopes` (what pays for the owner's share) belong to
-        the entry."""
+        the entry; `transaction_id` is the id a phone already gave it."""
         if key and (found := self.ob.request(key)) is not None:
             return self._replay(found.transaction_id, data)
         plan = self._plan(data)
@@ -353,7 +354,17 @@ class ExpenseSharingService:
         lines = self._lines(plan, data, data.spent)
         try:
             expense = self._store(plan)
-            self._confirm(expense, plan, lines, key, comment, tags=tags, related_id=related_id, envelopes=envelopes)
+            self._confirm(
+                expense,
+                plan,
+                lines,
+                key,
+                comment,
+                tags=tags,
+                related_id=related_id,
+                envelopes=envelopes,
+                named=transaction_id,
+            )
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -380,9 +391,11 @@ class ExpenseSharingService:
         tags: builtins.list[str] | None = None,
         related_id: UUID | None = None,
         envelopes: builtins.list[EnvelopePart] | None = None,
+        named: UUID | None = None,
     ) -> None:
         """Record the ledger entry and everything about it (the caller commits). With `onto`, an entry that already exists
-        becomes the bill, in place (it keeps its id; tags and related link are the ones given)."""
+        becomes the bill, in place (it keeps its id; tags and related link are the ones given); `named` is the id a new
+        one gets."""
         if onto is None:
             entry = self.transactions.create(
                 TransactionCreate(
@@ -395,6 +408,7 @@ class ExpenseSharingService:
                     envelopes=envelopes or [],
                 ),
                 commit=False,
+                transaction_id=named,
             )
         else:
             changes = TransactionUpdate(
@@ -452,9 +466,9 @@ class ExpenseSharingService:
         envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> SharedExpenseRead:
         """Make an existing entry a bill shared with people, in place: it keeps its id, tags and related link, its lines
-        become the shared bill's (its categories kept, unless `data.spent` names others, and its envelopes unless `envelopes` says others, both cut
-        down to the owner's share), and the shares and obligations are made. An entry that already is a shared bill
-        is re-recorded with the new rows (until something was paid back)."""
+        become the shared bill's (its categories kept, unless `data.spent` names others, and its envelopes unless
+        `envelopes` says others, both cut down to the owner's share), and the shares and obligations are made. An entry
+        that already is a shared bill is re-recorded with the new rows (until something was paid back)."""
         plan = self._plan(data)
         self._check_spent(data.spent)
         lines = self._lines(plan, data, data.spent or self._spent_now(transaction_id))

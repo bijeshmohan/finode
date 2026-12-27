@@ -6,30 +6,42 @@ import app.finode.data.books.Action
 import app.finode.data.books.AddAccount
 import app.finode.data.books.AddCategory
 import app.finode.data.books.AddEnvelope
+import app.finode.data.books.AddPerson
+import app.finode.data.books.ArchivePerson
 import app.finode.data.books.ChangeAccount
 import app.finode.data.books.ChangeCategory
 import app.finode.data.books.ChangeEntry
 import app.finode.data.books.ChangeEnvelope
+import app.finode.data.books.ChangeOpening
+import app.finode.data.books.ChangePerson
 import app.finode.data.books.CloseAccount
 import app.finode.data.books.Copy
 import app.finode.data.books.DeleteAccount
 import app.finode.data.books.DeleteEntry
 import app.finode.data.books.DeleteTag
 import app.finode.data.books.Feed
+import app.finode.data.books.LetGo
 import app.finode.data.books.ListPages
 import app.finode.data.books.MergeEnvelope
 import app.finode.data.books.MoveForm
 import app.finode.data.books.MoveMoney
-import app.finode.data.books.NeedsServer
+import app.finode.data.books.NewPerson
+import app.finode.data.books.OpenBalance
+import app.finode.data.books.OpeningChange
 import app.finode.data.books.Pages
+import app.finode.data.books.PersonChange
 import app.finode.data.books.Record
 import app.finode.data.books.Refused
 import app.finode.data.books.RemoveCategory
 import app.finode.data.books.RemoveEnvelope
+import app.finode.data.books.RemovePerson
 import app.finode.data.books.RenameTag
 import app.finode.data.books.ReopenAccount
 import app.finode.data.books.ReopenCategory
+import app.finode.data.books.RestorePerson
 import app.finode.data.books.Said
+import app.finode.data.books.Settle
+import app.finode.data.books.Settlement
 import app.finode.data.books.Shelf
 import app.finode.data.books.SortCategories
 import app.finode.data.books.SortEnvelopes
@@ -101,16 +113,13 @@ private fun unreachable() = ApiError(UNREACHABLE, offline = true)
 
 /** The JSON API under /api, signed in with the bearer token from /api/auth/token (renewed with the refresh token when
  * the server answers 401). Every call runs off the main thread. The books are kept on the phone (on [shelf]) and the
- * pages and forms worked out from them; Home and the forms about people, which the server still answers, are kept in
- * [cache] and read from there while there is no network. What the person does to an entry, an account, a category, an
- * envelope or a tag is done to the books on the phone and sent from there ([toSend] asks for that to happen even when the
- * app is closed); what involves people goes to the server at once, and new entries with people wait in [outbox] while
- * there is no network. */
+ * pages and forms worked out from them; Home, which the server still answers, is kept in [cache] and read from there while
+ * there is no network. What the person does is done to the books on the phone and sent from there ([toSend] asks for that
+ * to happen even when the app is closed). */
 class Api(
     baseUrl: String,
     private val tokens: TokenStore,
     private val cache: ViewCache? = null,
-    val outbox: Outbox? = null,
     shelf: Shelf? = null,
     private val toSend: () -> Unit = {},
 ) {
@@ -227,14 +236,12 @@ class Api(
         copy.waiting.value.unsent().isEmpty()
     }
 
-    /** Does something to the books on the phone, to be sent when it can be. False when only the server can do it: the
-     * phone has no books yet, or a person is on the entry. */
+    /** Does something to the books on the phone, to be sent when it can be. False while the phone has no books yet: only
+     * the server can do it then. */
     private suspend fun make(vararg actions: Action, seen: String? = null): Boolean = withContext(Dispatchers.IO) {
         val made = try {
             books?.belongTo(tokens.load()?.let { personOf(it.accessToken) })
             books?.make(actions.toList(), seen) == true
-        } catch (_: NeedsServer) {
-            false
         } catch (e: Refused) {
             throw ApiError(e.message ?: "Something went wrong.", 400)
         } catch (_: RuntimeException) {
@@ -434,11 +441,10 @@ class Api(
         post("/api/auth/token/sign-up/code", SignUpCodeBody(email.trim()), SignUpCodeBody.serializer(), JsonElement.serializer(), plain)
     }
 
-    /** Signing out on purpose: nothing of the person's stays on the phone (the books, saved screens, entries not yet sent). */
+    /** Signing out on purpose: nothing of the person's stays on the phone (the books, what was not sent yet, saved screens). */
     fun signOut() {
         books?.forget()
         cache?.clear()
-        outbox?.clear()
         signOutLocally()
     }
 
@@ -604,40 +610,56 @@ class Api(
             ?: get("/api/views/people/$contactId/entries/$transactionId", PersonEntryView.serializer())
 
     suspend fun addPerson(body: ContactWrite) {
+        val id = newId()
+        val opening = body.opening?.let { OpenBalance(newId(), id, openingBalances(), it) }
+        if (make(AddPerson(id, NewPerson(body.name, body.email, body.phone, body.notes)), *listOfNotNull(opening).toTypedArray())) return
         post("/api/contacts/", body, ContactWrite.serializer(), JsonElement.serializer())
     }
 
-    suspend fun updatePerson(id: String, body: ContactWrite) =
-        patch("/api/contacts/$id", json.encodeToString(ContactWrite.serializer(), body.copy(opening = null)))
+    /** Only what the person changed: the last to change something of it is right. */
+    suspend fun updatePerson(id: String, change: PersonChange) {
+        if (change == PersonChange() || make(ChangePerson(id, change))) return
+        patch("/api/contacts/$id", json.encodeToString(PersonChange.serializer(), change))
+    }
 
     /** `archive` or `restore`. */
     suspend fun personAction(id: String, action: String) {
+        if (make(if (action == "archive") ArchivePerson(id) else RestorePerson(id))) return
         post("/api/contacts/$id/$action", JsonObject(emptyMap()), JsonObject.serializer(), JsonElement.serializer())
     }
 
     /** Removes someone never dealt with; anyone else is archived. The answer says which: deleted or archived. */
-    suspend fun removePerson(id: String): String =
-        call(Request.Builder().url(url("/api/contacts/$id")).delete().build(), client, ContactDeleted.serializer()).outcome
+    suspend fun removePerson(id: String): String {
+        val known = local(now = true) { it.dealings.dealtWith(id) }
+        if (known != null && make(RemovePerson(id))) return if (known) "archived" else "deleted"
+        return call(Request.Builder().url(url("/api/contacts/$id")).delete().build(), client, ContactDeleted.serializer()).outcome
+    }
 
     suspend fun openingForm(contactId: String, transactionId: String? = null): OpeningFormView =
-        get("/api/views/opening-form", OpeningFormView.serializer(), mapOf("contact_id" to contactId, "transaction_id" to transactionId))
+        local { it.dealings.opening(contactId, transactionId) }
+            ?: get("/api/views/opening-form", OpeningFormView.serializer(), mapOf("contact_id" to contactId, "transaction_id" to transactionId))
 
     suspend fun addOpening(contactId: String, body: OpeningBalance) {
+        if (make(OpenBalance(newId(), contactId, openingBalances(), body))) return
         post("/api/contacts/$contactId/opening-balance", body, OpeningBalance.serializer(), JsonElement.serializer())
     }
 
-    suspend fun updateOpening(transactionId: String, body: OpeningBalance) =
-        patch("/api/transfers/$transactionId", json.encodeToString(OpeningBalance.serializer(), body))
+    suspend fun updateOpening(transactionId: String, change: OpeningChange, seen: String? = null) {
+        if (change == OpeningChange() || make(ChangeOpening(transactionId, 0, change), seen = seen)) return
+        patch("/api/transfers/$transactionId", json.encodeToString(OpeningChange.serializer(), change))
+    }
 
-    suspend fun forgiveForm(contactId: String, outside: Boolean = false): ForgiveFormView =
-        get("/api/views/people/$contactId/forgive", ForgiveFormView.serializer(), mapOf("outside" to if (outside) "true" else null))
+    suspend fun forgiveForm(contactId: String, outside: Boolean = false): ForgiveFormView = local { it.dealings.forgive(contactId, outside) }
+        ?: get("/api/views/people/$contactId/forgive", ForgiveFormView.serializer(), mapOf("outside" to if (outside) "true" else null))
 
     suspend fun forgive(contactId: String, body: Forgive) {
+        if (make(LetGo(newId(), contactId, body))) return
         post("/api/contacts/$contactId/forgive", body, Forgive.serializer(), JsonElement.serializer())
     }
 
-    /** Undoes an entry with a person (it records the opposite). */
-    suspend fun reverseEntry(contactId: String, transactionId: String) {
+    /** Undoes an entry with a person: it goes, and what it moved goes back. */
+    suspend fun reverseEntry(contactId: String, transactionId: String, seen: String? = null) {
+        if (make(DeleteEntry(transactionId, 0), seen = seen)) return
         send(Request.Builder().url(url("/api/contacts/$contactId/entries/$transactionId/reverse")).post("{}".toRequestBody(jsonType)).build())
     }
 
@@ -673,20 +695,18 @@ class Api(
         call(Request.Builder().url(url("/api/entries/$id")).put(payload).build(), client, EntrySaved.serializer())
     }
 
-    /** Records a new entry, on the phone when it can. [key] (an entry with people saved offline sends its own) makes a
-     * retry answer with the same entry. */
-    suspend fun saveEntry(form: EntryForm, key: String? = null) {
-        if (key == null && make(Record(newId(), form))) return
-        val payload = json.encodeToString(EntryForm.serializer(), form).toRequestBody(jsonType)
-        val request = Request.Builder().url(url("/api/entries")).post(payload).apply {
-            if (key != null) header("Idempotency-Key", key)
-        }.build()
-        call(request, client, EntrySaved.serializer())
+    /** Records a new entry. */
+    suspend fun saveEntry(form: EntryForm) {
+        if (!make(Record(newId(), form))) post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
     }
 
-    /** What a bill shared with people would do, with nothing saved; refused with the reason while it can't be saved. */
-    suspend fun sharePreview(ask: SharePreviewAsk): SharePreview =
-        post("/api/views/entry-share-preview", ask, SharePreviewAsk.serializer(), SharePreview.serializer())
+    /** What sharing a bill or an income with people would do, with nothing saved; refused with the reason while it can't
+     * be saved. */
+    suspend fun sharePreview(ask: SharePreviewAsk): SharePreview = try {
+        local(now = true) { it.dealings.share(ask) }
+    } catch (e: Refused) {
+        throw ApiError(e.message ?: "Something went wrong.", 400)
+    } ?: post("/api/views/entry-share-preview", ask, SharePreviewAsk.serializer(), SharePreview.serializer())
 
     // ---- the accounts and categories themselves
 
@@ -746,9 +766,11 @@ class Api(
         post("/api/categories/", body, NewCategory.serializer(), JsonElement.serializer())
     }
 
-    /** Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them. */
-    suspend fun settle(contactId: String, body: Settle) {
-        post("/api/contacts/$contactId/settlements", body, Settle.serializer(), JsonElement.serializer())
+    /** Settles up with a person, oldest amounts first: they pay you back, or you pay them. */
+    suspend fun settle(contactId: String, theyPay: Boolean, amount: String, accountId: String) {
+        val body = Settlement(if (theyPay) "received" else "sent", amount, today(), accountId)
+        if (make(Settle(newId(), contactId, body))) return
+        post("/api/contacts/$contactId/settlements", body, Settlement.serializer(), JsonElement.serializer())
     }
 
     /** The chips under the payee: names that match what is typed, or after an "@" people (`only` people: just them). */

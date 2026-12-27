@@ -365,8 +365,9 @@ class AccountService:
             updated=account.updated,
         )
 
-    def opening_balances_account(self) -> Account:
-        return self._opening_balances_account()
+    def opening_balances_account(self, account_id: UUID | None = None) -> Account:
+        """Opening Balances, made when the books have none yet (under `account_id`: what a phone already calls it)."""
+        return self._opening_balances_account(account_id)
 
     def find_opening_balances(self) -> UUID | None:
         """The Opening Balances account, made with the first balance that needs it."""
