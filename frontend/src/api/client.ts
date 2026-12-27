@@ -2,6 +2,7 @@
 // X-Finode header the API asks of every change (see docs/architecture/mcp-and-auth.md, "Cookie sessions on /api").
 import createClient, { type Client, type Middleware } from "openapi-fetch";
 
+import { appVersion } from "../lib/version";
 import type { paths } from "./schema";
 
 const API_HEADER = { "X-Finode": "1" } as const;
@@ -12,7 +13,8 @@ export function makeClient(options: { baseUrl: string; fetch?: typeof fetch; onU
   const client = createClient<paths>({
     baseUrl: options.baseUrl,
     credentials: "include",
-    headers: API_HEADER,
+    // Which app and version asks, for the server's log.
+    headers: { ...API_HEADER, "X-Finode-Client": `web/${appVersion()}` },
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
   // A 401 from any other call means the session ended: go and sign in. /api/auth answers for itself (a wrong password

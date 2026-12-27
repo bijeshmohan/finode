@@ -1,11 +1,12 @@
 """One log line for each request, named as OpenTelemetry names things, with the trace it belongs to."""
 
 import logging
+import re
 import time
 from typing import Any
 
 from opentelemetry import trace
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -19,6 +20,9 @@ logger = logging.getLogger("finode.request")
 TRACE_ID_HEADER = "X-Trace-ID"
 # The answers somebody guessing passwords or tokens gets: the one time the address they come from is written down.
 REFUSED = {401, 403, 429}
+# Which of finode's apps asks, and its version ("ios/1.0.0 (12)"): a fault of one version shows only then.
+CLIENT_HEADER = "X-Finode-Client"
+_CLIENT = re.compile(r"(web|ios|android)/([\w.()+-][\w .()+-]{0,59})", re.ASCII)
 
 
 def _route(scope: Scope) -> dict[str, str]:
@@ -28,6 +32,11 @@ def _route(scope: Scope) -> dict[str, str]:
     known = getattr(scope.get("fastapi.telemetry"), "route", None)
     path = known or ("/mcp" if scope["path"] == "/mcp" else None)
     return {"http.route": path} if path else {}
+
+
+def _client(scope: Scope) -> dict[str, str]:
+    said = _CLIENT.fullmatch(Headers(scope=scope).get(CLIENT_HEADER, ""))
+    return {"client.app": said[1], "client.version": said[2]} if said else {}
 
 
 def trace_header() -> dict[str, str]:
@@ -71,6 +80,7 @@ class RequestLog:
                 "http.response.status_code": answered,
                 "duration_ms": round((time.perf_counter() - started) * 1000),
                 **({"client.address": scope["client"][0]} if answered in REFUSED and scope.get("client") else {}),
+                **_client(scope),
                 **facts,
             }
             logger.log(logging.ERROR if answered >= 500 else logging.INFO, "request", extra=line, exc_info=error)

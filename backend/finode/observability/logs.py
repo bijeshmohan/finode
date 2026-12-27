@@ -37,7 +37,7 @@ def database_facts(error: BaseException) -> dict[str, str]:
     return {k: str(v) for k, v in facts.items() if v}
 
 
-def _name(error: BaseException) -> str:
+def error_name(error: BaseException) -> str:
     kind = type(error)
     return kind.__qualname__ if kind.__module__ == "builtins" else f"{kind.__module__}.{kind.__qualname__}"
 
@@ -50,7 +50,7 @@ def stack_of(error: BaseException, depth: int = 0) -> str:
         parts += [stack_of(before, depth + 1), "\nThen:\n"]
     parts += traceback.format_tb(error.__traceback__)
     facts = " ".join(f"{k}={v}" for k, v in database_facts(error).items())
-    parts.append(f"{_name(error)} {facts}".rstrip())
+    parts.append(f"{error_name(error)} {facts}".rstrip())
     if isinstance(error, BaseExceptionGroup) and depth < _DEEPEST:
         parts += [f"\nIn the group:\n{stack_of(e, depth + 1)}" for e in error.exceptions]
     return "".join(parts)
@@ -69,7 +69,7 @@ class JsonFormatter(logging.Formatter):
         line |= extras(record)
         error = record.exc_info[1] if record.exc_info else None
         if error is not None:
-            line |= {"error.type": _name(error), **database_facts(error), "exception.stacktrace": stack_of(error)}
+            line |= {"error.type": error_name(error), **database_facts(error), "exception.stacktrace": stack_of(error)}
         return json.dumps(line, ensure_ascii=False, default=str)
 
 

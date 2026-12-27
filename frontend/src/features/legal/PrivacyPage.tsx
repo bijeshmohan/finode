@@ -9,7 +9,7 @@ export function PrivacyPage() {
   return (
     <WithOptions>
       {(options) => (
-        <LegalPage title="Privacy policy" updated="26 December 2026">
+        <LegalPage title="Privacy policy" updated="27 December 2026">
           <p>
             This policy covers the finode website and the finode apps for iPhone and Android.
             {options.operator_name ? ` finode is run by ${options.operator_name}.` : ""} finode keeps what you record so
@@ -35,10 +35,10 @@ export function PrivacyPage() {
             </li>
             <li>
               <strong>Technical records:</strong> the server logs each request: when it came, which kind it was, how
-              long it took, whether it worked and which account made it, never what you entered. When a request is
-              refused, such as a wrong password, it also logs the internet address. This keeps finode running and slows
-              down password guessing. If finode uses a monitoring service, it gets these records without the account and
-              the internet address.
+              long it took, whether it worked or which rule stopped it, which finode app and version sent it and which
+              account made it, never what you entered. When a request is refused, such as a wrong password, it also logs
+              the internet address. This keeps finode running and slows down password guessing. If finode uses a
+              monitoring service, it gets these records without the account and the internet address.
             </li>
             <li>
               <strong>Crash reports, only if you allow them:</strong> when a finode app stops working, it can say which

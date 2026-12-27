@@ -38,11 +38,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import app.finode.BuildConfig
 import app.finode.data.api.Api
 import app.finode.data.api.ApiError
 import app.finode.data.api.ProfileRead
 import app.finode.data.api.ProfileUpdate
+import app.finode.data.api.appVersion
 import app.finode.ui.components.ActionButtons
 import app.finode.ui.components.ActionSheet
 import app.finode.ui.components.Appearance
@@ -215,7 +215,7 @@ fun SettingsScreen(
                 Group {
                     SettingRow("info", "Help", "", first = true, last = false) { web("/help") }
                     SettingRow("user", "Privacy policy", "", first = false, last = false) { web("/privacy") }
-                    SettingRow("check", "Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", first = false, last = true)
+                    SettingRow("check", "Version", appVersion, first = false, last = true)
                 }
                 Box(Modifier.padding(16.dp)) { ActionButtons(listOf(GroupButton("Sign out", onClick = onSignOut))) }
                 Spacer(Modifier.height(24.dp))

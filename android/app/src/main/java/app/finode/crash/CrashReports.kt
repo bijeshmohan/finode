@@ -2,9 +2,9 @@ package app.finode.crash
 
 import android.content.Context
 import android.os.Build
-import app.finode.BuildConfig
 import app.finode.data.api.ApiError
 import app.finode.data.api.CrashReport
+import app.finode.data.api.appVersion
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,7 +84,7 @@ object CrashReports {
             code("${it.className}.${it.methodName}(${it.fileName ?: "-"}:${it.lineNumber})").take(200)
         }
         return CrashReport(
-            version = label("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
+            version = label(appVersion),
             system = label("Android ${Build.VERSION.RELEASE}"),
             device = label("${Build.MANUFACTURER} ${Build.MODEL}"),
             error = code(cause.javaClass.name).take(200),

@@ -18,6 +18,11 @@ final class CrashTests: XCTestCase {
         CrashReport(version: "1.0.0 (1)", system: "iOS 27.1", device: "iPhone17,3", error: error, places: ["Finode@A-1+104"])
     }
 
+    /// backend/finode/observability/requests.py, X-Finode-Client.
+    func testTheVersionIsOneTheServersLogTakes() {
+        XCTAssertNotNil(appVersion.wholeMatch(of: /[\w.()+-][\w .()+-]{0,59}/), appVersion)
+    }
+
     func testAsksOnceAfterTheFirstCrash() {
         let crashes = CrashReports(store: store)
         XCTAssertFalse(crashes.asks)
