@@ -46,12 +46,6 @@ function MovedTo({ path }: { path: string }) {
   return <Navigate to={path + search} replace />;
 }
 
-/** Contacts were called People until 2026-12-27: an old /people address opens the same page under /contacts. */
-function PeopleMoved() {
-  const { pathname, search } = useLocation();
-  return <Navigate to={pathname.replace(/^\/people/, "/contacts") + search} replace />;
-}
-
 /** "/" is where the app opens and where signing in leads: the first page, Envelopes (Home is put off for the first
  * release, 2026-12-23). What was handed over in the navigation (a toast) goes along. */
 function Start() {
@@ -129,7 +123,6 @@ export const routes: RouteObject[] = [
                   // the Envelopes page.
                   { path: "/budget/coming-up", element: <ComingUpPage />, handle: { title: "Coming up" } },
                   { path: "/tags", element: <TagsPage />, handle: { title: "Tags" } },
-                  { path: "/people/*", element: <PeopleMoved /> },
                   { path: "/contacts", element: <ContactsPage />, handle: { title: "Contacts" } },
                   { path: "/contacts/new", element: <ContactForm />, handle: { title: "Add contact" } },
                   { path: "/contacts/:contactId", element: <ContactPage />, handle: { title: "Contacts" } },

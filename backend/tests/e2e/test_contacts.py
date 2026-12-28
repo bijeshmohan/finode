@@ -58,15 +58,6 @@ def test_with_everyone_archived_they_can_still_be_reached(signed_in_page: Page, 
     expect(page.locator("main h1")).to_contain_text("Alice")
 
 
-def test_an_old_people_address_opens_the_contact(signed_in_page: Page, api: Api, books):
-    page = signed_in_page
-    alice = alice_of(api)
-    page.goto(f"/people/{alice['id']}/edit")
-    expect(page).to_have_url(re.compile(rf"/contacts/{alice['id']}/edit$"))
-    page.goto("/people")
-    expect(page).to_have_url(re.compile(r"/contacts$"))
-
-
 def test_lend_from_a_contacts_page(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     who = alice_of(api)

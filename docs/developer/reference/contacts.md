@@ -2,7 +2,7 @@
 
 Contacts and the accounts behind them, transfers, shared expenses, settlements, opening balances and the Contacts pages. Dates in headings are when a decision was made. Moved out of CLAUDE.md on 2026-11-07; the rules summary is in `AGENTS.md`.
 
-**The feature was called People until 2026-12-27** (the owner's choice: one name, Contacts, on every app, in the API and in the code; the tables already had it). What older notes, migrations and branches call a person is a contact. Migration `e4b6d8f0a2c7` renames the words finode had written on the parent accounts. On the web `/people…` still leads to `/contacts…`, and what an app installed before the rename sends is still understood (`reference/sync.md`, "Changing what is synced").
+**The feature was called People until 2026-12-27** (the owner's choice: one name, Contacts, on every app, in the API and in the code; the tables already had it). What older notes, migrations and branches call a person is a contact. Migration `e4b6d8f0a2c7` renames the words finode had written on the parent accounts. The web's old `/people…` addresses are gone (the owner's choice, 2026-12-28); what an app installed before the rename sends is still understood (`reference/sync.md`, "Changing what is synced").
 
 ## Contacts, expense sharing and settlements (2026-11-06, branch `feature/contacts`; the finished plan is in git history)
 
