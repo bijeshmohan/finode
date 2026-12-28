@@ -2,8 +2,9 @@
 per person, and for every row they keep, the revision that last changed or deleted it.
 
 Only the database's own triggers write those (models/sync_triggers.py), so no way of writing to the books, a bulk update
-or a script included, can go around them. `receipts` is the other way round: what the phones have sent; and `merges` is
-what the server needs to read a change made on a phone before it heard of a merge."""
+or a script included, can go around them. `receipts` is the other way round: what the phones have sent; `merges` is what
+the server needs to read a change made on a phone before it heard of a merge, and `edits` to tell which of two changes to
+one entry is the later."""
 
 from datetime import datetime
 from uuid import UUID
@@ -64,3 +65,16 @@ class Merge(SQLModel, table=True):
     id: UUID = Field(primary_key=True)
     user_id: UUID = Field(foreign_key="auth.users.id", index=True)
     into_id: UUID
+
+
+class Edit(SQLModel, table=True):
+    """When the person last changed or deleted an entry, on whichever device: a change a phone made earlier than that,
+    and sends later, does not take its place. What finode does to an entry by itself (a merge, a renamed tag) is no
+    edit. An entry that is as it was recorded has none; a deleted one keeps its own."""
+
+    __tablename__ = "edits"
+
+    transaction_id: UUID = Field(primary_key=True)
+    user_id: UUID = Field(foreign_key="auth.users.id", index=True)
+    made: datetime = Field(sa_type=DateTime(timezone=True))
+    deleted: bool = Field(default=False, sa_column_kwargs={"server_default": false()})

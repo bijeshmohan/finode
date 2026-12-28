@@ -130,10 +130,18 @@ internal class Server(example: JsonObject) : Feed {
         else -> (all("accounts") + all("envelopes")).any { text(it, "id") == action.id }
     }
 
+    /** What something later stands in the place of, by key. */
+    val overtaken = mutableSetOf<String>()
+    private fun overtaken(change: SyncSend) = SyncSent("done").also { overtaken += change.key }
+
+    /** When each entry was last changed, and whether it was deleted. */
+    private val edits = mutableMapOf<String, Pair<Instant, Boolean>>()
+
     /** Makes a change as anyone may, through the web or a phone. */
-    fun make(action: Action) {
+    fun make(action: Action, at: Instant = Instant.ofEpochMilli(1_788_000_000_000)) {
         val before = rows()
         val after = before.with(action, Instant.parse("2026-09-10T08:00:00Z").plusSeconds(latest), today)
+        if (action is OnEntry || action.id in edits) edits[action.id] = maxOf(at, edits[action.id]?.first ?: at) to (action is DeleteEntry)
         if (after.profile != before.profile) put("profiles", json.encodeToJsonElement(ProfileRow.serializer(), after.profile).jsonObject)
         differ("accounts", before.accounts, after.accounts, AccountRow.serializer())
         differ("envelopes", before.envelopes, after.envelopes, EnvelopeRow.serializer())
@@ -162,20 +170,23 @@ internal class Server(example: JsonObject) : Feed {
         val action = change.action
         if (change.epoch != epoch) return SyncSent("reset")
         receipts[change.key]?.let { return SyncSent("done", it) }
+        val at = Instant.parse(change.made)
+        var made = action
         if (action is OnEntry) {
-            val now = revisionOf(action.id) ?: return if (action is DeleteEntry) SyncSent("done", latest) else SyncSent("gone", latest)
-            if (now > action.basedOn) return SyncSent("clash")
+            val (last, deleted) = edits[action.id] ?: (Instant.MIN to false)
+            val there = revisionOf(action.id)
+            if (there == null) {
+                if (action !is ChangeEntry || !deleted || at <= last) return overtaken(change)
+                made = Record(action.id, action.form)
+            } else if (there > action.basedOn && last > at) {
+                return overtaken(change)
+            }
         }
-        if (action is OnBooks && !action.adds && !isThere(action)) {
-            val going = action is DeleteAccount || action is RemoveCategory || action is RemoveEnvelope || action is MergeEnvelope || action is DeleteTag
-            return SyncSent(if (going) "done" else "gone", latest)
-        }
-        if (action is OnPeople && action !is OnEntry && !action.adds && all("contacts").none { text(it, "id") == action.id }) {
-            return SyncSent(if (action is RemovePerson) "done" else "gone", latest)
-        }
+        if (action is OnBooks && !action.adds && !isThere(action)) return overtaken(change)
+        if (action is OnPeople && action !is OnEntry && !action.adds && all("contacts").none { text(it, "id") == action.id }) return overtaken(change)
         val before = latest
         try {
-            make(action)
+            make(made, at)
         } catch (e: Refused) {
             return SyncSent("refused", reason = e.message)
         }

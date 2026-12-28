@@ -136,7 +136,7 @@ class Copy(
         if (!opened) {
             // A file that does not open now may open later: what waits in it must not be taken for nothing and written
             // over, so until then the phone has no books.
-            queue.value = runCatching { shelf.waiting() }.getOrNull() ?: return null
+            queue.value = runCatching { shelf.waiting().settledByServer() }.getOrNull() ?: return null
             opened = true
             // A copy that cannot be read is no copy: the next sync downloads the books again.
             state = runCatching { shelf.read()?.let { state(it.mark, Tables.of(it.rows), queue.value) } }.getOrNull()
@@ -305,11 +305,11 @@ class Copy(
         return true
     }
 
-    /** The person's choice on a change that is stuck: send it again, over what the server has. */
+    /** The person's choice on a change that is stuck: send it again. */
     @Synchronized
     fun again(key: String) {
-        val from = current() ?: return
-        wait(queue.value.again(key, from.mark.revision))
+        current() ?: return
+        wait(queue.value.again(key, Instant.ofEpochMilli(clock()).toString()))
     }
 
     /** Their other choice: what they did is dropped, and what the server has stays. */
@@ -361,7 +361,7 @@ class Copy(
             val epoch = current()?.mark?.epoch ?: return
             val next = queue.value.unsent().firstOrNull() ?: return
             val answer = try {
-                feed.send(SyncSend(epoch, next.key, next.action))
+                feed.send(SyncSend(epoch, next.key, next.action, next.made))
             } catch (e: ApiError) {
                 // Only a form the server cannot read is the change's own fault; the rest waits for a better moment.
                 if (e.status !in UNREADABLE) throw e
@@ -378,7 +378,7 @@ class Copy(
         if (whose != visit || mark == null) return false
         val before = queue.value
         if (answer.status == "done") made[key] = answer
-        wait(before.answered(key, answer).after(mark, startedAnew = false) { emptySet() })
+        wait(before.answered(key, answer).after(mark, startedAnew = false))
         return queue.value != before
     }
 
@@ -413,7 +413,7 @@ class Copy(
         val mark = change.mark
         val before = queue.value
         val startedAnew = from != null && from.mark.epoch != mark.epoch
-        val waiting = before.after(mark, startedAnew) { tables.rows().entries.mapTo(mutableSetOf()) { it.id } }
+        val waiting = before.after(mark, startedAnew)
         shelf.write(change, waiting)
         state = if (tables === from?.tables && waiting == before) state?.moved(mark) else state(mark, tables, waiting)
         queue.value = waiting

@@ -1,12 +1,17 @@
 """Makes the changes a phone sends (`POST /api/sync`): what the person did there, once each, through the same rules as
 everywhere else (docs/developer/reference/sync.md, "Sending changes")."""
 
+from collections.abc import Callable
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 
+from ...models.transaction import PostingSide
+from ...models.utils import utc_now
 from ...observability.refusals import note_refusal
+from ...repositories.edits import EditRepository
 from ...repositories.merges import MergeRepository
 from ...repositories.sync import SyncRepository
 from ...schemas.category import CategoryPart
@@ -57,6 +62,22 @@ from ..ledger.profile import ProfileService
 from ..ledger.transaction import TransactionService
 from ..people.contact import ContactService
 
+# What is done to an entry that is there: of two such changes, the later stands.
+OnEntry = Change | Delete | SortCategories | SortEnvelopes | ChangeOpening
+
+
+def _is_money(action: Action) -> bool:
+    """Whether leaving it out would lose what someone recorded: money, or something new that it may be recorded on."""
+    match action:
+        case ChangeAccount():
+            return action.change.balance is not None
+        case Record() | Change() | Delete() | OpenBalance() | ChangeOpening() | Settle() | LetGo():
+            return True
+        case AddAccount() | AddCategory() | AddEnvelope() | AddPerson():
+            return True
+        case _:
+            return False
+
 
 def _now(merged: dict[UUID, UUID], named: UUID | None) -> UUID | None:
     return None if named is None else merged.get(named, named)
@@ -82,6 +103,7 @@ class PhoneService:
         self,
         sr: SyncRepository,
         merges: MergeRepository,
+        edits: EditRepository,
         transactions: TransactionService,
         entries: EntryService,
         categorise: CategoriseService,
@@ -93,6 +115,7 @@ class PhoneService:
     ):
         self.sr = sr
         self.merges = merges
+        self.edits = edits
         self.transactions = transactions
         self.entries = entries
         self.categorise = categorise
@@ -103,7 +126,18 @@ class PhoneService:
         self.profiles = profiles
 
     def send(self, sent: SyncSend) -> SyncSent:
-        """Make one change, or say why not. The change and its receipt are saved in one commit."""
+        """Make one change, or say why not. What was done elsewhere since is settled here when it can be, so that the
+        person hears only of money finode can't place (the owner's rule, 2026-12-28)."""
+        answer = self._send(sent, eased=False)
+        if answer.status != "refused" or sent.made is None:
+            return answer
+        answer = self._send(sent, eased=True)
+        if answer.status == "refused" and not _is_money(sent.action):
+            return SyncSent(status="done")  # what is there stays as it is
+        return answer
+
+    def _send(self, sent: SyncSend, *, eased: bool) -> SyncSent:
+        """The change and its receipt are saved in one commit."""
         epoch = self.sr.take_turn()
         if epoch != sent.epoch:
             self.transactions.discard()
@@ -112,13 +146,18 @@ class PhoneService:
             revision = receipt.revision
             self.transactions.discard()
             return SyncSent(status="done", revision=revision)
-        if (stopped := self._overtaken(sent.action)) is not None:
+        # No later than now: a clock that is ahead would keep every later change from standing.
+        made = None if sent.made is None else min(sent.made, utc_now())
+        action = self._latest(sent.action, made)
+        if isinstance(action, SyncSent):
             self.transactions.discard()
-            return stopped
+            return action
+        edit = self._edit(action, made)
         before = self.sr.head()
         try:
-            with self.sr.receipted(sent.key):
-                self._make(self._followed(sent.action))
+            with self.sr.receipted(sent.key, edit):
+                followed = self._followed(action)
+                self._make(self._eased(followed) if eased else followed)
                 if self.sr.receipt(sent.key) is None:  # it was so already (archived on two phones): nothing was saved
                     self.sr.db.commit()
         except IntegrityError as e:
@@ -133,6 +172,32 @@ class PhoneService:
         if made is None:
             raise RuntimeError(f"a phone's '{sent.action.do}' was made without its receipt!")
         return SyncSent(status="done", revision=made.revision, before=before)
+
+    def _latest(self, action: Action, made: datetime | None) -> Action | SyncSent:
+        """What to make of a change now that others may have come before it: the later of two changes to an entry stands
+        (the owner's choice, 2026-12-28), by when the person made them and not by when they arrived. An answer when there
+        is nothing to make."""
+        stopped = self._overtaken(action)
+        if made is None or stopped is None:  # an app that doesn't say when: the person picks
+            return stopped or action
+        over = SyncSent(status="done")
+        if not isinstance(action, OnEntry):  # what it changes is deleted: there is nothing left to change
+            return over
+        last = self.edits.last(action.id)
+        if stopped.status == "clash":
+            return over if last is not None and last[0] > made else action
+        if isinstance(action, Change) and last is not None and made > last[0]:  # deleted before this: it is back
+            return Record(do="record", id=action.id, form=action.form)
+        return over
+
+    def _edit(self, action: Action, made: datetime | None) -> Callable[[], None]:
+        """Notes, once the change is made, that the entry was changed when the person did so on the phone and not when it
+        arrived. A change made after seeing the last one is the later of the two, whatever the phone's clock says."""
+        last = self.edits.last(action.id) if isinstance(action, OnEntry | Record) else None
+        if made is None or not isinstance(action, OnEntry | Record) or (isinstance(action, Record) and last is None):
+            return lambda: None
+        entry, deleted, when = action.id, isinstance(action, Delete), made if last is None else max(made, last[0])
+        return lambda: self.edits.note(entry, deleted=deleted, made=when)
 
     def _overtaken(self, action: Action) -> SyncSent | None:
         """What someone else did since the phone last looked, when that stands in the way. Only an entry can clash: a
@@ -214,6 +279,55 @@ class PhoneService:
             case MergeEnvelope():
                 into = self.merges.where([action.into]).get(action.into, action.into)
                 return action.model_copy(update={"into": into})
+            case _:
+                return action
+
+    def _eased(self, action: Action) -> Action:
+        """The change without what is no longer there to use: a category or an envelope removed since is left out, so
+        that the money waits to be sorted, and an account closed since is open again, since money moved in it."""
+        there = {a.id: a for a in self.accounts.ar.list()}
+        categories = self.categories.cr.ids()
+
+        def category(named: UUID | None) -> UUID | None:
+            found = there.get(named) if named is not None else None
+            return None if found is None or found.closed_on is not None else named
+
+        def open_again(named: UUID | None) -> None:
+            found = there.get(named) if named is not None else None
+            if found is not None and found.closed_on is not None and found.id not in categories:
+                self.accounts.ar.set_closed([found.id], None)
+
+        match action:
+            case Record() | Change():
+                form = action.form
+                side = {"expense": PostingSide.DEBIT, "income": PostingSide.CREDIT}.get(form.kind)
+                rows = []
+                for r in form.rows:
+                    named = there.get(r.choice) if r.choice is not None else None
+                    if named is None or named.id in categories:
+                        choice = category(r.choice) if r.side == side else r.choice
+                    else:
+                        choice = r.choice
+                        open_again(r.choice)
+                    rows.append(r.model_copy(update={"choice": choice, "category_id": category(r.category_id)}))
+                share = form.share
+                if isinstance(share, IncomeShare):
+                    open_again(share.account_id)
+                    share = share.model_copy(update={"category_id": category(share.category_id)})
+                usable = {e.id for e in self.envelopes.er.envelopes() if e.closed_on is None}
+                kept = None if form.envelopes is None else [p for p in form.envelopes if p.envelope_id in usable]
+                related = form.related_id if form.related_id and self.sr.has_entry(form.related_id) else None
+                eased = {"rows": rows, "share": share, "envelopes": kept, "related_id": related}
+                return action.model_copy(update={"form": form.model_copy(update=eased)})
+            case Settle():
+                open_again(action.settlement.account_id)
+                return action
+            case ChangeAccount() if action.change.balance is not None:
+                open_again(action.id)
+                return action
+            case LetGo():
+                forgive = action.forgive.model_copy(update={"category_id": category(action.forgive.category_id)})
+                return action.model_copy(update={"forgive": forgive})
             case _:
                 return action
 

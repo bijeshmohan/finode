@@ -23,6 +23,7 @@ from ..schemas.transaction import PostingCreate, RelatedRef, TransactionCreate, 
 from ..tags import clean_tag
 from .cache import remember, remembered
 from .category import CategoryRepository
+from .edits import EditRepository
 from .envelope import EntryMove, EnvelopeRepository, Parts
 from .merges import MergeRepository
 
@@ -53,6 +54,7 @@ class TransactionRepository:
         self.db = db
         self.uid = uid
         self.er = EnvelopeRepository(db, uid)
+        self.edits = EditRepository(db, uid)
 
     def create(
         self,
@@ -847,6 +849,7 @@ class TransactionRepository:
         if data.tags is not None:
             self.set_tags(transaction_id, data.tags)
 
+        self.edits.note(transaction_id)
         self.db.add(transaction)
         self.db.flush()
         if data.postings is not None or "date" in fields or parts is not None:
@@ -861,6 +864,7 @@ class TransactionRepository:
             raise LookupError("transaction not found")
         self._replace_postings(transaction, postings)
         transaction.updated_via = origin
+        self.edits.note(transaction_id)
         self.db.add(transaction)
         self.db.flush()
         self.repost(transaction_id)
@@ -932,6 +936,7 @@ class TransactionRepository:
             self.db.delete(request)
         self.er.unpost_entries([transaction_id])  # its move in the budget: the money goes back to the envelopes
         self.set_tags(transaction_id, [])
+        self.edits.note(transaction_id, deleted=True)
         self.db.delete(transaction)
         self.db.flush()
         return transaction

@@ -205,8 +205,11 @@ struct Changing {
     }
 
     /// Moments sort as text, and rows made together keep their order.
-    func moment(_ place: Int) -> String {
-        let micros = Int((now.timeIntervalSince1970 * 1_000_000).rounded()) + place
+    func moment(_ place: Int) -> String { Changing.stamp(now, place) }
+
+    /// A moment as the server writes it: UTC, to the microsecond.
+    static func stamp(_ moment: Date, _ place: Int = 0) -> String {
+        let micros = Int((moment.timeIntervalSince1970 * 1_000_000).rounded()) + place
         let whole = Date(timeIntervalSince1970: TimeInterval(micros / 1_000_000))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

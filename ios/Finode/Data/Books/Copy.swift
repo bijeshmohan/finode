@@ -225,7 +225,7 @@ actor Copy {
         if !opened {
             // A file that does not open now (the phone was not unlocked since it started) may open later: what waits in
             // it must not be taken for nothing and written over, so until then the phone has no books.
-            guard let kept = try? shelf.waiting() else { return nil }
+            guard let kept = try? shelf.waiting().settledByServer else { return nil }
             opened = true
             waiting = kept
             // A copy that cannot be read is no copy: the next sync downloads the books again.
@@ -384,10 +384,10 @@ actor Copy {
         return true
     }
 
-    /// The person's choice on a change that is stuck: send it again, over what the server has.
+    /// The person's choice on a change that is stuck: send it again.
     func again(_ key: String) throws {
-        guard let from = current() else { return }
-        try wait(waiting.again(key, revision: from.mark.revision))
+        guard current() != nil else { return }
+        try wait(waiting.again(key, now: clock()))
     }
 
     /// Their other choice: what they did is dropped, and what the server has stays.
@@ -452,7 +452,7 @@ actor Copy {
         while whose == visit, let epoch = current()?.mark.epoch, let next = waiting.unsent.first {
             let answer: SyncSent
             do {
-                answer = try await send(SyncSend(epoch: epoch, key: next.key, action: next.action))
+                answer = try await send(SyncSend(epoch: epoch, key: next.key, action: next.action, made: Changing.stamp(next.made)))
             } catch let error as ApiError where Copy.unreadable.contains(error.status) {
                 // Only a form the server cannot read is the change's own fault; the rest waits for a better moment.
                 answer = SyncSent(status: "refused", reason: error.message)
@@ -489,7 +489,7 @@ actor Copy {
         if let totals = end.totals, !tables.come(to: totals) { return false }
         if mark == from?.mark { return true }
         let startedAnew = from.map { $0.mark.epoch != mark.epoch } ?? false
-        let left = waiting.after(mark, startedAnew: startedAnew ? Set(tables.rows.entries.map(\.id)) : nil)
+        let left = waiting.after(mark, startedAnew: startedAnew)
         try shelf.write(change, waiting: left)
         if old != nil, !changed, left == waiting, let state {
             state.moved(to: mark)

@@ -6224,15 +6224,19 @@ export interface components {
             epoch: string;
             /** Key */
             key: string;
+            /** Made */
+            made?: string | null;
         };
         /**
          * SyncSent
          * @description What became of it. Only `done` changed anything.
          *
          *     - `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.
+         *       Without a `revision` something later stands in its place, and nothing was changed: the phone lets go of it.
          *     - `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.
          *     - `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.
-         *     - `gone`: what it changes (an entry, an account…) was deleted or merged away somewhere else.
+         *       Only without `made`.
+         *     - `gone`: what it changes (an entry, an account…) was deleted or merged away somewhere else. Only without `made`.
          *     - `reset`: the books were erased since: download them again.
          */
         SyncSent: {

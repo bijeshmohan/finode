@@ -10,24 +10,22 @@ struct Waiting: Codable, Equatable, Identifiable {
     var today: String
     /// The server has it, as of this revision. It stays on the pages until the copy has come that far.
     var saved: Int?
-    /// The server would not make it: the person decides.
+    /// The server could not make it, and it is money: the person decides.
     var stuck: Stuck?
     var id: String { key }
 }
 
 struct Stuck: Codable, Equatable {
-    /// Refused: the rules say no. Clash: the entry was changed somewhere else meanwhile. Gone: what it changes was deleted
-    /// (or merged into another) there.
-    enum Why: String, Codable { case refused, clash, gone }
-    var why: Why
     var reason: String?
 }
 
-/// One change, as `POST /api/sync` takes it, and what became of it.
+/// One change, as `POST /api/sync` takes it, and what became of it. Of two changes to an entry the later stands, by when
+/// each was `made`.
 struct SyncSend: Codable, Equatable {
     let epoch: String
     let key: String
     let action: Action
+    let made: String
 }
 
 struct SyncSent: Codable, Equatable {
@@ -60,6 +58,7 @@ extension Array where Element == Waiting {
     func answered(_ key: String, _ answer: SyncSent) -> [Waiting] {
         guard let sent = first(where: { $0.key == key }) else { return self }
         if answer.status == "done" {
+            // Without a revision something later stands in its place: it is let go, and the copy says what stands.
             let revision = answer.revision ?? 0
             return map { one in
                 var next = one
@@ -75,34 +74,20 @@ extension Array where Element == Waiting {
                 return next
             }
         }
-        guard let why = Stuck.Why(rawValue: answer.status) else { return self }
         return map { one in
             var next = one
-            if one.key == key { next.stuck = Stuck(why: why, reason: answer.reason) }
+            if one.key == key { next.stuck = Stuck(reason: answer.reason) }
             return next
         }
     }
 
     /// What still waits once the copy has come to `mark`. When the books `startedAnew` (erased, or put back from a
-    /// backup), the revisions a change was based on mean nothing any more, so the person decides on what they did to an
-    /// entry; `entries` are those there now.
-    func after(_ mark: Mark, startedAnew entries: Set<String>? = nil) -> [Waiting] {
-        guard let entries else { return filter { one in one.saved.map { $0 > mark.revision } ?? true } }
-        return compactMap { one in
-            if one.saved != nil { return nil }
-            if one.stuck != nil || one.action.basedOn == nil { return one }
-            let recordedHere = contains { other in
-                if case .record(let id, _) = other.action { return id == one.action.id && other.saved == nil }
-                return false
-            }
+    /// backup), the revisions a change was based on mean nothing any more: the server goes by when it was made.
+    func after(_ mark: Mark, startedAnew: Bool = false) -> [Waiting] {
+        if !startedAnew { return filter { one in one.saved.map { $0 > mark.revision } ?? true } }
+        return filter { $0.saved == nil }.map { one in
             var next = one
-            if entries.contains(one.action.id) {
-                next.stuck = Stuck(why: .clash)
-            } else if !recordedHere {
-                // An entry recorded on this phone and changed before it was sent is still to come; any other is gone.
-                if case .delete = one.action { return nil }
-                next.stuck = Stuck(why: .gone)
-            }
+            if one.action.basedOn != nil { next.action = one.action.based(on: 0) }
             return next
         }
     }
@@ -114,14 +99,22 @@ extension Array where Element == Waiting {
         return filter { $0.action.id != id || live.contains($0.key) }
     }
 
-    /// The person wants theirs after all: it is sent again, now knowing what the server has.
-    func again(_ key: String, revision: Int) -> [Waiting] {
+    /// The person wants it after all: it is sent again, as decided `now`.
+    func again(_ key: String, now: Date) -> [Waiting] {
         map { one in
-            guard one.key == key, let stuck = one.stuck else { return one }
+            guard one.key == key, one.stuck != nil else { return one }
             var next = one
-            next.stuck = nil
-            if stuck.why == .clash { next.action = one.action.based(on: revision) }
-            if stuck.why == .gone, case .change(let id, _, let form) = one.action { next.action = .record(id: id, form: form) }
+            (next.stuck, next.made) = (nil, now)
+            return next
+        }
+    }
+
+    /// What an app from before 2026-12-28 asked the person about (an entry changed in two places) is for the server to
+    /// settle: only what it refused had a reason.
+    var settledByServer: [Waiting] {
+        map { one in
+            var next = one
+            if let stuck = one.stuck, stuck.reason == nil { next.stuck = nil }
             return next
         }
     }

@@ -27,15 +27,11 @@ struct StuckBar: ViewModifier {
     let stuck: [Waiting]
     @State private var asking: Question?
 
-    /// A change the server would not make, in words: refused by the rules, or what it changes was changed or deleted
-    /// somewhere else since. Both are shown, and the person picks; nothing is written over without them.
+    /// Money the server could not take (its account was deleted somewhere else since, say): what it was and why, and the
+    /// person picks. Everything else it settles by itself.
     private struct Question {
         let change: Waiting
-        let title: String
         let message: String
-        /// What sends it again; none for a delete or a split of an entry that is gone.
-        let again: String?
-        let drop: String
     }
 
     func body(content: Content) -> some View {
@@ -53,9 +49,9 @@ struct StuckBar: ViewModifier {
                 .buttonStyle(.plain)
                 .accessibilityHint("Asks what to do")
             }
-            .alert(asking?.title ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { question in
-                if let again = question.again { Button(again) { decide(question.change, again: true) } }
-                Button(question.drop, role: .destructive) { decide(question.change, again: false) }
+            .alert("This couldn’t be saved", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { question in
+                Button("Try again") { decide(question.change, again: true) }
+                Button("Discard", role: .destructive) { decide(question.change, again: false) }
                 Button("Not now", role: .cancel) {}
             } message: { Text($0.message) }
     }
@@ -68,30 +64,11 @@ struct StuckBar: ViewModifier {
     }
 
     private func ask() {
-        guard let change = stuck.first, let why = change.stuck?.why else { return }
+        guard let change = stuck.first else { return }
         Task {
             let mine = await api.said(change)
             let here = mine.map { [$0.what, line($0.payee, $0.amount, $0.kind, $0.date)].filter { !$0.isEmpty }.joined(separator: "\n") } ?? ""
-            switch why {
-            case .refused:
-                asking = Question(change: change, title: "This couldn't be saved", message: "\(here)\n\n\(change.stuck?.reason ?? "finode didn't say why.")",
-                                  again: "Try again", drop: "Discard")
-            case .clash:
-                let theirs = await savedCopy { try await api.entry(change.action.id) }?.row
-                let there = theirs.map { line($0.title, $0.amount, $0.kind, $0.date) } ?? ""
-                asking = Question(change: change, title: "Changed in two places", message: "On this phone:\n\(here)\n\nSomewhere else:\n\(there)",
-                                  again: "Keep mine", drop: "Keep the other")
-            case .gone:
-                var again: String?
-                var there = "The entry itself was deleted somewhere else."
-                if case .change = change.action { again = "Save it again" }
-                switch change.action {
-                case .books, .people: there = "It was deleted, or merged into another, somewhere else."
-                default: break
-                }
-                asking = Question(change: change, title: "Deleted somewhere else",
-                                  message: "On this phone:\n\(here)\n\n\(there)", again: again, drop: "Leave it deleted")
-            }
+            asking = Question(change: change, message: "\(here)\n\n\(change.stuck?.reason ?? "finode didn’t say why.")")
         }
     }
 }

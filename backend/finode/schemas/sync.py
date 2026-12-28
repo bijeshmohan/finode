@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from .account import AccountCreate, AccountUpdate
 from .category import CategoryCreate, CategoryPart, CategoryUpdate
@@ -332,15 +332,20 @@ class SyncSend(BaseModel):
     # The phone's own name for this change: sent again with the same one, it is made once.
     key: str = Field(min_length=8, max_length=100)
     action: Action
+    # When the person made it, by the phone's clock. An app from before 2026-12-28 leaves it out, and asks them instead
+    # when an entry was changed in two places (`clash`, `gone`).
+    made: AwareDatetime | None = None
 
 
 class SyncSent(BaseModel):
     """What became of it. Only `done` changed anything.
 
     - `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.
+      Without a `revision` something later stands in its place, and nothing was changed: the phone lets go of it.
     - `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.
     - `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.
-    - `gone`: what it changes (an entry, an account…) was deleted or merged away somewhere else.
+      Only without `made`.
+    - `gone`: what it changes (an entry, an account…) was deleted or merged away somewhere else. Only without `made`.
     - `reset`: the books were erased since: download them again."""
 
     status: Literal["done", "refused", "clash", "gone", "reset"]

@@ -28,14 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.finode.data.api.Api
-import app.finode.data.api.DetailRow
-import app.finode.data.api.savedCopy
-import app.finode.data.books.ChangeEntry
-import app.finode.data.books.OnBooks
-import app.finode.data.books.OnPeople
 import app.finode.data.books.Said
 import app.finode.data.books.Waiting
-import app.finode.data.books.Why
 import app.finode.money.shortDate
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
@@ -85,29 +79,20 @@ fun StuckBar(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** A change the server would not make: refused by the rules, or what it changes was changed or deleted somewhere else since.
- * Both are shown, and the person picks; nothing is written over without them. */
+/** Money the server could not take (its account was deleted somewhere else since, say): what it was and why, and the person
+ * picks. Everything else it settles by itself. */
 @Composable
 fun StuckDialog(api: Api, books: Books, change: Waiting, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var mine by remember(change.key) { mutableStateOf<Said?>(null) }
-    var theirs by remember(change.key) { mutableStateOf<DetailRow?>(null) }
-    val why = change.stuck?.why ?: return
-    LaunchedEffect(change.key) {
-        mine = api.said(change)
-        if (why == Why.CLASH) theirs = savedCopy { api.entry(change.action.id) }?.row
-    }
+    val stuck = change.stuck ?: return
+    LaunchedEffect(change.key) { mine = api.said(change) }
     fun entry(name: String?, amount: String?, kind: String, date: String?) = listOfNotNull(
         name,
         amount?.let { signedMoney(it, books.grouping, books.currency, signOfKind(kind)) },
         date?.let { shortDate(it, books.today) },
     ).joinToString(" · ")
     val here = mine?.let { said -> listOf(said.what, entry(said.payee, said.amount, said.kind, said.date)).filter { it.isNotEmpty() }.joinToString("\n") }.orEmpty()
-    val again = when (why) {
-        Why.REFUSED -> "Try again"
-        Why.CLASH -> "Keep mine"
-        Why.GONE -> if (change.action is ChangeEntry) "Save it again" else null
-    }
     fun decide(again: Boolean) {
         scope.launch {
             api.decide(change, again)
@@ -116,38 +101,10 @@ fun StuckDialog(api: Api, books: Books, change: Waiting, onClose: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onClose,
-        title = {
-            Text(
-                when (why) {
-                    Why.REFUSED -> "This couldn't be saved"
-                    Why.CLASH -> "Changed in two places"
-                    Why.GONE -> "Deleted somewhere else"
-                },
-            )
-        },
-        text = {
-            Text(
-                when (why) {
-                    Why.REFUSED -> "$here\n\n${change.stuck.reason ?: "finode didn't say why."}"
-                    Why.CLASH -> "On this phone:\n$here\n\nSomewhere else:\n" +
-                        theirs?.let { entry(it.title, it.amount, it.kind, it.date) }.orEmpty()
-                    Why.GONE -> "On this phone:\n$here\n\n" +
-                        if (change.action is OnBooks || change.action is OnPeople) "It was deleted, or merged into another, somewhere else." else "The entry itself was deleted somewhere else."
-                },
-            )
-        },
-        confirmButton = { if (again != null) TextButton(onClick = { decide(true) }) { Text(again) } },
-        dismissButton = {
-            TextButton(onClick = { decide(false) }) {
-                Text(
-                    when (why) {
-                        Why.REFUSED -> "Discard"
-                        Why.CLASH -> "Keep the other"
-                        Why.GONE -> "Leave it deleted"
-                    },
-                )
-            }
-        },
+        title = { Text("This couldn't be saved") },
+        text = { Text("$here\n\n${stuck.reason ?: "finode didn't say why."}") },
+        confirmButton = { TextButton(onClick = { decide(true) }) { Text("Try again") } },
+        dismissButton = { TextButton(onClick = { decide(false) }) { Text("Discard") } },
     )
 }
 

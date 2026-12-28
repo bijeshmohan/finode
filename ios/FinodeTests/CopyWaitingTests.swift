@@ -32,20 +32,33 @@ private final class Phone {
     let wire: Wire
     var copy: Copy
     var superseded = 0
+    let watch: Watch
 
-    init(_ server: Server) {
-        wire = Wire(server)
-        copy = Phone.open(shelf, wire)
+    /// What time it is on the phone.
+    final class Watch: @unchecked Sendable {
+        var now = Date(timeIntervalSince1970: 1_788_000_000)
+        /// Up to this many seconds are added at random.
+        var wanders = 0
+        var dice = Dice(state: 1)
+        func read() -> Date { wanders == 0 ? now : now.addingTimeInterval(Double(dice.upTo(wanders))) }
     }
 
-    private static func open(_ shelf: MemoryShelf, _ wire: Wire) -> Copy {
-        Copy(shelf: shelf, phoneDay: { CalendarDay("2026-09-10")! }, clock: { Date(timeIntervalSince1970: 1_788_000_000) },
+    init(_ server: Server, wanders: Int = 0) {
+        let watch = Watch()
+        watch.wanders = wanders
+        self.watch = watch
+        wire = Wire(server)
+        copy = Phone.open(shelf, wire, watch)
+    }
+
+    private static func open(_ shelf: MemoryShelf, _ wire: Wire, _ watch: Watch) -> Copy {
+        Copy(shelf: shelf, phoneDay: { CalendarDay("2026-09-10")! }, clock: { watch.read() },
              fetch: { try wire.read($0, $1) }, send: { try wire.send($0) })
     }
 
     /// The app is closed and opened again.
     func restart() async {
-        copy = Phone.open(shelf, wire)
+        copy = Phone.open(shelf, wire, watch)
         _ = await copy.pages()
     }
 
@@ -207,7 +220,7 @@ final class CopyWaitingTests: XCTestCase {
         XCTAssertEqual(left, [])
     }
 
-    func testAnEntryChangedElsewhereIsAClashAndThePersonPicks() async throws {
+    func testTheLaterOfTwoChangesStandsWhicheverArrivesLastAndNobodyIsAsked() async throws {
         for mine in [true, false] {
             let id = mine ? tea : newId()
             let one = await phone(), two = await phone()
@@ -215,25 +228,33 @@ final class CopyWaitingTests: XCTestCase {
             await one.sync()
             await two.sync()
             two.wire.cut = true
+            two.watch.now += mine ? 60 : 10
             try await two.make(.change(id: id, basedOn: 0, form: spent("130", "Mine")))
             try await two.make(.categories(id: id, basedOn: 0, parts: [CategoryPartBody(categoryId: account("Food"), amount: "50")]))
+            one.watch.now += 30
             try await one.make(.change(id: id, basedOn: 0, form: spent("140", "Theirs")))
             await one.sync()
             two.wire.cut = false
             await two.sync()
-            let stuck = await two.stuck(), title = await two.title(id), count = await two.waiting().count
-            XCTAssertEqual(stuck.map { $0.stuck?.why }, [.clash])
-            XCTAssertEqual(title, "Theirs")
-            XCTAssertEqual(count, 2, "what came after it waits with it")
-            if mine { try await two.copy.again(stuck[0].key) } else { try await two.copy.giveUp(stuck[0].key) }
-            await two.sync()
-            let left = await two.waiting()
+            let left = await two.waiting(), title = await two.title(id)
             XCTAssertEqual(left, [])
+            XCTAssertEqual(title, mine ? "Mine" : "Theirs")
             XCTAssertEqual(payee(id), mine ? "Mine" : "Theirs")
         }
     }
 
-    func testWhatArrivesWhileAFormIsOpenIsNotWrittenOverUnseen() async throws {
+    func testWhatAnOlderAppAskedAboutIsSentForTheServerToSettle() async throws {
+        let phone = await phone()
+        phone.wire.cut = true
+        try await phone.make(.record(id: tea, form: spent("120")))
+        phone.shelf.kept[0].stuck = Stuck()
+        await phone.restart()
+        phone.wire.cut = false
+        await phone.sync()
+        XCTAssertEqual(payee(tea), "Tea")
+    }
+
+    func testWhatIsChangedAfterSeeingTheLastChangeStandsWhateverTheClockSays() async throws {
         let one = await phone(), two = await phone()
         try await two.make(.record(id: tea, form: spent("120")))
         try await two.make(.change(id: tea, basedOn: 0, form: spent("121")))
@@ -247,38 +268,40 @@ final class CopyWaitingTests: XCTestCase {
 
         let open = await two.copy.seen(tea)
         await one.sync()
+        one.watch.now += 60
         try await one.make(.change(id: tea, basedOn: 0, form: spent("140", "Theirs")))
         await one.sync()
         await two.sync()
         try await two.make(.change(id: tea, basedOn: 0, form: spent("130", "Mine")), seen: open)
         await two.sync()
-        let stuck = await two.stuck()
-        XCTAssertEqual(stuck.map { $0.stuck?.why }, [.clash])
         XCTAssertEqual(payee(tea), "Theirs")
-        // Changing it again, now looking at theirs, takes the place of what was stuck.
+        // Changed again, now looking at theirs.
         try await two.make(.change(id: tea, basedOn: 0, form: spent("150", "Both")))
         await two.sync()
         XCTAssertEqual(payee(tea), "Both")
     }
 
-    func testAnEntryDeletedElsewhereCanBeRecordedAgain() async throws {
-        let one = await phone(), two = await phone()
-        try await one.make(.record(id: tea, form: spent("120")))
-        await one.sync()
-        await two.sync()
-        try await one.make(.delete(id: tea, basedOn: 0))
-        await one.sync()
-        try await two.make(.change(id: tea, basedOn: 0, form: spent("130", "Mine")))
-        await two.sync()
-        let stuck = await two.stuck(), title = await two.title(tea)
-        XCTAssertEqual(stuck.map { $0.stuck?.why }, [.gone])
-        XCTAssertNil(title)
-        try await two.copy.again(stuck[0].key)
-        await two.sync()
-        XCTAssertEqual(payee(tea), "Mine")
+    func testAnEntryDeletedElsewhereIsBackWhenItWasChangedAfterThat() async throws {
+        for later in [true, false] {
+            let id = later ? tea : newId()
+            let one = await phone(), two = await phone()
+            try await one.make(.record(id: id, form: spent("120")))
+            await one.sync()
+            await two.sync()
+            one.watch.now += 30
+            try await one.make(.delete(id: id, basedOn: 0))
+            await one.sync()
+            two.watch.now += later ? 60 : 10
+            try await two.make(.change(id: id, basedOn: 0, form: spent("130", "Mine")))
+            await two.sync()
+            let left = await two.waiting(), title = await two.title(id)
+            XCTAssertEqual(left, [])
+            XCTAssertEqual(title, later ? "Mine" : nil)
+            XCTAssertEqual(payee(id), later ? "Mine" : nil)
+        }
     }
 
-    func testErasedBooksKeepWhatWasRecordedHereAndAskAboutWhatWasChanged() async throws {
+    func testErasedBooksKeepWhatWasRecordedHere() async throws {
         let phone = await phone()
         let old = rows.entries.first { $0.payee == "DMart" }!.id
         phone.wire.cut = true
@@ -287,10 +310,11 @@ final class CopyWaitingTests: XCTestCase {
         phone.wire.cut = false
         server.epoch = "two"
         await phone.sync()
-        let stuck = await phone.stuck()
-        XCTAssertEqual(stuck.map(\.action.id), [old])
         await phone.sync()
+        let left = await phone.waiting()
+        XCTAssertEqual(left, [])
         XCTAssertEqual(server.books().lines.first { $0.transactionId == tea }?.amount, "121.00")
+        XCTAssertEqual(server.books().lines.first { $0.transactionId == old }?.amount, "5000.00")
     }
 
     private let axis = "22222222-2222-4222-8222-222222222222"
@@ -558,7 +582,7 @@ final class CopyWaitingTests: XCTestCase {
         XCTAssertEqual(server.books().lines.first { $0.transactionId == tea }?.amount, "130.00")
     }
 
-    func testWhatWasDeletedElsewhereIsToldAndDeletingItTooIsNoTrouble() async throws {
+    func testWhatWasDeletedElsewhereHasNothingLeftToChange() async throws {
         let one = await phone(), two = await phone()
         let spare = envelope("Spare"), home = envelope("Home")
         try await one.make(.books(.addCategory(id: tea, category: NewCategory(name: "Gym", kind: "expense", icon: "dumbbell"))))
@@ -571,12 +595,6 @@ final class CopyWaitingTests: XCTestCase {
         await one.sync()
         two.wire.cut = false
         await two.sync()
-        let stuck = await two.stuck()
-        XCTAssertEqual(stuck.map(\.action.id), [tea])
-        XCTAssertEqual(stuck.map { $0.stuck?.why }, [.gone])
-        let said = await two.copy.pages()?.forms.said(stuck[0].action)
-        XCTAssertEqual(said?.payee, "Fitness")
-        try await two.copy.giveUp(stuck[0].key)
         let left = await two.waiting()
         XCTAssertEqual(left, [])
         XCTAssertEqual([home, spare].map { id in server.books().envelopes.contains { $0.id == id } }, [false, true])
@@ -613,12 +631,12 @@ final class CopyWaitingTests: XCTestCase {
     }
 
     /// Two phones and the web on the same books, with the network coming and going and the apps closed in between: in the
-    /// end all three agree, every change was made at most once, and none went without the person being asked.
+    /// end all three agree, and every change was made at most once, or something later stands in its place.
     func testWhateverHappensTheBooksAgree() async throws {
         for seed in 1...12 {
             var dice = Dice(state: UInt64(seed))
             let books = try Server()
-            let phones = [Phone(books), Phone(books)]
+            let phones = [Phone(books, wanders: 100), Phone(books, wanders: 100)]
             var entries: [String] = []
             var envelopes = [envelope("Shop")]
             var made = 0, dropped = 0
@@ -675,9 +693,7 @@ final class CopyWaitingTests: XCTestCase {
                 default: await phone.sync()
                 }
                 if let one = await phone.stuck().randomElement(using: &dice), dice.upTo(3) == 0 {
-                    var canAgain = one.stuck?.why != .gone
-                    if case .change = one.action { canAgain = true }
-                    if canAgain, Bool.random(using: &dice) { try await phone.copy.again(one.key) } else { try await giveUp(phone, one) }
+                    if Bool.random(using: &dice) { try await phone.copy.again(one.key) } else { try await giveUp(phone, one) }
                 }
             }
             for phone in phones {
@@ -693,19 +709,12 @@ final class CopyWaitingTests: XCTestCase {
             let fresh = Phone(books)
             await fresh.sync()
             let expected = try await fresh.told()
-            var accounted = books.receipts.count + dropped
+            var accounted = books.receipts.count + books.overtaken.count + dropped
             for phone in phones {
                 let told = try await phone.told()
                 XCTAssertEqual(told, expected, "seed \(seed)")
                 XCTAssertEqual(Set(phone.shelf.stored!.rows.map(\.body)), Set(fresh.shelf.stored!.rows.map(\.body)), "seed \(seed)")
-                // Taking away what is gone already leaves no receipt.
-                let deletedBoth = phone.wire.sent.filter { change in
-                    switch change.action {
-                    case .delete, .books(.removeEnvelope), .books(.mergeEnvelope): return books.receipts[change.key] == nil
-                    default: return false
-                    }
-                }
-                accounted += phone.superseded + Set(deletedBoth.map(\.key)).count
+                accounted += phone.superseded
             }
             XCTAssertGreaterThanOrEqual(accounted, made, "seed \(seed): a change went without a word")
             XCTAssertLessThanOrEqual(books.receipts.count, made, "seed \(seed): something was made twice")

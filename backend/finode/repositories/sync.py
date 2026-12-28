@@ -1,6 +1,6 @@
 """Reads the change feed: what changed in a person's synced rows after a revision. Keeps the receipts of what phones sent."""
 
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -116,12 +116,14 @@ class SyncRepository:
         return self.db.get(Receipt, (self.uid, key))
 
     @contextmanager
-    def receipted(self, key: str) -> Generator[None]:
+    def receipted(self, key: str, sign_off: Callable[[], None]) -> Generator[None]:
         """Whatever is committed inside is committed with its receipt, or neither is. The services commit for
-        themselves, so the receipt goes in at that moment, when everything they wrote has its revision."""
+        themselves, so the receipt goes in at that moment, when everything they wrote has its revision;
+        `sign_off` runs just before it."""
 
         def sign(db: Session) -> None:
             db.flush()
+            sign_off()
             db.add(Receipt(user_id=self.uid, key=key, revision=self.head()))
 
         event.listen(self.db, "before_commit", sign, once=True)

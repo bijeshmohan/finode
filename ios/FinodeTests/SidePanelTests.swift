@@ -92,7 +92,7 @@ final class SidePanelTests: XCTestCase {
         let window = try XCTUnwrap(window)
         func told() -> [CGRect] { frames(of: "1 change couldn’t be saved", in: window) }
         XCTAssertEqual(told(), [])
-        made.show([Waiting(key: "k", action: .delete(id: "e", basedOn: 1), made: Date(), today: "2026-12-27", saved: nil, stuck: Stuck(why: .refused, reason: "No"))])
+        made.show([Waiting(key: "k", action: .delete(id: "e", basedOn: 1), made: Date(), today: "2026-12-27", saved: nil, stuck: Stuck(reason: "No"))])
         try await Task.sleep(for: .milliseconds(1500))
         let shot = UIGraphicsImageRenderer(bounds: window.bounds, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1.5; return f }()).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let text = shot.jpegData(compressionQuality: 0.6)!.base64EncodedString()

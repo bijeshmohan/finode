@@ -1,7 +1,8 @@
 """What a phone sends (`POST /api/sync`): made once, through the ordinary rules, and never over someone else's change."""
 
 import random
-from datetime import timedelta
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -40,8 +41,10 @@ def spend(books, amount="100", payee="Shop", **extra) -> dict:
     }
 
 
-def send(client, phone: Phone, action: dict, key: str | None = None) -> dict:
-    body = {"epoch": phone.epoch, "key": key or str(uuid4()), "action": action}
+def send(client, phone: Phone, action: dict, key: str | None = None, made: datetime | None = None) -> dict:
+    body: dict = {"epoch": phone.epoch, "key": key or str(uuid4()), "action": action}
+    if made is not None:
+        body["made"] = made.isoformat()
     response = client.post("/api/sync", json=body)
     assert response.status_code == 200, response.text
     return response.json()
@@ -125,7 +128,7 @@ def test_a_change_made_elsewhere_is_never_overwritten(client, books, what):
     other, _ = record(client, phone, books, payee="Another")
     assert ELSEWHERE[what](client, books, entry).status_code == 200
     phone.pull()
-    before = phone.tables
+    before = deepcopy(phone.tables)
     for action in (
         {"do": "change", "form": spend(books, "999")},
         {"do": "delete"},
@@ -139,6 +142,94 @@ def test_a_change_made_elsewhere_is_never_overwritten(client, books, what):
     # Having seen it, the person may still have their way; and the other entry was never in question.
     assert send(client, phone, {"do": "delete", "id": entry, "based_on": phone.revision})["status"] == "done"
     assert send(client, phone, {"do": "delete", "id": other, "based_on": phone.revision})["status"] == "done"
+
+
+ON_AN_ENTRY = {
+    "changed": lambda b: {"do": "change", "form": spend(b, "999")},
+    "deleted": lambda b: {"do": "delete"},
+    "its envelopes": lambda b: {"do": "envelopes", "parts": [{"envelope_id": b["treats"], "amount": "3"}]},
+    "its categories": lambda b: {"do": "categories", "parts": []},
+}
+
+
+@pytest.mark.parametrize("later", [True, False])
+@pytest.mark.parametrize("here", ON_AN_ENTRY)
+@pytest.mark.parametrize("there", [*ELSEWHERE, "deleted"])
+def test_the_latest_of_two_changes_to_an_entry_stands(client, books, here, there, later):
+    phone = pulled(client)
+    entry, revision = record(client, phone, books, tags=["trip"])
+    if there == "deleted":
+        assert client.delete(f"/api/transactions/{entry}").status_code == 204
+    else:
+        assert ELSEWHERE[there](client, books, entry).status_code == 200
+    phone.pull()
+    before = deepcopy(phone.tables)
+    made = datetime.now(UTC) if later else datetime.now(UTC) - timedelta(minutes=30)
+    sent = send(client, phone, {**ON_AN_ENTRY[here](books), "id": entry, "based_on": revision}, made=made)
+    assert sent["status"] == "done", sent
+    phone.pull()
+    stands = later and (there != "deleted" or here == "changed")
+    assert (sent["revision"] is not None) == stands
+    assert stands or phone.tables == before
+    if stands:
+        assert (UUID(entry).hex in phone.tables["transactions"]) == (here != "deleted")
+
+
+def test_when_it_was_made_counts_and_not_when_it_arrived(client, books):
+    """Two phones offline: the one that comes back last changed the entry first."""
+    one, two = pulled(client), pulled(client)
+    entry, revision = record(client, one, books)
+    now = datetime.now(UTC)
+
+    def change(phone, amount, minutes):
+        action = {"do": "change", "id": entry, "based_on": revision, "form": spend(books, amount)}
+        return send(client, phone, action, made=now - timedelta(minutes=minutes))["revision"]
+
+    assert change(one, "20", 10) is not None
+    assert change(two, "30", 20) is None
+    one.pull()
+    lines = [p for p in one.tables["postings"].values() if p["transaction_id"] == entry]
+    assert {Decimal(p["amount"]) for p in lines} == {20}
+    assert change(two, "40", 5) is not None
+    # A clock far ahead counts as now, so a change made after it still stands.
+    assert change(one, "50", -600) is not None
+    assert change(two, "60", 0) is None
+    ahead = {"do": "change", "id": entry, "based_on": revision, "form": spend(books, "70")}
+    assert send(client, two, ahead, made=datetime.now(UTC))["revision"] is not None
+
+
+def test_a_change_made_knowing_the_last_one_stands_whatever_the_clock_says(client, books):
+    phone = pulled(client)
+    entry, _ = record(client, phone, books)
+    client.patch(f"/api/transactions/{entry}", json={"payee": "Other"})
+    phone.pull()
+    action = {"do": "change", "id": entry, "based_on": phone.revision, "form": spend(books, "8")}
+    assert send(client, phone, action, made=datetime.now(UTC) - timedelta(days=1))["revision"] is not None
+
+
+def test_a_merge_is_no_change_to_the_entry(client, books):
+    phone = pulled(client)
+    entry, revision = record(client, phone, books)
+    other = category(client, "Eating out")["id"]
+    earlier = datetime.now(UTC) - timedelta(minutes=5)
+    merged(client, "categories", books["food"], other)
+    action = {"do": "change", "id": entry, "based_on": revision, "form": spend(books, "70")}
+    assert send(client, phone, action, made=earlier)["revision"] is not None
+    phone.pull()
+    lines = [p for p in phone.tables["postings"].values() if p["transaction_id"] == entry]
+    assert {p["account_id"] for p in lines} == {books["hdfc"], other}
+
+
+def test_what_is_deleted_elsewhere_has_nothing_left_to_change(client, books):
+    phone = pulled(client)
+    now = datetime.now(UTC)
+    action = {"do": "change_account", "id": str(uuid4()), "change": {"name": "X"}, "date": str(local_today())}
+    assert send(client, phone, {**action, "entry_id": str(uuid4())}, made=now) == {
+        "status": "done",
+        "revision": None,
+        "before": None,
+        "reason": None,
+    }
 
 
 def test_an_entry_deleted_elsewhere(client, books):
@@ -577,3 +668,69 @@ def test_what_a_phone_calls_opening_balances_is_followed(client, session):
     lines = [p for p in phone.tables["postings"].values() if p["account_id"] == real]
     assert sorted(Decimal(p["amount"]) for p in lines) == [10, 10, 12, 12]
     assert services(session).reports.trial_balance().balanced
+
+
+def later(client, phone, action) -> dict:
+    return send(client, phone, action, made=datetime.now(UTC))
+
+
+def lines_of(phone: Phone, entry: str) -> dict[str, Decimal]:
+    return {
+        p["account_id"]: Decimal(p["amount"]) for p in phone.tables["postings"].values() if p["transaction_id"] == entry
+    }
+
+
+@pytest.mark.parametrize("used", [True, False])
+def test_spending_on_what_was_removed_elsewhere_waits_to_be_sorted(client, books, used):
+    """A category and an envelope removed on the web while the phone was offline: closed with history, deleted without."""
+    phone = pulled(client)
+    if used:
+        record(client, phone, books, envelopes=[{"envelope_id": books["treats"], "amount": "5"}])
+    gone = {"date": str(local_today()), "move_id": str(uuid4())}
+    for what, one in (("category", "food"), ("envelope", "treats")):
+        assert send(client, phone, {**gone, "do": f"remove_{what}", "id": books[one]})["status"] == "done"
+    parts = [{"envelope_id": books["treats"], "amount": "60"}, {"envelope_id": books["rent"], "amount": "40"}]
+    entry = str(uuid4())
+    action = {"do": "record", "id": entry, "form": spend(books, envelopes=parts)}
+    assert send(client, phone, action)["status"] == "refused"
+    assert later(client, phone, action)["status"] == "done"
+    phone.pull()
+    expenses = next(a["id"] for a in phone.tables["accounts"].values() if a["name"] == "Expenses")
+    assert lines_of(phone, entry) == {expenses: 100, books["hdfc"]: 100}
+    assert Decimal(split_of(phone, entry)[books["rent"]]) == -40
+
+
+def test_spending_from_an_account_closed_elsewhere_opens_it_again(client, books):
+    phone = pulled(client)
+    assert client.post(f"/api/accounts/{books['cash']}/close").status_code == 200
+    entry = str(uuid4())
+    action = {"do": "record", "id": entry, "form": spend({**books, "hdfc": books["cash"]})}
+    assert later(client, phone, action)["status"] == "done"
+    phone.pull()
+    assert phone.tables["accounts"][UUID(books["cash"]).hex]["closed_on"] is None
+    assert lines_of(phone, entry)[books["cash"]] == 100
+
+
+def test_what_no_longer_fits_is_let_go_unless_it_is_money(client, books):
+    phone = pulled(client)
+    entry, revision = record(client, phone, books)
+    client.put(f"/api/entries/{entry}", json=spend(books, "7"))
+    category(client, "Taken")
+    before = deepcopy(pulled(client).tables)
+    parts = [{"envelope_id": books["rent"], "amount": "50"}]
+    for action in (
+        {"do": "envelopes", "id": entry, "based_on": revision, "parts": parts},
+        {"do": "change_category", "id": books["food"], "change": {"name": "Taken"}},
+        {"do": "close_account", "id": books["hdfc"], "date": str(local_today())},
+        {"do": "delete_account", "id": books["hdfc"]},
+        {
+            "do": "move",
+            "id": str(uuid4()),
+            "move": {"date": str(local_today()), "to_envelope_id": str(uuid4()), "amount": "5"},
+        },
+    ):
+        answer = later(client, phone, action)
+        assert (answer["status"], answer["revision"]) == ("done", None), (action, answer)
+    assert pulled(client).tables == before
+    lost = {"do": "record", "id": str(uuid4()), "form": spend({**books, "hdfc": str(uuid4())})}
+    assert later(client, phone, lost)["status"] == "refused"
