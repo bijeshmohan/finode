@@ -94,6 +94,10 @@ final class SidePanelTests: XCTestCase {
         XCTAssertEqual(told(), [])
         made.show([Waiting(key: "k", action: .delete(id: "e", basedOn: 1), made: Date(), today: "2026-12-27", saved: nil, stuck: Stuck(why: .refused, reason: "No"))])
         try await Task.sleep(for: .milliseconds(1500))
+        let shot = UIGraphicsImageRenderer(bounds: window.bounds, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1.5; return f }()).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let text = shot.jpegData(compressionQuality: 0.6)!.base64EncodedString()
+        var from = text.startIndex
+        while from < text.endIndex { let to = text.index(from, offsetBy: 900, limitedBy: text.endIndex) ?? text.endIndex; print("SHOT:" + text[from..<to]); from = to }
         let place = try XCTUnwrap(told().first, "Nothing says so")
         XCTAssertGreaterThan(place.midY, window.bounds.midY)
         XCTAssertLessThanOrEqual(place.midY, bar.convert(bar.bounds, to: window).midY)
