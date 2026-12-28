@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
  * off for the first release. */
 internal enum class Tab(val label: String, val icon: String?, val inBar: Boolean = true) {
     // Envelopes (2026-12-17, classic envelopes) in Budgets' place; the name stays for the "budgets" shortcut.
-    BUDGETS("Envelopes", "budget"),
+    BUDGETS("Envelopes", null),
     ACCOUNTS("Accounts", null),
     TRANSACTIONS("Transactions", "list"),
     CATEGORIES("Categories", "tag"),
@@ -42,12 +42,16 @@ internal enum class Tab(val label: String, val icon: String?, val inBar: Boolean
     TAGS("Tags", null, inBar = false),
 }
 
-/** A tab's icon: finode's own, but Accounts and Tags take Material Symbols' own: the layers ("stacks", for every kind of
- * account; the owner's choice, 2026-12-28) and the # ("tag"). */
+/** A tab's icon: finode's own, but Envelopes, Accounts and Tags take Material Symbols' own: the envelope ("mail"), the
+ * layers ("stacks", for every kind of account; the owner's choice, 2026-12-28) and the # ("tag"). */
 @Composable
 internal fun TabIcon(tab: Tab, tint: Color) {
     if (tab.icon == null) {
-        val symbol = if (tab == Tab.ACCOUNTS) R.drawable.ic_tab_accounts else R.drawable.ic_tab_tags
+        val symbol = when (tab) {
+            Tab.BUDGETS -> R.drawable.ic_tab_envelopes
+            Tab.ACCOUNTS -> R.drawable.ic_tab_accounts
+            else -> R.drawable.ic_tab_tags
+        }
         Icon(painterResource(symbol), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
     } else {
         FinIcon(tab.icon, tint = tint)
