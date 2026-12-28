@@ -126,7 +126,7 @@ struct PeriodBars: View {
             }
         }
         .chartXScale(domain: window.domain)
-        .chartYScale(domain: (-top * 1.28 * names / plot)...(top * 1.28))
+        .chartYScale(domain: (-top * 1.28 * Double(names / plot))...(top * 1.28))
         .chartYAxis(.hidden)
         .chartXAxis(.hidden)
         .chartScrollableAxes(.horizontal)
