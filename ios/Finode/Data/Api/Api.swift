@@ -520,7 +520,8 @@ actor Api {
     private func moving(_ amount: String, from: String?, to: String?, allowShort: Bool = false) async -> Action {
         .move(id: newId(), move: MoveForm(date: await today(), fromEnvelopeId: from, toEnvelopeId: to, amount: amount, allowShort: allowShort))
     }
-    private func today() async -> String { await books.pages()?.today.iso ?? Day(local: Date()).iso }
+    /// The day it is now, as the pages count it. It moves on with the phone's own when the server can't be asked.
+    func today() async -> String { await books.pages()?.today.iso ?? Day(local: Date()).iso }
     /// What Opening Balances is called on this phone (see `BooksAction.addAccount`).
     private func openingBalances() async -> String { await books.pages()?.openingBalances ?? newId() }
     /// Fills several envelopes at once from Unallocated.

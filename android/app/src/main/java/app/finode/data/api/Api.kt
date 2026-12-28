@@ -654,6 +654,9 @@ class Api(
 
     private fun newId() = UUID.randomUUID().toString()
 
+    /** The day it is now, as the pages count it. It moves on with the phone's own when the server can't be asked. */
+    suspend fun day(): String = withContext(Dispatchers.IO) { today() }
+
     private fun today(): String = (books?.pages()?.today ?: LocalDate.now()).toString()
 
     /** What Opening Balances is called on this phone (see `AddAccount`). */

@@ -107,7 +107,10 @@ import app.finode.money.withCurrency
 import kotlinx.coroutines.delay
 
 /** Who is signed in and how they write money and days: the server's today, the person's one currency. */
-data class Books(val today: String, val currency: String?, val grouping: Grouping)
+data class Books(val today: String, val currency: String?, val grouping: Grouping) {
+    /** The same books once the day is [day]; null while it still is [today]. */
+    fun on(day: String): Books? = if (day == today) null else copy(today = day)
+}
 
 /** A page's hero: its one card, Material's filled card with the expressive large corner. */
 @Composable
