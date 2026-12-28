@@ -79,8 +79,7 @@ def test_a_tap_goes_to_a_month_and_scrolling_only_looks(signed_in_page: Page, ye
             page.wait_for_load_state("networkidle")
             page.screenshot(path=f"{out}/bars-{path.split('/')[1]}-older.png")
 
-        # A month chosen from the pill brings its bar into view.
-        page.get_by_role("button", name=re.compile("choose a month")).click()
-        page.get_by_role("button", name="Back to this month").click()
+        # A page opened on a month brings its bar into view.
+        page.goto(path)
         expect(row.locator("[aria-pressed=true]")).to_have_accessible_name(re.compile(f"^{names[0]}, "))
         assert names[0] in row.evaluate(SEEN), path

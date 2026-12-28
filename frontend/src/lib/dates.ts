@@ -74,6 +74,18 @@ export function monthName(month: string): string {
   return MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? "";
 }
 
+/** "December", with the year only when it is not this year's: "March 2025" (the owner's choice, 2026-12-12; the same on
+ * iOS and Android). */
+export function monthLabel(month: string, thisMonth: string): string {
+  const name = monthName(month);
+  return month.slice(0, 4) === thisMonth.slice(0, 4) ? name : `${name} ${month.slice(0, 4)}`;
+}
+
+/** A card's billing cycle: "2 Nov – 1 Dec", and for the current one "16 Nov – Today" rather than a day still to come. */
+export function cycleLabel(cycle: { start: string; end: string; current: boolean }, today: string): string {
+  return `${shortDate(cycle.start, today)} – ${cycle.current ? "Today" : shortDate(cycle.end, today)}`;
+}
+
 /** 25 November / 25 November 2025: a day in a sentence. */
 export function longDate(iso: string, today: string): string {
   const d = parse(iso);

@@ -3,7 +3,7 @@ import SwiftUI
 
 // A page's months as bars (the owner's choice, 2026-12-28; docs/developer/reference/ui-look.md, "Months as bars"): six at a
 // time in Apple's own chart, swiped sideways for older ones; a tap goes to that month. Swiping only looks: the page
-// stays on its month until a bar is tapped. The month in the top bar stays for far jumps, and once the page is scrolled.
+// stays on its month until a bar is tapped. There is no other way to choose a month.
 
 /// One bar: a month, or a card's bill.
 struct PeriodBar: Equatable, Identifiable {
@@ -14,8 +14,10 @@ struct PeriodBar: Equatable, Identifiable {
     let year: String
     let amount: String
 
-    static func months(_ months: [MonthBar]?) -> [PeriodBar] {
-        (months ?? []).map { bar in
+    /// None when the only month is the one `shown`: there is nowhere to go.
+    static func months(_ months: [MonthBar]?, shown: String) -> [PeriodBar] {
+        guard let months, months.count > 1 || months.first?.month != shown else { return [] }
+        return months.map { bar in
             PeriodBar(id: bar.month, name: String(monthName(bar.month).prefix(3)), year: String(bar.month.prefix(4)), amount: bar.amount)
         }
     }
@@ -146,7 +148,7 @@ struct PeriodBars: View {
             let i = Int(at.rounded(.down))
             if bars.indices.contains(i), bars[i].id != selected { onPick(bars[i].id) }
         }
-        // The month chosen in the top bar brings its bar into view.
+        // A month gone to another way (an empty month's button) brings its bar into view.
         .onAppear { start = window.start(selected, from: start) }
         .onChange(of: selected) { _, id in start = window.start(id, from: start) }
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: top)

@@ -44,7 +44,6 @@ import app.finode.ui.components.ActionButton
 import app.finode.ui.components.ActionButtons
 import app.finode.ui.components.Books
 import app.finode.ui.components.CardBars
-import app.finode.ui.components.CycleChip
 import app.finode.ui.components.Done
 import app.finode.ui.components.EmptyAction
 import app.finode.ui.components.EmptyPage
@@ -56,7 +55,6 @@ import app.finode.ui.components.ListPiece
 import app.finode.ui.components.ListRow
 import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.MonthChip
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.RegisterRowView
@@ -131,8 +129,6 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             sub = sub.ifEmpty { null },
             onBack = onBack,
             actions = {
-                if (!unused) v.cycle?.let { c -> CycleChip(c, books.today, ::money) { cycle = it } }
-                if (!unused) v.month?.let { m -> MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } } }
                 // One "…" (the owner's choice, 2026-12-10), as on the web and iOS.
                 if (v.canEdit) {
                     Box {
@@ -227,7 +223,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                         if (c != null) {
                             CardBars(billBarsOf(c.cycles), c.end, books, bars) { end -> cycle = end.takeIf { c.cycles.none { it.current && it.end == end } } }
                         } else if (m != null) {
-                            CardBars(monthBarsOf(v.months), m.month, books, bars, owed = m.owed) { month = it.takeIf { picked -> picked != thisMonth } }
+                            CardBars(monthBarsOf(v.months, m.month), m.month, books, bars, owed = m.owed) { month = it.takeIf { picked -> picked != thisMonth } }
                         }
                     }
                 }

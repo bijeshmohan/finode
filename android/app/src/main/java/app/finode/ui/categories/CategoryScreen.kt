@@ -31,7 +31,6 @@ import app.finode.ui.components.EmptyAction
 import app.finode.ui.components.EmptyPage
 import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.MonthChip
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.PeriodBars
@@ -81,7 +80,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
         val unused = v.entries.isEmpty() && v.nearest == null
         val earning = v.kind == "income"
-        val bars = monthBarsOf(v.months)
+        val bars = monthBarsOf(v.months, v.month)
         val sub = if (unused) (if (v.closedOn != null) "closed" else null) else periodLine(
             monthLabel(v.month, thisMonth), v.entries.size, "transaction", "transactions",
             if (v.entries.isEmpty()) null else "${withCurrency(formatMoney(v.total, books.grouping), books.currency)} ${if (earning) "earned" else "spent"}",
@@ -93,8 +92,6 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             sub = sub,
             onBack = onBack,
             actions = {
-                // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
-                if (!unused) MonthChip(v.month, thisMonth, max = thisMonth) { month = it }
                 // The built-in Uncategorised has no menu.
                 if (!v.builtIn) Box {
                     ActionButton("more", "More") { menu = true }

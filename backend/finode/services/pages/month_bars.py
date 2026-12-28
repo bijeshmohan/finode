@@ -20,8 +20,7 @@ class MonthBar:
 
 def month_bars(figures: Iterable[tuple[date, Decimal]], today: date, running: bool = False) -> list[MonthBar]:
     """Each month's figure, oldest first, a month with nothing in it included: what its days came to or, `running`, what
-    they left (a balance at the month's end). A day still to come is not counted. With only one month there is nowhere
-    to go: no bars."""
+    they left (a balance at the month's end). A day still to come is not counted."""
     totals: dict[tuple[int, int], Decimal] = {}
     for day, amount in figures:
         if day <= today:
@@ -36,4 +35,4 @@ def month_bars(figures: Iterable[tuple[date, Decimal]], today: date, running: bo
         held += came
         bars.append(MonthBar(f"{year:04d}-{month:02d}", held if running else came))
         year, month = (year + 1, 1) if month == 12 else (year, month + 1)
-    return bars if len(bars) > 1 else []
+    return bars

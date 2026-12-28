@@ -57,7 +57,6 @@ import app.finode.ui.components.KindToggle
 import app.finode.ui.components.ListRow
 import app.finode.ui.components.LoadError
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.MonthChip
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.PeriodBars
@@ -135,7 +134,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     val place = rememberLazyListState()
     val start = remember { LazyListState() }
     // The bars stay while another month's rows are read; which of them are seen is the page's.
-    val bars = monthBarsOf(view?.months.orEmpty())
+    val bars = monthBarsOf(view?.months.orEmpty(), month)
     val barsAt = rememberLazyListState()
     val upcoming = view?.upcoming.orEmpty()
     val applied = view?.applied.orEmpty()
@@ -152,8 +151,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
         onBack = onBack,
         actions = {
             if (called == null) ActionButton("filter", if (filter.count > 0) "Filter · ${filter.count}" else "Filter") { filtering = true }
-            MonthChip(month, thisMonth, max = thisMonth) { month = it }
-            // A tag's bar is an account's, a category's and an envelope's: the month, then what can be done.
+            // A tag's bar is an account's, a category's and an envelope's: what can be done.
             if (called != null) Box {
                 ActionButton("more", "More") { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -293,8 +291,11 @@ fun emptyMonth(view: TransactionsView, today: String, tag: String? = null): Empt
             return EmptyMonth("calendar", says.title, says.text, EmptyWay.Month(used.substring(0, 7)))
         }
         val title = if (many) "Nothing matches in $name" else "No ${only.name} in $name"
-        if (!many && only.key == "tag" && only.name == tag) return EmptyMonth("search", title, "Try another month.", null)
-        return EmptyMonth("search", title, "Try another month, or take the ${if (many) "filters" else "filter"} off.", EmptyWay.Clear(many))
+        if (!many && only.key == "tag" && only.name == tag) return EmptyMonth("search", title, "Nothing up to today has it.", null)
+        val off = "take the ${if (many) "filters" else "filter"} off"
+        // With no months at all, nothing matches in any of them.
+        val says = if (view.months.isNotEmpty()) "Choose another month, or $off." else "Nothing matches in any month: $off to see the rest."
+        return EmptyMonth("search", title, says, EmptyWay.Clear(many))
     }
     val nearest = view.nearest
         ?: return EmptyMonth("list", "No transactions yet", "What you spend, earn and move between accounts shows here.", EmptyWay.Record)

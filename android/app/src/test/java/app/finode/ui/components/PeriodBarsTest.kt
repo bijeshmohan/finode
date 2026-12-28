@@ -52,7 +52,7 @@ class PeriodBarsTest {
     @get:Rule(order = 1)
     val compose = createComposeRule()
 
-    private val bars = monthBarsOf((listOf("2025-11", "2025-12") + (1..11).map { "2026-%02d".format(it) }).map { MonthBar(it, "250.00") })
+    private val bars = monthBarsOf((listOf("2025-11", "2025-12") + (1..11).map { "2026-%02d".format(it) }).map { MonthBar(it, "250.00") }, "2026-11")
 
     @Test
     fun `a tap goes to a month and a swipe only looks`() {
@@ -75,7 +75,7 @@ class PeriodBarsTest {
         compose.waitForIdle()
         assertEquals(listOf("2025-11"), picked)
         compose.onNodeWithContentDescription("November 2025, ₹250").assertIsSelected().assertIsDisplayed()
-        // The month chosen in the top bar brings its bar into view.
+        // A month gone to another way brings its bar into view.
         month = "2026-11"
         compose.waitForIdle()
         compose.onNodeWithContentDescription("November 2026, ₹250").assertIsSelected().assertIsDisplayed()
@@ -87,6 +87,13 @@ class PeriodBarsTest {
         assertEquals(listOf("2025", null, "2026", null, null, null), under(0..5))
         assertEquals(listOf("2025", "2026", null, null, null, null), under(1..6))
         assertEquals(List(6) { null }, under(2..7))
+    }
+
+    @Test
+    fun `the only month has no bars unless another is shown`() {
+        val one = listOf(MonthBar("2026-11", "5.00"))
+        assertEquals(emptyList<PeriodBar>(), monthBarsOf(one, "2026-11"))
+        assertEquals(1, monthBarsOf(one, "2026-02").size)
     }
 
     @Test

@@ -3,7 +3,7 @@ import XCTest
 
 /// The months as bars (2026-12-28): which six are seen, and where the year is said.
 final class PeriodBarsTests: XCTestCase {
-    private let bars = PeriodBar.months((["2025-11", "2025-12"] + (1...11).map { String(format: "2026-%02d", $0) }).map { MonthBar(month: $0, amount: "250.00") })
+    private let bars = PeriodBar.months((["2025-11", "2025-12"] + (1...11).map { String(format: "2026-%02d", $0) }).map { MonthBar(month: $0, amount: "250.00") }, shown: "2026-11")
 
     func testTheYearIsSaidUnderTheFirstInViewAndWhereAnotherStarts() {
         let window = BarWindow(bars: bars)
@@ -30,6 +30,12 @@ final class PeriodBarsTests: XCTestCase {
         XCTAssertEqual(few.domain, -4...2)
         XCTAssertEqual(few.start("2026-11", from: nil), -4)
         XCTAssertEqual(few.seen(-4), 0..<2)
+    }
+
+    func testTheOnlyMonthHasNoBarsUnlessAnotherIsShown() {
+        let one = [MonthBar(month: "2026-11", amount: "5.00")]
+        XCTAssertEqual(PeriodBar.months(one, shown: "2026-11"), [])
+        XCTAssertEqual(PeriodBar.months(one, shown: "2026-02").count, 1)
     }
 
     func testACardsBillsAreNamedByTheirStatementsMonth() {

@@ -126,8 +126,7 @@ data class TransactionsView(
     val days: List<DayTotal> = emptyList(),
     /** For a month with nothing in it: the nearest day that has an entry, before it if there is one (2026-12-25). */
     val nearest: String? = null,
-    /** Every month from the first with an entry to this one, oldest first, each with what was spent in it;
-     * none while there is only one. */
+    /** Every month from the first with an entry to this one, oldest first, each with what was spent in it. */
     val months: List<MonthBar> = emptyList(),
 )
 
@@ -463,8 +462,7 @@ data class AccountView(
     /** For a month or a cycle with nothing in it: the nearest day that has an entry, before it if there is one; null when there never
      * was one (2026-12-27). */
     val nearest: String? = null,
-    /** Every month from the first with an entry to this one, oldest first, each with the balance it ended on (a card's bars are its cycles);
-     * none while there is only one. */
+    /** Every month from the first with an entry to this one, oldest first, each with the balance it ended on (a card's bars are its cycles). */
     val months: List<MonthBar> = emptyList(),
 )
 
@@ -486,8 +484,7 @@ data class CategoryView(
     /** For a month with nothing in it: the nearest day that has an entry, before it if there is one; null when there never
      * was one (2026-12-27). */
     val nearest: String? = null,
-    /** Every month from the first with an entry to this one, oldest first, each with what it came to;
-     * none while there is only one. */
+    /** Every month from the first with an entry to this one, oldest first, each with what it came to. */
     val months: List<MonthBar> = emptyList(),
 )
 
@@ -1072,8 +1069,7 @@ data class EnvelopeView(
     /** For a month with nothing in it: the nearest day that has an entry, before it if there is one; null when there never
      * was one (2026-12-27). */
     val nearest: String? = null,
-    /** Every month from the first with an entry to this one, oldest first, each with what was spent from the envelope;
-     * none while there is only one. */
+    /** Every month from the first with an entry to this one, oldest first, each with what was spent from the envelope. */
     val months: List<MonthBar> = emptyList(),
 )
 

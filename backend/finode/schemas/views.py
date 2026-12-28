@@ -112,7 +112,7 @@ class TransactionsView(BaseModel):
     # latest before the month or else the first after it. Null then means that nothing is recorded at all.
     nearest: Date | None = None
     # What was spent each month (with a `kind`, what that kind came to), of what the filters match: every month from the
-    # first entry to this one, oldest first. Empty on later pages, and while there is only one month.
+    # first entry to this one, oldest first. Empty on later pages.
     months: list[MonthBarRead] = []
 
 
@@ -508,7 +508,7 @@ class AccountView(BaseModel):
     # card posts it), the latest before it or else the earliest after; null with entries, or when it never had one.
     nearest: Date | None = None
     # With a month: the balance at every month's end (what is owed, for a loan or a card), from the first entry's to this
-    # one, oldest first. Empty on later pages, and while there is only one month. A card's bars are its `cycle.cycles`.
+    # one, oldest first. Empty on later pages. A card's bars are its `cycle.cycles`.
     months: list[MonthBarRead] = []
 
 

@@ -2,7 +2,7 @@
 test_categories_page.py and test_under_picker.py; the comparisons with Budgets wait for step 6)."""
 
 import re
-from datetime import date, timedelta
+from datetime import date
 
 from playwright.sync_api import Locator, Page, expect
 
@@ -54,7 +54,7 @@ def test_categories_are_listed_by_name_and_a_row_opens_its_page(signed_in_page: 
     expect(row(page, "Salary")).to_have_count(0)
     page.get_by_role("radio", name="Income").click()
     expect(page.locator("main")).not_to_contain_text("₹")
-    expect(page.get_by_role("button", name=re.compile("choose a month"))).to_have_count(0)
+    expect(page.get_by_role("group", name="Months")).to_have_count(0)
     page.get_by_role("radio", name="Expense").click()
     row(page, "Rent").click()
     page.wait_for_url(re.compile(rf"/categories/{books['rent']['id']}$"))
@@ -129,7 +129,7 @@ def test_the_add_line_follows_the_list_as_on_accounts(signed_in_page: Page, api:
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
-def test_a_categorys_month_pill_goes_straight_to_that_month(signed_in_page: Page, api: Api, books):
+def test_from_a_month_with_nothing_the_only_other_month_is_a_bar(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     api.post(
         "/transactions/",
@@ -137,17 +137,11 @@ def test_a_categorys_month_pill_goes_straight_to_that_month(signed_in_page: Page
         postings=[leg(books["checking"], "debit", "5000"), leg(books["salary"], "credit", "5000")],
     )
     page.goto(f"/categories/{books['salary']['id']}")
-    page.get_by_role("button", name=re.compile("choose a month")).click()
-    sheet = page.get_by_role("dialog", name="Choose a month")
-    # What came in is never ahead: the month after this one is greyed, or its year is not offered.
-    ahead = date.today().replace(day=28) + timedelta(days=5)
-    if ahead.year == date.today().year:
-        expect(sheet.get_by_role("button", name=ahead.strftime("%B %Y"), exact=True)).to_be_disabled()
-    else:
-        expect(sheet.get_by_role("button", name=str(ahead.year), exact=True)).to_have_count(0)
-    sheet.get_by_role("button", name="2026", exact=True).click()
-    sheet.get_by_role("button", name="February 2026", exact=True).click()
-    page.wait_for_url(re.compile(r"month=2026-02"))
-    expect(page.get_by_role("heading", name="Nothing in February")).to_be_visible()
-    page.get_by_role("link", name=re.compile("^Go to ")).click()
+    expect(page.get_by_test_id("summary")).to_contain_text("1 transaction")
+    bars = page.get_by_role("group", name="Months")
+    expect(bars).to_have_count(0)  # the only month is the one shown: nowhere to go
+    page.goto(f"/categories/{books['salary']['id']}?month=2020-02")
+    expect(page.get_by_role("heading", name="Nothing in February 2020")).to_be_visible()
+    expect(page.get_by_role("link", name=re.compile("^Go to "))).to_be_visible()
+    bars.get_by_role("button").click()
     expect(page.get_by_test_id("summary")).to_contain_text("1 transaction")

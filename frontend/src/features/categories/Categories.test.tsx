@@ -73,8 +73,7 @@ describe("the Categories page", () => {
     });
     const heading = await screen.findByRole("heading", { level: 1, name: /Food/ });
     expect(heading.closest("header")?.querySelector("[data-icon-tile]")).toBeNull();
-    expect(screen.getByTestId("summary")).toHaveTextContent("1 transaction · 350 spent");
-    expect(screen.getByRole("button", { name: "November 2026: choose a month" })).toBeInTheDocument();
+    expect(screen.getByTestId("summary")).toHaveTextContent(/^November · 1 transaction · 350 spent$/);
   });
 
   it("asks for the list the switch shows: Income first, Expense when the address says so", async () => {
@@ -129,8 +128,7 @@ describe("a category's page", () => {
       "href",
       `/categories/${ids.food}?month=2026-08`,
     );
-    expect(screen.getByRole("button", { name: /choose a month/ })).toBeInTheDocument();
-    expect(screen.getByTestId("summary")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("summary")).toHaveTextContent(/^October$/);
   });
 
   it("a category never used says what will show there and offers the first entry, with no month to choose", async () => {
@@ -144,7 +142,7 @@ describe("a category's page", () => {
       "href",
       "/transactions/new?category=x",
     );
-    expect(screen.queryByRole("button", { name: /choose a month/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Months" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("summary")).not.toBeInTheDocument();
   });
 

@@ -15,14 +15,13 @@ import { EmptyMonth } from "../../components/EmptyPeriod";
 import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
-import { MonthPill, monthLabel } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
 import { monthBars, PeriodBars } from "../../components/PeriodBars";
 import { PeriodLine } from "../../components/PeriodLine";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu } from "../../components/Menu";
 import { InBar, InBarActions } from "../../components/TopBar";
-import { friendlyDate } from "../../lib/dates";
+import { friendlyDate, monthLabel } from "../../lib/dates";
 import { formatMoney, signedMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { Money } from "./EnvelopesPage";
@@ -97,9 +96,12 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
         <h1>{me.name}</h1>
       </div>
       {!unused && (
-        <PeriodLine count={view.lines.length} noun="entry" plural="entries">
-          <MonthPill month={month.month} max={thisMonth} onChange={pick} />
-        </PeriodLine>
+        <PeriodLine
+          period={monthLabel(month.month, thisMonth)}
+          count={view.lines.length}
+          noun="entry"
+          plural="entries"
+        />
       )}
       {!unused && (
         <section className={`${look.heroCard} ${styles.month}`} aria-label="Balance">

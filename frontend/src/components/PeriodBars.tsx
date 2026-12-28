@@ -1,6 +1,6 @@
 // A page's months (or a card's bills) as bars (the owner's choice, 2026-12-28; docs/developer/reference/ui-look.md, "Months
 // as bars"): six at a time, swiped or scrolled sideways for older ones; a tap goes to that month. Scrolling only looks: the
-// page stays on its month until a bar is chosen. The month pill stays for far jumps.
+// page stays on its month until a bar is chosen. There is no other way to choose a month.
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 
 import type { components } from "../api/schema";
@@ -56,7 +56,7 @@ export function PeriodBars({
   owed = false,
   inCard = false,
 }: {
-  /** Oldest first; none when there is only one month. */
+  /** Oldest first; not drawn when the only one is the one shown: there is nowhere to go. */
   bars: PeriodBar[];
   selected: string;
   onPick: (id: string) => void;
@@ -74,7 +74,7 @@ export function PeriodBars({
   const at = bars.findIndex((b) => b.id === selected);
 
   useLayoutEffect(() => {
-    // The month shown is in view: the newest six at first, and one chosen further back from the month pill.
+    // The month shown is in view: the newest six at first, and one gone to further back (an empty month's button).
     const box = row.current;
     if (!box) return;
     const width = box.clientWidth / SHOWN;
@@ -85,7 +85,7 @@ export function PeriodBars({
     setFirst(next);
   }, [at, newest]);
 
-  if (bars.length === 0) return null;
+  if (bars.length === 0 || (bars.length === 1 && at === 0)) return null;
   // As tall as the tallest in view.
   const seen = bars.slice(first, first + SHOWN).map((b) => b.amount);
   const shares = barShares(

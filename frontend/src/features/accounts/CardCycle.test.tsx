@@ -121,11 +121,8 @@ describe("a card's page, one billing cycle at a time", () => {
 
   it("goes back to the last statement: what it billed, what is left to pay and its entries", async () => {
     const { router } = open();
-    await userEvent.click(await screen.findByRole("button", { name: /choose a cycle/ }));
-    const sheet = screen.getByRole("dialog", { name: "Choose a cycle" });
-    expect(within(sheet).getByRole("button", { name: /2 Nov – Today/ })).toHaveAttribute("aria-pressed", "true");
-    expect(within(sheet).getByRole("button", { name: /2 Nov – Today/ })).toHaveTextContent("1,250 spent so far");
-    await userEvent.click(within(sheet).getByRole("button", { name: /2 Oct – 1 Nov.*Statement.*700/ }));
+    expect(await screen.findByRole("button", { name: /^This cycle, .*1,250/ })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: /^November 2026, .*700/ }));
     expect(await screen.findByText("Statement")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?cycle=2026-11-01");
     expect(screen.getByText("2 Oct – 1 Nov")).toBeInTheDocument();
@@ -135,8 +132,7 @@ describe("a card's page, one billing cycle at a time", () => {
     expect(within(hero()).getByText("Due 20 Nov")).toBeInTheDocument();
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Croma/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /choose a cycle/ }));
-    await userEvent.click(screen.getByRole("button", { name: /2 Nov – Today/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^This cycle, / }));
     // This cycle: the address drops the cycle.
     expect(await screen.findByText("Spent")).toBeInTheDocument();
     expect(router.state.location.search).toBe("");

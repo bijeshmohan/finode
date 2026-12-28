@@ -23,10 +23,11 @@ final class BarsProbe: XCTestCase {
             print("PROBE \(kind) start", shown.waitForExistence(timeout: 5), shown.label)
             sleep(1)
             shot(app, "\(kind)-start")
-            let chart = app.otherElements["Months"].firstMatch
-            print("PROBE chart", chart.exists, chart.frame, app.windows.firstMatch.frame)
-            if kind == "plain" { print("PROBE tree", app.debugDescription) }
-            let f = chart.exists ? chart.frame : CGRect(x: 16, y: 200, width: 370, height: 110)
+            let chart = app.descendants(matching: .any)["Months"].firstMatch
+            let found = chart.waitForExistence(timeout: 3)
+            print("PROBE \(kind) chart", found, found ? "\(chart.elementType.rawValue) \(chart.frame)" : "-", app.windows.firstMatch.frame, shown.frame)
+            if kind != "few" { for l in app.debugDescription.split(separator: "\n").prefix(90) { print("PROBE tree", l) } }
+            let f = found ? chart.frame : CGRect(x: 16, y: shown.frame.midY - (kind == "card" ? 190 : 167), width: 370, height: 110)
             func at(_ x: CGFloat, _ y: CGFloat = 0.5) -> XCUICoordinate {
                 app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + f.width * x, dy: f.minY + f.height * y))
             }

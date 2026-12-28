@@ -34,9 +34,9 @@ GAPS = """() => {
   if (inPage) {
     const block = title.closest('[class*=title_]') ?? title.parentElement;
     end = box(block).bottom;
-    // The line that counts the page's entries and chooses their month belongs to the title (2026-12-25).
+    // The line that says the page's month and counts its entries belongs to the title (2026-12-25).
     const period = document.querySelector('main [data-testid="summary"]');
-    if (period) end = box(period.parentElement).bottom;
+    if (period) end = box(period.closest('[class*=filterbar]') ?? period).bottom;
   }
   const all = [...document.querySelectorAll('main *')].filter(e => seen(e) && box(e).height > 0 && box(e).top > end - 1);
   const top = list => list.length ? Math.min(...list.map(e => box(e).top)) - end : null;

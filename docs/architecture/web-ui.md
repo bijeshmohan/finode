@@ -9,7 +9,7 @@ finode's UI in the browser is **the finode app**: React + TypeScript, built with
 | Routes, the layout, the offline banner | `frontend/src/app/` (`router.tsx`, `Layout.tsx`, `Offline.tsx`) |
 | The session and today, the currency, toasts, going back | `frontend/src/hooks/` (`session.tsx`, `currency.ts`, `toast.tsx`, `trail.tsx`, …) |
 | The API client | `frontend/src/api/` (`schema.d.ts` generated from `shared/api/openapi.json`; `client.ts`, `useApi()`; `messages.ts`) |
-| The shared parts | `frontend/src/components/` (`Row`, `Sheet`, `Chips`, `MonthPill`, `Figure`, `CalcInfo`, `AmountField`, `EmptyState`, `Icon`; `lines/`, the Add screen's rows; `entries/`, the lists of entries and an entry's sheet) |
+| The shared parts | `frontend/src/components/` (`Row`, `Sheet`, `Chips`, `PeriodBars`, `Figure`, `CalcInfo`, `AmountField`, `EmptyState`, `Icon`; `lines/`, the Add screen's rows; `entries/`, the lists of entries and an entry's sheet) |
 | One folder per area | `frontend/src/features/` (`envelopes`, `sort`, `accounts`, `categories`, `tags`, `transactions`, `entry`, `contacts`, `budget` (Coming up), `todo`, `settings`, `consent`, `auth`, `legal` (the public pages)) |
 | Writing amounts and days | `frontend/src/lib/` (`money.ts`, `amount.ts`, `dates.ts`, `split.ts`) |
 | Colours, the base look, the font | `frontend/src/styles/` (`tokens.css`, `base.css`, `fonts/`) |

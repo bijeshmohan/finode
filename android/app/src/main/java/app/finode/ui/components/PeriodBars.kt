@@ -47,8 +47,8 @@ import app.finode.money.withCurrency
 
 // A page's months as bars (the owner's choice, 2026-12-28; docs/developer/reference/ui-look.md, "Months as bars"): six at a
 // time, swiped sideways for older ones; a tap goes to that month. Swiping only looks: the page stays on its month until a
-// bar is tapped. Material has no chart, so this is its own parts: a row that scrolls and snaps, one of whose items is
-// selected, in the theme's shapes, type and motion.
+// bar is tapped, and there is no other way to choose a month. Material has no chart, so this is its own parts: a row that
+// scrolls and snaps, one of whose items is selected, in the theme's shapes, type and motion.
 
 /** How many are seen at a time. */
 const val BARS_SHOWN = 6
@@ -56,8 +56,9 @@ const val BARS_SHOWN = 6
 /** One bar: a month, or a card's bill. [id]: the month ("2026-12"), or the statement date of a card's cycle. */
 data class PeriodBar(val id: String, val name: String, val year: String, val amount: String)
 
-fun monthBarsOf(months: List<MonthBar>): List<PeriodBar> =
-    months.map { PeriodBar(it.month, monthName(it.month).take(3), it.month.take(4), it.amount) }
+/** None when the only month is the one [shown]: there is nowhere to go. */
+fun monthBarsOf(months: List<MonthBar>, shown: String): List<PeriodBar> =
+    months.takeUnless { it.size == 1 && it[0].month == shown }.orEmpty().map { PeriodBar(it.month, monthName(it.month).take(3), it.month.take(4), it.amount) }
 
 /** Each bill by its statement's month; for the cycle still open ("Now"), what was spent so far. */
 fun billBarsOf(cycles: List<CycleChoice>): List<PeriodBar> = if (cycles.size < 2) emptyList() else cycles.reversed().map {
@@ -94,7 +95,7 @@ fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: Laz
     val top = seen.maxOf { heights[it] }
     // The room for the years stays, so that nothing under the bars moves as they are swiped.
     val years = bars.any { it.year != thisYear }
-    // The month chosen in the top bar brings its bar into view.
+    // A month gone to another way (an empty month's button) brings its bar into view.
     LaunchedEffect(selected, bars.size) {
         val at = last - bars.indexOfFirst { it.id == selected }
         if (at <= last && at !in state.firstVisibleItemIndex until state.firstVisibleItemIndex + BARS_SHOWN) {

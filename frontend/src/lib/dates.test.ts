@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { dateCases } from "./cases";
-import { dateChip, friendlyDate, shortDate } from "./dates";
+import { cycleLabel, dateChip, friendlyDate, monthLabel, shortDate } from "./dates";
 
 describe("days are written as the server writes them, against the server's today", () => {
   it.each(dateCases.friendlyDate)("friendlyDate(%s, today %s) → %s", (day, today, expected) => {
@@ -23,5 +23,17 @@ describe("days are written as the server writes them, against the server's today
     } finally {
       process.env.TZ = zone;
     }
+  });
+});
+
+describe("a page says its month or its card's cycle", () => {
+  it("names a month with its year only outside this year", () => {
+    expect(monthLabel("2026-12", "2026-12")).toBe("December");
+    expect(monthLabel("2025-03", "2026-12")).toBe("March 2025");
+    expect(monthLabel("2027-01", "2026-12")).toBe("January 2027");
+  });
+  it("ends the open cycle today", () => {
+    expect(cycleLabel({ start: "2026-11-02", end: "2026-12-01", current: false }, "2026-12-12")).toBe("2 Nov – 1 Dec");
+    expect(cycleLabel({ start: "2026-12-02", end: "2027-01-01", current: true }, "2026-12-12")).toBe("2 Dec – Today");
   });
 });

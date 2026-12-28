@@ -1,13 +1,13 @@
 import XCTest
 @testable import Finode
 
-final class MonthPickerTests: XCTestCase {
+final class PeriodsTests: XCTestCase {
     func testTheMonthAloneNamesItsYearOnlyWhenNotThisYears() {
         XCTAssertEqual(monthLabel("2026-12", thisMonth: "2026-12"), "December")
         XCTAssertEqual(monthLabel("2025-03", thisMonth: "2026-12"), "March 2025")
     }
 
-    func testACardsCyclesDecodeForTheMenuAndAnOlderServerSendsNone() throws {
+    func testACardsCyclesDecodeForTheBarsAndAnOlderServerSendsNone() throws {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let base = """

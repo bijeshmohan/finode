@@ -337,7 +337,6 @@ struct EnvelopeScreen: View {
     @State private var problem: String?
     /// The month chosen; nil: this one.
     @State private var month: String?
-    @State private var choosingMonth = false
     /// Which months the bars show.
     @State private var barsFrom: Double?
     @Environment(\.dismiss) private var dismiss
@@ -380,7 +379,7 @@ struct EnvelopeScreen: View {
                             .controlSize(.large)
                             .padding(.top, 6)
                         }
-                        CardBars(bars: PeriodBar.months(v.months), selected: m.month, books: books, start: $barsFrom) {
+                        CardBars(bars: PeriodBar.months(v.months, shown: m.month), selected: m.month, books: books, start: $barsFrom) {
                             month = $0 == thisMonth ? nil : $0
                         }
                     }
@@ -429,15 +428,9 @@ struct EnvelopeScreen: View {
             .navigationSubtitle(unused ? (v.closed ? "closed" : "")
                 : periodLine(monthLabel(m.month, thisMonth: thisMonth), v.lines.count, "entry", "entries", v.closed ? "closed" : ""))
             .toolbar {
-                if !unused {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        MonthButton(month: m.month, thisMonth: thisMonth, choosing: $choosingMonth)
-                    }
-                }
                 // The envelope's name and note are edited here, and it is deleted here: envelopes are apart from
                 // categories (2026-12-19). finode's own has no menu.
                 if !own {
-                    if !unused { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("Edit envelope", systemImage: "pencil") { editing = true }
@@ -452,7 +445,6 @@ struct EnvelopeScreen: View {
                     }
                 }
             }
-            .monthSheet($choosingMonth, month: m.month, thisMonth: thisMonth) { month = $0 }
             .sheet(item: $moving) { m in
                 EnvelopeMoveSheet(api: api, books: books, title: m.title,
                                   groups: pots(unallocatedBalance: nil, [me] + v.others + (v.credit.map { [$0] } ?? [])),

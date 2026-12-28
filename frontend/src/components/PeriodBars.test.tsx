@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -26,8 +26,18 @@ describe("PeriodBars", () => {
     expect(onPick).toHaveBeenCalledWith("2025-12");
   });
 
-  it("is not there with a single month", () => {
-    renderInApp(<PeriodBars bars={monthBars([])} selected="2026-11" onPick={vi.fn()} />);
+  it("is there with a single month only when another is shown", async () => {
+    const one = monthBars([{ month: "2026-11", amount: "5.00" }]);
+    renderInApp(<PeriodBars bars={one} selected="2026-02" onPick={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: /^November 2026, / })).toHaveAttribute("aria-pressed", "false");
+    cleanup();
+    renderInApp(
+      <>
+        <PeriodBars bars={one} selected="2026-11" onPick={vi.fn()} />
+        <p>Drawn</p>
+      </>,
+    );
+    expect(await screen.findByText("Drawn")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Months" })).not.toBeInTheDocument();
   });
 

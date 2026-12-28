@@ -33,7 +33,7 @@ The tokens are CSS variables in `frontend/src/styles/tokens.css`, loaded first b
 
 A page opens the same way:
 
-1. **Title row** (`components/Page.module.css`): the title, with its quiet line under it where it has one. The page starts the same distance under it on every page (`--title-gap`), so titles and first cards line up; the month pill shares the line under the name (`PeriodLine`).
+1. **Title row** (`components/Page.module.css`): the title, with its quiet line under it where it has one. The page starts the same distance under it on every page (`--title-gap`), so titles and first cards line up; the line under the name starts with the month (`PeriodLine`).
 2. **Switcher** (full width, `Chips`): only Categories (Income or Expense; it stays under the top bar while the list scrolls) and Contacts (whom to show) have one.
 3. **Hero**: a card with a small label above one large figure and what explains it: net worth on Accounts, the balance on an account's and an envelope's page. Envelopes, Categories and Transactions have none.
 4. **The list**, in cards.
@@ -47,7 +47,7 @@ Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags,
 |---|---|
 | **Tile** | A soft rounded white slip (a hairline border in dark only) with a hairline between rows. One tile per day in transaction lists, per type on Accounts, per section in Settings. |
 | **Row** (`Row`) | A name, at most one quiet second line, the figure at the right. An entry leads with its category's bare icon, a category with its tile; an envelope's row has a bar and no icon; an account's is its name and balance only. Rows open a screen or a sheet; destructive actions live there, not on rows. |
-| **Month pill** (`MonthPill`) | `October ⌄` as plain text (`March 2025 ⌄` outside this year); tapping it opens a sheet of years and months. Screens that never look ahead grey the months after this one. A card's cycles use `CyclePill`, the same look. |
+| **Months as bars** (`PeriodBars`) | Six months at a time, each as tall as what it came to; a tap goes to one, scrolling only looks. A card's bills are drawn the same way. |
 | **Months as bars** (`PeriodBars`) | A page's last six months under its title or at the foot of its card, older ones a swipe away; a tap goes to one. |
 | **Bottom sheet** (`Sheet`) | A `<dialog>` that slides up (a transaction's details, filling and moving envelopes, the Filter, the pickers), above the soft keyboard while a field in it has focus. A press that starts inside never closes it. On a wide screen with a mouse a transaction's details are a panel beside the list. |
 | **Toast** | A short message after saving or deleting. |

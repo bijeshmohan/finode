@@ -19,7 +19,6 @@ struct AccountScreen: View {
     @State private var reread = 0
     @State private var editing = false
     @State private var asking = false
-    @State private var choosingMonth = false
     /// Which months the bars show.
     @State private var barsFrom: Double?
     @State private var paying: String?
@@ -124,16 +123,6 @@ struct AccountScreen: View {
             .navigationTitle(v.name)
             .navigationSubtitle(subtitle(v))
             .toolbar {
-                if (v.cycle != nil || v.month != nil) && !unused {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        if let c = v.cycle {
-                            CycleButton(cycle: c, today: books.today, money: money) { (cycle, shown) = ($0, 0) }
-                        } else if let m = v.month {
-                            MonthButton(month: m.month, thisMonth: thisMonth, choosing: $choosingMonth)
-                        }
-                    }
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
                 // One "…" (the owner's choice, 2026-12-10), as on the web and Android.
                 if v.canEdit {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -150,7 +139,6 @@ struct AccountScreen: View {
                     }
                 }
             }
-            .monthSheet($choosingMonth, month: v.month?.month ?? thisMonth, thisMonth: thisMonth) { (month, shown) = ($0, 0) }
             .alert("Delete \(v.name)?", isPresented: $asking) {
                 Button("Delete", role: .destructive) {
                     Task {
@@ -252,7 +240,7 @@ struct AccountScreen: View {
                 (cycle, shown) = (c.cycles?.first { $0.end == end }?.current == true ? nil : end, 0)
             }
         } else if let m = v.month {
-            CardBars(bars: PeriodBar.months(v.months), selected: m.month, books: books, start: $barsFrom, owed: m.owed) {
+            CardBars(bars: PeriodBar.months(v.months, shown: m.month), selected: m.month, books: books, start: $barsFrom, owed: m.owed) {
                 (month, shown) = ($0 == thisMonth ? nil : $0, 0)
             }
         }

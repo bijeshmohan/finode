@@ -20,6 +20,7 @@ import { LoadError } from "../../components/LoadError";
 import { LoadsMore } from "../../components/LoadsMore";
 import { Skeleton } from "../../components/Skeleton";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
+import { cycleLabel, monthLabel } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { RegisterList } from "../../components/entries/RegisterList";
@@ -35,8 +36,6 @@ import { type AccountView, useAccount, useAccountAction } from "./queries";
 import { useTabTitle } from "../../hooks/title";
 import { useGoBack } from "../../hooks/trail";
 import { useToday } from "../../hooks/session";
-import { cycleLabel, CyclePill } from "../../components/CyclePill";
-import { MonthPill } from "../../components/MonthPill";
 import { billBars, monthBars, PeriodBars } from "../../components/PeriodBars";
 import { PeriodLine } from "../../components/PeriodLine";
 
@@ -170,6 +169,7 @@ export function AccountPage() {
   const thisMonth = today.slice(0, 7);
   const { month, cycle } = view;
   const byPeriod = month !== null || cycle !== null;
+  const period = month ? monthLabel(month.month, thisMonth) : cycle && cycleLabel(cycle, today);
   // Never had an entry: no month to choose and no ₹0 card, only what will show here (2026-12-27).
   const unused = byPeriod && entries.length === 0 && view.nearest == null && view.upcoming.length === 0;
   const near = view.nearest ?? null;
@@ -219,16 +219,7 @@ export function AccountPage() {
             {!byPeriod && <p className={look.sub}>{view.sub}</p>}
           </div>
         </div>
-        {month && !unused && (
-          <PeriodLine count={view.total} noun="transaction">
-            <MonthPill month={month.month} max={thisMonth} onChange={pickMonth} />
-          </PeriodLine>
-        )}
-        {cycle && !unused && (
-          <PeriodLine count={view.total} noun="transaction">
-            <CyclePill end={cycle.end} label={cycleLabel(cycle, today)} cycles={cycle.cycles} onPick={pickCycle} />
-          </PeriodLine>
-        )}
+        {period && !unused && <PeriodLine period={period} count={view.total} noun="transaction" />}
         {view.closed_on && (
           <p className={look.muted}>
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you reopen it.

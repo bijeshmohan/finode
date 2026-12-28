@@ -668,9 +668,11 @@ def test_income_and_transfers_are_not_spending_but_count_when_asked_for(client, 
     assert earned["2020-11"] == "500.00"
 
 
-def test_books_of_one_month_have_no_bars(client, books):
-    spend(client, books, on=TODAY, tags=["goa-trip"])
-    assert view(client, tag="goa-trip")["months"] == [], "there is no other month to go to"
+def test_a_filter_that_matches_only_this_month_says_so_from_another(client, books):
+    spend(client, books, on=TODAY, amount="5", tags=["goa-trip"])
+    spend(client, books, on=TODAY + timedelta(days=40), tags=["ahead"])
+    assert view(client, tag="goa-trip", month="2020-11")["months"] == [{"month": MONTH, "amount": "5.00"}]
+    assert view(client, tag="ahead")["months"] == [], "nothing up to today"
 
 
 def test_an_account_a_category_and_an_envelope_say_every_month(client, books):

@@ -76,7 +76,6 @@ import app.finode.ui.components.ListRow
 import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.MoneyField
-import app.finode.ui.components.MonthChip
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.PickField
@@ -409,7 +408,6 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             else periodLine(monthLabel(shown.month, thisMonth), v.lines.size, "entry", "entries", if (v.closed) "closed" else null),
             onBack = onBack,
             actions = {
-                if (!unused) MonthChip(shown.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
                 if (!v.system) Box {
                     ActionButton("more", "More") { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -454,7 +452,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                                 ) { Text("Move", style = MaterialTheme.typography.bodyLarge, color = t.text) }
                             }
                         }
-                        CardBars(monthBarsOf(v.months), shown.month, books, bars) { month = it.takeIf { picked -> picked != thisMonth } }
+                        CardBars(monthBarsOf(v.months, shown.month), shown.month, books, bars) { month = it.takeIf { picked -> picked != thisMonth } }
                     }
                 }
             }

@@ -33,9 +33,26 @@ const OCT: Month = {
   next: "2026-11",
 };
 
+const MONTHS = [
+  { month: "2026-10", amount: "1270.00" },
+  { month: "2026-11", amount: "920.00" },
+];
+
 const BY_MONTH: Record<string, AccountView> = {
-  "": account({ balance: "920.00", month: NOV, total: 1, entries: [entry("t-nov", { title: "Rent" })] }),
-  "2026-10": account({ balance: "920.00", month: OCT, total: 2, entries: [entry("t-oct", { title: "Groceries" })] }),
+  "": account({
+    balance: "920.00",
+    month: NOV,
+    months: MONTHS,
+    total: 1,
+    entries: [entry("t-nov", { title: "Rent" })],
+  }),
+  "2026-10": account({
+    balance: "920.00",
+    month: OCT,
+    months: MONTHS,
+    total: 2,
+    entries: [entry("t-oct", { title: "Groceries" })],
+  }),
 };
 
 function open(path = `/accounts/${ids.hdfc}`) {
@@ -61,13 +78,11 @@ describe("a bank account's page, one month at a time", () => {
   it("opens on this month: the balance today, what it started at, and the money in and out", async () => {
     open();
     expect(await screen.findByText("November")).toBeInTheDocument();
-    expect(screen.getByTestId("summary")).toHaveTextContent(/^1 transaction$/);
+    expect(screen.getByTestId("summary")).toHaveTextContent(/^November · 1 transaction$/);
     expect(hero()).toHaveTextContent("920");
     expect(hero()).toHaveTextContent("Today · started at +1,270");
     expect(hero()).toHaveTextContent(/Money in\s*\+50/);
     expect(hero()).toHaveTextContent(/Money out\s*400/);
-    await userEvent.click(screen.getByRole("button", { name: /choose a month/ }));
-    expect(screen.getByRole("button", { name: "December 2026" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Rent/ })).toBeInTheDocument();
   });
 
@@ -93,22 +108,20 @@ describe("a bank account's page, one month at a time", () => {
     expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Record a transaction" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Balance" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /choose a month/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Months" })).not.toBeInTheDocument();
   });
 
   it("goes back to a past month: where it ended, its own entries, and back again", async () => {
     const { router } = open();
-    await userEvent.click(await screen.findByRole("button", { name: /choose a month/ }));
-    await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^October 2026, / }));
     expect(await screen.findByText("October")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?month=2026-10");
-    expect(screen.getByTestId("summary")).toHaveTextContent("2 transactions");
+    expect(screen.getByTestId("summary")).toHaveTextContent("October · 2 transactions");
     expect(hero()).toHaveTextContent("1,270");
     expect(hero()).toHaveTextContent("At the month's end · started at +1,000");
     expect(hero()).toHaveTextContent(/Money in\s*\+500/);
     expect(screen.getByRole("button", { name: /Groceries/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /choose a month/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Back to this month" }));
+    await userEvent.click(screen.getByRole("button", { name: /^November 2026, / }));
     // This month: the address drops the month.
     expect(await screen.findByText("November")).toBeInTheDocument();
     expect(router.state.location.search).toBe("");
@@ -123,6 +136,6 @@ describe("a bank account's page, one month at a time", () => {
     expect(hero()).toHaveTextContent("−920");
     expect(hero()).toHaveTextContent("started at −1,270");
     expect(hero()).toHaveTextContent(/Added\s*50Repaid\s*400/);
-    expect(screen.getByTestId("summary")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("summary")).toHaveTextContent(/^November$/);
   });
 });

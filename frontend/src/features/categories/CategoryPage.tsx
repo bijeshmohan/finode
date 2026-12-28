@@ -17,10 +17,10 @@ import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu, MenuNote, menuStyles } from "../../components/Menu";
-import { MonthPill } from "../../components/MonthPill";
 import { monthBars, PeriodBars } from "../../components/PeriodBars";
 import { PeriodLine } from "../../components/PeriodLine";
 import look from "../../components/Page.module.css";
+import { monthLabel } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import { safeNext } from "../../lib/safeNext";
 import { RegisterList } from "../../components/entries/RegisterList";
@@ -184,17 +184,11 @@ export function CategoryPage() {
         </div>
         {!unused && (
           <PeriodLine
+            period={monthLabel(view.month, today.slice(0, 7))}
             count={view.entries.length}
             noun="transaction"
             more={`${formatMoney(view.total, grouping)} ${earning ? "earned" : "spent"}`}
-          >
-            <MonthPill
-              month={view.month}
-              // What was spent or earned is never ahead.
-              max={today.slice(0, 7)}
-              onChange={pick}
-            />
-          </PeriodLine>
+          />
         )}
         <PeriodBars bars={monthBars(view.months)} selected={view.month} onPick={pick} />
         {view.closed_on && (

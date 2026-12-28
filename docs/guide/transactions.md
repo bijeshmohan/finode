@@ -55,8 +55,8 @@ In the lists the linked entry (the refund) carries a small grey pill after its p
 
 **All transactions** on Accounts (or *Transactions* in the sidebar) opens the full list, grouped by day. In the phone apps it is a tab of its own.
 
-- The **bars** are what your last six months spent: tap one to go to that month, swipe them sideways for older ones. With a filter set they count only what it matches.
-- The **month** beside Filter (at the top right on the phones) picks the month: tap it, choose the year and then the month. **Back to this month** returns to the current one. Entries dated ahead wait in the *upcoming* card on the current month.
+- The **bars** are what your last six months spent: tap one to go to that month, swipe them sideways for older ones, back to your first entry. The line above them says which month you are looking at. With a filter set they count only what it matches.
+- Entries dated ahead wait in the *upcoming* card on the current month.
 - **Filter** (the word at the right of the line under the title): opens a sheet with **Account**, **Category** and **Merchant**; each opens a searchable list, **Show transactions** applies them (a field left on Any is not sent). What is set shows under the line with a ✕ to remove it, and the line says how many entries match and what they come to when they all go one way ("3 transactions · ₹2,338 spent"). The filters apply to the month in the pill.
 - **Tap a row** (on this page, and on an account's or a category's own page) to see everything about it on one sheet: the accounts, its categories, its envelopes with what each has left, who shared it, the entries related to it, its tags and its note. Only what the entry has is shown.
 - **Tap a category or an envelope** there to change it or split it. Where nothing is chosen yet it says *None yet*, with **Choose**.
