@@ -35,7 +35,7 @@ struct FinodeApp: App {
     var body: some Scene {
         WindowGroup {
             // Nobody has to sign in: the phone keeps books of its own until sync is turned on.
-            OpenBooks(api: model.api)
+            Group { if ProcessInfo.processInfo.environment["BARS_PROBE"] != nil { BarsProbeHost() } else { OpenBooks(api: model.api) } }
                 .environmentObject(model.changes)
                 .environment(\.synced, model.synced)
                 // A widget names the place it opens, as a long press on the icon does.
