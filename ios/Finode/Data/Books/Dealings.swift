@@ -615,7 +615,7 @@ struct Dealings {
         let others = split.dropFirst().map { (id: $0.contactId!, amount: $0.amount) }
         let owing = try others.filter { $0.amount > 0 }.map { line(try account(try contact($0.id), receivable: true, outside: false), "debit", $0.amount) }
         let lines = spending + out + owing
-        let envelopes = try form.envelopes ?? (onto ? writing().shrunk(entry.id, lines) : nil)
+        let envelopes = form.envelopes ?? (onto ? writing().shrunk(entry.id, lines) : nil)
         try write(titled(entry, form, or: "Shared bill"), lines, tags: form.tags, envelopes: envelopes)
         let payee = rows.entries.first { $0.id == entry.id }?.payee ?? ""
         let made = KeptSplit(id: newId(), transactionId: entry.id, description: payee, date: form.date, totalAmount: amountText(total),
