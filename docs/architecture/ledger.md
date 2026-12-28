@@ -6,29 +6,33 @@ A person's ledger is kept in a **book** (`books`), one each for now: accounts an
 
 ## Accounts are a tree
 
-Each person has five system **root accounts**: `Assets`, `Liabilities`, `Equity`, `Income`, `Expenses`. They are created on first use (`AccountService._ensure_roots`) and cannot be renamed, moved or deleted. Every other account has a `parent_id`, so the type of an account is simply its root ancestor; nothing else stores a type.
+Each person has five system **root accounts**: `Assets`, `Liabilities`, `Equity`, `Income`, `Expenses`. They are created on first use (`AccountService._ensure_roots`) and cannot be renamed, moved or deleted. Every other account has a `parent_id`, and what it is (an asset, an expense…) is its root ancestor.
 
 ```mermaid
 flowchart TD
-    A[Assets] --> Bank[Bank]
-    Bank --> HDFC["HDFC (account)"]
-    Bank --> SBI["SBI (account)"]
-    A --> Cash["Cash (account)"]
-    L[Liabilities] --> Card["Credit card"]
-    E["Expenses (takes every expense)"]
-    I["Income (takes every income)"]
+    A[Assets] --> Cash["Cash (type)"]
+    Cash --> HDFC["HDFC (account)"]
+    Cash --> Wallet["Wallet (account)"]
+    Cash --> People["Contacts"] --> Asha["Asha (what Asha owes you)"]
+    A --> Reserve["Reserve (type)"] --> EPF["EPF (account)"]
+    L[Liabilities] --> Credit["Credit (type)"] --> Card["Amex (account)"]
+    L --> Loan["Loan (type)"] --> Home["Home loan (account)"]
+    E["Expenses (waits to be categorised)"] --> Groceries["Groceries (category)"]
+    I["Income (waits to be categorised)"] --> Salary["Salary (category)"]
     Eq[Equity] --> OB["Opening Balances (system)"]
 ```
 
-**Assets and Liabilities** hold the accounts, each of a **type** (Cash under Assets, Credit under Liabilities; every one part of the budget) and sitting under that type's own parent account (`Assets:Cash:HDFC`), and **Equity** holds Opening Balances. **Expenses and Income are single accounts that nothing is made under**: an expense debits `Expenses`, an income credits `Income`, and the line says what it was for with a **budget category** (`postings.category_id`, a table of its own, one flat list: Groceries, Rent). A category is a label, not an account; there are no ghost accounts such as `Expenses:EMI:Loans`. The journal export writes a category as `Expenses:Groceries` so other ledger tools can read it.
+**Assets and Liabilities** hold the accounts a person adds, each of a **type**: Cash and Reserve under Assets, Credit and Loan under Liabilities. finode makes one parent account for each type (`accounts.system_key`), which only holds accounts. Cash and Credit are part of the budget, Reserve and Loan are not. **Expenses and Income** hold the **categories**, each an account one level under its root with an icon and a colour (since 2026-12-20); a line on the root itself waits to be categorised, and reads as Uncategorised. **Equity** holds only Opening Balances.
+
+The API keeps an older shape for categories: a line reads as the root plus a `category_id`, worked out from the account it is on (`CategoryRepository.present`), and a root line sent with a category is stored on the category (`CategoryRepository.target`).
 
 Rules enforced by `AccountService`:
 
-- **Root › account.** An account sits straight under its root (`Assets › HDFC`), its type a column (`accounts.type`), and holds no accounts; categories are one flat list.
-- **Names** are trimmed, visible, on one line, at most 40 characters and cannot contain `:` (it is the path separator, as in `Assets:HDFC`). They are **unique under their root, capitals aside** (`_check_name_free`), because the paths name accounts in journal files and for assistants. A journal import is case-sensitive, like the format, and may create `Food` and `food` side by side.
+- **Root › type › account.** An account sits under its type's parent (`Assets › Cash › HDFC`), its type also a column (`accounts.type`), and holds no accounts; only a contact's sits one level deeper. Categories are one flat list per root.
+- **Names** are trimmed, visible, on one line, at most 40 characters and cannot contain `:` (it is the path separator, as in `Assets:Cash:HDFC`). They are **unique under their root, capitals aside** (`_check_name_free`), because the paths name accounts in journal files and for assistants.
 - **Dates** a person can enter lie between 1 Jan 1900 and 31 Dec 2999 (`clock.FIRST_DAY`, `LAST_DAY`, the `Day` type). Past the ends the month arithmetic could fail, so the edges are refused with a message rather than allowed to break pages.
 - **Text** never holds a NUL character (Postgres cannot store it); it is dropped on every write.
-- **No posting to a root** except `Expenses` and `Income`, which take every expense and income.
+- **No posting to a root** except `Expenses` and `Income`, which take what is not categorised yet, nor to a type's parent.
 - **Types.** The person gives every account its type; finode never picks one (an untyped account in an import, a restore or the migration is refused, named).
 - **No reclassifying.** An account keeps its type, because changing it would silently change what its history means.
 - **Opening Balances** is a system account under Equity. Opening balances and direct balance edits are posted against it. It cannot be renamed, moved, deleted or given a balance directly.
@@ -63,9 +67,9 @@ Which side raises a balance:
 
 An account cannot be on both sides of one entry (money cannot move from an account to itself); the same account on several rows of one side is an ordinary split.
 
-So buying groceries with cash is: debit `Expenses` (labelled with the category Groceries), credit `Assets:Cash`, same amount.
+So buying groceries with cash is: debit `Expenses:Groceries`, credit `Assets:Cash:Wallet`, same amount.
 
-`TransactionService._resolve` is where the invariants live: it checks that postings balance, that every account belongs to the person, that none is closed, deleted or a forbidden target, the decimal places the currency allows, and the per-person limits. The web form, the API, imports and the assistants all create transactions through this one service.
+`TransactionService._resolve` is where the invariants live: it checks that postings balance, that every account belongs to the person, that none is closed or a forbidden target, and the decimal places the currency allows. The per-person limits are checked beside it (`_check_limits`). The web form, the API, imports and the assistants all create transactions through this one service.
 
 ## Balances are derived
 
@@ -75,16 +79,20 @@ No balance is stored. An account's balance is computed from its postings (`Accou
 
 - **Database checks.** `postings` has `CHECK` constraints (`amount > 0`, `side IN ('DEBIT','CREDIT')`). Balance and "at least two postings" cannot be a plain check, so they are enforced in the service and re-verified by `ReportService.trial_balance` (the `check_books` tool in MCP), which re-reads every stored transaction and names any that fail.
 - **Stable posting ids.** Editing a transaction updates postings in place where it can, so anything pointing at a posting keeps working.
-- **Related entries.** `transactions.related_id` points at an earlier entry of the same person (a refund, a reversal, a cash-back…). It is only a link: nothing in the ledger, budget or reports reads it. The service refuses an id that is not the person's own, an entry related to itself and a circle; deleting the original clears the link; a backup carries it and a restore maps it to the new ids. The history snapshot carries `related_id`, and a deletion's snapshot also lists the entries that pointed at it (`related_from`), so restoring the entry links both ways again (`TransactionService._restorable_link`, `_relink`): the earlier entry must still exist, and an entry that has another link by now, or whose link would make a circle, is left alone.
-- **References from outside.** `transactions.source` (a short kind such as `gmail` or `upi`, lower-cased), `external_id` (the reference that source gave the entry; it needs a source) and `source_url` (an http(s) link back) say where an entry came from. A partial unique index on `(user, source, external_id)` makes a source's reference belong to one entry; `TransactionService.create_once` answers a repeat with the entry already there when the date and rows are the same (the JSON API says 200 instead of 201, MCP says `already_recorded`) and refuses the same reference with different content. Changing an entry cannot take another entry's reference, deleting an entry frees its reference, and restoring a deleted entry gets it back unless it has been used since. The history snapshot, the backup (a file that repeats a pair is refused) and the details sheet carry them; nothing in balances, the budget or reports reads them.
-- **Tags.** `tags` (`id`, `user_id`, `name` lower case up to 30 characters, unique per person) and `transaction_tags` (entry, tag, user; migration `a2c4e6f8b1d3`) make a tag its own thing on an entry; the note is plain words (before 2026-10-26 a tag was a `#word` in the note, `backend/finode/tags.py`, nothing stored). `backend/finode/tags.py` cleans names (`clean_name`: no `#`, lower case, letters, digits, `-`, `_`, at least one letter) and keeps `tags_in`, `without_tags` and `split_note` only to move the `#words` of older notes and backups into tags. An entry has up to 10 tags (`MAX_TAGS_PER_ENTRY`) and a contact up to `FINODE_MAX_TAGS` (200). **A tag exists only while an entry carries it** (`TransactionRepository.set_tags` removes unused ones). `TransactionCreate.tags` / `TransactionUpdate.tags` (`None` keeps, `[]` clears) / `TransactionRead.tags`; lists load the tags of all rows with one query (`tag_map`); `list(tag=)` is a join. The history snapshot carries `tags`, so restoring an entry brings them back. Rename (into an existing tag it merges), merge and delete are `TransactionService.rename_tag` / `merge_tags` / `delete_tag`; they do not write the entries' history. The backup (version 3) carries each entry's `tags`; a file before version 3 has its notes' `#words` moved into tags on restore. The ledger export writes a `; tags: a, b` comment and the import reads it back; the CSV has a `tags` column.
+- **Related entries.** `transactions.related_id` points at an earlier entry of the same person (a refund, a reversal, a cash-back…). It is only a link: nothing in the ledger, budget or reports reads it. The service refuses an id that is not the person's own, an entry related to itself and a circle; deleting the original clears the link; a backup carries it and a restore maps it to the new ids.
+- **References from outside.** `transactions.source` (a short kind such as `gmail` or `upi`, lower-cased), `external_id` (the reference that source gave the entry; it needs a source) and `source_url` (an http(s) link back) say where an entry came from. A partial unique index on `(user_id, source, external_id)` makes a source's reference belong to one entry; `TransactionService.create_once` answers a repeat with the entry already there when the date and rows are the same (the JSON API says 200 instead of 201, MCP says `already_recorded`) and refuses the same reference with different content. Changing an entry cannot take another entry's reference, and deleting an entry frees its reference. The backup (a file that repeats a pair is refused) and the entry's page carry them; nothing in balances, the budget or reports reads them.
+- **Tags.** `tags` (`id`, `user_id`, `name` lower case up to 30 characters, unique per person) and `transaction_tags` (entry, tag, user; migration `a2c4e6f8b1d3`) make a tag its own thing on an entry; the note is plain words (before 2026-10-26 a tag was a `#word` in the note). `backend/finode/tags.py` cleans names (`clean_name`: lower case letters, digits and single hyphens, a letter first, no hyphen last; a space becomes a hyphen) and keeps `tags_in` and `split_note` only to read the `#words` of older backups. An entry has up to 10 tags (`MAX_TAGS_PER_ENTRY`) and a person up to `FINODE_MAX_TAGS` (200). **A tag exists only while an entry carries it** (`TransactionRepository.set_tags` removes unused ones). `TransactionCreate.tags` / `TransactionUpdate.tags` (`None` keeps, `[]` clears) / `TransactionRead.tags`; lists load the tags of all rows with one query (`tag_map`); `list(tag=)` is a join. Rename (into an existing tag it merges), merge and delete are `TransactionService.rename_tag` / `merge_tags` / `delete_tag`. The backup (since version 3) carries each entry's `tags`; a file before version 3 has its notes' `#words` moved into tags on restore. The ledger export writes a `; tags: a, b` comment and the import reads it back; the CSV has a `tags` column.
 
-Any new code that writes transactions outside `TransactionService` must call the lock check itself, and any new write path should keep a test asserting `trial_balance().balanced`.
+- **The budget follows.** An entry's move in the budget's ledger is written, changed and deleted with it (`TransactionRepository`), and `check_books` also names any entry the envelopes do not follow.
 
-## Cash flow, not net worth (2026-11-22)
+Any new write path keeps a test asserting `trial_balance().balanced`.
 
-A **credit card** is a Liability and part of the budget like a Cash account. Since 2026-12-05 there are **Reserve** and **Loan** accounts again, outside the budget by their type: a SIP or an EMI is a transfer into one with a spending category on its line, money borrowed or redeemed comes out of one with an earning category (Borrowed, Redeemed), and `TransactionService._check_crossing` refuses an entry between the budget and one of them without it. Books kept before (Investments and Loans, groups of one's own, accounts outside the budget) were converted by `services/data/cash_flow.py`, which also converts an older backup as it is restored. Categories are their own table, apart from the Income and Expenses accounts the books keep (see [the budget](budget.md)).
+## Contacts
+
+A contact (`contacts`) is someone the person shares bills with, lends to or borrows from: a record, not an account. Making one makes an account of each type with it, under that type's own `Contacts` (`accounts.contact_id`): `Assets › Cash › Contacts › Asha` is what Asha owes, `Liabilities › Credit › Contacts › Asha` what Asha is owed, and the same under Reserve and Loan for a large loan kept outside the budget. So what is owed is always read from the ledger, never stored. The accounts follow the contact: they are renamed with it, never edited, closed, deleted or merged on their own, and only the contacts' services post to them (`TransactionService(contacts=True)`). A contact nobody dealt with is deleted for good; one with entries is archived, and only once nothing is owed either way. More in [the contacts reference](../developer/reference/contacts.md).
+
+## Files from before
+
+A journal or a backup may come from an older finode. `services/data/cash_flow.py` and `services/data/flatten.py` turn what it holds (groups of accounts, subcategories, accounts of older types) into today's shape as it is read. An account with no type is refused and named: finode never picks one.
 
 Next: [The budget](budget.md).
-
-- **Contacts (2026-11-06).** A contact (`contacts`; migration `c8e0a2b4d6f3`) is a person, not an account. Making one makes an account of each type with it (`Assets › Cash › Contacts › X`: X owes you; `Liabilities › Credit › Contacts › X`: you owe X; the same under Reserve and Loan for a large loan outside the budget; since 2026-12-22, `accounts.contact_id`), so what is owed is always read from the ledger and never stored. The accounts follow the contact (renamed with it, never edited, closed, deleted or merged on their own). A contact nobody dealt with is deleted for good; one with entries is archived, and only once nothing is owed either way.

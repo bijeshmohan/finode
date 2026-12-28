@@ -57,7 +57,7 @@ function Initial() {
   return letter ? <span aria-hidden="true">{letter}</span> : <Icon name="gear" />;
 }
 
-/** The Add and Edit screens fill the screen in their kind's colour, with no bars (2026-12-13, the owner's choice). */
+/** The Add and Edit screens fill the screen, with no bars (2026-12-13, the owner's choice). */
 function isEntryPage(pathname: string): boolean {
   return /^\/transactions\/(new|[^/]+\/edit)\/?$/.test(pathname);
 }

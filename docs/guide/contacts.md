@@ -4,7 +4,7 @@ Open **Settings › Your data › Contacts** (or **Contacts** in the sidebar on 
 
 ## Adding someone
 
-**Add contact** asks for a name (up to 30 characters; two contacts can't share a name) and, if you like, a phone, email and note. Behind the scenes finode makes accounts named after her: *Assets › Cash › Contacts › Alice* (what she owes you) and *Liabilities › Credit › Contacts › Alice* (what you owe her), part of your budget, and the same under Reserve and Loan for a large loan you keep outside it. They count in the totals on the Accounts page, on a line called **Contacts**, but you use them only through her page.
+**Add contact** asks for a name (up to 30 characters; two contacts can't share a name) and, if you like, a phone, email and note. Behind the scenes finode makes accounts named after them: *Assets › Cash › Contacts › Alice* (what Alice owes you) and *Liabilities › Credit › Contacts › Alice* (what you owe Alice), part of your budget, and the same under Reserve and Loan for a large loan you keep outside it. They count in the totals on the Accounts page, on a line called **Contacts**, but you use them only through the contact's page.
 
 ## A contact's page
 
@@ -15,7 +15,7 @@ The big figure is what is owed: *Alice owes you ₹1,500.00*, or *You owe Alice*
 
 ## Money that was already owed
 
-If someone owed you (or you owed them) before you started with finode, fill in **Already owes you, or is owed?** on **Add contact**, or choose **Add an opening balance** in the **…** menu of someone already added. Say who owes whom, how much, and since when. It is added to your opening balances: none of your own accounts change, but what she owes you counts in Unallocated (and what you owe her takes from it), as any opening balance does. It can be paid back with **Settle** like anything else. To change it later, open it under **Activity** and tap **Edit**: you can change the amount, the day, the note and who owes whom. Once part of it has been paid back, the amount can't go below what was paid and who owes whom stays as it is.
+If someone owed you (or you owed them) before you started with finode, fill in **Already owes you, or is owed?** on **Add contact**, or choose **Add an opening balance** in the **…** menu of someone already added. Say who owes whom, how much, and since when. It is added to your opening balances: none of your own accounts change, but what they owe you counts in Unallocated, and what you owe them is kept in Credit Dues, as with any opening balance. It can be paid back with **Settle** like anything else. To change it later, open it under **Activity** and tap **Edit**: you can change the amount, the day, the note and who owes whom. Once part of it has been paid back, the amount can't go below what was paid and who owes whom stays as it is.
 
 ## Lend, borrow and settle
 
@@ -35,9 +35,9 @@ A gift to or from a contact is an ordinary expense or income. Tap **+ Payee**, t
 
 ## Share an expense or an income
 
-**With**, on an expense or an income, says who shares it. It reads *Just me* until you choose contacts. (The phone apps show it once you have added a contact.)
+**With**, on an expense or an income, says who shares it. It reads *Just me* until you choose contacts. In the phone apps you can add a new contact from the same list.
 
-  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **With** and tick the people who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each contact takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page, the **With** rows say who owes what; tap one to change it. The categories and envelopes you choose cover only your share. If you had filled them in for the whole bill, finode scales them to your share and says so; take the contacts off again and your own amounts come back.
+  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **With** and tick the contacts who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each contact takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page, the **With** rows say who owes what; tap one to change it. The categories and envelopes you choose cover only your share. If you had filled them in for the whole bill, finode scales them to your share and says so; take the contacts off again and your own amounts come back.
   - **Income:** money that came in, part of it not yours (rent you collect for a co-owner). Choose the category it is earned under and the account it was paid into, tap **Add contacts** to choose them, and type each contact's part in the box next to their name. Only the rest is your income; the parts you hold for contacts are money you owe them. If someone else received some of it for you, open **Someone else received some of it for you**: they now owe you that amount. A contact is on one side only.
 
 A transfer has no With row of this kind: contacts are simply listed with your accounts on it (see above).
@@ -65,7 +65,7 @@ Nobody is ever owed both ways. If you lend someone money while you owe them, or 
 
 ## Undoing
 
-**Forgive** (in the **…** menu while something is owed) lets a debt go without any money moving. Forgiving what Alice owes you counts as spending in a category you choose (such as *Gifts given*); if she lets you off what you owe her, it counts as earning in a category (such as *Gifts received*). You can forgive part of it; it clears the oldest amounts first and never more than is owed. It shows in **Activity** as *Forgiven* or *Let off*.
+**Forgive** (in the **…** menu while something is owed) lets a debt go without any money moving. Forgiving what Alice owes you counts as spending in a category you choose (such as *Gifts given*); if Alice lets you off what you owe, it counts as earning in a category (such as *Gifts received*). You can forgive part of it; it clears the oldest amounts first and never more than is owed. It shows in **Activity** as *Forgiven* or *Let off*.
 
 **Reverse** (in an entry's sheet) removes a loan, a shared expense, a settlement or a forgiven debt for good, as if it never happened. It can't be reversed while something has been paid back against it: reverse the payment first. Entries made this way can't be edited or deleted from Transactions; their sheet there points to the contact's page instead.
 

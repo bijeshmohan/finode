@@ -60,7 +60,7 @@ def list_contacts(
 
 @router.post("/", response_model=ContactRead, status_code=201)
 def create_contact(data: ContactCreate, contacts: Contacts, transfers: Transfers):
-    """Add a contact; its two accounts are made with it. Names are unique, capitals aside, and at most 30 characters.
+    """Add a contact; its accounts, one of each type, are made with it. Names are unique, capitals aside, and at most 30 characters.
     With `opening` (`direction`, `amount`, `date`, `description`, as `/opening-balance` takes it) what they already owed
     is recorded with them: both or neither."""
     try:
@@ -81,7 +81,7 @@ def get_contact(contact_id: UUID, contacts: Contacts):
 
 @router.patch("/{contact_id}", response_model=ContactRead)
 def update_contact(contact_id: UUID, data: ContactUpdate, contacts: Contacts):
-    """Change a contact's name (its two accounts are renamed with it) or details; null clears email, phone or notes."""
+    """Change a contact's name (its accounts are renamed with it) or details; null clears email, phone or notes."""
     try:
         return contacts.update(contact_id, data)
     except SystemAccountError as e:
@@ -237,9 +237,9 @@ def forgive(
     summaries: ContactSummaries,
     idempotency_key: IdempotencyKey = None,
 ):
-    """Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts
+    """Let a debt go: what the contact owes you (`receivable`, spent under an Expense `category_id`, such as Gifts
     given) or what you owe them and they let you off (`payable`, income under an Income category). No money moves; it
-    clears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo
+    clears what is owed oldest first and never more than is owed. Undo
     it with `POST /{contact_id}/entries/{transaction_id}/reverse`."""
     try:
         entry_id = settlements.forgive(contact_id, data, idempotency_key)

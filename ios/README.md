@@ -92,7 +92,7 @@ app saves, already worded, each time it comes to the front and after every chang
 `group.<bundle id>`; they never call the server or hold the sign-in. Opening finode brings them up to date. Xcode
 registers the app group when it signs, which a paid Apple developer account allows; with a free Apple ID, if Xcode
 refuses the App Groups capability, the app will not install until the widget target and both entitlements are taken
-out of `project.yml`. A long press on the icon offers New transaction, Transactions and Budgets
+out of `project.yml`. A long press on the icon offers New transaction, Transactions and Envelopes
 (`UIApplicationShortcutItems` in `Info.plist`, `UI/App/QuickActions.swift`).
 
 ## Offline and opening instantly

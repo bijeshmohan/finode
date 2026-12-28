@@ -3,7 +3,7 @@
 // per type (Cash, Credit, Reserve, Loan, in the person's order), each under its heading, led by the type's icon
 // in blue or grey, with its total (the owner's choice, 2026-12-14); what contacts owe you or you owe them counts in it, as one
 // Contacts row (2026-12-22). Closed accounts wait
-// behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One + beside the title adds an account;
+// behind "Load more". Nothing scrolls sideways (the owner's choice, 2026-11-24). One line after the lists adds an account;
 // the form asks for its type (the owner's choice, 2026-11-28: an add line under every list was tapped by accident).
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";

@@ -90,19 +90,22 @@ flowchart LR
   c -- "without who asked" --> g[Grafana Cloud]
 ```
 
-1. Make a free account at grafana.com. In its portal, open your stack, choose **Configure** on the **OpenTelemetry** tile and make a token. It shows an endpoint and a header, `Authorization=Basic …` (`Basic%20…` for Python: write a space instead).
+1. Sign up at grafana.com. A trial of the paid plan may start by itself; the free plan is what is left when it ends. Then, in your own Grafana (`https://<name>.grafana.net`):
+   1. Open the **OpenTelemetry** setup page and, in the box "Already know what you're doing?", click **View connection details**. (Not Kubernetes, Linux or Serverless: those install a collector of their own.)
+   2. Under **Token name** type `finode`, click **Create token** and keep the token somewhere safe. It is shown once.
+   3. Use **Copy to clipboard** on the box below it. It has the endpoint, which ends in `/otlp`, and in its last line (`OTEL_EXPORTER_OTLP_HEADERS`) `Authorization=Basic …`. A `%20` after `Basic` stands for a space. There is no need to click Next.
 2. In the server's `.env`:
    ```
    COMPOSE_FILE=compose.yaml:compose.observe.yaml
    OBSERVE_OTLP_ENDPOINT=<the endpoint, ending in /otlp>
    OBSERVE_OTLP_AUTHORIZATION="Basic <the token>"
    ```
-   then `docker compose up -d --build`.
-3. In Grafana, under **Administration › Service accounts**, make one with the role Admin and a token for it. Then, from any computer with this repository:
+   Check the file with `docker compose config --quiet && echo OK`, then run `docker compose up -d --build`. `docker compose logs collector --tail 30` should show no error that repeats, and the numbers reach Grafana within a few minutes.
+3. In Grafana, open `https://<name>.grafana.net/org/serviceaccounts/create` (**Administration › Users and access › Service accounts**). Give it a display name and the role **Admin**, click **Create**, then **Add service account token** and **Generate token**. Then, from any computer with this repository:
    ```bash
    GRAFANA_URL=https://<name>.grafana.net GRAFANA_TOKEN=<token> GRAFANA_ALERT_EMAIL=<you> scripts/grafana.sh
    ```
-   It adds the dashboard and the alerts, and brings them up to date when run again. Delete the token afterwards.
+   It adds the dashboard and the alerts, prints where the dashboard is (`/d/finode`), and brings them up to date when run again. Delete the service account afterwards. The dashboard's Backups stays at 0 until the first night.
 
 To turn it off, take the three lines out of `.env` and run `docker compose up -d --remove-orphans`.
 

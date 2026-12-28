@@ -33,10 +33,9 @@ flowchart LR
 ```
 
 - **Moving money** between envelopes never changes Unallocated; taking more than an envelope holds needs a yes (`allow_short`).
-- Spending **before the first fill** is shown but in no envelope: cash is the balance now and that spending already left it.
-- **Uncategorised** spending is in no envelope, so it lowers Unallocated until it is filed.
+- Spending **in no envelope** comes out of Unallocated, and the entry waits under **To sort** until it is filed. Spending from before the first fill came out of Unallocated too, but is not asked about.
 
-`services/budget/budget.py` (`BudgetService`) reads one month through the envelopes for `/api/views/home` (the phones' widgets) and a category's page: what was put into each envelope that month (*assigned*), spent from it (*activity*) and is in it at the month's end (*available*).
+`services/budget/budget.py` (`BudgetService`) reads one month through the envelopes for `/api/views/home` (the phones' widgets): what was put into each envelope that month (*assigned*), spent from it (*activity*) and is in it at the month's end (*available*).
 
 ## Budget accounts
 
@@ -44,13 +43,13 @@ flowchart LR
 |---|---|
 | Cash (bank accounts, cash, wallets) | Its balance is money for the envelopes. |
 | Credit | Purchases are spending from an envelope the day they are made; the money goes to Credit Dues until the bill is paid. Card overspending works as cash does. |
-| Reserve, Loan | Outside the budget. Money into one from Cash or Credit is spending under the category on its line (SIP, EMI); money out of one into Cash or Credit is income under its earning category (Redeemed, Borrowed). Moves between them are not counted. |
+| Reserve, Loan | Outside the budget. Money into one from Cash or Credit (a SIP, an EMI) leaves the budget: it comes out of the envelopes the entry names, or Unallocated. Money out of one into Cash or Credit (redeemed, borrowed) comes into Unallocated. Moves between them are not counted. |
 
-Every entry that crosses between the budget and Reserve or Loan carries a category on the outside line, or waits as Uncategorised to be filed. An entry with Expenses/Income lines and Reserve or Loan lines too counts only the share that entered or left Cash and Credit.
+Such an entry is a transfer and needs no category; its envelopes tell the budget. An entry with Expenses/Income lines and Reserve or Loan lines too counts only the share that entered or left Cash and Credit.
 
-## Categories apart from the books (2026-10-29)
+## Categories have no part in it
 
-A category is a label on the lines of a transaction (`postings.category_id`), one flat list. The books are pure: an expense debits the root Expenses account and an income credits Income, and the line itself carries the category, so there is no account behind a category. A payment into a loan or fund carries the category it was labelled with, which is how an EMI or a SIP is budgeted without an account made up for it. Since 2026-12-19 the spending categories are called envelopes everywhere; the Categories screen keeps only income labels.
+A category says what money was for; an envelope is where it was set aside. They are two unrelated things (the owner's rule, 2026-12-19): a category never picks an envelope, and an entry may have either, both or neither. A category is an account one level under Expenses or Income ([the ledger](ledger.md)); an envelope is a row of its own table, never an account. An entry whose money leaves the budget splits that outflow across envelopes by amount, checked in one place, `services/ledger/envelope_split.py`.
 
 ## What the budget is not
 
@@ -62,7 +61,7 @@ A category is a label on the lines of a transaction (`postings.category_id`), on
 
 - **Apps:** Envelopes (what needs you on top: Unallocated with Fill, the short ones with Cover, entries to sort; then every envelope) and one envelope's page with its register.
 - **The phones' widgets:** one number, *Left in envelopes* (the envelopes above zero; short ones show under Watch).
-- **API:** `POST /api/envelopes/moves`, `POST /api/envelopes/fill`, `/api/views/envelopes`, `/api/views/envelope/{category_id}`.
-- **MCP:** `get_envelopes`, `get_envelope`, `fill_envelope`, `move_envelope_money`.
+- **API:** `POST /api/envelopes/moves`, `POST /api/envelopes/fill`, `/api/views/envelopes`, `/api/views/envelope/{envelope_id}`; `PUT` on an entry's envelopes ([the routes](../developer/api.md)).
+- **MCP:** `get_envelopes`, `get_envelope`, `create_envelope`, `fill_envelope`, `move_envelope_money`, `set_envelope_split`, `update_envelope`, `merge_envelopes`.
 
 Next: [The app](web-ui.md).

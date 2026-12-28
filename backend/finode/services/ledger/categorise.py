@@ -1,6 +1,6 @@
 """Entries waiting for a category (2026-12-13, the owner's choice): recording an entry and saying what it was for are
 two steps, so an expense or an income may be saved with no category. Its line then carries the built-in Uncategorised
-(`TransactionRepository._line_categories`), and To sort lists it, to be split across categories on its own page.
+(`TransactionRepository._line_accounts`), and To sort lists it, to be split across categories on its own page.
 
 What is waiting: a line labelled with the built-in Uncategorised (spending or earning) of an entry no contact's activity
 is built on, a bill shared with contacts aside: the owner's own share of it is an expense like any other, so it waits

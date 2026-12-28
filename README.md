@@ -3,7 +3,8 @@
 Personal finance on a double-entry ledger with envelope budgeting: a FastAPI +
 SQLModel JSON API, an MCP server for AI assistants, and the finode app (React +
 TypeScript, in `frontend/`), served on the same address as the API. Every entry
-is a balanced journal entry; spending and income carry a budget category.
+is a balanced journal entry. Two native phone apps (`ios/`, `android/`) use the same API,
+and work on their own without an account.
 
 ## Documentation
 
@@ -41,8 +42,9 @@ People sign in with email and password against Supabase Auth, so set
 ## The app
 
 Envelopes (where the app opens), Accounts, Categories and Tags are the four
-tabs, with the "+" for a new entry docked in the middle on phones; from 60rem a sidebar replaces the tab bar. Settings
-holds Your data (export, backup, import, restore, erase), Contacts
+tabs, with the "+" for a new entry docked in the middle on phones; from 60rem a sidebar replaces the tab bar, with
+Transactions and Contacts in it too. Settings
+holds your name, the currency and the look, Your data (export, backup, import, restore, erase), Contacts
 and AI assistants. Light and dark follow the system, or the choice made in
 Settings. What each screen does is in
 [docs/developer/reference/ui-pages.md](docs/developer/reference/ui-pages.md).
@@ -64,7 +66,7 @@ the sign-in screen shows no link. To let invited people create accounts:
      key from Project Settings → API Keys. It is a server-side secret: it is
      only sent to Supabase's admin endpoint, never to browsers, and it must
      never be committed.
-3. Restart (`docker compose up -d --build`) and share the code with the contacts
+3. Restart (`docker compose up -d --build`) and share the code with the people
    you invite. They enter it on the app's Sign up screen along with an email and password
    (min. 8 characters); accounts are created pre-confirmed (no email
    verification) and the user is signed in immediately.
@@ -79,15 +81,15 @@ To let **anyone** sign up (what the app stores expect of a published app), with 
 3. Set `FINODE_OPEN_SIGNUP=true` and `FINODE_MAX_USERS` (below), and restart. No invite code is asked for any more. The
    person types their email and password, then the code from the email, and is signed in. Turn `FINODE_TEST_NOTICE` off.
 
-`FINODE_MAX_USERS` (default 10, you included; 0 = no limit) closes sign-up once that many contacts have an account.
+`FINODE_MAX_USERS` (default 10, you included; 0 = no limit) closes sign-up once that many people have an account.
 
-With the service key set, contacts can also delete their own account (Settings › Your data › Delete my account): their data is erased and their Supabase login removed. Without it only "Erase my books" is offered.
+With the service key set, people can also delete their own account (Settings › Your data › Delete my account): their data is erased and their Supabase login removed. Without it only "Erase my books" is offered.
 
-Sign-in and sign-up attempts are rate limited per address (see `.env.example`), and each person has limits on accounts and transactions so nobody can fill the database.
+Sign-in and sign-up attempts are rate limited per address (see `.env.example`), and each person has limits on what they may hold (accounts, categories, contacts, tags, transactions) so nobody can fill the database.
 
 To close sign-up again, remove `FINODE_SIGNUP_CODE` and restart. Code
 guesses are slowed per address (`FINODE_SIGNUP_ATTEMPTS`), but the code must
-still be long and random. There is no email verification; password reset is
+still be long and random. An invited person's email address is not verified; password reset is
 below.
 
 The browser keeps the Supabase tokens in `HttpOnly`, `SameSite=Lax` cookies;
@@ -144,7 +146,7 @@ going back is then `docker tag finode:pre-trial finode:latest && docker compose 
 (and `web`).
 
 The API's image (`backend/Dockerfile`, built from `backend/`) installs dependencies from `uv.lock`, runs as
-an unprivileged user and has a health check on `/api/auth/options`. `backend/.dockerignore` keeps `.env`,
+an unprivileged user and has a health check on `/api/health`. `backend/.dockerignore` keeps `.env`,
 local databases and tests out of it.
 
 ### Privacy, help and deleting an account
@@ -161,7 +163,7 @@ Off until you set `FINODE_PASSWORD_RESET=true`, because Supabase must be able to
 2. Authentication › Emails › Templates › **Reset Password**: make the link `<a href="{{ .SiteURL }}/reset?token_hash={{ .TokenHash }}">Choose a new password</a>`. The Site URL (Authentication › URL Configuration) must be the public address of finode (`https://<APP_DOMAIN>`): the link opens the app's Reset screen. The OAuth Server's authorization path is `/oauth/consent` on the same address, the app's consent screen.
 3. Set `FINODE_PASSWORD_RESET=true` and restart. The sign-in page then shows "Forgot your password?".
 
-The link only opens a form; the token is spent when the new password is submitted, so mail scanners that open links cannot use it up. `/forgot` always answers the same whether or not the address has an account, and is rate limited (`FINODE_RESET_ATTEMPTS`).
+The link only opens a form; the token is spent when the new password is submitted, so mail scanners that open links cannot use it up. `POST /api/auth/forgot` always answers the same whether or not the address has an account, and is rate limited (`FINODE_RESET_ATTEMPTS`).
 
 ### Watching it
 
@@ -242,7 +244,7 @@ users' ids first or the foreign keys fail.
 From the repository root:
 
 ```bash
-make test                      # the API's tests (about 1,300, a few minutes)
+make test                      # the API's tests (about 1,600, a few minutes)
 make test-browser              # the app's browser tests in Docker, after building it (FINODE_BROWSER=webkit for Safari's engine)
 make lint                      # ruff over backend/ (make format fixes what it can)
 make typecheck                 # pyrefly over backend/finode/ (under a second)
@@ -251,7 +253,7 @@ make check                     # all of the above but the browser tests; `make h
 make hooks                     # install the pre-commit hook (ruff, pyrefly, ESLint, Prettier, file hygiene)
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint, types, the tests with coverage, the browser tests, the app's checks and both image builds on every push and pull request. See [docs/developer/conventions.md](docs/developer/conventions.md) for the rules and tool settings.
+CI (`.github/workflows/ci.yml`) runs lint, types, the tests with coverage, the browser tests, the app's checks, both image builds and a trial run of the backup on every pull request and on every push to `main` and `develop`. `ios.yml` and `android.yml` build and test a phone app when its folder, or a file it takes from `shared/`, changes. See [docs/developer/conventions.md](docs/developer/conventions.md) for the rules and tool settings.
 
 ## Project layout
 
@@ -262,32 +264,39 @@ backend/                 the API (Python, uv)
 │   ├── config.py        pydantic-settings (FINODE_* variables, the root .env)
 │   ├── dependencies.py  engine, session, repositories and services per request
 │   ├── auth/            who is calling: Supabase JWTs, the session cookies, sign-up, resets, OAuth consent
-│   ├── models/          SQLModel tables
+│   ├── models/          SQLModel tables, and the triggers that record changes for the phones
 │   ├── schemas/         Pydantic request/response shapes
 │   ├── repositories/    tenant-scoped persistence over a Session
-│   ├── services/        ledger rules, balances, budget, reports
+│   ├── services/        ledger rules, balances, the budget, contacts, the pages, backup, sync
+│   ├── ledger/          the plain-text journal format (parse and write)
+│   ├── observability/   the log, traces and metrics
 │   ├── routers/         the JSON API (views.py: one call per screen of the app)
 │   └── mcp_server/      the MCP server for AI assistants
 ├── migrations/          Alembic migrations
-├── tests/               pytest, by area (api, auth, budget, data, guards, ledger, mcp, migrations, contacts; e2e: browser)
+├── tests/               pytest, by area (api, auth, budget, data, guards, ledger, mcp, migrations,
+│                        observability, contacts, worked; e2e: browser)
 ├── scripts/             export_openapi.py (the schema the app's types come from)
 ├── pyproject.toml, uv.lock, alembic.ini, Dockerfile
 frontend/                the app (React + TypeScript + Vite, npm; its own Dockerfile and nginx config)
 ios/                     the iPhone app (Swift + SwiftUI; ios/README.md)
 android/                 the Android app (Kotlin + Compose; android/README.md)
 shared/                  files several of them read: icons, the API's schema, worked examples (shared/README.md)
+observability/           what watches the server: the collector, the Grafana dashboard and alerts
 docs/                    user guide, architecture, developer reference
-scripts/                 browser tests in Docker, the web image check, the nightly backup and its check
+scripts/                 browser tests in Docker, the web image check, the nightly backup and its check, the app
+                         icon's drawing, the Grafana set-up
 compose.yaml, .env       production: the API, the app, migrations and backups behind Traefik
+compose.observe.yaml     adds the collector that sends logs, traces and metrics on
 Makefile                 every task for both halves (`make help`)
 ```
 
 ## Configuration
 
-Environment variables (or a `.env` file at the repository root, the one compose reads) override defaults:
+Environment variables (or a `.env` file at the repository root, the one compose reads) override defaults. These matter most; `backend/finode/config.py` has them all and `.env.example` shows them with
+their defaults:
 
 - `FINODE_DATABASE_URL` — default `sqlite:///./finode.db`
-- `FINODE_DATABASE_ECHO` — default `true`
+- `FINODE_DATABASE_ECHO` — every query with its values in the log, for developing only; default `false`
 - `FINODE_DATABASE_CONNECTIONS` — most database connections all server processes may hold together, default `12`
   (Supabase's session pooler allows 15 by default; `WEB_CONCURRENCY` processes share them equally)
 - `FINODE_TIMEZONE` — the time zone "today" is read in, e.g. `Asia/Kolkata`; the server's own clock when empty
@@ -296,10 +305,20 @@ Environment variables (or a `.env` file at the repository root, the one compose 
 - `FINODE_SUPABASE_ANON_KEY` — Supabase anon (public) key, used to sign people in
 - `FINODE_OPEN_SIGNUP` — sign-up for anyone, finished with an emailed code (see above; default `false`)
 - `FINODE_SIGNUP_CODE`, `FINODE_SUPABASE_SERVICE_ROLE_KEY` — enable invite-only sign-up (see above); both are optional
+- `FINODE_MAX_USERS`, `FINODE_MAX_…` — how many people may have an account, and what one person may hold (0 = no limit)
+- `FINODE_LOGIN_ATTEMPTS`, `FINODE_SIGNUP_ATTEMPTS`, `FINODE_RESET_ATTEMPTS`, `FINODE_ATTEMPT_WINDOW_MINUTES` — how
+  fast attempts may come from one address
+- `FINODE_PASSWORD_RESET` — "Forgot password" (see above), default `false`
+- `FINODE_TEST_NOTICE`, `FINODE_FEEDBACK_EMAIL`, `FINODE_OPERATOR_NAME`, `FINODE_SUPPORT_EMAIL` — the notice for a test
+  with invited people, where "Send feedback" writes to, and who runs this finode
+- `FINODE_MCP_RATE_LIMIT` — an assistant's calls per token per minute, default `120`
+- `FINODE_API_DOCS` — the public API docs, default `false`
+- `FINODE_LOG_FORMAT`, `FINODE_LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT` — the log, and where traces and metrics go
+  ([observability](docs/developer/reference/observability.md))
 - `FINODE_COOKIE_SECURE` — set `true` when serving over HTTPS so session cookies are `Secure`, default `false` (compose sets it to `true`)
 
-Keys without the `FINODE_` prefix (such as the compose settings above) are
-ignored by the app, so one `.env` serves both.
+Other keys without the `FINODE_` prefix (such as the compose settings above) are
+ignored by the API (it reads only `WEB_CONCURRENCY` and OpenTelemetry's own `OTEL_…`), so one `.env` serves both.
 
 ## Schema changes
 
@@ -312,26 +331,31 @@ uv run alembic upgrade head
 
 ## Accounting model
 
-- Accounts form a tree. Each user gets five system root accounts (`Assets`,
-  `Liabilities`, `Equity`, `Income`, `Expenses`), created lazily on first
-  access. Every other account must have a parent, and its type is that of its
-  root ancestor. Roots cannot be renamed, moved, or deleted. `GET /api/accounts/`
-  accepts `?type=<root name>` to filter by root.
-- Account balances are derived from postings. They are not stored as an
-  authoritative mutable column.
-- Everything is kept in one currency per person (INR until changed in Settings; changing it relabels, it converts nothing). There are no assets of one's own, prices or conversions.
-- Accounts that already have postings cannot gain sub-accounts.
-- Transactions live at `/transactions/` and must contain at least two
-  postings with total debits equal to total credits. The list is ordered
-  newest first and supports `account` (including sub-accounts), `date_from`,
-  `date_to`, `limit` and `offset`.
-- Opening and direct balance adjustments are posted against a system equity
-  account named `Opening Balances`, which cannot be renamed, moved, deleted,
-  given sub-accounts or have its balance set directly.
+- Each person has one book, made on first use, with five root accounts (`Assets`,
+  `Liabilities`, `Equity`, `Income`, `Expenses`), which cannot be renamed, moved or deleted.
+- An account a person adds is one of four types and sits under that type's own parent account:
+  Cash (`Assets:Cash:HDFC`), Credit (`Liabilities:Credit:Amex`), Reserve and Loan. It keeps its type.
+  `GET /api/accounts/` accepts `?type=<root name>` to filter by root.
+- Expense and Income categories are accounts too, one level under `Expenses` and `Income`: one flat
+  list each. An entry without one waits on the root to be categorised.
+- Account balances are derived from postings, never stored.
+- A transaction (`/api/transactions/`) has at least two postings, and its debits equal its credits.
+  The list is newest first and takes `account_id`, `category_id`, `date_from`, `date_to`, `limit`
+  and `offset`.
+- Opening balances and direct balance adjustments are posted against the system equity
+  account `Opening Balances`.
+- Everything is kept in one currency per person (INR until changed in Settings; changing it relabels, it
+  converts nothing).
+- Cash and Credit are the budget; Reserve and Loan are outside it. The budget is a second ledger in the same
+  book: envelopes, filled from Unallocated and emptied by the entries filed in them. What is owed on Credit is
+  kept in finode's own envelope, Credit Dues.
+- A contact (someone you share bills with, lend to or borrow from) has an account of each type, which only the
+  contacts' own services post to.
 
-## Other API endpoints
+The whole of it is in [docs/architecture/ledger.md](docs/architecture/ledger.md) and
+[docs/architecture/budget.md](docs/architecture/budget.md).
 
-- `POST /api/envelopes/moves` — fill an envelope from Unallocated, move money between two, or take it back; `POST /api/envelopes/fill` fills several at once
-- `GET /api/views/…` — what each screen of the app reads (Envelopes, one envelope, Accounts, Categories…)
+## The JSON API
 
-Reopening accounts, an account's register, related entries and contacts are in the API too. The full list of routes, and what is left out on purpose, is in [docs/developer/api.md](docs/developer/api.md).
+`/api` covers everything the app does. Each screen reads one address of its own (`GET /api/views/…`). The full list of
+routes is in [docs/developer/api.md](docs/developer/api.md).
