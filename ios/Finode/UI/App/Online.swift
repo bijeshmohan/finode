@@ -18,32 +18,10 @@ final class Online: ObservableObject {
     deinit { monitor.cancel() }
 }
 
-/// Shown over the pages while there is no network: the screens show the books on the phone, and what is done to them
-/// waits there until the network returns.
-struct OfflineBar: View {
-    var waiting = 0
-    private var line: String {
-        switch waiting {
-        case 0: "You're offline. Changes will sync when you're back."
-        case 1: "You're offline. 1 change will sync when you're back."
-        default: "You're offline. \(waiting) changes will sync when you're back."
-        }
-    }
-
-    var body: some View {
-        Label(line, systemImage: "wifi.slash")
-            .font(.subheadline)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .glassEffect(.regular, in: Capsule())
-            .padding(.horizontal, 16)
-            .padding(.bottom, 4)
-    }
-}
-
-/// Shown over the pages while a change made here could not be made on the server: tapping it asks what to do, one change
-/// at a time.
-struct StuckBar: View {
+/// Says that a change made here could not be made on the server, just above the tab bar, where it covers no button; a tap
+/// asks what to do, one change at a time. Being offline is nothing to tell: everything works, and Settings › Sync says
+/// what waits (the owner's ask, 2026-12-28).
+struct StuckBar: ViewModifier {
     let api: Api
     let books: Books
     let stuck: [Waiting]
@@ -60,24 +38,26 @@ struct StuckBar: View {
         let drop: String
     }
 
-    var body: some View {
-        Button { ask() } label: {
-            Label(stuck.count == 1 ? "1 change couldn't be saved. Tap to fix it." : "\(stuck.count) changes couldn't be saved. Tap to fix them.",
-                  systemImage: "exclamationmark.triangle")
-                .font(.subheadline)
-                .foregroundStyle(Tokens.danger)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Capsule())
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-        .alert(asking?.title ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { question in
-            if let again = question.again { Button(again) { decide(question.change, again: true) } }
-            Button(question.drop, role: .destructive) { decide(question.change, again: false) }
-            Button("Not now", role: .cancel) {}
-        } message: { Text($0.message) }
+    func body(content: Content) -> some View {
+        content
+            .accessory(shown: !stuck.isEmpty) {
+                Button { ask() } label: {
+                    Label(stuck.count == 1 ? "1 change couldn’t be saved" : "\(stuck.count) changes couldn’t be saved",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Tokens.danger)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Asks what to do")
+            }
+            .alert(asking?.title ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { question in
+                if let again = question.again { Button(again) { decide(question.change, again: true) } }
+                Button(question.drop, role: .destructive) { decide(question.change, again: false) }
+                Button("Not now", role: .cancel) {}
+            } message: { Text($0.message) }
     }
 
     private func decide(_ change: Waiting, again: Bool) { Task { try? await api.decide(change, again: again) } }
@@ -111,6 +91,21 @@ struct StuckBar: View {
                 }
                 asking = Question(change: change, title: "Deleted somewhere else",
                                   message: "On this phone:\n\(here)\n\n\(there)", again: again, drop: "Leave it deleted")
+            }
+        }
+    }
+}
+
+private extension View {
+    /// The system's own place above the tab bar. iOS 26.0 can't take it away again once it is there, so there it is a line
+    /// above the pages, which start under it.
+    @ViewBuilder func accessory(shown: Bool, @ViewBuilder content: () -> some View) -> some View {
+        if #available(iOS 26.1, *) {
+            tabViewBottomAccessory(isEnabled: shown, content: content)
+        } else {
+            VStack(spacing: 0) {
+                if shown { content() }
+                self
             }
         }
     }

@@ -65,31 +65,8 @@ fun rememberOnline(): Boolean {
     return online
 }
 
-/** Shown over the pages while there is no network: the screens show the books on the phone, and what is done to them
- * waits there until the network returns. */
-@Composable
-fun OfflineBar(waiting: Int = 0) {
-    val t = LocalTokens.current
-    Row(
-        Modifier
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(t.text)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val line = when (waiting) {
-            0 -> "You're offline. Changes will sync when you're back."
-            1 -> "You're offline. 1 change will sync when you're back."
-            else -> "You're offline. $waiting changes will sync when you're back."
-        }
-        Text(line, color = t.onInk, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-/** Shown over the pages while a change made here could not be made on the server: tapping it asks what to do. */
+/** Shown over the pages while a change made here could not be made on the server: tapping it asks what to do. Being offline
+ * is nothing to tell: everything works, and Settings › Sync says what waits (the owner's ask, 2026-12-28). */
 @Composable
 fun StuckBar(count: Int, onClick: () -> Unit) {
     val t = LocalTokens.current

@@ -188,7 +188,6 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
     }
 
     val online = rememberOnline()
-    val offline = signedIn && !online // a phone that does not sync is never "offline"
     CrashQuestion(api, online)
     var wasOffline by remember { mutableStateOf(false) }
     val made = rememberChanges(api)
@@ -256,7 +255,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
 
     Scaffold(
         containerColor = t.bg,
-        topBar = { if (offline) OfflineBar(unsent.size) else if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
+        topBar = { if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (pageRoute !in ALONE && !bare) {
@@ -283,7 +282,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
         },
     ) { padding ->
         // The bar over the pages has the status bar behind it; else a page's own top bar runs up behind the clock.
-        val barred = offline || stuck.isNotEmpty()
+        val barred = stuck.isNotEmpty()
         val inside = PaddingValues(top = if (barred) padding.calculateTopPadding() else 0.dp, bottom = padding.calculateBottomPadding())
         val modifier = Modifier.padding(inside).consumeWindowInsets(padding.takeIf { barred } ?: inside)
         val full = Modifier.padding(padding).consumeWindowInsets(padding)

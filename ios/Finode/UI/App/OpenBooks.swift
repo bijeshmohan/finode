@@ -192,13 +192,7 @@ struct Tabs: View {
             PlacesPanel(current: at.place, go: { place in choose { $0.go(place) } },
                         settings: { choose { $0.paths[$0.tab, default: []].append(.settings) } })
         } page: {
-            tabs.safeAreaInset(edge: .top, spacing: 0) {
-                if synced && !online.connected {
-                    OfflineBar(waiting: made.unsent.count)
-                } else if !made.stuck.isEmpty {
-                    StuckBar(api: api, books: books, stuck: made.stuck)
-                }
-            }
+            tabs.modifier(StuckBar(api: api, books: books, stuck: made.stuck))
         }
         .environment(\.openMenu, OpenMenu { slide(open: true) })
         .sheet(isPresented: $askingKind, onDismiss: {

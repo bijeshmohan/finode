@@ -120,7 +120,7 @@ The phone apps work without a network, the same way on both (here `Finode/Data/A
   someone else did meanwhile is a clash, never written over unseen, even when a sync brought it in while the form was
   open. The person's own earlier changes are not clashes.
 - **When the server won't.** A change that is refused, clashes, or whose entry was deleted elsewhere leaves the pages
-  (they show the server's books) and a bar over them asks: try again or discard; keep mine or the other; save it again
+  (they show the server's books) and a line above the tab bar asks: try again or discard; keep mine or the other; save it again
   or leave it deleted. What was done after it to the same entry waits with it, and so does what was
   done with an account, a category, an envelope or a person that could not be added.
 - **Turning sync on and off** (`Joining.swift`, `UI/Settings/SyncScreen.swift`): signing in compares the account's books with

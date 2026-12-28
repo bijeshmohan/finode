@@ -85,10 +85,35 @@ final class SidePanelTests: XCTestCase {
         XCTAssertFalse(people.leadingItemGroups.isEmpty, "The menu button is missing")
     }
 
+    /// A change that couldn't be saved is told above the tab bar, never over the buttons at the top (2026-12-28), and only
+    /// while there is one.
+    func testAStuckChangeIsToldAboveTheTabBar() async throws {
+        let bar = try await tabBar()
+        let window = try XCTUnwrap(window)
+        func told() -> [CGRect] { frames(of: "1 change couldn’t be saved", in: window) }
+        XCTAssertEqual(told(), [])
+        made.show([Waiting(key: "k", action: .delete(id: "e", basedOn: 1), made: Date(), today: "2026-12-27", saved: nil, stuck: Stuck(why: .refused, reason: "No"))])
+        try await Task.sleep(for: .milliseconds(1500))
+        let place = try XCTUnwrap(told().first, "Nothing says so")
+        XCTAssertGreaterThan(place.midY, window.bounds.midY)
+        XCTAssertLessThanOrEqual(place.midY, bar.convert(bar.bounds, to: window).midY)
+        made.show([])
+        try await Task.sleep(for: .milliseconds(1500))
+        XCTAssertEqual(told(), [])
+    }
+
     // MARK: - Parts
 
+    private let made = Changes()
+
+    /// Where something is that VoiceOver would read as `label`.
+    private func frames(of label: String, in root: NSObject) -> [CGRect] {
+        let own = root.isAccessibilityElement && root.accessibilityLabel == label ? [root.accessibilityFrame] : []
+        let inside = (root.accessibilityElements as? [NSObject]) ?? (root as? UIView)?.subviews ?? []
+        return own + inside.flatMap { frames(of: label, in: $0) }
+    }
+
     private func tabBar(at: Whereabouts = Whereabouts(), menu: Bool = false, quick: QuickActions? = nil) async throws -> UITabBar {
-        let made = Changes()
         let api = Api(base: URL(string: "http://127.0.0.1:9")!, changes: made, booksFile: noBooks(), onSession: { _ in })
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
