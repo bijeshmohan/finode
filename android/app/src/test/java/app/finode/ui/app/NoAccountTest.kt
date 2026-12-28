@@ -9,7 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -58,6 +58,8 @@ class NoAccountTest {
     @get:Rule(order = 1)
     val folder = TemporaryFolder()
 
+    /** The v2 rule: work that ends on another thread comes back to the main one, as on a phone. The older rule let it
+     * draw from where it ended, which failed now and then. */
     @get:Rule(order = 2)
     val compose = createComposeRule()
 
