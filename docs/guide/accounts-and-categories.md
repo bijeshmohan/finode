@@ -32,7 +32,7 @@ An account page shows its balance (the **+** at the bottom adds an entry for thi
 
 Each kind has its own icon, shown on its heading and when you choose a kind for a new account: a banknote for Cash, a card for Credit, a rising line for Reserve and a building for Loan. Cash and Credit are in blue, since they are your budget; Reserve and Loan are in grey. A transfer between your accounts shows the icon of the account the money went into (paying your card bill shows the card). Each kind is also an account of its own that holds yours: an account sits under its kind (as `Assets:Cash:HDFC` in an export), and the kind's total is the sum of its accounts. You cannot rename, close or record an entry on a kind itself.
 
-<img src="img/account-page.png" alt="An account page: the month, the balance with money in and out, and the month's transactions" width="300">
+<img src="img/account-page.png" alt="An account page: the month, the balance with money in and out, its last six months as bars, and the month's transactions" width="300">
 
 ### Colours and signs on an account's page
 
