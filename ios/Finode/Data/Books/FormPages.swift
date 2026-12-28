@@ -172,8 +172,8 @@ struct FormPages {
             let paysYou = move == "borrow" || (move == "settle" && receivable > 0)
             form.kind = "transfer"
             form.outside = outside
-            from = paysYou ? contact.id : nil
-            to = paysYou ? nil : contact.id
+            from = paysYou ? kept.id : nil
+            to = paysYou ? nil : kept.id
             if move == "settle" { form.total = amountText(paysYou ? receivable : payable) }
         }
         if let category = ask["category"].flatMap({ ledger.accounts[$0] }), isCategory(category) {

@@ -35,7 +35,7 @@ struct ContactsForms {
         let direction = receivable > 0 ? Dealings.receivable : payable > 0 ? Dealings.payable : nil
         let owed = direction == Dealings.payable
         let categories = PickGroup(title: owed ? "Income" : "Expenses", options: forms.categories(owed ? "income" : "expense"))
-        return ForgiveFormView(contactName: contact.name, direction: direction, owed: amountText(owed ? payable : max(receivable, 0)), date: today.iso,
+        return ForgiveFormView(contactName: kept.name, direction: direction, owed: amountText(owed ? payable : max(receivable, 0)), date: today.iso,
                                categories: outside || categories.options.isEmpty ? [] : [categories], outside: outside)
     }
 
