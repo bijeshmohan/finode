@@ -68,10 +68,13 @@ import app.finode.ui.transactions.EntryScreen
 import app.finode.ui.transactions.ToSortScreen
 import app.finode.ui.transactions.TransactionsScreen
 import app.finode.widget.WidgetFeed
+import java.time.Duration
+import java.time.ZonedDateTime
 import java.util.Currency
 import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The currency of the phone's region, for books that begin here; Settings changes it. */
@@ -125,6 +128,20 @@ fun App(api: Api) {
             }
         } catch (e: ApiError) {
             if (books == null) error = e.message
+        }
+    }
+    // finode can stay open for days: "Today" and "Yesterday" move on when it comes back in front, and at midnight while it
+    // is there.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val day = api.day()
+                books?.on(day)?.let { books = it }
+                val now = ZonedDateTime.now()
+                val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+                delay(Duration.between(now, midnight).toMillis() + 1_000)
+            }
         }
     }
     val ready = books
@@ -221,6 +238,12 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
         }
         Prefetch.run(api)
         api.forgetOldCopies()
+    }
+    // Another day: what was ahead may have come, so the pages read the books again.
+    var day by remember { mutableStateOf(books.today) }
+    LaunchedEffect(books.today) {
+        if (books.today != day) changes++
+        day = books.today
     }
     // Sync was turned on or off: the pages show the books there are now.
     var synced by rememberSaveable { mutableStateOf(signedIn) }
