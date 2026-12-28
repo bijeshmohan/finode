@@ -58,7 +58,7 @@ class SqliteShelfTest {
     fun `what waits is written with the copy and outlives it`() {
         val shelf = SqliteShelf(file)
         val waiting = listOf(
-            Waiting("key-one", DeleteEntry("a", 7), "2026-09-10T06:00:00Z", "2026-09-10", stuck = Stuck(Why.CLASH)),
+            Waiting("key-one", DeleteEntry("a", 7), "2026-09-10T06:00:00Z", "2026-09-10", stuck = Stuck("it is closed")),
             Waiting("key-two", MoveMoney("b", MoveForm("2026-09-10", to = "home", amount = "10")), "2026-09-10T06:00:00Z", "2026-09-10", saved = 9),
         )
         shelf.owner = "ada"

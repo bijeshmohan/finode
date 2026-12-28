@@ -37,7 +37,7 @@ A row can come twice (it changed again between two pages): the later one wins, a
 
 ## Sending changes: `POST /api/sync`
 
-One change a request, oldest first: `{epoch, key, action}`. An action is **what the person did, not the rows it made**, so it goes through the same services as everywhere else (`services/sync/phone.py`).
+One change a request, oldest first: `{epoch, key, action, made}`, `made` being when the person did it. An action is **what the person did, not the rows it made**, so it goes through the same services as everywhere else (`services/sync/phone.py`).
 
 | `do` | |
 |---|---|
@@ -66,24 +66,28 @@ The answer is 200 with a `status`:
 | `status` | What the phone does |
 |---|---|
 | `done` | Drops it from its queue. `revision` is what its next change to the same entry is `based_on`; `before` is where the books stood just before this change (left out when it was made earlier and only answered again) |
-| `refused` | Shows `reason`. It is not remembered, so the same change may be sent again once what was wrong is put right |
-| `clash` | Someone changed the entry after `based_on`: downloads the change, shows both, and the person picks. To have their way it sends the change again, based on the revision it now has |
-| `gone` | What it changes was deleted elsewhere: offers to record an entry again; for the rest there is only letting go |
+| `done` without a `revision` | Drops it from its queue: something later stands in its place, and the next download says what |
+| `refused` | Money finode can't place: shows `reason`, and the person tries again or discards it. It is not remembered, so the same change may be sent again once what was wrong is put right |
+| `clash`, `gone` | Only for an app from before 2026-12-28, which leaves `made` out: the entry was changed, or what it changes was deleted, somewhere else, and that app asks the person |
 | `reset` | The books were erased: downloads them again |
 
 - **`based_on` is the revision the phone's copy stood at when the person made the change**, or the `revision` answered to its own last change to that entry, whichever is later. Never move it forward because of a download: that is how someone else's change would be lost.
+- **Syncing is not something the person notices** (the owner's rule, 2026-12-28). Nothing asks them what to do when two devices did different things while apart, unless money they recorded would be lost:
+  - **Of two changes to an entry the later stands**, by when each was made and not by when it arrived. When an entry was last changed or deleted by the person is kept in `edits` (`EditRepository`, written by `TransactionRepository` and `EnvelopeService.set_split`; what finode does to an entry by itself, a merge or a renamed tag, is no edit). One made knowing the last change (`based_on`) is the later one whatever the phone's clock says, and a clock that is ahead counts as now. An entry deleted earlier than it was changed is recorded again; a split of one that is gone is let go.
+  - **What was removed elsewhere is left out** (`PhoneService._eased`, tried once a change is refused as it is): a category or an envelope closed or deleted since, so that the money waits to be sorted, and a related entry that is gone. An account closed since is opened again, since money moved in it.
+  - **What still can't be, and holds no money, is let go**: a name taken since, closing an account that has money in it by now, a split that no longer fits.
+  - What is left is asked about: money on an account that was deleted, more paid back than is owed.
 - **Made once.** The change and its row in `receipts` are saved in one commit, so a change whose answer was lost is answered `done` again and not made twice, also when the entry was deleted since. `tests/api/test_phone_changes.py` holds every action to a single commit: a service that commits twice would leave a change without its receipt.
 - **One writer at a time.** The request locks the person's `sync_states` row before it reads anything, so what it checks is what it changes, and two phones cannot deadlock.
-- An entry counts as changed when the entry, a line, a tag, its gift or its envelopes changed. Changes to different entries never clash, and moves between envelopes never clash.
-- **Accounts, categories, envelopes and tags never clash.** The phone sends only what the person changed, and whoever changes a field last is right: a name changed on one phone and a note on another are both kept. Taking away what is already gone is `done`.
-- **One change can touch many entries** (merging an envelope, renaming a tag). Between `before` and `revision` lies this change and nothing else, so a waiting change to an entry `based_on` a revision in between is moved on to `revision`: the person's own merge is no clash with what they did next.
+- An entry counts as changed when the entry, a line, a tag, its gift or its envelopes changed. Changes to different entries never meet, nor do moves between envelopes.
+- **Of an account, a category, an envelope or a tag** the phone sends only what the person changed, and what arrives last is right: a name changed on one phone and a note on another are both kept. Taking away what is already gone is `done`.
+- **One change can touch many entries** (merging an envelope, renaming a tag). Between `before` and `revision` lies this change and nothing else, so a waiting change to an entry `based_on` a revision in between is moved on to `revision`: the person's own merge does not count against what they did next.
 - **The same thing added twice** (a category "Gym", or someone called Asha, on two phones that were offline): the second is read as the first, and what was done with it follows, as after a merge. An account is taken for the other only when it was added with nothing in it; otherwise it is refused, since two balances would be one too many. Opening Balances is made under the phone's `opening_id` when the books have none, or read as the one there is.
 - **What names something that could not be added waits with it.** When adding an account is refused, spending from it is neither shown nor sent until the person has decided; trying again brings it all along. Discarding the account sends the rest, and the server says of each why it cannot be.
 - **A date is required**: "today" may be over when the change arrives.
 - **The day moves on while the app is open** (2026-12-28): the phones work out today again when finode comes back in front, and at midnight while it is there (`moveDay` in `OpenBooks.swift`, `App.kt`), and the pages then read the books again.
-- **Contacts are entries too**: money lent, borrowed or given and a bill or an income shared is a `record` or `change` like any other, its `form` as `/api/entries` takes it, and undoing any of it is a `delete`. What follows from it (paying back the oldest first, evening out who is owed both ways) is worked out by each side for itself, so the entry that evens out has an id of the phone's own until the server's comes. Someone's details never clash, like an account's.
-- **A merge is followed.** An account, a category or an envelope merged into another since the person made the change is read as the one it went into, however many merges later (`merges`, written by the merge itself; `PhoneService._followed`). Parts of a split that meet in one are added up. The phone needs to know nothing of it: it sends what waits before it downloads. What no longer makes sense (a transfer between the two that are now one) is refused with its reason, and a change to an entry the merge itself moved is a `clash` like any other: the person's choice to have theirs follows the merge too.
-- An account, category or envelope closed or deleted since is a refusal, with its reason.
+- **Contacts are entries too**: money lent, borrowed or given and a bill or an income shared is a `record` or `change` like any other, its `form` as `/api/entries` takes it, and undoing any of it is a `delete`. What follows from it (paying back the oldest first, evening out who is owed both ways) is worked out by each side for itself, so the entry that evens out has an id of the phone's own until the server's comes. Someone's details are like an account's.
+- **A merge is followed.** An account, a category or an envelope merged into another since the person made the change is read as the one it went into, however many merges later (`merges`, written by the merge itself; `PhoneService._followed`). Parts of a split that meet in one are added up. The phone needs to know nothing of it: it sends what waits before it downloads. What no longer makes sense (a transfer between the two that are now one) is refused with its reason.
 
 ## Books that only the phone has
 

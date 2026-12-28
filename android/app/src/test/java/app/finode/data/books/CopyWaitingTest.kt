@@ -66,7 +66,8 @@ class CopyWaitingTest {
         val shelf = MemoryShelf()
         val line = Line(server)
         var copy = open()
-        private fun open() = Copy(shelf, { LocalDate.parse("2026-09-10") }, { 1_788_000_000_000 }, line)
+        var now = 1_788_000_000_000
+        private fun open() = Copy(shelf, { LocalDate.parse("2026-09-10") }, { now }, line)
 
         /** The app is closed and opened again. */
         fun restart() {
@@ -186,7 +187,7 @@ class CopyWaitingTest {
     }
 
     @Test
-    fun `an entry changed elsewhere is a clash, the pages show theirs, and the person picks`() {
+    fun `of two changes to an entry the later stands, whichever arrives last, and nobody is asked`() {
         for (mine in listOf(true, false)) {
             val id = if (mine) tea else tea.replace('1', '3')
             val (one, two) = phone() to phone()
@@ -194,26 +195,36 @@ class CopyWaitingTest {
             one.sync()
             two.sync()
             two.line.cut = true
+            two.now += if (mine) 60_000 else 10_000
             two.make(ChangeEntry(id, 0, spent("130", "Mine")))
             two.make(SortCategories(id, 0, listOf(CategoryPartBody(food, "50"))))
             assertEquals("Mine", two.entry(id)!!.row.title)
+            one.now += 30_000
             one.make(ChangeEntry(id, 0, spent("140", "Theirs")))
             one.sync()
             two.line.cut = false
             assertTrue(two.sync())
-            assertEquals(Why.CLASH, two.stuck.single().stuck!!.why)
-            assertEquals("Theirs", two.entry(id)!!.row.title)
-            assertEquals("what came after it waits with it", 2, two.copy.waiting.value.size)
-
-            if (mine) two.copy.again(two.stuck.single().key) else two.copy.giveUp(two.stuck.single().key)
-            assertTrue(two.sync())
             assertEquals(emptyList<Waiting>(), two.copy.waiting.value)
             assertEquals(if (mine) "Mine" else "Theirs", server.rows().entries.first { it.id == id }.payee)
+            assertEquals(if (mine) "Mine" else "Theirs", two.entry(id)!!.row.title)
         }
     }
 
     @Test
-    fun `what arrives while a form is open is not written over unseen, and one's own change is no clash`() {
+    fun `what an older app asked about is sent for the server to settle`() {
+        val phone = phone()
+        phone.make(Record(tea, spent("120")))
+        phone.line.cut = true
+        phone.sync()
+        phone.shelf.kept = phone.shelf.kept.map { it.copy(stuck = Stuck()) }
+        phone.restart()
+        phone.line.cut = false
+        assertTrue(phone.sync())
+        assertEquals("Tea", server.rows().entries.first { it.id == tea }.payee)
+    }
+
+    @Test
+    fun `what is changed after seeing the last change stands, whatever the clock says`() {
         val (one, two) = phone() to phone()
         two.make(Record(tea, spent("120")))
         two.make(ChangeEntry(tea, 0, spent("121")))
@@ -226,51 +237,41 @@ class CopyWaitingTest {
 
         val open = two.copy.seen(tea)
         one.sync()
+        one.now += 60_000
         one.make(ChangeEntry(tea, 0, spent("140", "Theirs")))
         one.sync()
         two.sync()
         assertEquals("Theirs", two.entry(tea)!!.row.title)
         two.make(ChangeEntry(tea, 0, spent("130", "Mine")), seen = open)
         two.sync()
-        assertEquals(Why.CLASH, two.stuck.single().stuck!!.why)
-        assertEquals("Theirs", server.rows().entries.first { it.id == tea }.payee)
-    }
-
-    @Test
-    fun `changing again what was stuck takes its place`() {
-        val (one, two) = phone() to phone()
-        one.make(Record(tea, spent("120")))
-        one.sync()
-        two.sync()
+        assertEquals("a clock that is behind says nothing about what was not seen", "Theirs", server.rows().entries.first { it.id == tea }.payee)
         two.make(ChangeEntry(tea, 0, spent("130", "Mine")))
-        one.make(ChangeEntry(tea, 0, spent("140", "Theirs")))
-        one.sync()
-        two.sync()
-        two.make(ChangeEntry(tea, 0, spent("150", "Both")))
-        assertEquals(1, two.copy.waiting.value.size)
-        two.sync()
-        assertEquals("Both", server.rows().entries.first { it.id == tea }.payee)
-    }
-
-    @Test
-    fun `an entry deleted elsewhere can be recorded again`() {
-        val (one, two) = phone() to phone()
-        one.make(Record(tea, spent("120")))
-        one.sync()
-        two.sync()
-        one.make(DeleteEntry(tea, 0))
-        one.sync()
-        two.make(ChangeEntry(tea, 0, spent("130", "Mine")))
-        two.sync()
-        assertEquals(Why.GONE, two.stuck.single().stuck!!.why)
-        assertNull(two.entry(tea))
-        two.copy.again(two.stuck.single().key)
         two.sync()
         assertEquals("Mine", server.rows().entries.first { it.id == tea }.payee)
     }
 
     @Test
-    fun `erased books keep what was recorded on the phone and ask about what was changed`() {
+    fun `an entry deleted elsewhere is back when it was changed after that`() {
+        for (later in listOf(true, false)) {
+            val id = if (later) tea else tea.replace('1', '3')
+            val (one, two) = phone() to phone()
+            one.make(Record(id, spent("120")))
+            one.sync()
+            two.sync()
+            one.now += 30_000
+            one.make(DeleteEntry(id, 0))
+            one.sync()
+            two.now += if (later) 60_000 else 10_000
+            two.make(ChangeEntry(id, 0, spent("130", "Mine")))
+            two.sync()
+            assertEquals(emptyList<Waiting>(), two.copy.waiting.value)
+            assertEquals(if (later) "Mine" else null, server.rows().entries.firstOrNull { it.id == id }?.payee)
+            assertEquals(if (later) "Mine" else null, two.entry(id)?.row?.title)
+        }
+    }
+
+    @Test
+    fun `erased books keep what was recorded on the phone`() {
         val phone = phone()
         val old = rows.entries.first { it.payee == "DMart" }.id
         phone.line.cut = true
@@ -279,9 +280,10 @@ class CopyWaitingTest {
         phone.line.cut = false
         server.restart("two")
         assertTrue(phone.sync())
-        assertEquals(listOf(old), phone.stuck.map { it.action.id })
         phone.sync()
+        assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
         assertEquals("121.00", server.rows().lines.first { it.entryId == tea }.amount)
+        assertEquals("5000.00", server.rows().lines.first { it.entryId == old }.amount)
     }
 
     private val axis = "22222222-2222-4222-8222-222222222222"
@@ -514,7 +516,7 @@ class CopyWaitingTest {
     }
 
     @Test
-    fun `what was deleted elsewhere is told, and deleting it too is no trouble`() {
+    fun `what was deleted elsewhere has nothing left to change, and deleting it too is no trouble`() {
         val (one, two) = phone() to phone()
         val (spare, home) = envelope("Spare") to envelope("Home")
         one.make(AddCategory(tea, NewCategory("Gym", "expense", "dumbbell")))
@@ -526,9 +528,6 @@ class CopyWaitingTest {
         one.sync()
         two.line.cut = false
         two.sync()
-        assertEquals(listOf(tea to Why.GONE), two.stuck.map { it.action.id to it.stuck!!.why })
-        assertEquals("Fitness", two.copy.pages()!!.forms.said(two.stuck.single().action).payee)
-        two.copy.giveUp(two.stuck.single().key)
         assertEquals(emptyList<Waiting>(), two.copy.waiting.value)
         assertEquals(listOf(false, true), listOf(home, spare).map { id -> server.rows().envelopes.any { it.id == id } })
     }
@@ -563,7 +562,7 @@ class CopyWaitingTest {
     }
 
     /** Two phones and the web on the same books, with the network coming and going and the apps closed in between: in
-     * the end all three agree, every change was made at most once, and none went without the person being asked. */
+     * the end all three agree, and every change was made at most once, or something later stands in its place. */
     @Test
     fun `whatever happens the books agree`() {
         for (seed in 1..40) {
@@ -608,7 +607,7 @@ class CopyWaitingTest {
                 }
                 phone.stuck().randomOrNull(dice)?.takeIf { dice.nextInt(3) == 0 }?.let {
                     val before = phone.copy.waiting.value.size
-                    if (dice.nextBoolean() && !(it.stuck!!.why == Why.GONE && it.action !is ChangeEntry)) phone.copy.again(it.key)
+                    if (dice.nextBoolean()) phone.copy.again(it.key)
                     else phone.copy.giveUp(it.key).also { dropped += before - phone.copy.waiting.value.size }
                 }
             }
@@ -633,7 +632,7 @@ class CopyWaitingTest {
                 assertEquals("seed $seed", fresh.copy.pages()!!.lists.transactions(), phone.copy.pages()!!.lists.transactions())
             }
             val superseded = phones.sumOf { it.superseded }
-            assertTrue("seed $seed", books.receipts.size + dropped + superseded + phones.sumOf { it.deletedBoth(books) } >= made)
+            assertTrue("seed $seed", books.receipts.size + books.overtaken.size + dropped + superseded >= made)
             assertTrue("seed $seed: nothing was made twice", books.receipts.size <= made)
         }
     }
@@ -644,7 +643,8 @@ class CopyWaitingTest {
         val line = Line(books)
         var copy = open()
         var superseded = 0
-        private fun open() = Copy(shelf, { LocalDate.parse("2026-09-10") }, { 1_788_000_000_000 }, line)
+        private val clock = Random(1)
+        private fun open() = Copy(shelf, { LocalDate.parse("2026-09-10") }, { 1_788_000_000_000 + 1000 * clock.nextLong(100) }, line)
         fun restart() {
             copy = open()
             copy.pages()
@@ -663,8 +663,6 @@ class CopyWaitingTest {
             return made
         }
 
-        /** Taking away what is gone already leaves no receipt. */
-        fun deletedBoth(books: Server) = line.sent.filter { (it.action is DeleteEntry || it.action is RemoveEnvelope || it.action is MergeEnvelope) && it.key !in books.receipts }.map { it.key }.distinct().size
         fun stored() = shelf.stored!!.rows.toSet()
     }
 }

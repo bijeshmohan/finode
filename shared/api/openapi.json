@@ -9673,6 +9673,18 @@
             "minLength": 8,
             "title": "Key",
             "type": "string"
+          },
+          "made": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made"
           }
         },
         "required": [
@@ -9684,7 +9696,7 @@
         "type": "object"
       },
       "SyncSent": {
-        "description": "What became of it. Only `done` changed anything.\n\n- `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.\n- `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.\n- `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.\n- `gone`: what it changes (an entry, an account\u2026) was deleted or merged away somewhere else.\n- `reset`: the books were erased since: download them again.",
+        "description": "What became of it. Only `done` changed anything.\n\n- `done`: made, now or when it was first sent; `revision` is what a later change to the same entry is based on.\n  Without a `revision` something later stands in its place, and nothing was changed: the phone lets go of it.\n- `refused`: the rules say no, and `reason` is for the person to read. Sending it again as it is will not help.\n- `clash`: the entry was changed somewhere else after the revision this was based on. The person picks.\n  Only without `made`.\n- `gone`: what it changes (an entry, an account\u2026) was deleted or merged away somewhere else. Only without `made`.\n- `reset`: the books were erased since: download them again.",
         "properties": {
           "before": {
             "anyOf": [

@@ -16,6 +16,7 @@ from .repositories import (
     TransactionRepository,
 )
 from .repositories.api_token import ApiTokenRepository
+from .repositories.edits import EditRepository
 from .repositories.merges import MergeRepository
 from .repositories.oauth_grant import OAuthGrantRepository
 from .repositories.obligation import ObligationRepository
@@ -320,6 +321,7 @@ def get_phone_service(
     return PhoneService(
         SyncRepository(db, user.id),
         MergeRepository(db, user.id),
+        EditRepository(db, user.id),
         transactions,
         entries,
         categorise,

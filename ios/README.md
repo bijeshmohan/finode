@@ -116,12 +116,11 @@ The phone apps work without a network, the same way on both (here `Finode/Data/A
   change stays on top of the copy until the server's rows come back with it, and leaves in the transaction that brings
   them, so nothing flickers and nothing is counted twice. `shared/examples/worked/changes.json` holds what each action
   does to what the server does.
-- **What a change is based on.** A form takes `Api.seen` before it reads the entry, and hands it back on saving: what
-  someone else did meanwhile is a clash, never written over unseen, even when a sync brought it in while the form was
-  open. The person's own earlier changes are not clashes.
-- **When the server won't.** A change that is refused, clashes, or whose entry was deleted elsewhere leaves the pages
-  (they show the server's books) and a bar over them asks: try again or discard; keep mine or the other; save it again
-  or leave it deleted. What was done after it to the same entry waits with it, and so does what was
+- **What a change is based on.** A form takes `Api.seen` before it reads the entry, and hands it back on saving: the
+  server then knows whether the person had seen what was last done to it elsewhere. If not, the later of the two stands,
+  and nobody is asked (`made` in `docs/developer/reference/sync.md`).
+- **When the server can't.** Only money it can't place is refused (its account was deleted elsewhere, say). It leaves
+  the pages (they show the server's books) and a line above the tab bar asks: try again or discard. What was done after it to the same entry waits with it, and so does what was
   done with an account, a category, an envelope or a contact that could not be added.
 - **Turning sync on and off** (`Joining.swift`, `UI/Settings/SyncScreen.swift`): signing in compares the account's books with
   the phone's, and asks which to keep only when both have some. Turning it off keeps the books on the phone. A sign-in

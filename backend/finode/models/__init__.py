@@ -15,7 +15,7 @@ from .contact import (
 from .envelope import Envelope, Leg, Move
 from .oauth_grant import OAuthGrant
 from .profile import Profile
-from .sync import Merge, Receipt, SyncChange, SyncState
+from .sync import Edit, Merge, Receipt, SyncChange, SyncState
 from .sync_triggers import SYNCED
 from .tag import Tag, TransactionTag
 from .transaction import Posting, Transaction
@@ -29,6 +29,7 @@ __all__ = [
     "CategoryKind",
     "Contact",
     "Dealing",
+    "Edit",
     "Envelope",
     "Leg",
     "Merge",

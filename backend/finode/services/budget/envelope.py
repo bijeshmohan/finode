@@ -572,6 +572,7 @@ class EnvelopeService:
         if self.tr.read(transaction_id) is None:
             raise EnvelopeError("transaction not found!")
         self.tr.repost(transaction_id, self._splitter().check(self.tr.postings(transaction_id), parts))
+        self.tr.edits.note(transaction_id)
         self.er.db.commit()
         return self.split(transaction_id)
 

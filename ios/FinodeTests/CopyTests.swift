@@ -108,10 +108,25 @@ final class Server: @unchecked Sendable {
         return rows.filter { keys.contains($0.key.key) || $0.key.key.hasPrefix(key + ":") }.map(\.value.revision).max()
     }
 
+    /// What something later stands in the place of, by key.
+    var overtaken: Set<String> = []
+    private func overtaken(_ change: SyncSend) -> SyncSent {
+        overtaken.insert(change.key)
+        return SyncSent(status: "done")
+    }
+
+    /// When each entry was last changed (a moment as text sorts), and whether it was deleted.
+    private var edits: [String: (made: String, deleted: Bool)] = [:]
+
     /// Makes a change as anyone may, through the web or a phone.
-    func make(_ action: Action) throws {
+    func make(_ action: Action, at made: String = Changing.stamp(Date(timeIntervalSince1970: 1_788_000_000))) throws {
         let before = books()
         let after = try before.with(action, now: Date(timeIntervalSince1970: 1_789_000_000 + Double(latest)), today: "2026-09-10")
+        if action.basedOn != nil || edits[action.id] != nil {
+            var deleted = false
+            if case .delete = action { deleted = true }
+            edits[action.id] = (max(made, edits[action.id]?.made ?? ""), deleted)
+        }
         if let was = Server.row(before.profile), let now = Server.row(after.profile), was != now { put(now) }
         differ("accounts", before.accounts, after.accounts)
         differ("envelopes", before.envelopes, after.envelopes)
@@ -157,25 +172,22 @@ final class Server: @unchecked Sendable {
     func take(_ change: SyncSend) throws -> SyncSent {
         if change.epoch != epoch { return SyncSent(status: "reset") }
         if let made = receipts[change.key] { return SyncSent(status: "done", revision: made) }
-        if let based = change.action.basedOn {
-            guard let now = revision(of: change.action.id) else {
-                if case .delete = change.action { return SyncSent(status: "done", revision: latest) }
-                return SyncSent(status: "gone", revision: latest)
-            }
-            if now > based { return SyncSent(status: "clash") }
-        }
-        if case .books(let action) = change.action, !action.adds, !isThere(action) {
-            switch action {
-            case .deleteAccount, .removeCategory, .removeEnvelope, .mergeEnvelope, .deleteTag: return SyncSent(status: "done", revision: latest)
-            default: return SyncSent(status: "gone", revision: latest)
+        var action = change.action
+        if let based = action.basedOn {
+            let last = edits[action.id] ?? ("", false)
+            if let now = revision(of: action.id) {
+                if now > based, last.made > change.made { return overtaken(change) }
+            } else {
+                guard case .change(let id, _, let form) = action, last.deleted, change.made > last.made else { return overtaken(change) }
+                action = .record(id: id, form: form)
             }
         }
-        if case .contacts(let action) = change.action, !action.adds, action.basedOn == nil, !books().contacts.contains(where: { $0.id == action.id }) {
-            if case .remove = action { return SyncSent(status: "done", revision: latest) }
-            return SyncSent(status: "gone", revision: latest)
+        if case .books(let action) = action, !action.adds, !isThere(action) { return overtaken(change) }
+        if case .contacts(let action) = action, !action.adds, action.basedOn == nil, !books().contacts.contains(where: { $0.id == action.id }) {
+            return overtaken(change)
         }
         let before = latest
-        do { try make(change.action) } catch let refusal as Refused { return SyncSent(status: "refused", reason: refusal.message) }
+        do { try make(action, at: change.made) } catch let refusal as Refused { return SyncSent(status: "refused", reason: refusal.message) }
         receipts[change.key] = latest
         return SyncSent(status: "done", revision: latest, before: before)
     }
@@ -363,7 +375,7 @@ final class CopyTests: XCTestCase {
                              rows: [EntryRow(choice: "food", side: "debit", amount: "10", postedOn: "2026-09-11")], tags: ["goa"], relatedId: "x")
         let made = Date(timeIntervalSince1970: 1_789_000_000.123)
         let waiting = [
-            Waiting(key: "one", action: .delete(id: "a", basedOn: 7), made: made, today: "2026-09-10", stuck: Stuck(why: .clash)),
+            Waiting(key: "one", action: .delete(id: "a", basedOn: 7), made: made, today: "2026-09-10", stuck: Stuck(reason: "it is closed")),
             Waiting(key: "two", action: .change(id: "b", basedOn: 8, form: form), made: made, today: "2026-09-10", saved: 9),
             Waiting(key: "three", action: .move(id: "c", move: MoveForm(date: "2026-09-10", toEnvelopeId: "home", amount: "10")), made: made, today: "2026-09-10"),
         ]
