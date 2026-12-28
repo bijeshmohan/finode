@@ -57,6 +57,11 @@ final class SidePanelTests: XCTestCase {
         XCTAssertEqual(items.map(name), ["Envelopes", "Accounts", "Transactions", "Categories", "Add"], "VoiceOver has no name for a tab")
         XCTAssertEqual(items.prefix(4).map { $0.title ?? "" }, ["", "", "", ""], "A name shows in the bar")
         for (i, item) in items.enumerated() { print("TMP item \(i) title=\(item.title ?? "nil") label=\(item.accessibilityLabel ?? "nil") image=\(String(describing: item.image?.size))") }
+        if let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let f = dlsym(lib, "_AXSSetAutomationEnabled") {
+            unsafeBitCast(f, to: (@convention(c) (Int32) -> Void).self)(1)
+            try await Task.sleep(for: .milliseconds(1500))
+        } else { print("TMP no ax") }
+        for item in items { print("TMP ax item \(item.accessibilityLabel ?? "nil")") }
         dump(bar, 0)
         shoot("light")
         window?.overrideUserInterfaceStyle = .dark
