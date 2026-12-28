@@ -95,7 +95,8 @@ enum AppTab: Hashable {
     var symbol: String {
         switch self {
         case .budgets: "envelope"
-        case .accounts: "creditcard"
+        // For every kind of account (the owner's choice, 2026-12-28): a card stood for only one.
+        case .accounts: "square.stack.3d.up"
         case .transactions: "list.bullet"
         case .categories: "tag"
         case .add: "plus"
