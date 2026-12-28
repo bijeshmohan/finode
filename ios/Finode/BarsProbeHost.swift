@@ -19,7 +19,7 @@ struct BarsProbePage: View {
             let at = 2026 * 12 + 11 - (amounts.count - 1 - i)
             return MonthBar(month: String(format: "%04d-%02d", at / 12, at % 12 + 1), amount: a)
         }
-        return PeriodBar.months(kind == "few" ? Array(all.suffix(3)) : all)
+        return PeriodBar.months(kind == "few" ? Array(all.suffix(3)) : all, shown: month)
     }
 
     var body: some View {
