@@ -32,7 +32,7 @@ interface Page {
 }
 
 // The main pages in the owner's order (2026-12-23); Home is put off for the first release and "/" opens Envelopes.
-const ENVELOPES: Page = { to: "/envelopes", label: "Envelopes", icon: "budget" };
+const ENVELOPES: Page = { to: "/envelopes", label: "Envelopes", icon: "mail" };
 const ACCOUNTS: Page = { to: "/accounts", label: "Accounts", icon: "accounts" };
 const CATEGORIES: Page = { to: "/categories", label: "Categories", icon: "tag" };
 const TAGS: Page = { to: "/tags", label: "Tags", icon: "hash" };
