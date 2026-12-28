@@ -19,7 +19,8 @@ export interface paths {
         put?: never;
         /**
          * Create Account
-         * @description Create an account under Assets, Liabilities or Equity (Expenses and Income hold categories: see /categories); `balance` sets an opening balance on an asset or liability.
+         * @description Create an account of a type (Cash, Credit, Reserve or Loan), under that type's parent (Expenses and Income hold
+         *     categories: see /categories); `balance` sets an opening balance.
          */
         post: operations["create_account_api_accounts__post"];
         delete?: never;
@@ -65,14 +66,15 @@ export interface paths {
         post?: never;
         /**
          * Delete Account
-         * @description Delete an account for good; refused when it has entries, or sub-accounts (close it instead).
+         * @description Delete an account for good; refused when it has entries (close it instead).
          */
         delete: operations["delete_account_api_accounts__account_id__delete"];
         options?: never;
         head?: never;
         /**
          * Update Account
-         * @description Change an account: name, note, place (`parent_id`) or budget flag.
+         * @description Change an account: name, note, balance (recorded as an adjustment), or a card's bill days and rounding. It keeps
+         *     its type.
          */
         patch: operations["update_account_api_accounts__account_id__patch"];
         trace?: never;
@@ -86,7 +88,7 @@ export interface paths {
         };
         /**
          * Bill
-         * @description A card's or loan's bill, worked out from its statement day and due day: what was owed when the latest statement
+         * @description A card's bill, worked out from its statement day and due day: what was owed when the latest statement
          *     closed, less the payments and refunds since, when it is due, and what was spent since. Nothing is stored. 400 while
          *     the account has no days.
          */
@@ -132,7 +134,7 @@ export interface paths {
         put?: never;
         /**
          * Close Account
-         * @description Close an account (and everything inside it): its history stays, nothing more can be posted to it.
+         * @description Close an account: its history stays, nothing more can be posted to it.
          *     Refused while it holds a balance.
          */
         post: operations["close_account_api_accounts__account_id__close_post"];
@@ -154,10 +156,8 @@ export interface paths {
         /**
          * Merge Account
          * @description Make this account part of another (`into`): its entries and shared bills become the
-         *     other's and it is deleted, all or nothing. Both must be plain accounts of the same top-level account
-         *     (this one without sub-accounts, the other open and able to take entries). Refused when an entry or rule has both on
-         *     opposite sides, or only one is part of the budget. With `dry_run=true` nothing changes and the answer says what
-         *     would move.
+         *     other's and it is deleted, all or nothing. Both must be of the same type, and the other open. Refused when an
+         *     entry has both on opposite sides. With `dry_run=true` nothing changes and the answer says what would move.
          */
         post: operations["merge_account_api_accounts__account_id__merge_post"];
         delete?: never;
@@ -198,7 +198,7 @@ export interface paths {
         put?: never;
         /**
          * Reopen Account
-         * @description Reopen a closed account with everything inside it, and the groups above it.
+         * @description Reopen a closed account.
          */
         post: operations["reopen_account_api_accounts__account_id__reopen_post"];
         delete?: never;
@@ -657,7 +657,7 @@ export interface paths {
         head?: never;
         /**
          * Update Category
-         * @description Rename a category or change its note, icon or colour.
+         * @description Rename a category or change its icon or colour.
          */
         patch: operations["update_category_api_categories__category_id__patch"];
         trace?: never;
@@ -693,8 +693,7 @@ export interface paths {
         put?: never;
         /**
          * Delete Category
-         * @description Remove an unused category for good. One with history (entries, labelled lines or
-         *     sub-categories) is closed instead, and the answer says which happened.
+         * @description Remove an unused category for good. One with history is closed instead, and the answer says which happened.
          */
         post: operations["delete_category_api_categories__category_id__delete_post"];
         delete?: never;
@@ -714,8 +713,8 @@ export interface paths {
         put?: never;
         /**
          * Merge Category
-         * @description Fold this category into another (`into`, a category id): its entries, labelled lines and
-         *     planned amounts become the other's, and this one goes. Same rules as merging accounts; `dry_run=true` only tells
+         * @description Fold this category into another (`into`, a category id): its entries become the other's, and
+         *     this one goes. Same rules as merging accounts; `dry_run=true` only tells
          *     what would move.
          */
         post: operations["merge_category_api_categories__category_id__merge_post"];
@@ -782,7 +781,7 @@ export interface paths {
         put?: never;
         /**
          * Create Contact
-         * @description Add a contact; its two accounts are made with it. Names are unique, capitals aside, and at most 30 characters.
+         * @description Add a contact; its accounts, one of each type, are made with it. Names are unique, capitals aside, and at most 30 characters.
          *     With `opening` (`direction`, `amount`, `date`, `description`, as `/opening-balance` takes it) what they already owed
          *     is recorded with them: both or neither.
          */
@@ -814,7 +813,7 @@ export interface paths {
         head?: never;
         /**
          * Update Contact
-         * @description Change a contact's name (its two accounts are renamed with it) or details; null clears email, phone or notes.
+         * @description Change a contact's name (its accounts are renamed with it) or details; null clears email, phone or notes.
          */
         patch: operations["update_contact_api_contacts__contact_id__patch"];
         trace?: never;
@@ -893,9 +892,9 @@ export interface paths {
         put?: never;
         /**
          * Forgive
-         * @description Let a debt go: what the contact owes you (`receivable`, spending under a spending `category_id`, such as Gifts
+         * @description Let a debt go: what the contact owes you (`receivable`, spent under an Expense `category_id`, such as Gifts
          *     given) or what you owe them and they let you off (`payable`, income under an Income category). No money moves; it
-         *     clears what is owed oldest first and never more than is owed, and the budget sees it through the category. Undo
+         *     clears what is owed oldest first and never more than is owed. Undo
          *     it with `POST /{contact_id}/entries/{transaction_id}/reverse`.
          */
         post: operations["forgive_api_contacts__contact_id__forgive_post"];
@@ -1635,9 +1634,9 @@ export interface paths {
         /**
          * Get Transactions
          * @description Newest first. `text` matches the payee, the note or the name of an account used; `kind` is told by the accounts
-         *     used (spending, income or a transfer); `category_id` is a category the entry must also touch;
+         *     used (an expense, an income or a transfer); `category_id` is a category the entry must also touch;
          *     `payee` is exact, capitals aside; `source` and `external_id` find the entry a source's reference stands for; `tag` finds
-         *     entries whose note has that #hashtag.
+         *     the entries that carry that tag.
          */
         get: operations["get_transactions_api_transactions__get"];
         put?: never;
@@ -1942,8 +1941,7 @@ export interface paths {
         };
         /**
          * Category View
-         * @description A category's own page for a month: its figure, its entries newest first and, and the months it has
-         *     figures in.
+         * @description A category's own page for a month: its figure and its entries newest first.
          */
         get: operations["category_view_api_views_categories__category_id__get"];
         put?: never;

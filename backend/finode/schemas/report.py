@@ -60,7 +60,7 @@ class BreakdownRead(BaseModel):
 
 
 class TrialBalanceLine(BaseModel):
-    # Account path, e.g. "Assets:Bank:HDFC".
+    # Account path, e.g. "Assets:Cash:HDFC".
     account: str
     debit: Decimal
     credit: Decimal

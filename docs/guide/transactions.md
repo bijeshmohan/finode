@@ -31,19 +31,23 @@ Open a row's list and tap **Select** at the top right to tick several (on Androi
 
 Some cards bill an entry in a later statement than its date (for example a tax line recorded on the 16th that the card posts on the 17th). Tap **…** and **Posting day**, and choose the day the card posts it. The entry keeps its own date everywhere, and only the card's bill and its billing cycles count the line by the posting date (it is listed in the cycle it posts in) (see *A card's bill* under Accounts). The posting date is never before the entry's date, and it goes back to the entry's date if you move the entry past it.
 
+### Tags
+
+A tag is a label on an entry (`goa-trip`, `reimbursable`, `emi`), apart from its note. On the Add page, tap **Tags** (**#** in the phone apps): one row of tags opens: the tags you usually use with this payee come first, then your most recent ones. Tap a tag to put it on (it turns solid with a tick) and tap it again to take it off. The search button at the start of the row turns it into a field: type to find a tag, or tap **Create** to make a new one. A tag is lower-case letters, digits and hyphens, up to 30: it starts with a letter, doesn't end with a hyphen and never has two hyphens together (a space you type becomes a hyphen). If a name breaks a rule, the row says why. An entry can have up to 10 tags. A `#` you type in the note is just text.
+
+In the app: a row shows the note but not the tags. The details sheet and the edit form show them: the sheet has a **Tags** row; tap a tag to see that month's entries that carry it. The **Filter** sheet has a **Tag** row that opens a searchable list of your tags (how many entries, the last day, and what they come to when they all go one way); with a tag chosen, the line under the title adds up what the entries came to ("12 transactions · 43,200.00 spent"), and the ✕ removes the filter. The **Tags** page (a tab on the web, under **≡** in the phone apps) lists all your tags: tap one to **rename** it (a misspelling is fixed once, for every entry), **merge** it into another tag, or **delete** it (the entries stay, only the label goes). In the phone apps you can also do this from a tag's own page, in its **…** menu. A tag that no entry carries any more disappears by itself.
+
+### Where an entry came from
+
+An entry that an assistant recorded from a bank message or a mail can carry its source and reference. The app keeps them but does not show them. A source's reference is used once, so the same message is never recorded twice.
+
 ### Repeat
 
-**Tags.** A tag is a label on an entry (`goa-trip`, `reimbursable`, `emi`), apart from its note. On the Add page, tap **Tags** (**#** in the phone apps): one row of tags opens: the tags you usually use with this payee come first, then your most recent ones. Tap a tag to put it on (it turns solid with a tick) and tap it again to take it off. The search button at the start of the row turns it into a field: type to find a tag, or tap **Create** to make a new one. A tag is lower-case letters, digits and hyphens, up to 30: it starts with a letter, doesn't end with a hyphen and never has two hyphens together (a space you type becomes a hyphen). If a name breaks a rule, the row says why. An entry can have up to 10 tags. A `#` you type in the note is just text.
-
-In the app: a row shows the note but not the tags. The details sheet and the edit form show them: the sheet has a **Tags** row; tap a tag to see that month's entries that carry it. The **Filter** sheet has a **Tag** row that opens a searchable list of your tags (how many entries, the last day, and what they come to when they all go one way); with a tag chosen, the line under the title adds up what the entries came to ("12 transactions · 43,200.00 spent"), and the ✕ removes the filter. **Settings › Your data › Tags** lists all your tags: tap one to **rename** it (a misspelling is fixed once, for every entry), **merge** it into another tag, or **delete** it (the entries stay, only the label goes). In the phone apps you can also do this from a tag's own page, in its **…** menu. A tag that no entry carries any more disappears by itself.
-
-**Where an entry came from.** An entry that an assistant recorded from a bank message or a mail can carry its source and reference. The app keeps them but does not show them. A source's reference is used once, so the same message is never recorded twice.
-
-Open a transaction and tap **Repeat** (under Edit) to start a new one pre-filled with the same accounts, payee and note, dated today.
+Open a transaction, tap **…** and **Repeat** to start a new one pre-filled with the same accounts, payee and note, dated today.
 
 ### Related entries
 
-A refund, a reversal or a cash-back belongs with the purchase it follows. Open the original and tap **Related** (under Edit): a new, empty entry opens with a "Related to…" line under the payee, and you fill it in as usual. On the web you can also tap **…** and **Related entry** and pick one from a searchable list, which is how to link something you have already recorded (tap the line to take the link off, on a new entry or when editing).
+A refund, a reversal or a cash-back belongs with the purchase it follows. Open the original, tap **…** and **Related**: a new, empty entry opens with a "Related to…" line under the payee, and you fill it in as usual. On the web you can also tap **…** and **Related entry** and pick one from a searchable list, which is how to link something you have already recorded (tap the line to take the link off, on a new entry or when editing).
 
 In the lists the linked entry (the refund) carries a small grey pill after its payee with a link glyph and the original's date and amount; tap the pill to open the original, tap the row to open the refund itself. The original has no marker. Both entries show the link in their details sheet: the new one says "Related to" the original, the original lists what is related to it, and tapping either opens the other. A link is only a link: it changes no amounts, balances or budget, and deleting the original simply drops it.
 
@@ -57,8 +61,9 @@ In the lists the linked entry (the refund) carries a small grey pill after its p
 - **Tap a category or an envelope** there to change it or split it. Where nothing is chosen yet it says *None yet*, with **Choose**.
 - **Edit** is at the top of the sheet; the **…** beside it has **Repeat**, **Related** and **Delete**.
 
-<img src="img/transaction-sheet.png" alt="A transaction's details sheet: account, categories, envelopes, tags and note, with Edit and a menu at the top" width="300">
 - A month opens on its newest entries; the older ones load by themselves as you scroll down, until the whole month is on the page.
+
+<img src="img/transaction-sheet.png" alt="A transaction's details sheet: account, categories, envelopes, tags and note, with Edit and a menu at the top" width="300">
 
 ### Upcoming entries
 
@@ -66,13 +71,12 @@ An entry dated in the future (a loan instalment, a bill you entered ahead) is **
 
 ## Editing and deleting
 
-Open a row and tap **Edit**.  **Delete** asks first, then removes the entry for good: finode keeps no history, so there is no Undo and no list of deleted entries.
-
+Open a row and tap **Edit**. **Delete**, in its **…** menu, asks first, then removes the entry for good: finode keeps no history, so there is no Undo and no list of deleted entries.
 
 ## How amounts look
 
-- Ordinary spending shows no minus sign, so a long list is not a column of signs. Income is `+` and green. Transfers are plain.
-- A real negative (an overdrawn account, an overspent category, a debt) keeps its `−` and red.
-- In **INR** amounts are grouped the Indian way (`12,34,567.00`), with `₹` in front of large figures. Other currencies are grouped in thousands.
+- Spending has a `−` in the ordinary colour. Income has a `+` and is green. Transfers have no sign.
+- Red is only for a real negative, such as an overdrawn account or a short envelope.
+- In **INR** amounts are grouped the Indian way (`₹12,34,567`). Paise show only when there are some (`₹1,249.50`). Other currencies are grouped in thousands.
 
 > The details sheet keeps to what you came for: accounts, categories, envelopes, contacts, related entries, tags and the note.

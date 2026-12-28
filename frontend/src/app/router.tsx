@@ -1,5 +1,5 @@
 // Every address the app answers. Inside the layout a session is guaranteed (SessionProvider); sign-in stands outside.
-// A screen's `handle` names the browser tab (backend/finode/title.tsx); "/" has none, it only leads on.
+// A screen's `handle` names the browser tab (src/hooks/title.tsx); "/" has none, it only leads on.
 import { Navigate, Outlet, type RouteObject, useLocation } from "react-router";
 
 import { EntryRoute } from "../features/entry/EntryRoute";

@@ -30,8 +30,8 @@ greeting, Left to spend with the pace chart, Next 7 days, Where it went, the net
 
 What stays: `GET /api/views/home` and `services/pages/home.py`, whole and tested, because the phones' home screen widgets
 read the month's figure from it and Home needs it to come back. What only Home led to has a new way in: Transactions
-from **All transactions** on Accounts, Coming up from the to-do bell, People from Settings. Since 2026-12-27 the phones
-have Transactions in the bar, and People and Tags in the side panel (`ui-look.md`, "The phones' bar and side panel").
+from **All transactions** on Accounts, Coming up from the to-do bell, Contacts from Settings. Since 2026-12-27 the phones
+have Transactions in the bar, and Contacts and Tags in the side panel (`ui-look.md`, "The phones' bar and side panel").
 
 **If it comes back:** the screens as they were are in the git history before this change; the design is in the project
 files (`home-screen/`, the blend of directions A and B).
@@ -50,7 +50,7 @@ At the owner's request, to keep Contacts small: it helps only once friends use f
 `contact_invites`, `contact_links`, `contact_blocks` and `contact_proposals` (migration `c8e1a3b5d7f0`, which deletes
 them for good: a downgrade makes them again, empty), `services/contact_link.py` and `contact_proposal.py`,
 `/api/invites/…`, `/api/proposals/…`, `/api/views/proposal-form`, a contact's `link`, `invite`, `unlink`, `unblock` and
-`proposals` routes, `link`, `waiting` and `send` on the People views, `FINODE_MAX_INVITES_PER_DAY`,
+`proposals` routes, `link`, `waiting` and `send` on the contacts' views, `FINODE_MAX_INVITES_PER_DAY`,
 `FINODE_INVITE_DAYS` and `FINODE_MAX_PROPOSALS_PER_DAY`, and on every app Invite to finode, Unlink, Shared with you and
 Send to X.
 
@@ -79,8 +79,7 @@ before restores without its rules and says how many were left out (`recurring_le
 
 At the owner's choice of classic envelopes ([budget.md](budget.md#how-the-budget-works)): the month-by-month plan is gone. Its
 rows became envelope fills on the 1st of each month (migration `a8c0e2f4b6d9`, which can be undone) and
-`budget_allocations` was dropped. Gone with it: the Budgets page and its Move money page (`/budget` and `/budget/move`
-open Envelopes), the Assign and Move sheets on the phones, assigning a month's amount
+`budget_allocations` was dropped. Gone with it: the Budgets page and its Move money page (`/budget` and `/budget/move`), the Assign and Move sheets on the phones, assigning a month's amount
 (`PUT /api/budget/categories/{category_id}`), moving assigned money (`POST /api/budget/move`), "Copy last month's
 amounts" (`POST /api/budget/copy`), the views `/api/views/budget` and `/api/views/budget-move`, the reset of an
 overspent category on the 1st, and the assistants' `get_budget`, `assign_to_category`, `move_budget_money` and
@@ -94,17 +93,17 @@ At the owner's request ("I don't want the 2-level depth for both accounts and ca
 
 ## No net worth, no accounts outside the budget, no investment or loan accounts, no groups of one's own (2026-11-22)
 
-> **Coming back at the owner's request (2026-12-02):** net worth (at what was paid), Reserve and Loan accounts outside the budget, and type parent accounts. Groups of one's own stay removed. **Back since step 3 (2026-12-05):** Reserve and Loan accounts, outside the budget by their type, with a category on the outside line of every entry that crosses the edge (the Add screen's category line is back for that row, as "What for" or "Where from"; the budget flag, "include in the budget" and the to-do items stay gone). **Net worth is back since step 5 (2026-12-05):** the Accounts page's figure, at what was paid (`services/ledger/net_worth.py`, `GET /api/reports/net-worth`, the assistants' `get_net_worth`); `cash_on_hand` stays in the summary and `get_overview`. See [budget.md](budget.md#how-the-budget-works). What follows is the history of the 2026-11-22 removal.
+> **Coming back at the owner's request (2026-12-02):** net worth (at what was paid), Reserve and Loan accounts outside the budget, and type parent accounts. Groups of one's own stay removed. **Back since step 3 (2026-12-05):** Reserve and Loan accounts, outside the budget by their type, at first with a category on the outside line of every entry that crosses the edge (not since 2026-12-19; the budget flag, "include in the budget" and the to-do items stay gone). **Net worth is back since step 5 (2026-12-05):** the Accounts page's figure, at what was paid (`services/ledger/net_worth.py`, `/api/views/accounts`, the assistants' `get_net_worth`; its own route `GET /api/reports/net-worth` went unused on 2026-12-19); `cash_on_hand` stays in the summary and `get_overview`. See [budget.md](budget.md#how-the-budget-works). What follows is the history of the 2026-11-22 removal.
 
 finode counts cash flow ([ledger.md](ledger.md), "The account types"). Gone: the Net worth head on Accounts and `net_worth` (report summary, `get_overview`: `cash_on_hand` instead); the budget flag (`on_budget`, `new_accounts_in_budget` on accounts; "Part of the budget" on the forms; the budget dot and key); the Investments and Loans groups; groups a person makes (`POST /api/accounts/groups`, `GroupForm`, `/accounts/new-group`) and sub-accounts; moving an account to another place (it keeps its type); "include in the budget" (`POST /api/budget/accounts/{account_id}/include`) and labelling payments into accounts outside the budget (`POST /api/transactions/{transaction_id}/category`), with the to-do items and the Add screen's category line that used them (`BudgetRead.uncategorised`, `left_out`, `left_out_accounts`, `ignored_accounts`). Market values and prices stay out: net worth counts what was paid.
 
 ## No history (2026-11-05, `feature/remove-history`)
 
-finode keeps **no history of what happened to a transaction or an account**, at the owner's request ("I don't want to maintain any kind of history"). The tables `transaction_history`, `account_history` and `account_deletions` are gone (migration `b7d9f1a3c5e2`; its downgrade brings back empty tables), and with them: the Undo button on the toast, the Recently deleted pages (`/transactions/deleted`, `/accounts/deleted`, `/categories/deleted`, the Settings row and their restore routes), the change logs (`/api/transactions/{id}/changes`, `/history`, `/changes`, `/api/accounts/.../changes`, `/api/.../deleted` and `.../restore`) and the assistants' `get_transaction_history`, `get_account_history`, `recent_changes`, `list_deleted_transactions` and `restore_transaction`. **Deleting is for good**: the delete buttons ask first ("This cannot be undone"). What stays is *who*: `transactions.created_via` and `updated_via` (the assistant marker in lists and the details sheet) and the per-row `origin` that merges write. A closed category or account keeps its entries and is reopened with `POST /accounts/{account_id}/reopen` / `/categories/{category_id}/reopen`; there is no list of closed categories any more (a closed account is under "Load more" on Accounts). Do not add a log, snapshot or undo again without the owner asking.
+finode keeps **no history of what happened to a transaction or an account**, at the owner's request ("I don't want to maintain any kind of history"). The tables `transaction_history`, `account_history` and `account_deletions` are gone (migration `b7d9f1a3c5e2`; its downgrade brings back empty tables), and with them: the Undo button on the toast, the Recently deleted pages (`/transactions/deleted`, `/accounts/deleted`, `/categories/deleted`, the Settings row and their restore routes), the change logs (`/api/transactions/{id}/changes`, `/history`, `/changes`, `/api/accounts/.../changes`, `/api/.../deleted` and `.../restore`) and the assistants' `get_transaction_history`, `get_account_history`, `recent_changes`, `list_deleted_transactions` and `restore_transaction`. **Deleting is for good**: the delete buttons ask first ("This cannot be undone"). What stays is *who*: `transactions.created_via` and `updated_via` (shown nowhere in the apps since 2026-12-26) and the per-row `origin` that merges write. A closed category or account keeps its entries and is reopened with `POST /accounts/{account_id}/reopen` / `/categories/{category_id}/reopen`; there is no list of closed categories any more (a closed account is under "Load more" on Accounts). Do not add a log, snapshot or undo again without the owner asking.
 
 ## No Advanced switch (removed 2026-10-24)
 
-`profiles.advanced` and the Advanced page are gone (migration `a9b1c3d5e7f2` drops the column; the downgrade adds it back, off). What it hid is gone or always there: Close account is on an account's menu; Move up/down and the period lock were removed (2026-10-25). Home's "Get started" card stays while steps are left and the Budgets welcome until the first amount is assigned, for everybody. Old backups' `profile.advanced` is read and ignored (`exclude=True`); `ProfileUpdate`/`ProfileRead` no longer carry it.
+`profiles.advanced` and the Advanced page are gone (migration `a9b1c3d5e7f2` drops the column; the downgrade adds it back, off). What it hid is gone or always there: Close account is on an account's menu; Move up/down and the period lock were removed (2026-10-25). Old backups' `profile.advanced` is read and ignored (`exclude=True`); `ProfileUpdate`/`ProfileRead` no longer carry it.
 
 ## No period lock (removed 2026-10-25)
 

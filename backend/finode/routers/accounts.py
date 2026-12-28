@@ -32,7 +32,8 @@ router = APIRouter(
 
 @router.post("/", response_model=AccountRead, status_code=201)
 def create_account(account: AccountCreate, accounts: Accounts):
-    """Create an account under Assets, Liabilities or Equity (Expenses and Income hold categories: see /categories); `balance` sets an opening balance on an asset or liability."""
+    """Create an account of a type (Cash, Credit, Reserve or Loan), under that type's parent (Expenses and Income hold
+    categories: see /categories); `balance` sets an opening balance."""
     try:
         return accounts.create(account)
     except ValueError as e:
@@ -67,7 +68,8 @@ def get_accounts(
 
 @router.patch("/{account_id}", response_model=AccountRead, status_code=200)
 def update_account(account_id: UUID, data: AccountUpdate, accounts: Accounts):
-    """Change an account: name, note, place (`parent_id`) or budget flag."""
+    """Change an account: name, note, balance (recorded as an adjustment), or a card's bill days and rounding. It keeps
+    its type."""
     try:
         account = accounts.update(account_id, data)
     except ValueError as e:
@@ -82,7 +84,7 @@ def update_account(account_id: UUID, data: AccountUpdate, accounts: Accounts):
 
 @router.delete("/{account_id}", status_code=204)
 def delete_account(account_id: UUID, accounts: Accounts):
-    """Delete an account for good; refused when it has entries, or sub-accounts (close it instead)."""
+    """Delete an account for good; refused when it has entries (close it instead)."""
     try:
         account = accounts.delete(account_id)
     except AccountInUseError as e:
@@ -109,24 +111,22 @@ def _closing(action: Callable[[UUID], Any], account_id: UUID):
 
 @router.post("/{account_id}/close", response_model=AccountRead, status_code=200)
 def close_account(account_id: UUID, accounts: Accounts):
-    """Close an account (and everything inside it): its history stays, nothing more can be posted to it.
+    """Close an account: its history stays, nothing more can be posted to it.
     Refused while it holds a balance."""
     return _closing(accounts.close, account_id)
 
 
 @router.post("/{account_id}/reopen", response_model=AccountRead, status_code=200)
 def reopen_account(account_id: UUID, accounts: Accounts):
-    """Reopen a closed account with everything inside it, and the groups above it."""
+    """Reopen a closed account."""
     return _closing(accounts.reopen, account_id)
 
 
 @router.post("/{account_id}/merge", response_model=MergeResult, status_code=200)
 def merge_account(account_id: UUID, data: MergeRequest, accounts: Accounts, dry_run: bool = False):
     """Make this account part of another (`into`): its entries and shared bills become the
-    other's and it is deleted, all or nothing. Both must be plain accounts of the same top-level account
-    (this one without sub-accounts, the other open and able to take entries). Refused when an entry or rule has both on
-    opposite sides, or only one is part of the budget. With `dry_run=true` nothing changes and the answer says what
-    would move."""
+    other's and it is deleted, all or nothing. Both must be of the same type, and the other open. Refused when an
+    entry has both on opposite sides. With `dry_run=true` nothing changes and the answer says what would move."""
     try:
         return accounts.merge(account_id, data.into, dry_run)
     except ValueError as e:
@@ -135,7 +135,7 @@ def merge_account(account_id: UUID, data: MergeRequest, accounts: Accounts, dry_
 
 @router.get("/{account_id}/bill", response_model=CardBill)
 def bill(account_id: UUID, accounts: Accounts):
-    """A card's or loan's bill, worked out from its statement day and due day: what was owed when the latest statement
+    """A card's bill, worked out from its statement day and due day: what was owed when the latest statement
     closed, less the payments and refunds since, when it is due, and what was spent since. Nothing is stored. 400 while
     the account has no days."""
     try:

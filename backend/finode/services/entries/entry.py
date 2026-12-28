@@ -123,7 +123,7 @@ def postings_of(
 
 def check_blank(rows: list[EntryRow], contacts: set[UUID]) -> None:
     """A row may go without a category (2026-12-13, the owner's choice: recording and saying what it was for are two
-    steps). On an entry that touches the budget its line is saved as Uncategorised and waits on Budgets to be filed
+    steps). On an entry that touches the budget its line is saved as Uncategorised and waits under To sort to be filed
     (services/ledger/categorise.py); on money that stays outside the budget (on a Reserve or a Loan alone: interest added to a
     loan) it has no category at all. An entry with a contact on it (a loan, a gift) still says what it was for."""
     if all(r.choice is not None for r in rows):

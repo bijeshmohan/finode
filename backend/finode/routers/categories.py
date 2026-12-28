@@ -57,7 +57,7 @@ def get_category(category_id: UUID, categories: Categories):
 
 @router.patch("/{category_id}", response_model=CategoryRead)
 def update_category(category_id: UUID, data: CategoryUpdate, categories: Categories):
-    """Rename a category or change its note, icon or colour."""
+    """Rename a category or change its icon or colour."""
     try:
         return categories.update(category_id, data)
     except SystemAccountError as e:
@@ -100,8 +100,7 @@ def reopen_category(category_id: UUID, categories: Categories):
 
 @router.post("/{category_id}/delete", response_model=CategoryDeleteResult)
 def delete_category(category_id: UUID, categories: Categories):
-    """Remove an unused category for good. One with history (entries, labelled lines or
-    sub-categories) is closed instead, and the answer says which happened."""
+    """Remove an unused category for good. One with history is closed instead, and the answer says which happened."""
     try:
         return categories.delete(category_id)
     except SystemAccountError as e:
@@ -112,8 +111,8 @@ def delete_category(category_id: UUID, categories: Categories):
 
 @router.post("/{category_id}/merge", response_model=CategoryMergeResult)
 def merge_category(category_id: UUID, data: MergeRequest, categories: Categories, dry_run: bool = False):
-    """Fold this category into another (`into`, a category id): its entries, labelled lines and
-    planned amounts become the other's, and this one goes. Same rules as merging accounts; `dry_run=true` only tells
+    """Fold this category into another (`into`, a category id): its entries become the other's, and
+    this one goes. Same rules as merging accounts; `dry_run=true` only tells
     what would move."""
     try:
         return categories.merge(category_id, data.into, dry_run)

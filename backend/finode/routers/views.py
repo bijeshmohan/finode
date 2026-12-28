@@ -679,8 +679,7 @@ def categories_view(categories: Categories, tab: str = "expense"):
 
 @router.get("/categories/{category_id}", response_model=CategoryView)
 def category_view(category_id: UUID, categories: Categories, month: str = ""):
-    """A category's own page for a month: its figure, its entries newest first and, and the months it has
-    figures in."""
+    """A category's own page for a month: its figure and its entries newest first."""
     category = categories.read(category_id)
     if category is None:
         raise HTTPException(status_code=404, detail="category not found")

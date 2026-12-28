@@ -9,8 +9,8 @@ services keep about it (the activity row, the obligation it leaves, the idempote
 Nothing here is an expense or income at its principal value, so the budget only moves by the money in the accounts.
 
 A loan or borrowing may be kept outside the budget (`outside`: X's Outside accounts), like a Reserve or a Loan: money
-that comes from or goes into a Cash or Credit account then crosses the budget's edge and the contact's line carries a
-category (Lent; Borrowed), as any crossing does; from or into a Reserve or a Loan it takes none."""
+that comes from or goes into a Cash or Credit account then crosses the budget's edge, which is a
+transfer and needs no category (2026-12-19); from or into a Reserve or a Loan the budget never sees it."""
 
 import builtins
 from decimal import Decimal

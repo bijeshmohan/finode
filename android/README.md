@@ -110,8 +110,8 @@ line up (`ui/components/Theme.kt`).
 ## Widgets and shortcuts
 
 Two home screen widgets (`widget/Widgets.kt`, plain `RemoteViews`, no extra library): **Left to spend** (the label,
-the month, the figure, the month's bar; tapping opens Budgets) and **Coming up** (the next three payments
+the month, the figure, the month's bar; tapping opens Envelopes) and **Coming up** (the next three payments
 before the month ends; tapping opens Transactions). They draw a snapshot the app saves, already worded, at the start and
 after every change (`WidgetFeed.refresh`), so they never call the server themselves. A long
-press on the icon offers New transaction, Transactions and Budgets (`res/xml/shortcuts.xml`; `MainActivity` hands the
+press on the icon offers New transaction, Transactions and Envelopes (`res/xml/shortcuts.xml`; `MainActivity` hands the
 intent's `open` extra to `ui/app/Shortcuts.kt`).

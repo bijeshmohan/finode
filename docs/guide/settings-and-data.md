@@ -2,25 +2,25 @@
 
 ## Settings
 
-Settings is about how the application works (your name and your data are on Profile).
+Everything about you and how finode works is on this one page. Its first row is you: tap it to change your name.
 
 | Setting | What it does |
 |---|---|
 | **Preferences › Currency** | the one currency of your ledger. Changing it relabels; nothing is converted |
 | **Preferences › Appearance** | match the device, light or dark (kept per browser) |
-| **Your data** | backup, export and import, **Tags** and **AI assistants** (connect Claude or another assistant, see [the MCP guide](mcp.md)) |
-| **About** | *Send feedback* (when the installation has an address for it), *Help* and the *Privacy policy*, *About this test*, and *Sign out* (the red row at the end) |
+| **Preferences › Order of account types** | the order in which Cash, Credit, Reserve and Loan are listed |
+| **Your data** | *Backup, export and import*, *Contacts*, **AI assistants** (connect Claude or another assistant, see [the MCP guide](mcp.md)) and *Send crash reports* (off unless you turn it on) |
+| **About** | *Send feedback* (when the installation has an address for it), *Help*, the *Privacy policy* and, during a test, *About this test* |
+| **Sign out** | the last row |
 
-## Profile and your data
+## Your data
 
-There is no separate Profile page: the header of Settings is you (tap it to change your name), and the same page holds **AI assistants** (see [the MCP guide](mcp.md)), **Your data** and sign out.
-
-### Your data
+**Settings › Backup, export and import** has:
 
 - **Export**: a plain-text ledger file (readable by ledger and hledger) or a CSV for spreadsheets. Always available.
 - **Import**: bring in a ledger file. Only possible while you have **no transactions** yet. You see a preview first, and it is all-or-nothing. Anything finode cannot represent (another currency, prices, conversions) is refused with the line number.
-- **Full backup**: one JSON file with everything you recorded (settings, accounts, transactions, budget plan). **Restore** puts it back, but only into an empty ledger. Recurring transactions in a backup made before 22 December 2026 are left out: finode no longer keeps them. Access tokens and connected apps are not included; set those up again.
-- **Erase my books**: removes every account, transaction and budget but keeps your profile, tokens and connections. You type your email to confirm.
+- **Full backup**: one JSON file with everything you recorded (settings, accounts, categories, transactions, envelopes, contacts). **Restore** puts it back, but only into an empty ledger. Recurring transactions in a backup made before 22 December 2026 are left out: finode no longer keeps them. Access tokens and connected apps are not included; set those up again.
+- **Erase my books**: removes every account, transaction, category, envelope and contact but keeps your profile, tokens and connections. You type your email to confirm.
 - **Delete my account**: removes everything including your sign-in (offered only when the installation allows it).
 
 ### On a phone without an account

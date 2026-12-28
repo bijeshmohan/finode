@@ -4,40 +4,40 @@
 
 Money is always *somewhere* and always *for something*. finode keeps both as accounts in one tree:
 
-- **Accounts** are where money is, and each is one of four kinds: **Cash** (a bank account, cash in hand, or a prepaid wallet such as a meal card, FASTag, a gift card or an app wallet), **Credit** (a credit card), **Reserve** (a fund, shares, a deposit, EPF) or **Loan** (a home, car or personal loan). Equity holds the system's *Opening Balances*; tap the chosen chip again to reach it, together with Expense and Income, the books' side of your categories.
+- **Accounts** are where money is, and each is one of four kinds: **Cash** (a bank account, cash in hand, or a prepaid wallet such as a meal card, FASTag, a gift card or an app wallet), **Credit** (a credit card), **Reserve** (a fund, shares, a deposit, EPF) or **Loan** (a home, car or personal loan). finode keeps one more by itself, *Opening Balances*, for what you had when you started.
 - **Categories** are what money is for: Expenses (Food, Rent) and Income (Salary).
 
 Every transaction moves an amount *from* one place *to* another, and the books stay balanced because both sides are recorded. You never have to think about debits and credits to use it.
 
 ## Your budget and your net worth
 
-finode follows your **cash flow**: what came in, what went out and where you stand. The **Accounts** page leads with your **net worth**: everything you own less everything you owe, investments, loans and what contacts owe you included, at what you paid (finode does not look up today's prices). Tap the **i** beside it to see the sum; under it are what your Cash accounts hold and what you owe on cards. Every account is one of four types, and the type decides whether it is in the budget: **Cash** (bank accounts, cash, wallets) and **Credit** (credit cards) are; **Reserve** (funds, shares, deposits, EPF) and **Loan** (a home, car or personal loan) are not. What contacts owe you, and what you owe them (see Contacts), counts in these too: a type's total includes it, on a line called **Contacts** that opens the Contacts page. There is nothing to switch on, and an account keeps its type for good.
+finode follows your **cash flow**: what came in, what went out and where you stand. The **Accounts** page leads with your **net worth**: everything you own less everything you owe, investments, loans and what contacts owe you included, at what you paid (finode does not look up today's prices). Tap the small arrow beside it to see the sum. Under it is the same figure in two parts: **Budget** (your Cash accounts less what you owe on Credit) and **Savings and loans** (Reserve less Loan). Every account is one of four types, and the type decides whether it is in the budget: **Cash** (bank accounts, cash, wallets) and **Credit** (credit cards) are; **Reserve** (funds, shares, deposits, EPF) and **Loan** (a home, car or personal loan) are not. What contacts owe you, and what you owe them (see Contacts), counts in these too: a type's total includes it, on a line called **Contacts** that opens the Contacts page. There is nothing to switch on, and an account keeps its type for good.
 
-Money that moves between the budget and a Reserve or a Loan says what it was for. A SIP or an EMI from your bank is a **transfer** with a spending category such as *SIP* or *EMI* (the budget counts it like any other spending); money coming back, such as a fund you sold or a loan paid into your bank, takes an earning category such as *Redeemed* or *Borrowed* (it becomes money to assign). The Add screen asks for it on the Reserve's or the Loan's line. A move between two accounts outside the budget, such as interest added to a loan from your fund, needs no category and the budget never sees it. (You don't have to add investments or loans at all: a SIP or an EMI can still be plain spending in a category.)
+Money that moves between the budget and a Reserve or a Loan is a **transfer** and needs no category. A SIP or an EMI from your bank leaves the budget, so you can say which **envelope** it comes out of, such as *Investing* or *EMI*; money coming back, such as a fund you sold or a loan paid into your bank, lands in Unallocated. A move between two accounts outside the budget is never seen by the budget. (You don't have to add investments or loans at all: a SIP or an EMI can still be plain spending in a category.)
 
 ## Accounts page
 
-**Accounts** is one page: a card saying what is **in your accounts** (your bank accounts, cash and prepaid wallets) and, under it, what you owe on your cards: two figures, kept apart. Under it come the kinds, each with a heading (its icon, its name, and its total at the right) over a **list** of its accounts, one line each, each led by its kind's icon. The kinds come in your order (**Settings › Order of account types**; it starts Cash, Credit), and both show even before they hold an account. Credit cards show what you **owe** ("22,570.00 owed" on the label), never a minus sign. A line shows the account's name and its balance. It adds one quiet line only when there is something to say: a credit card with a bill says **Bill due 15 Nov** (in red once it is close or overdue); an account with no entry for a month says **No entry since 12 Sep**; an empty one says **No entries yet**. Every account shows: nothing runs past the edge of the screen. **+ Add account**, after the last list, adds one. Things to know:
+**Accounts** is one page: your net worth in a card, then the kinds, each with a heading (its icon, its name, and its total at the right) over a **list** of its accounts. A row is the account's name and its balance, nothing else; a card's bill is on the card's own page. What you hold is signed `+` and what you owe `−`. The kinds come in your order (**Settings › Order of account types**; it starts Cash, Credit, Reserve, Loan). When contacts owe you, or you owe them, a last row, **Contacts**, says how much. **All transactions**, under the net worth on the web, opens the full list. Before you have an account the page shows the four kinds instead, each with what it is for: tap one to add your first. Things to know:
 
 - Every open account is listed, used or not. Closed ones are tucked behind one **Load more** button at the bottom (they carry a *closed* badge).
 - An account belongs to its kind for good, and holds no accounts of its own.
 
 ### Add an account
 
-Tap the **+** beside the Accounts title. The form asks for a **Name**, the **Kind** (Cash, Credit, Reserve or Loan; you choose one), an optional **Current balance** (**Amount you owe now** for a credit card or a loan) and an optional note (behind *+ Add a note*). The balance is recorded as an *Opening balance* entry against the system's Opening Balances account, and you will see it in your transactions.
+Tap **Add account** after the last list (in the phone apps, the **+** at the top). The form asks for a **Name**, the **Kind** (Cash, Credit, Reserve or Loan; you choose one), an optional **Current balance** (**Amount you owe now** for a credit card or a loan) and an optional note (behind *+ Add a note*). The balance is recorded as an *Opening balance* entry against the system's Opening Balances account, and you will see it in your transactions.
 
-<img src="img/accounts.png" alt="The Accounts page: a list of accounts under each kind" width="300">
+<img src="img/accounts.png" alt="The Accounts page: net worth, then a list of accounts under each kind" width="300">
 
 An account page shows its balance (the **+** at the bottom adds an entry for this account), a small **i** beside the name when you wrote a description for the account (tap it to read the note), a **…** menu (Edit, close it), and its transactions (the newest first; older ones load as you scroll down). Entries dated in the future are in one **upcoming** card at the top of that list.
 
-Each kind has its own icon, shown before each of its accounts and when you choose a kind for a new account: a banknote for Cash and a card for Credit. A transfer between your accounts shows the icon of the account the money went into (paying your card bill shows the card). Each kind is also an account of its own that holds yours: an account sits under its kind (as `Assets:Cash:HDFC` in an export), and the kind's total is the sum of its accounts. You cannot rename, close or record an entry on a kind itself.
+Each kind has its own icon, shown on its heading and when you choose a kind for a new account: a banknote for Cash, a card for Credit, a rising line for Reserve and a building for Loan. Cash and Credit are in blue, since they are your budget; Reserve and Loan are in grey. A transfer between your accounts shows the icon of the account the money went into (paying your card bill shows the card). Each kind is also an account of its own that holds yours: an account sits under its kind (as `Assets:Cash:HDFC` in an export), and the kind's total is the sum of its accounts. You cannot rename, close or record an entry on a kind itself.
 
-<img src="img/account-page.png" alt="An account page: balance, Add transaction, upcoming card, transactions" width="300">
+<img src="img/account-page.png" alt="An account page: the month, the balance with money in and out, and the month's transactions" width="300">
 
 ### Colours and signs on an account's page
 
 - **Green with a `+`** is money coming into the account, or a **payment into a card** (it lowers what you owe).
-- A **charge on a card** is plain, with no sign; the running balance beside each row shows which way it went.
+- Money going out, a **charge on a card** included, has a `−` in the ordinary colour, not red.
 
 ### Credit cards
 
@@ -57,11 +57,11 @@ An account that holds a balance cannot be closed. A closed account keeps its his
 
 ## Categories page
 
-**Categories** lists your income labels (Salary, Interest, Redeemed) by name. What you spend from are your **envelopes**, added and edited on the Envelopes page ([Budgeting](budgeting.md)). A category is a name, an icon and a colour, and each row shows just that. The **+** at the top adds one (on the web, the line after the list). Tap a category to open its own page: what it came to in a month and that month's transactions (tap the month to pick another). Its **…** menu has **Edit** (change the name, icon or colour) and **Delete** (it asks first).
+**Categories** lists what your money is for, by name: your **Income** categories (Salary, Interest) or your **Expense** categories (Groceries, Rent), one kind at a time, with a switch between them. Envelopes are something else: the money you set aside, kept on the Envelopes page ([Budgeting](budgeting.md)), and a category never picks one. A category is a name, an icon and a colour, and each row shows just that. The **+** at the top adds one (on the web, the line after the list). Tap a category to open its own page: what it came to in a month and that month's transactions (tap the month to pick another). Its **…** menu has **Edit** (change the name, icon or colour) and **Delete** (it asks first).
 
-<img src="img/categories.png" alt="The Categories page: Spending and Earning, the categories by name" width="300">
+<img src="img/categories.png" alt="The Categories page: the switch between Income and Expense, and the categories by name" width="300">
 
-To add one, give it a name and choose its **icon** (tap *Choose an icon* and pick one from the groups: food and home, getting around, health and family, fun and shopping, money; about a hundred in all); every category has one, and it shows beside the category on Envelopes, Categories, the Add screen and your transactions. Categories you had before icons came show a plain tag until you open one, tap **Edit** and choose. Categories are one flat list: a category holds no other categories.
+To add one, give it a name and choose its **icon** (tap *Choose an icon* and pick one from the groups: food and home, getting around, health and family, fun and shopping, money; about a hundred in all); every category has one, and it shows beside the category on Categories, the Add screen and your transactions. Categories you had before icons came show a plain tag until you open one, tap **Edit** and choose. Categories are one flat list: a category holds no other categories.
 
 **Deleting a category:** open it, then **…** and **Delete**. If it has never been used it is removed. If it has history it is *closed* instead: it leaves your lists and pickers but stays in your history and reports. Open it from one of its old entries and **Restore category**, under the **…** menu on its page, brings it back.
 

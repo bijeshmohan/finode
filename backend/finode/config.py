@@ -56,9 +56,9 @@ class Settings(BaseSettings):
     # template pointing at /reset (see README). Off until then, so nobody is offered a link that sends nothing.
     password_reset: bool = False
     reset_attempts: int = Field(default=5, ge=0)
-    # A test with invited people: shows the notice at sign-up (to be accepted) and under Profile.
+    # A test with invited people: shows the notice at sign-up (to be accepted) and in Settings.
     test_notice: bool = False
-    # Where "Send feedback" (Profile) writes to; the link is hidden when empty.
+    # Where "Send feedback" (Settings) writes to; the link is hidden when empty.
     feedback_email: str | None = None
     # Who runs this finode and how to reach them, shown to anyone on the public Privacy and Help pages (the app stores
     # ask for both).

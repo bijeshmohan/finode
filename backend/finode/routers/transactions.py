@@ -120,9 +120,9 @@ def get_transactions(
     tag: str | None = None,
 ):
     """Newest first. `text` matches the payee, the note or the name of an account used; `kind` is told by the accounts
-    used (spending, income or a transfer); `category_id` is a category the entry must also touch;
+    used (an expense, an income or a transfer); `category_id` is a category the entry must also touch;
     `payee` is exact, capitals aside; `source` and `external_id` find the entry a source's reference stands for; `tag` finds
-    entries whose note has that #hashtag."""
+    the entries that carry that tag."""
     try:
         return transactions.list(
             account_id, date_from, date_to, limit, offset, text, kind, category_id, payee, source, external_id, tag
