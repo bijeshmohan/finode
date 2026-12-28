@@ -123,7 +123,7 @@ class LineRead(BaseModel):
     name: str
     amount: Decimal
     posted_on: Date | None
-    # The account behind it and its mark: its type's icon, `user` for a person's, `flag` for Opening Balances. All three
+    # The account behind it and its mark: its type's icon, `user` for a contact's, `flag` for Opening Balances. All three
     # are null on a category's line, which the entry's Categories part says (2026-12-23).
     account_id: UUID | None = None
     icon: str | None = None
@@ -133,7 +133,7 @@ class LineRead(BaseModel):
     in_budget: bool = False
 
 
-class PersonRef(BaseModel):
+class ContactRef(BaseModel):
     id: UUID
     name: str
 
@@ -151,8 +151,8 @@ class TransactionDetails(BaseModel):
     related_to: RowRead | None
     related: list[RowRead]
     # An entry made through a person (a loan, a shared bill, a settlement).
-    person: PersonRef | None
-    # A loan, a borrowing or a bill shared with people: edited here too. Otherwise the person's page looks after it.
+    contact: ContactRef | None
+    # A loan, a borrowing or a bill shared with contacts: edited here too. Otherwise the contact's page looks after it.
     loan_like: bool
     with_names: list[str]
     # Who a bill you paid was shared with, and what each still owes you; null for anything else. The categories and the
@@ -290,7 +290,7 @@ class HomeView(BaseModel):
 
 
 class FormRow(BaseModel):
-    """One row of the Add screen: what it shows (an account, a category or a person) and, when it has one, its amount,
+    """One row of the Add screen: what it shows (an account, a category or a contact) and, when it has one, its amount,
     the category of a payment into a loan or fund, and the day it posts."""
 
     choice: UUID | None
@@ -311,7 +311,7 @@ class PickOptionRead(BaseModel):
 
 
 class PickGroupRead(BaseModel):
-    """One group of the pickers, named for its type: Assets, Liabilities, Equity, People, Income or Expenses."""
+    """One group of the pickers, named for its type: Assets, Liabilities, Equity, Contacts, Income or Expenses."""
 
     title: str
     options: list[PickOptionRead]
@@ -343,22 +343,22 @@ class EntryFormView(BaseModel):
     date: Date
     total: Decimal | None
     payee: str
-    payee_person: PersonRef | None
+    payee_contact: ContactRef | None
     comment: str
     tags: list[str]
     related: RowRead | None
     from_rows: list[FormRow]
     to_rows: list[FormRow]
-    # Money with a person kept outside the budget (their Outside account): the form's Outside the budget switch.
+    # Money with a contact kept outside the budget (their Outside account): the form's Outside the budget switch.
     outside: bool = False
-    # "split": a bill or an income shared with people, with the share below for its kind.
+    # "split": a bill or an income shared with contacts, with the share below for its kind.
     mode: Literal["simple", "split"]
-    # The people a bill or an income can be shared with (the active ones).
-    people: list[PersonRef]
+    # The contacts a bill or an income can be shared with (the active ones).
+    contacts: list[ContactRef]
     expense_share: ExpenseShare
     income_share: IncomeShare
-    # An entry another way of recording looks after (a settlement with a person): their page opens instead.
-    person_page: UUID | None
+    # An entry another way of recording looks after (a settlement with a contact): their page opens instead.
+    contact_page: UUID | None
     groups: list[PickGroupRead]
     account_types: list[AccountTypeOption]
     # The open envelopes (and a closed one the entry already uses), A to Z.
@@ -377,7 +377,7 @@ class SharePreviewAsk(BaseModel):
 
 
 class SharePreview(BaseModel):
-    """What a bill or an income shared with people would do: `expense` for a bill, `income` for an income."""
+    """What a bill or an income shared with contacts would do: `expense` for a bill, `income` for an income."""
 
     kind: Literal["expense", "income"]
     expense: ExpensePreview | None = None
@@ -411,23 +411,23 @@ class KindRow(BaseModel):
     total: Decimal
     # A liability's total reads "owed".
     owed: bool
-    # The part of `total` on people's accounts of this type (what they owe you, or you owe them): shown as one row,
-    # People, when it is not zero (the owner's choice, 2026-12-22).
-    people: Decimal
+    # The part of `total` on contacts' accounts of this type (what they owe you, or you owe them): shown as one row,
+    # Contacts, when it is not zero (the owner's choice, 2026-12-22).
+    contacts: Decimal
     # Every account in it is closed: the row shows only with the closed accounts.
     all_closed: bool
     cards: list[AccountCard]
 
 
 class AccountsView(BaseModel):
-    # The hero card: net worth (every account at what was paid, people's included) and the sum behind it, with what
+    # The hero card: net worth (every account at what was paid, contacts' included) and the sum behind it, with what
     # the Cash accounts hold and what is owed on the cards under it.
     net_worth: Decimal
     net_worth_lines: list[NetWorthLine]
     in_accounts: Decimal
     owed_on_cards: Decimal
     # The key under net worth (2026-12-14): the budget's accounts (Cash less Credit), drawn blue, and Reserve less Loan,
-    # drawn grey. People's accounts count with their type.
+    # drawn grey. Contacts' accounts count with their type.
     in_budget: Decimal
     outside_budget: Decimal
     kinds: list[KindRow]
@@ -475,7 +475,7 @@ class AccountView(BaseModel):
     bill: CardBill | None
     # A card with its bill days: the billing cycle shown (`?cycle=`), whose entries are the ones listed.
     cycle: CardCycle | None
-    # Every other account of one's own or a person's: the month shown (`?month=`), whose entries are the ones listed.
+    # Every other account of one's own or a contact's: the month shown (`?month=`), whose entries are the ones listed.
     month: AccountMonth | None
     # How many entries up to today there are in all (in the cycle or the month shown).
     total: int
@@ -643,7 +643,7 @@ class ComingUpView(BaseModel):
     days: list[ComingDayRead]
 
 
-# ---- People ---------------------------------------------------------------------------------------------------------
+# ---- Contacts ---------------------------------------------------------------------------------------------------------
 
 
 class ShowChoice(BaseModel):
@@ -651,7 +651,7 @@ class ShowChoice(BaseModel):
     name: str
 
 
-class PersonRowRead(BaseModel):
+class ContactRowRead(BaseModel):
     id: UUID
     name: str
     # "Nothing yet", "Settled up", "Even · ₹50.00 each way", "Last 2 Nov", "Archived"
@@ -660,7 +660,7 @@ class PersonRowRead(BaseModel):
     net: Decimal
 
 
-class PeopleView(BaseModel):
+class ContactsView(BaseModel):
     show: Literal["all", "owed", "owe", "archived"]
     shows: list[ShowChoice]
     has_archived: bool
@@ -672,7 +672,7 @@ class PeopleView(BaseModel):
     difference: Decimal
     # What the head says: "Owed to you", "You owe" or "Everything is settled".
     label: str
-    rows: list[PersonRowRead]
+    rows: list[ContactRowRead]
 
 
 class OpenRowRead(BaseModel):
@@ -705,7 +705,7 @@ class ActivityRowRead(BaseModel):
     outside: bool = False
 
 
-class PersonView(BaseModel):
+class ContactView(BaseModel):
     id: UUID
     name: str
     phone: str | None
@@ -728,7 +728,7 @@ class PersonView(BaseModel):
     more_activity: int
 
 
-class PersonEntryView(BaseModel):
+class ContactEntryView(BaseModel):
     transaction_id: UUID
     title: str
     date: Date
@@ -744,7 +744,7 @@ class ForgiveFormView(BaseModel):
     """Where the Forgive form starts: who owes whom and how much (the amount it offers), today, and the categories it
     may go under: Expense ones to let go of what they owe you, Income ones when they let you off."""
 
-    person_name: str
+    contact_name: str
     # Who owes whom now; null when nothing is owed either way (there is nothing to forgive).
     direction: Literal["receivable", "payable"] | None
     owed: Decimal
@@ -755,7 +755,7 @@ class ForgiveFormView(BaseModel):
 
 
 class OpeningFormView(BaseModel):
-    person_name: str
+    contact_name: str
     editing: bool
     direction: Literal["receivable", "payable"]
     amount: Decimal | None

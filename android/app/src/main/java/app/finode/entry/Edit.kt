@@ -5,20 +5,20 @@ import app.finode.data.api.FormRow
 import java.math.BigDecimal
 
 // Where the Add screen starts: from what the server (or the phone's own books) says an entry is. An expense, an income
-// or a transfer is changed here whatever it is split into, shared with people or not; an entry a person's page looks after
+// or a transfer is changed here whatever it is split into, shared with contacts or not; an entry a contact's page looks after
 // and a general entry are changed where they can be shown whole.
 
 sealed interface EditStart {
     data class Ready(val card: EntryCard) : EditStart
 
-    /** Why this entry is not edited here: `person` (their page looks after it) or `other`. */
+    /** Why this entry is not edited here: `contact` (their page looks after it) or `other`. */
     data class Elsewhere(val why: String) : EditStart
 }
 
 private fun kindOf(form: EntryFormView): Kind? = Kind.entries.firstOrNull { it.key == form.kind }
 
 fun editStart(form: EntryFormView): EditStart = when {
-    form.personPage != null -> EditStart.Elsewhere("person")
+    form.contactPage != null -> EditStart.Elsewhere("contact")
     kindOf(form) == null -> EditStart.Elsewhere("other")
     else -> EditStart.Ready(started(form))
 }
@@ -38,21 +38,21 @@ fun startBill(form: EntryFormView): BillSplit = with(form.expenseShare) {
     if (form.mode != "split" || form.kind != Kind.EXPENSE.key) return BillSplit()
     BillSplit(
         Method.entries.firstOrNull { it.key == method } ?: Method.EQUAL,
-        people.map { it.contactId },
-        people.filter { it.value != null }.associate { it.contactId to typedShare(it.value) },
+        contacts.map { it.contactId },
+        contacts.filter { it.value != null }.associate { it.contactId to typedShare(it.value) },
         typedShare(selfValue),
     )
 }
 
 /** Whose parts of an income the form has, and what each received of it for you. */
-class IncomeStart(val people: List<String>, val parts: Map<String, String>, val received: Map<String, String>)
+class IncomeStart(val contacts: List<String>, val parts: Map<String, String>, val received: Map<String, String>)
 
 fun startIncome(form: EntryFormView): IncomeStart {
-    val people = if (form.mode == "split" && form.kind == Kind.INCOME.key) form.incomeShare.people else emptyList()
+    val contacts = if (form.mode == "split" && form.kind == Kind.INCOME.key) form.incomeShare.contacts else emptyList()
     return IncomeStart(
-        people.map { it.contactId },
-        people.associate { it.contactId to typedShare(it.theirs ?: "0") },
-        people.filter { it.received != null }.associate { it.contactId to typedShare(it.received) },
+        contacts.map { it.contactId },
+        contacts.associate { it.contactId to typedShare(it.theirs ?: "0") },
+        contacts.filter { it.received != null }.associate { it.contactId to typedShare(it.received) },
     )
 }
 
@@ -61,7 +61,7 @@ fun startIncome(form: EntryFormView): IncomeStart {
 fun started(form: EntryFormView): EntryCard {
     val known = form.groups.flatMapTo(mutableSetOf()) { g -> g.options.map { it.id } }
     fun side(rows: List<FormRow>) = startRows(rows) { it in known }.map { if (it.postsOn == form.date) it.copy(postsOn = null) else it }
-    // An income shared with people says where it came from and went apart from its rows.
+    // An income shared with contacts says where it came from and went apart from its rows.
     val income = form.incomeShare.takeIf { form.mode == "split" && form.kind == Kind.INCOME.key }
     val card = EntryCard(
         kind = kindOf(form) ?: Kind.EXPENSE,

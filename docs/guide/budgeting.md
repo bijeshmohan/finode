@@ -13,7 +13,7 @@ finode uses **classic envelope budgeting**: you put the money in your budget acc
 | **Fill** | Putting money into an envelope from Unallocated. |
 | **Move** | Moving money from one envelope to another. |
 | **Unallocated** | Money in your budget accounts that is in no envelope yet. |
-| **Credit Dues** | Money kept for what you owe on credit cards (and to people). finode fills and empties it for you; you can move money out of it when you have to live on credit, and it then shows as short until you cover it. |
+| **Credit Dues** | Money kept for what you owe on credit cards (and to contacts). finode fills and empties it for you; you can move money out of it when you have to live on credit, and it then shows as short until you cover it. |
 | **Short** | An envelope you spent more from than it held. It stays short until you move money in. |
 
 The top of the page lists only what needs you: money still **Unallocated** (with **Fill**), envelopes that are short (with **Cover**) and entries to sort (with **Sort**). Your aim is to bring Unallocated to zero, every ₹ in an envelope; when nothing needs you, the page starts with your envelopes.
@@ -50,4 +50,4 @@ You have ₹50,000 in your bank account, and no envelopes filled yet.
 
 ## If numbers disagree
 
-**Envelopes**, a category's page and the overview count an EMI or a SIP the same way: as spending from its envelope. The budget leaves out on purpose what no budget account paid (money moving only between you and a person, say). Spending from before your first fill is shown, but it comes out of no envelope.
+**Envelopes**, a category's page and the overview count an EMI or a SIP the same way: as spending from its envelope. The budget leaves out on purpose what no budget account paid (money moving only between you and a contact, say). Spending from before your first fill is shown, but it comes out of no envelope.

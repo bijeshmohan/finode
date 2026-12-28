@@ -1,4 +1,4 @@
-"""Splitting an amount among people: pure arithmetic, no database.
+"""Splitting an amount among contacts: pure arithmetic, no database.
 
 Money never goes through binary floating point. Amounts are cut to the currency's decimals with the largest-remainder
 method, so the shares always add up to the total exactly and the same input always gives the same answer: the leftover

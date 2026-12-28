@@ -42,7 +42,7 @@ People sign in with email and password against Supabase Auth, so set
 
 Envelopes (where the app opens), Accounts, Categories and Tags are the four
 tabs, with the "+" for a new entry docked in the middle on phones; from 60rem a sidebar replaces the tab bar. Settings
-holds Your data (export, backup, import, restore, erase), People
+holds Your data (export, backup, import, restore, erase), Contacts
 and AI assistants. Light and dark follow the system, or the choice made in
 Settings. What each screen does is in
 [docs/developer/reference/ui-pages.md](docs/developer/reference/ui-pages.md).
@@ -64,7 +64,7 @@ the sign-in screen shows no link. To let invited people create accounts:
      key from Project Settings → API Keys. It is a server-side secret: it is
      only sent to Supabase's admin endpoint, never to browsers, and it must
      never be committed.
-3. Restart (`docker compose up -d --build`) and share the code with the people
+3. Restart (`docker compose up -d --build`) and share the code with the contacts
    you invite. They enter it on the app's Sign up screen along with an email and password
    (min. 8 characters); accounts are created pre-confirmed (no email
    verification) and the user is signed in immediately.
@@ -79,9 +79,9 @@ To let **anyone** sign up (what the app stores expect of a published app), with 
 3. Set `FINODE_OPEN_SIGNUP=true` and `FINODE_MAX_USERS` (below), and restart. No invite code is asked for any more. The
    person types their email and password, then the code from the email, and is signed in. Turn `FINODE_TEST_NOTICE` off.
 
-`FINODE_MAX_USERS` (default 10, you included; 0 = no limit) closes sign-up once that many people have an account.
+`FINODE_MAX_USERS` (default 10, you included; 0 = no limit) closes sign-up once that many contacts have an account.
 
-With the service key set, people can also delete their own account (Settings › Your data › Delete my account): their data is erased and their Supabase login removed. Without it only "Erase my books" is offered.
+With the service key set, contacts can also delete their own account (Settings › Your data › Delete my account): their data is erased and their Supabase login removed. Without it only "Erase my books" is offered.
 
 Sign-in and sign-up attempts are rate limited per address (see `.env.example`), and each person has limits on accounts and transactions so nobody can fill the database.
 
@@ -269,7 +269,7 @@ backend/                 the API (Python, uv)
 │   ├── routers/         the JSON API (views.py: one call per screen of the app)
 │   └── mcp_server/      the MCP server for AI assistants
 ├── migrations/          Alembic migrations
-├── tests/               pytest, by area (api, auth, budget, data, guards, ledger, mcp, migrations, people; e2e: browser)
+├── tests/               pytest, by area (api, auth, budget, data, guards, ledger, mcp, migrations, contacts; e2e: browser)
 ├── scripts/             export_openapi.py (the schema the app's types come from)
 ├── pyproject.toml, uv.lock, alembic.ini, Dockerfile
 frontend/                the app (React + TypeScript + Vite, npm; its own Dockerfile and nginx config)
@@ -334,4 +334,4 @@ uv run alembic upgrade head
 - `POST /api/envelopes/moves` — fill an envelope from Unallocated, move money between two, or take it back; `POST /api/envelopes/fill` fills several at once
 - `GET /api/views/…` — what each screen of the app reads (Envelopes, one envelope, Accounts, Categories…)
 
-Reopening accounts, an account's register, related entries and people are in the API too. The full list of routes, and what is left out on purpose, is in [docs/developer/api.md](docs/developer/api.md).
+Reopening accounts, an account's register, related entries and contacts are in the API too. The full list of routes, and what is left out on purpose, is in [docs/developer/api.md](docs/developer/api.md).

@@ -32,7 +32,7 @@ describe("TransactionSheet", () => {
           shared_with: {
             your_share: "1000.00",
             still_owed: "1000.00",
-            people: [
+            contacts: [
               {
                 contact_id: "a",
                 name: "Asha",
@@ -55,9 +55,9 @@ describe("TransactionSheet", () => {
       ],
     });
     expect(await screen.findByText(/^Your share .*1,000$/)).toBeInTheDocument();
-    const people = screen.getByRole("region", { name: "With" });
-    expect(within(people).getByRole("link", { name: /^Asha\s*owes you/ })).toHaveAttribute("href", "/people/a");
-    expect(within(people).getByRole("link", { name: /Ravi/ })).toHaveTextContent(/paid 10 Nov/);
+    const contacts = screen.getByRole("region", { name: "With" });
+    expect(within(contacts).getByRole("link", { name: /^Asha\s*owes you/ })).toHaveAttribute("href", "/contacts/a");
+    expect(within(contacts).getByRole("link", { name: /Ravi/ })).toHaveTextContent(/paid 10 Nov/);
   });
 
   it("gives each part of a split its amount, and an amount to nothing else", async () => {
@@ -177,15 +177,15 @@ describe("TransactionSheet", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     sheet({
       [PATH]: [200, details()],
-      [`/api/transactions/${ID}`]: [400, { detail: "this entry belongs to a person: change it from their page!" }],
+      [`/api/transactions/${ID}`]: [400, { detail: "this entry belongs to a contact: change it from their page!" }],
     });
     await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("this entry belongs to a person");
+    expect(await screen.findByRole("alert")).toHaveTextContent("this entry belongs to a contact");
   });
 
-  it("an entry made through a person only leads to their page", async () => {
-    sheet({ [PATH]: [200, details({ person: { id: "p1", name: "Ada" }, loan_like: false })] });
-    expect(await screen.findByRole("link", { name: "Open Ada" })).toHaveAttribute("href", "/people/p1");
+  it("an entry made through a contact only leads to their page", async () => {
+    sheet({ [PATH]: [200, details({ contact: { id: "p1", name: "Ada" }, loan_like: false })] });
+    expect(await screen.findByRole("link", { name: "Open Ada" })).toHaveAttribute("href", "/contacts/p1");
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });

@@ -46,7 +46,7 @@ def test_a_page_not_opened_before_says_it_is_offline_and_opens_by_itself(signed_
     page.context.set_offline(False)
 
 
-def test_a_new_person_is_led_from_no_account_to_a_first_envelope(signed_in_page: Page, api: Api):
+def test_a_new_contact_is_led_from_no_account_to_a_first_envelope(signed_in_page: Page, api: Api):
     page = signed_in_page
     page.goto("/")
     page.get_by_role("link", name="Add account").click()

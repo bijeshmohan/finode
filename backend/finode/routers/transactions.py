@@ -83,7 +83,7 @@ def payees(transactions: Transactions):
 @router.get("/payee-suggestions", response_model=PayeeSuggestions)
 def payee_suggestions(transactions: Transactions, contacts: Contacts, payee: str = "", only: str = ""):
     """The Add screen's chips: names of people you pay that match what is typed (most paid first), or after an "@"
-    your people; `only=people` offers people only. Names only, never accounts."""
+    your contacts; `only=contacts` offers contacts only. Names only, never accounts."""
     return suggest(transactions, contacts, payee, only)
 
 
@@ -184,7 +184,7 @@ def entry_categories(transaction_id: UUID, categorise: Categorise):
 def set_entry_categories(transaction_id: UUID, data: CategorySplitWrite, categorise: Categorise):
     """Split an entry's expense or income across categories of its kind, each with an amount, together at most the
     whole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are
-    untouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a person, the wrong kind, too much."""
+    untouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a contact, the wrong kind, too much."""
     try:
         return categorise.set_split(transaction_id, data.parts)
     except LookupError as e:

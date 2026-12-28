@@ -119,13 +119,13 @@ def entries(session, user=TEST_USER_ID, origin="web"):
     """The service that saves an entry from a form (services/entries/entry.py), wired as finode/dependencies.py wires it."""
     from finode.repositories.obligation import ObligationRepository
     from finode.repositories.shared_expense import SharedExpenseRepository
+    from finode.services.contacts.contact import ContactService
+    from finode.services.contacts.expense_sharing import ExpenseSharingService
+    from finode.services.contacts.income_sharing import IncomeSharingService
+    from finode.services.contacts.obligation import ObligationService
+    from finode.services.contacts.settlement import SettlementService
+    from finode.services.contacts.transfer import TransferService
     from finode.services.entries.entry import EntryService
-    from finode.services.people.contact import ContactService
-    from finode.services.people.expense_sharing import ExpenseSharingService
-    from finode.services.people.income_sharing import IncomeSharingService
-    from finode.services.people.obligation import ObligationService
-    from finode.services.people.settlement import SettlementService
-    from finode.services.people.transfer import TransferService
 
     ar, tr, pr = (
         AccountRepository(session, user),
@@ -134,17 +134,17 @@ def entries(session, user=TEST_USER_ID, origin="web"):
     )
     accounts = AccountService(ar, tr, pr)
     contacts = ContactService(accounts)
-    with_people = TransactionService(tr, ar, pr, origin=origin, contacts=True)
+    with_contacts = TransactionService(tr, ar, pr, origin=origin, contacts=True)
     ob = ObligationRepository(session, user)
     settlements = SettlementService(
-        contacts, with_people, ob, ObligationService(tr, ob), SharedExpenseRepository(session, user)
+        contacts, with_contacts, ob, ObligationService(tr, ob), SharedExpenseRepository(session, user)
     )
     return EntryService(
         transactions=TransactionService(tr, ar, pr, origin=origin),
         accounts=accounts,
         categories=CategoryService(accounts),
         contacts=contacts,
-        transfers=TransferService(contacts, with_people, ob, settlements),
-        expenses=ExpenseSharingService(contacts, with_people, ob, SharedExpenseRepository(session, user)),
-        incomes=IncomeSharingService(contacts, with_people, ob),
+        transfers=TransferService(contacts, with_contacts, ob, settlements),
+        expenses=ExpenseSharingService(contacts, with_contacts, ob, SharedExpenseRepository(session, user)),
+        incomes=IncomeSharingService(contacts, with_contacts, ob),
     )

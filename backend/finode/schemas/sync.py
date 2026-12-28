@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .account import AccountCreate, AccountUpdate
 from .category import CategoryCreate, CategoryPart, CategoryUpdate
@@ -54,8 +54,8 @@ class SyncPage(BaseModel):
 
 
 class Record(BaseModel):
-    """Record a new entry, under the id the phone gave it: an ordinary one, money to or from a person, or a bill or an
-    income shared with people."""
+    """Record a new entry, under the id the phone gave it: an ordinary one, money to or from a contact, or a bill or an
+    income shared with contacts."""
 
     do: Literal["record"]
     id: UUID
@@ -72,7 +72,7 @@ class Change(BaseModel):
 
 
 class Delete(BaseModel):
-    """Delete an entry, or undo what was done with a person."""
+    """Delete an entry, or undo what was done with a contact."""
 
     do: Literal["delete"]
     id: UUID
@@ -213,36 +213,36 @@ class DeleteTag(BaseModel):
     tag: str = Field(max_length=100)
 
 
-class AddPerson(BaseModel):
+class AddContact(BaseModel):
     """Add a person, under the id the phone gave them. What they already owed is an `open_balance` after it."""
 
-    do: Literal["add_person"]
+    do: Literal["add_contact"]
     id: UUID
-    person: ContactNew
+    contact: ContactNew
 
 
-class ChangePerson(BaseModel):
+class ChangeContact(BaseModel):
     """Change what `change` names of a person; an empty email, phone or note clears it."""
 
-    do: Literal["change_person"]
+    do: Literal["change_contact"]
     id: UUID
     change: ContactUpdate
 
 
-class ArchivePerson(BaseModel):
-    do: Literal["archive_person"]
+class ArchiveContact(BaseModel):
+    do: Literal["archive_contact"]
     id: UUID
 
 
-class RestorePerson(BaseModel):
-    do: Literal["restore_person"]
+class RestoreContact(BaseModel):
+    do: Literal["restore_contact"]
     id: UUID
 
 
-class RemovePerson(BaseModel):
+class RemoveContact(BaseModel):
     """Delete a person nothing was ever done with, or archive one with history."""
 
-    do: Literal["remove_person"]
+    do: Literal["remove_contact"]
     id: UUID
 
 
@@ -251,7 +251,7 @@ class OpenBalance(BaseModel):
 
     do: Literal["open_balance"]
     id: UUID
-    person_id: UUID
+    contact_id: UUID
     opening_id: UUID | None = None
     opening: OpeningBalanceCreate
 
@@ -268,7 +268,7 @@ class Settle(BaseModel):
 
     do: Literal["settle"]
     id: UUID
-    person_id: UUID
+    contact_id: UUID
     settlement: SettlementCreate
 
 
@@ -277,7 +277,7 @@ class LetGo(BaseModel):
 
     do: Literal["forgive"]
     id: UUID
-    person_id: UUID
+    contact_id: UUID
     forgive: ForgiveCreate
 
 
@@ -310,11 +310,11 @@ Action = Annotated[
     | MergeEnvelope
     | RenameTag
     | DeleteTag
-    | AddPerson
-    | ChangePerson
-    | ArchivePerson
-    | RestorePerson
-    | RemovePerson
+    | AddContact
+    | ChangeContact
+    | ArchiveContact
+    | RestoreContact
+    | RemoveContact
     | OpenBalance
     | ChangeOpening
     | Settle
@@ -322,6 +322,29 @@ Action = Annotated[
     | ChangeSettings,
     Field(discriminator="do"),
 ]
+
+
+# What an app from before 2026-12-27 calls the actions on a contact, then called a person. Take these out, with
+# `as_called_now`, once no such app is in use.
+OLD_ACTIONS = {f"{do}_person": f"{do}_contact" for do in ("add", "change", "archive", "restore", "remove")}
+
+
+def as_called_now(action: dict[str, Any]) -> dict[str, Any]:
+    """An action in the words of an app from before the rename, in today's: what waits on a phone is sent as it was
+    written down, and is refused for good if it cannot be read."""
+    action = dict(action)
+    if isinstance(do := action.get("do"), str):
+        action["do"] = OLD_ACTIONS.get(do, do)
+    for old, new in (("person", "contact"), ("person_id", "contact_id")):
+        if old in action:
+            action.setdefault(new, action.pop(old))
+    form = action.get("form")
+    share = form.get("share") if isinstance(form, dict) else None
+    if isinstance(form, dict) and isinstance(share, dict) and "people" in share:
+        share = dict(share)
+        share.setdefault("contacts", share.pop("people"))
+        action["form"] = {**form, "share": share}
+    return action
 
 
 class SyncSend(BaseModel):
@@ -332,6 +355,11 @@ class SyncSend(BaseModel):
     # The phone's own name for this change: sent again with the same one, it is made once.
     key: str = Field(min_length=8, max_length=100)
     action: Action
+
+    @field_validator("action", mode="before")
+    @classmethod
+    def _older_words(cls, action: Any) -> Any:
+        return as_called_now(action) if isinstance(action, dict) else action
 
 
 class SyncSent(BaseModel):

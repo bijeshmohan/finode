@@ -6,7 +6,7 @@ import app.finode.data.api.DetailLine
 import app.finode.data.api.DetailRow
 import app.finode.data.api.EnvelopePart
 import app.finode.data.api.EnvelopeSplit
-import app.finode.data.api.SharedPerson
+import app.finode.data.api.SharedContact
 import app.finode.data.api.SharedWith
 import app.finode.data.api.TransactionDetails
 import app.finode.money.Grouping
@@ -64,9 +64,9 @@ class SlipTest {
     }
 
     @Test
-    fun aSharedBillNamesItsPeopleOnceAndIncomeStartsWithWhereItWent() {
+    fun aSharedBillNamesItsContactsOnceAndIncomeStartsWithWhereItWent() {
         val asha = DetailLine("Asha", "400.00", accountId = "x", icon = "user", contactId = "asha", inBudget = true)
-        val shared = SharedWith("600.00", "400.00", listOf(SharedPerson("asha", "Asha", "400.00", "receivable", "400.00")))
+        val shared = SharedWith("600.00", "400.00", listOf(SharedContact("asha", "Asha", "400.00", "receivable", "400.00")))
         val bill = entry("expense", listOf(hdfc), listOf(food, asha)).copy(
             categories = CategorySplit("expense", "600.00", "600.00", "0.00", listOf(CategoryPart("f", "Food", "utensils", amount = "600.00"))),
             sharedWith = shared,

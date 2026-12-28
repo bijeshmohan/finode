@@ -8,14 +8,14 @@ struct EntryRows {
     private static let opening = "flag"
     private static let several = "layers"
     static let uncategorised = "circle-dashed"
-    private static let person = "user"
+    private static let contact = "user"
     private static let transfer = "arrow-left-right"
     private static let stockOpeningNote = "Initial account balance"
 
     private func name(_ line: Line) -> String {
         ledger.isUnsorted(line) ? uncategorisedName : ledger.accounts[line.accountId]?.name ?? "?"
     }
-    private func isPerson(_ line: Line) -> Bool { ledger.accounts[line.accountId]?.contactId != nil }
+    private func isContact(_ line: Line) -> Bool { ledger.accounts[line.accountId]?.contactId != nil }
     private func isOpening(_ lines: [Line]) -> Bool {
         ledger.openingBalances.map { id in lines.contains { $0.accountId == id } } ?? false
     }
@@ -48,8 +48,8 @@ struct EntryRows {
                 let categories = side.filter(ledger.isCategory)
                 let category = piece(categories)
                 let several = Set(categories.map(name)).count > 1 ? category : nil
-                let paidBy = piece(other.filter(isPerson), " · paid by ")
-                let shared = piece(side.filter(isPerson), " · with ")
+                let paidBy = piece(other.filter(isContact), " · paid by ")
+                let shared = piece(side.filter(isContact), " · with ")
                 into = spending ? category : piece(other.filter { !ledger.isCategory($0) })
                 parts = (payee ? [several, paidBy, shared] : spending ? [paidBy, shared] : [several]).compactMap { $0 }
             } else {
@@ -87,7 +87,7 @@ struct EntryRows {
         let categories = categories(lines)
         if categories.count > 1 { return EntryRows.several }
         if let only = categories.first { return only?.icon ?? EntryRows.uncategorised }
-        if lines.contains(where: isPerson) { return EntryRows.person }
+        if lines.contains(where: isContact) { return EntryRows.contact }
         return lines.filter(\.debit).lazy
             .compactMap { ledger.accounts[$0.accountId]?.type.flatMap { AccountTypes.icons[$0] } }.first ?? EntryRows.transfer
     }

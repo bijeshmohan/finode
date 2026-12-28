@@ -4,7 +4,7 @@
   flex-direction: column;
   gap: var(--space-4);
 }
-.people {
+.contacts {
   margin: 0;
   padding: 0 var(--space-4);
   list-style: none;
@@ -12,13 +12,13 @@
   border: 1px solid var(--tile-border);
   border-radius: var(--radius);
 }
-.person {
+.contact {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-height: 3.25rem;
 }
-.person + .person {
+.contact + .contact {
   border-top: 1px solid var(--border);
 }
 .you,

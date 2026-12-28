@@ -308,13 +308,13 @@ class PayeeRead(BaseModel):
     count: int
 
 
-class PersonChip(BaseModel):
+class ContactChip(BaseModel):
     id: UUID
     name: str
 
 
 class PayeeSuggestions(BaseModel):
-    """The chips under the payee field: names to fill in, or after an "@" people to name on the entry."""
+    """The chips under the payee field: names to fill in, or after an "@" contacts to name on the entry."""
 
     names: list[str] = Field(default_factory=list)
-    people: list[PersonChip] = Field(default_factory=list)
+    contacts: list[ContactChip] = Field(default_factory=list)

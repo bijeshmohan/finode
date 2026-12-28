@@ -23,23 +23,23 @@ fun Rows.with(action: Action, now: Instant, today: String): Rows = Changing(this
 internal class Changing(private val rows: Rows, private val now: Instant, private val today: String) {
     private val accounts = rows.accounts.associateBy { it.id }
     private val envelopes = rows.envelopes.associateBy { it.id }
-    private val people get() = Dealings(rows, now, today)
+    private val contacts get() = Dealings(rows, now, today)
     private fun own(key: String) = rows.envelopes.first { it.systemKey == key }.id
 
     fun make(action: Action): Rows = when (action) {
         is Record -> {
             if (rows.entries.any { it.id == action.id }) throw Refused("this was already saved: check it before saving it again!")
-            if (people.concerns(action.form)) {
-                people.record(action.id, action.form)
+            if (contacts.concerns(action.form)) {
+                contacts.record(action.id, action.form)
             } else {
                 ordinary(EntryRow(action.id, date = action.form.date, created = moment(0)), action.form)
             }
         }
         is ChangeEntry -> {
             val entry = the(action.id)
-            if (people.concerns(entry.id) || people.concerns(action.form)) people.change(entry, action.form) else ordinary(entry, action.form)
+            if (contacts.concerns(entry.id) || contacts.concerns(action.form)) contacts.change(entry, action.form) else ordinary(entry, action.form)
         }
-        is DeleteEntry -> the(action.id).let { if (people.concerns(it.id)) people.delete(it.id) else erased(it.id) }
+        is DeleteEntry -> the(action.id).let { if (contacts.concerns(it.id)) contacts.delete(it.id) else erased(it.id) }
         is SortCategories -> sortCategories(the(action.id), action.parts)
         is SortEnvelopes -> {
             val entry = the(action.id)
@@ -47,7 +47,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
         }
         is MoveMoney -> move(action.id, action.move)
         is OnBooks -> Keeping(rows, now, today).make(action)
-        is OnPeople -> people.make(action)
+        is OnContacts -> contacts.make(action)
     }
 
     /** Records an entry of finode's own: what an account holds, put right. */
@@ -62,7 +62,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
 
     // ---- an entry --------------------------------------------------------------------------------
 
-    /** Writes an entry as its form says it: its rows are accounts and categories, no people. */
+    /** Writes an entry as its form says it: its rows are accounts and categories, no contacts. */
     fun ordinary(before: EntryRow, form: EntryForm): Rows = write(
         before.copy(
             date = form.date,
@@ -155,7 +155,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
             throw Refused("This entry mixes money in and out: change its categories on Edit.")
         }
         if (rows.dealings.any { it.entryId == entry.id && it.purpose != "gift" && it.purpose != "expense" }) {
-            throw Refused("This is part of what you did with a person: change it from their page.")
+            throw Refused("This is part of what you did with a contact: change it from their page.")
         }
         val name = if (expense) "Expenses" else "Income"
         for (part in parts) {

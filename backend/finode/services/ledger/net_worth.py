@@ -1,6 +1,6 @@
 """Net worth: everything a person owns less everything they owe, inside the budget or not, counted at what was paid
 (no market value). It is read from the parents finode makes, so every account counts once: Cash and Reserve on one
-side, Credit and Loan on the other, each with what people owe you or you owe them on accounts of that type. Nothing is stored."""
+side, Credit and Loan on the other, each with what contacts owe you or you owe them on accounts of that type. Nothing is stored."""
 
 from dataclasses import dataclass
 from decimal import Decimal

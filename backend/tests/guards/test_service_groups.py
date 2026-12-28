@@ -13,11 +13,11 @@ SERVICES = BACKEND / "finode" / "services"
 USES: dict[str, set[str]] = {
     "ledger": set(),
     "budget": {"ledger"},
-    "people": {"ledger"},
-    "pages": {"ledger", "budget", "people"},
-    "entries": {"ledger", "people", "pages"},
-    "data": {"ledger", "people"},
-    "sync": {"ledger", "budget", "people", "entries"},
+    "contacts": {"ledger"},
+    "pages": {"ledger", "budget", "contacts"},
+    "entries": {"ledger", "contacts", "pages"},
+    "data": {"ledger", "contacts"},
+    "sync": {"ledger", "budget", "contacts", "entries"},
     "access": set(),
 }
 

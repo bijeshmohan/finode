@@ -56,6 +56,11 @@ from ..schemas.views import (
     ComingDayRead,
     ComingRowRead,
     ComingUpView,
+    ContactEntryView,
+    ContactRef,
+    ContactRowRead,
+    ContactsView,
+    ContactView,
     DayTotal,
     EntryFormView,
     EnvelopeMonth,
@@ -77,11 +82,6 @@ from ..schemas.views import (
     OpeningFormView,
     OpenRowRead,
     PaceRead,
-    PeopleView,
-    PersonEntryView,
-    PersonRef,
-    PersonRowRead,
-    PersonView,
     PickGroupRead,
     PickOptionRead,
     RegisterRowRead,
@@ -122,7 +122,7 @@ from ..services.ledger.account_types import (
 )
 from ..services.ledger.categorise import WaitingSummary
 from ..services.pages import budget_view
-from ..services.pages import people_view as people_view_service
+from ..services.pages import contacts_view as contacts_view_service
 from ..services.pages.accounts_view import (
     AccountForm,
     account_page,
@@ -136,7 +136,7 @@ from ..services.pages.coming_up_view import coming_days
 from ..services.pages.home import greeting, home_view
 from ..services.pages.pickers import (
     category_groups,
-    people_group,
+    contacts_group,
     posting_groups,
 )
 from ..services.pages.transaction_rows import (
@@ -288,7 +288,9 @@ def transaction_view(
         tags=list(t.tags or []),
         related_to=row_read(found.related_to) if found.related_to else None,
         related=[row_read(r) for r in found.related],
-        person=PersonRef(id=found.person_id, name=found.person_name) if found.person_id and found.person_name else None,
+        contact=ContactRef(id=found.contact_id, name=found.contact_name)
+        if found.contact_id and found.contact_name
+        else None,
         loan_like=found.loan_like,
         with_names=found.with_names,
         shared_with=found.shared_with,
@@ -404,14 +406,14 @@ def entry_form(
     pay: UUID | None = None,
     amount: str = "",
     move: str = "",
-    with_person: UUID | None = Query(default=None, alias="with"),
+    with_contact: UUID | None = Query(default=None, alias="with"),
     mode: str = "",
     outside: bool = False,
 ):
     """Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a
     `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
     inside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
-    balances and budget flags, the people, the categories, the envelopes, and where a new account or category can go."""
+    balances and budget flags, the contacts, the categories, the envelopes, and where a new account or category can go."""
     try:
         if transaction_id is not None:
             start: EntryStart = edit_start(
@@ -430,7 +432,7 @@ def entry_form(
                 pay,
                 amount,
                 move,
-                with_person,
+                with_contact,
                 outside,
             )
     except LookupError as e:
@@ -438,10 +440,10 @@ def entry_form(
     edit = start if isinstance(start, EditStart) else None
     split = edit.mode == "split" if edit else mode == "split" and repeat is None
     tree = build_tree(accounts.list())
-    people = [c for c in contacts.people() if c.archived_at is None] if contacts.has_people() else []
+    active = [c for c in contacts.everyone() if c.archived_at is None] if contacts.has_any() else []
     transaction = edit.transaction if edit else None
     used = transaction.postings if transaction is not None else ()
-    payee_person = edit.payee_person if edit else None
+    payee_contact = edit.payee_contact if edit else None
     offered, held = envelopes.choices(transaction, repeat)
     return EntryFormView(
         editing=edit is not None,
@@ -453,7 +455,7 @@ def entry_form(
         date=transaction.date if transaction is not None else local_today(),
         total=start.total if start.total != "" else None,
         payee=start.payee,
-        payee_person=PersonRef(id=payee_person.id, name=payee_person.name) if payee_person else None,
+        payee_contact=ContactRef(id=payee_contact.id, name=payee_contact.name) if payee_contact else None,
         comment=start.comment,
         tags=start.tags,
         related=row_read(start.related) if start.related else None,
@@ -461,16 +463,16 @@ def entry_form(
         to_rows=_form_rows(start.to_rows),
         outside=start.outside,
         mode="split" if split else "simple",
-        people=[PersonRef(id=c.id, name=c.name) for c in people],
+        contacts=[ContactRef(id=c.id, name=c.name) for c in active],
         expense_share=expense_start(
-            edit.bill if edit else None, with_person if split and edit is None and not move else None
+            edit.bill if edit else None, with_contact if split and edit is None and not move else None
         ),
         income_share=income_start(edit.shared_income if edit else None),
-        person_page=edit.person_page if edit else None,
+        contact_page=edit.contact_page if edit else None,
         groups=_pick_groups(
             (
                 *posting_groups(tree, {p.account_id for p in used}, accounts.type_order()),
-                *people_group(contacts, edit.keep_people if edit else set()),
+                *contacts_group(contacts, edit.keep_contacts if edit else set()),
                 *category_groups(categories.list(include_closed=True), {p.category_id for p in used if p.category_id}),
             )
         ),
@@ -481,7 +483,7 @@ def entry_form(
 
 
 def _pick_groups(groups: Iterable[tuple[str, list]]) -> list[PickGroupRead]:
-    """The pickers' groups (accounts by type with balance and budget flag, People, Income and Expenses categories)."""
+    """The pickers' groups (accounts by type with balance and budget flag, Contacts, Income and Expenses categories)."""
     return [
         PickGroupRead(
             title=title,
@@ -505,16 +507,16 @@ def _account_types() -> list[AccountTypeOption]:
 @router.post("/entry-share-preview", response_model=SharePreview)
 def entry_share_preview(ask: SharePreviewAsk, contacts: Contacts, expenses: SharedExpenses, incomes: SharedIncomes):
     """What the Add screen's Split would do, as typed so far: each share and what is owed for a bill, your income and
-    the people's parts for an income. Nothing is saved. A Split that cannot be saved yet is refused with the reason (400;
-    404 for a person, account or category that is not the caller's), which the screen shows in place of the preview."""
+    the contacts' parts for an income. Nothing is saved. A Split that cannot be saved yet is refused with the reason (400;
+    404 for a contact, account or category that is not the caller's), which the screen shows in place of the preview."""
     form = EntryForm(kind=ask.share.kind, payee=ask.payee, date=ask.date, total=ask.total, share=ask.share)
-    people = {c.id for c in contacts.people()} if contacts.has_people() else set()
+    known = {c.id for c in contacts.everyone()} if contacts.has_any() else set()
     try:
         if isinstance(ask.share, ExpenseShare):
             return SharePreview(
-                kind="expense", expense=expenses.preview(expense_create(form, ask.share, people, saving=False))
+                kind="expense", expense=expenses.preview(expense_create(form, ask.share, known, saving=False))
             )
-        return SharePreview(kind="income", income=incomes.preview(income_create(form, ask.share, people)))
+        return SharePreview(kind="income", income=incomes.preview(income_create(form, ask.share, known)))
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=validation_message(e)) from None
     except ValueError as e:
@@ -559,7 +561,7 @@ def register_read(row: RegisterRow) -> RegisterRowRead:
 
 @router.get("/accounts", response_model=AccountsView)
 def accounts_view(accounts: Accounts):
-    """The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
+    """The Accounts page: its figure, net worth (every account at what was paid, contacts' included) with the sum behind
     it, then a row of cards per type in the person's order, each card with its balance.
     Closed accounts are listed too, marked, for "Load more"."""
     page = accounts_page(accounts, local_today())
@@ -578,7 +580,7 @@ def accounts_view(accounts: Accounts):
                 in_budget=k.type in BUDGET_KEYS,
                 total=k.total,
                 owed=k.owed,
-                people=k.people,
+                contacts=k.contacts,
                 all_closed=k.all_closed,
                 cards=[_card(n) for n in k.items],
             )
@@ -820,44 +822,44 @@ def coming_up_view(service: ComingUp, accounts: Accounts, categories: Categories
     )
 
 
-# ---- People ---------------------------------------------------------------------------------------------------------
+# ---- Contacts ---------------------------------------------------------------------------------------------------------
 
 
-@router.get("/people", response_model=PeopleView)
-def people_view(contacts: Contacts, accounts: Accounts, show: str = "all"):
-    """The People list (`show`: `all`, `owed`: they owe you, `owe`: you owe them, `archived`): each person's `net` (above
+@router.get("/contacts", response_model=ContactsView)
+def contacts_view(contacts: Contacts, accounts: Accounts, show: str = "all"):
+    """The Contacts list (`show`: `all`, `owed`: they owe you, `owe`: you owe them, `archived`): each person's `net` (above
     zero they owe you) and quiet line (`sub`), what is owed to you and by you in all, and whether anyone is archived."""
     style = grouping_for(accounts.currency().code)
-    found = people_view_service.people_page(contacts, show, lambda value: money(value, style))
-    return PeopleView(
+    found = contacts_view_service.contacts_page(contacts, show, lambda value: money(value, style))
+    return ContactsView(
         show=found.show,
-        shows=[ShowChoice(key=k, name=n) for k, n in people_view_service.SHOWS.items()],
+        shows=[ShowChoice(key=k, name=n) for k, n in contacts_view_service.SHOWS.items()],
         has_archived=found.has_archived,
         everyone=found.everyone,
         owed_total=found.owed_total,
         owe_total=found.owe_total,
         difference=abs(found.owed_total - found.owe_total),
         label=found.label,
-        rows=[PersonRowRead(id=r.person.id, name=r.person.name, sub=r.sub, net=r.person.net) for r in found.rows],
+        rows=[ContactRowRead(id=r.contact.id, name=r.contact.name, sub=r.sub, net=r.contact.net) for r in found.rows],
     )
 
 
-@router.get("/people/{contact_id}", response_model=PersonView)
-def person_view(
+@router.get("/contacts/{contact_id}", response_model=ContactView)
+def contact_view(
     contact_id: UUID,
     contacts: Contacts,
     obligations: Obligations,
     summaries: ContactSummaries,
 ):
-    """A person's page: what they owe you or you owe them, the `open` amounts (`who` says which way only when they are
+    """A contact's page: what they owe you or you owe them, the `open` amounts (`who` says which way only when they are
     owed both ways; `settled` of `original` when part is paid) and the newest 30 entries done with them (`title`, `sub`,
     `income`), with how many older ones are not listed."""
     try:
-        found = people_view_service.person_page(contact_id, contacts, obligations, summaries)
+        found = contacts_view_service.contact_page(contact_id, contacts, obligations, summaries)
     except LookupError:
-        raise HTTPException(status_code=404, detail="person not found") from None
-    p = found.person
-    return PersonView(
+        raise HTTPException(status_code=404, detail="contact not found") from None
+    p = found.contact
+    return ContactView(
         id=p.id,
         name=p.name,
         phone=p.phone,
@@ -901,15 +903,15 @@ def person_view(
     )
 
 
-@router.get("/people/{contact_id}/entries/{transaction_id}", response_model=PersonEntryView)
-def person_entry_view(contact_id: UUID, transaction_id: UUID, contacts: Contacts, summaries: ContactSummaries):
-    """One entry done with a person, as its sheet shows it: `title`, the `notes` under it, whether it can be edited
+@router.get("/contacts/{contact_id}/entries/{transaction_id}", response_model=ContactEntryView)
+def contact_entry_view(contact_id: UUID, transaction_id: UUID, contacts: Contacts, summaries: ContactSummaries):
+    """One entry done with a contact, as its sheet shows it: `title`, the `notes` under it, whether it can be edited
     (an opening balance) or reversed (everything but an evened-out entry). 404 for an entry that is not theirs."""
     try:
-        sheet = people_view_service.entry_sheet(contact_id, transaction_id, contacts, summaries)
+        sheet = contacts_view_service.entry_sheet(contact_id, transaction_id, contacts, summaries)
     except LookupError:
         raise HTTPException(status_code=404, detail="entry not found") from None
-    return PersonEntryView(
+    return ContactEntryView(
         transaction_id=sheet.item.transaction_id,
         title=sheet.title,
         date=sheet.item.date,
@@ -920,21 +922,21 @@ def person_entry_view(contact_id: UUID, transaction_id: UUID, contacts: Contacts
     )
 
 
-@router.get("/people/{contact_id}/forgive", response_model=ForgiveFormView)
+@router.get("/contacts/{contact_id}/forgive", response_model=ForgiveFormView)
 def forgive_form_view(contact_id: UUID, contacts: Contacts, categories: Categories, outside: bool = False):
     """Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
     amount it offers), today, and the categories of that side: Expense ones to let go of what they owe you, Income
     ones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.
-    404 for a person who is not the caller's."""
-    person = contacts.read(contact_id)
-    if person is None:
-        raise HTTPException(status_code=404, detail="person not found")
-    receivable = person.receivable_outside if outside else person.receivable
-    payable = person.payable_outside if outside else person.payable
+    404 for a contact who is not the caller's."""
+    contact = contacts.read(contact_id)
+    if contact is None:
+        raise HTTPException(status_code=404, detail="contact not found")
+    receivable = contact.receivable_outside if outside else contact.receivable
+    payable = contact.payable_outside if outside else contact.payable
     direction = "receivable" if receivable > 0 else "payable" if payable > 0 else None
     kind = "Income" if direction == "payable" else "Expenses"
     return ForgiveFormView(
-        person_name=person.name,
+        contact_name=contact.name,
         direction=direction,
         owed=receivable if direction == "receivable" else payable if direction else Decimal(0),
         date=local_today(),
@@ -951,15 +953,15 @@ def opening_form_view(
     obligations: Obligations,
     transaction_id: UUID | None = None,
 ):
-    """Where the opening balance form starts: blank (they owe you, today) or the person's opening balance
-    `transaction_id`, with what was already `paid` back. 404 for a person or entry that is not the caller's, or an entry
-    that is not this person's opening balance."""
-    person = contacts.read(contact_id)
-    if person is None:
-        raise HTTPException(status_code=404, detail="person not found")
+    """Where the opening balance form starts: blank (they owe you, today) or the contact's opening balance
+    `transaction_id`, with what was already `paid` back. 404 for a contact or entry that is not the caller's, or an entry
+    that is not this contact's opening balance."""
+    contact = contacts.read(contact_id)
+    if contact is None:
+        raise HTTPException(status_code=404, detail="contact not found")
     if transaction_id is None:
         return OpeningFormView(
-            person_name=person.name,
+            contact_name=contact.name,
             editing=False,
             direction="receivable",
             amount=None,
@@ -977,7 +979,7 @@ def opening_form_view(
     if mine is None:
         raise HTTPException(status_code=404, detail="entry not found")
     return OpeningFormView(
-        person_name=person.name,
+        contact_name=contact.name,
         editing=True,
         direction=mine.direction,
         amount=found.amount,

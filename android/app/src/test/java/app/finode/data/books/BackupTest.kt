@@ -61,7 +61,7 @@ class BackupTest {
 
     @Test
     fun `a backup file is the server's, and holds the books`() {
-        for (name in listOf("new-person", "cards", "household", "many")) {
+        for (name in listOf("new-contact", "cards", "household", "many")) {
             val example = Json.parseToJsonElement(File(System.getProperty("finode.worked")!!, "$name.json").readText()).jsonObject
             val server = example.getValue("backup").toString()
             val rows = workedRows(name)

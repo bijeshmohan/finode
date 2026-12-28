@@ -30,7 +30,7 @@ BillRounding = Literal["none", "nearest", "up"]
 
 # The account types (services/ledger/account_types.py TYPE_KEYS).
 AccountType = Literal["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"]
-# What a parent finode makes is for: a type, or the Contacts under it that holds people's accounts
+# What a parent finode makes is for: a type, or the Contacts under it that holds their accounts
 # (services/ledger/account_types.CONTACT_PARENTS).
 AccountKey = Literal[
     "assets.cash",
@@ -94,7 +94,7 @@ class AccountRead(AccountBase):
     balance: Decimal  # a sum: no digit limits, see schemas/budget.py
     # The day it was closed (no more postings; its history stays), or null while it is open.
     closed_on: Date | None = None
-    # True for a person's accounts (under a type's Contacts): they follow the contact and only its page uses them.
+    # True for a contact's accounts (under a type's Contacts): they follow the contact and only its page uses them.
     contact_account: bool = False
     created: datetime
     updated: datetime

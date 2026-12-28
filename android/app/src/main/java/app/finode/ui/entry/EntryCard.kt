@@ -83,10 +83,10 @@ internal data class TypingRow(val part: Part, val id: String)
 /** From this many rows the amount above them is smaller, so that more of the form shows. */
 internal const val DENSE_CARD = 6
 
-/** The people an entry is shared with, as the form's With part, right before what it was for, since that is said of one's
+/** The contacts an entry is shared with, as the form's With part, right before what it was for, since that is said of one's
  * own share only (the owner's choice, 2026-12-25): nobody ([none]) until some are chosen, then each with their share once
  * the server has worked it out and one's own ([mine]), or [note], what is still asked for. */
-internal data class SharedWith(val people: List<Pair<String, String?>>, val note: String?, val mine: String? = null, val none: Boolean = false, val onOpen: () -> Unit)
+internal data class SharedWith(val contacts: List<Pair<String, String?>>, val note: String?, val mine: String? = null, val none: Boolean = false, val onOpen: () -> Unit)
 
 /** One labelled part of the form: a piece of Material's segmented list, its [label] quiet at the left as on the entry's
  * own page. */
@@ -142,7 +142,7 @@ internal fun EntryCardView(
     val t = LocalTokens.current
     val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
     val parts = partsShown(card.kind, laid)
-    // The people stand after the accounts: an expense or an income has one part of those.
+    // The contacts stand after the accounts: an expense or an income has one part of those.
     val count = parts.size + if (shared == null) 0 else 1
     // Several rows stand a little closer than Material's 48.
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 44.dp) {
@@ -184,16 +184,16 @@ private fun WithLines(shared: SharedWith, money: (String) -> String) {
         }
         return
     }
-    val several = shared.people.size + (if (shared.note == null) 0 else 1) > 1
+    val several = shared.contacts.size + (if (shared.note == null) 0 else 1) > 1
     Column(Modifier.padding(vertical = if (several) 4.dp else 0.dp)) {
-        shared.people.forEachIndexed { i, (name, share) ->
+        shared.contacts.forEachIndexed { i, (name, share) ->
             FormLine("With".takeIf { i == 0 }, several, "With $name" + (share?.let { ", ${money(it)}" } ?: ""), shared.onOpen) {
                 Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clearAndSetSemantics {})
                 share?.let { Text(money(it), fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clearAndSetSemantics {}) }
             }
         }
         shared.note?.let {
-            FormLine("With".takeIf { shared.people.isEmpty() }, several, null, shared.onOpen) {
+            FormLine("With".takeIf { shared.contacts.isEmpty() }, several, null, shared.onOpen) {
                 Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
             }
         }
@@ -282,7 +282,7 @@ private fun RowMark(category: Boolean, part: Part, option: PickOption?, group: S
         part == Part.ENVELOPES -> FinIcon("mail", size = 22.dp, tint = ink)
         category -> if (icon != null) IconTile(icon, 28.dp, option.tint) else FinIcon("tag", size = 22.dp, tint = ink)
         option == null -> FinIcon("wallet", size = 22.dp, tint = ink)
-        group == "People" -> FinIcon("user", size = 22.dp, tint = ink)
+        group == "Contacts" -> FinIcon("user", size = 22.dp, tint = ink)
         else -> TypeIcon(icon ?: "accounts", option.budget == true)
     }
 }

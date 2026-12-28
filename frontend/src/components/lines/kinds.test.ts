@@ -20,8 +20,8 @@ describe("what each kind offers", () => {
     expect(screenOrder("expense")).toEqual(["credit", "debit"]);
   });
 
-  it("a transfer moves between accounts and people; other offers everything", () => {
-    expect(titles("transfer", "debit")).toEqual(["Cash", "Credit", "Reserve", "Loan", "People"]);
+  it("a transfer moves between accounts and contacts; other offers everything", () => {
+    expect(titles("transfer", "debit")).toEqual(["Cash", "Credit", "Reserve", "Loan", "Contacts"]);
     expect(titles("other", "credit")).toEqual(groups.map((g) => g.title));
   });
 

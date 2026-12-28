@@ -102,7 +102,7 @@ class JoinTest {
     private fun Api.names() = runBlocking { accounts() }.toString()
 
     private val household get() = Server(example("household"))
-    private val empty get() = Server(example("new-person"))
+    private val empty get() = Server(example("new-contact"))
 
     @Test
     fun `an account with no books takes the phone's`() = runBlocking {
@@ -135,7 +135,7 @@ class JoinTest {
     }
 
     @Test
-    fun `books in both places wait for the person's choice`() = runBlocking {
+    fun `books in both places wait for the contact's choice`() = runBlocking {
         val site = Site(household)
         val api = phone(site)
         api.newAccount(NewAccount("Axis", "assets.cash", balance = "100"))

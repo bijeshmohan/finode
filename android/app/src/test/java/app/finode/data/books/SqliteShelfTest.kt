@@ -1,6 +1,7 @@
 package app.finode.data.books
 
 import android.app.Application
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -72,5 +73,29 @@ class SqliteShelfTest {
         shelf.clear()
         assertEquals(emptyList<Waiting>(), SqliteShelf(file).waiting())
         assertNull(SqliteShelf(file).owner)
+    }
+
+    /** Until 2026-12-27 a contact was called a person: what such an app wrote down is still read, and sent, after it is updated. */
+    @Test
+    fun `what waited when a contact was called a person is not lost`() {
+        val json = Json { ignoreUnknownKeys = true }
+        fun read(action: String): Action {
+            val body = """{"key":"key-one","made":"2026-12-27T06:00:00Z","today":"2026-12-27","action":$action}"""
+            return json.decodeFromJsonElement(Waiting.serializer(), asCalledNow(json.parseToJsonElement(body))).action
+        }
+        assertEquals(AddContact("a", NewContact("Asha")), read("""{"do":"add_person","id":"a","person":{"name":"Asha"}}"""))
+        assertEquals(ChangeContact("a", ContactChange(phone = "98")), read("""{"do":"change_person","id":"a","change":{"phone":"98"}}"""))
+        assertEquals(
+            listOf(ArchiveContact("a"), RestoreContact("a"), RemoveContact("a")),
+            listOf("archive", "restore", "remove").map { read("""{"do":"${it}_person","id":"a"}""") },
+        )
+        val settled = read("""{"do":"settle","id":"s","person_id":"a","settlement":{"direction":"sent","amount":"5","date":"2026-12-27","account_id":"b"}}""")
+        assertEquals("a", (settled as Settle).contactId)
+        val bill = read(
+            """{"do":"record","id":"r","form":{"kind":"expense","date":"2026-12-27","rows":[],""" +
+                """"share":{"kind":"expense","method":"equal","people":[{"contact_id":"a"}]}}}""",
+        )
+        assertEquals(listOf("a"), (bill as Record).form.share!!.contacts.map { it.contactId })
+        assertEquals(DeleteTag("goa"), read("""{"do":"delete_tag","tag":"goa"}"""))
     }
 }

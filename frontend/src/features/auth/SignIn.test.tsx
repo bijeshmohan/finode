@@ -112,7 +112,7 @@ describe("signing in", () => {
           .getQueryCache()
           .find({ queryKey: ["session"] })
           ?.setState({ status: "error", error: new ApiError(401, "missing authentication token") });
-        queryClient.setQueryData(["accounts"], ["the previous person's accounts"]);
+        queryClient.setQueryData(["accounts"], ["the previous contact's accounts"]);
       },
     );
     await signIn();

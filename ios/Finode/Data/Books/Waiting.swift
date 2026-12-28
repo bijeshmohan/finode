@@ -15,6 +15,29 @@ struct Waiting: Codable, Equatable, Identifiable {
     var id: String { key }
 }
 
+extension Waiting {
+    private static let oldActions = ["add", "change", "archive", "restore", "remove"].map { ("\($0)_person", "\($0)_contact") }
+
+    /// A change as it was written down on this phone, in today's words: until 2026-12-27 a contact was called a person.
+    /// What waited when the app was updated would otherwise be unreadable, and so lost.
+    static func read(_ body: Data) throws -> Waiting {
+        if let one = try? Api.decoder.decode(Waiting.self, from: body) { return one }
+        guard var waiting = try JSONSerialization.jsonObject(with: body) as? [String: Any], var action = waiting["action"] as? [String: Any]
+        else { return try Api.decoder.decode(Waiting.self, from: body) }
+        if let what = action["do"] as? String, let now = oldActions.first(where: { $0.0 == what })?.1 { action["do"] = now }
+        for (old, now) in [("person", "contact"), ("person_id", "contact_id")] {
+            if let value = action.removeValue(forKey: old) { action[now] = value }
+        }
+        if var form = action["form"] as? [String: Any], var share = form["share"] as? [String: Any] {
+            if let who = share.removeValue(forKey: "people") { share["contacts"] = who }
+            form["share"] = share
+            action["form"] = form
+        }
+        waiting["action"] = action
+        return try Api.decoder.decode(Waiting.self, from: JSONSerialization.data(withJSONObject: waiting))
+    }
+}
+
 struct Stuck: Codable, Equatable {
     /// Refused: the rules say no. Clash: the entry was changed somewhere else meanwhile. Gone: what it changes was deleted
     /// (or merged into another) there.

@@ -5,7 +5,7 @@ import SwiftUI
 struct WhoSharesSheet: View {
     let api: Api
     let books: Books
-    let people: [PickOption]
+    let contacts: [PickOption]
     /// A bill is split here; an income has a sheet of its own, which the record page opens once there is someone.
     let bill: Bool
     let total: String
@@ -19,16 +19,16 @@ struct WhoSharesSheet: View {
 
     var body: some View {
         Group {
-            if bill, !people.isEmpty {
-                BillSplitSheet(api: api, books: books, people: people, total: total, date: date,
-                               split: began ? BillSplit(people: people.map(\.id)) : split, onDone: onDone)
+            if bill, !contacts.isEmpty {
+                BillSplitSheet(api: api, books: books, contacts: contacts, total: total, date: date,
+                               split: began ? BillSplit(contacts: contacts.map(\.id)) : split, onDone: onDone)
             } else {
                 nobody
             }
         }
         // Over whichever of the two shows, so that the form closes by itself when the split takes the page's place.
         .sheet(isPresented: $adding) {
-            PersonFormSheet(api: api, books: books, person: nil) {
+            ContactFormSheet(api: api, books: books, contact: nil) {
                 began = true
                 added()
             }
@@ -37,9 +37,9 @@ struct WhoSharesSheet: View {
 
     private var nobody: some View {
         NavigationStack {
-            EmptyPage(symbol: "person.2", title: "No people yet",
+            EmptyPage(symbol: "person.2", title: "No contacts yet",
                       text: "Add who you share this with, and finode works out who owes what.") {
-                Button("Add person") { adding = true }.buttonStyle(.inkProminent)
+                Button("Add contact") { adding = true }.buttonStyle(.inkProminent)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Tokens.bg.ignoresSafeArea())
@@ -60,7 +60,7 @@ struct WhoSharesSheet: View {
 struct BillSplitSheet: View {
     let api: Api
     let books: Books
-    let people: [PickOption]
+    let contacts: [PickOption]
     /// The bill, as typed; empty while there is none.
     let total: String
     let date: String
@@ -72,11 +72,11 @@ struct BillSplitSheet: View {
     @State private var note: String?
     @Environment(\.dismiss) private var dismiss
 
-    init(api: Api, books: Books, people: [PickOption], total: String, date: String, split: BillSplit,
+    init(api: Api, books: Books, contacts: [PickOption], total: String, date: String, split: BillSplit,
          onDone: @escaping (BillSplit) -> Void) {
         self.api = api
         self.books = books
-        self.people = people
+        self.contacts = contacts
         self.total = total
         self.date = date
         self.onDone = onDone
@@ -119,7 +119,7 @@ struct BillSplitSheet: View {
             }
         }
         .presentationDetents(valued ? [.large] : [.medium, .large])
-        .sensoryFeedback(.selection, trigger: split.people)
+        .sensoryFeedback(.selection, trigger: split.contacts)
         .task(id: split) { await ask() }
     }
 
@@ -127,7 +127,7 @@ struct BillSplitSheet: View {
         List {
             row(id: "", name: "You", on: true)
                 .listRowBackground(Tokens.surface)
-            ForEach(people, id: \.id) { p in row(id: p.id, name: p.label, on: split.people.contains(p.id)) }
+            ForEach(contacts, id: \.id) { p in row(id: p.id, name: p.label, on: split.contacts.contains(p.id)) }
                 .listRowBackground(Tokens.surface)
         }
         .listStyle(.insetGrouped)
@@ -177,7 +177,7 @@ struct BillSplitSheet: View {
     private var summary: some View {
         VStack(spacing: 4) {
             if let preview {
-                let names = people.filter { split.people.contains($0.id) }.map(\.label)
+                let names = contacts.filter { split.contacts.contains($0.id) }.map(\.label)
                 line("Your share", preview.userShare)
                 line("\(namesOf(names)) \(names.count == 1 ? "owes" : "owe") you", preview.othersOwe)
             } else if let note {
@@ -208,7 +208,7 @@ struct BillSplitSheet: View {
 
     private func tick(_ id: String) {
         split.toggle(id)
-        typing = valued && split.people.contains(id) ? id : nil
+        typing = valued && split.contacts.contains(id) ? id : nil
     }
 
     /// The shares, once there is enough to ask about.
@@ -217,7 +217,7 @@ struct BillSplitSheet: View {
         note = nil
         switch billShare(total, split) {
         case .missing(let what):
-            if !split.people.isEmpty { note = what }
+            if !split.contacts.isEmpty { note = what }
         case .ready(let share):
             if valued { try? await Task.sleep(for: .milliseconds(300)) }
             if Task.isCancelled { return }

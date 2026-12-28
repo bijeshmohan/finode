@@ -13,10 +13,10 @@ from finode.schemas.account import AccountBase
 from finode.schemas.category import CategoryCreate
 from finode.schemas.contact import ContactCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
+from finode.services.contacts.contact import ContactService
 from finode.services.data.cash_flow import CashFlowConversion, ConversionRefused
 from finode.services.ledger.account_types import TYPE_KEYS, in_budget
 from finode.services.ledger.transaction import TransactionService
-from finode.services.people.contact import ContactService
 from tests.conftest import TEST_USER_ID
 from tests.svc import services
 
@@ -86,14 +86,14 @@ def _build(session, user=TEST_USER_ID):
 
     contacts = ContactService(s.accounts)
     asha = contacts.create(ContactCreate(name="Asha"))
-    s_people = TransactionService(  # a plain shared bill; the app's own comes from EntryService
+    s_contacts = TransactionService(  # a plain shared bill; the app's own comes from EntryService
         TransactionRepository(session, user),
         AccountRepository(session, user),
         ProfileRepository(session, user),
         origin="web",
         contacts=True,
     )
-    s_people.create(
+    s_contacts.create(
         TransactionCreate(
             date=date(2026, 10, 14),
             payee="Dinner",
@@ -248,7 +248,7 @@ def test_kept_accounts_sit_under_their_types_parents(books):
     assert all(in_budget(by_id[i]) for i in kept)
     asha = by_id[books.ids.asha.receivable_account_id]
     assert asha.parent_id == parents["assets.cash.contacts"] and asha.type == "assets.cash", (
-        "a person's account stays under Contacts"
+        "a contact's account stays under Contacts"
     )
 
 
@@ -304,7 +304,7 @@ def test_overspent_months_listed(books):
     assert plan.overspent_months == ["2026-09", "2026-10"]
 
 
-def test_other_person_untouched(books, session):
+def test_other_contact_untouched(books, session):
     other, _ids = _build(session, OTHER_USER)
     books.put_old_sbi_in_budget()
     _convert(books)

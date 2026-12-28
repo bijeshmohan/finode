@@ -1,6 +1,6 @@
 # Sync: the phones' own copy of the books
 
-The iOS and Android apps keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). **Sync is a choice**: without it the books are only on the phone ("Books that only the phone has" below). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"), the settings and the widgets' figures included. What the person does to an entry, an account, a category, an envelope, a tag, the settings or with a person is done to the phone's copy first and sent from there ("Sending changes" below).
+The iOS and Android apps keep the person's books in a database on the phone and work from it (the owner's direction, 2026-12-23). **Sync is a choice**: without it the books are only on the phone ("Books that only the phone has" below). This page is the server's half, the change feed, and the rules a phone follows to read it. The phones work out every page that shows the books from their copy (`android/README.md` and `ios/README.md`, "Offline and opening instantly"), the settings and the widgets' figures included. What the person does to an entry, an account, a category, an envelope, a tag, the settings or with a contact is done to the phone's copy first and sent from there ("Sending changes" below).
 
 ## What the server records
 
@@ -53,11 +53,11 @@ One change a request, oldest first: `{epoch, key, action}`. An action is **what 
 | `add_envelope`, `change_envelope` | `id`, and the `envelope` or its `change` |
 | `remove_envelope` | `id`, `date` and `move_id`: what the phone calls the move that takes what it holds back to Unallocated |
 | `merge_envelope` | `id`, and the envelope it goes `into` |
-| `add_person`, `change_person` | `id`, and the `person` (name, email, phone, notes) or what changed of them (`change`; an empty detail clears it) |
-| `archive_person`, `restore_person`, `remove_person` | `id`; removing deletes someone nothing was ever done with and archives anyone else |
-| `open_balance` | What was owed before finode, as the entry `id`: the `person_id`, the `opening` and the `opening_id` (as for `add_account`) |
+| `add_contact`, `change_contact` | `id`, and the `contact` (name, email, phone, notes) or what changed of them (`change`; an empty detail clears it) |
+| `archive_contact`, `restore_contact`, `remove_contact` | `id`; removing deletes someone nothing was ever done with and archives anyone else |
+| `open_balance` | What was owed before finode, as the entry `id`: the `contact_id`, the `opening` and the `opening_id` (as for `add_account`) |
 | `change_opening` | What the person changed of one: `id`, `based_on`, `change` |
-| `settle`, `forgive` | What is owed is paid back or let go, as the entry `id`: the `person_id` and the `settlement` or `forgive`, never more than is owed |
+| `settle`, `forgive` | What is owed is paid back or let go, as the entry `id`: the `contact_id` and the `settlement` or `forgive`, never more than is owed |
 | `rename_tag`, `delete_tag` | The `tag` by its name, and its new `name` |
 | `settings` | What the person changed of their name, currency or the order of the account types (`change`, as `PATCH /api/profile/` takes it) |
 
@@ -81,7 +81,7 @@ The answer is 200 with a `status`:
 - **What names something that could not be added waits with it.** When adding an account is refused, spending from it is neither shown nor sent until the person has decided; trying again brings it all along. Discarding the account sends the rest, and the server says of each why it cannot be.
 - **A date is required**: "today" may be over when the change arrives.
 - **The day moves on while the app is open** (2026-12-28): the phones work out today again when finode comes back in front, and at midnight while it is there (`moveDay` in `OpenBooks.swift`, `App.kt`), and the pages then read the books again.
-- **People are entries too**: money lent, borrowed or given and a bill or an income shared is a `record` or `change` like any other, its `form` as `/api/entries` takes it, and undoing any of it is a `delete`. What follows from it (paying back the oldest first, evening out who is owed both ways) is worked out by each side for itself, so the entry that evens out has an id of the phone's own until the server's comes. Someone's details never clash, like an account's.
+- **Contacts are entries too**: money lent, borrowed or given and a bill or an income shared is a `record` or `change` like any other, its `form` as `/api/entries` takes it, and undoing any of it is a `delete`. What follows from it (paying back the oldest first, evening out who is owed both ways) is worked out by each side for itself, so the entry that evens out has an id of the phone's own until the server's comes. Someone's details never clash, like an account's.
 - **A merge is followed.** An account, a category or an envelope merged into another since the person made the change is read as the one it went into, however many merges later (`merges`, written by the merge itself; `PhoneService._followed`). Parts of a split that meet in one are added up. The phone needs to know nothing of it: it sends what waits before it downloads. What no longer makes sense (a transfer between the two that are now one) is refused with its reason, and a change to an entry the merge itself moved is a `clash` like any other: the person's choice to have theirs follows the merge too.
 - An account, category or envelope closed or deleted since is a refusal, with its reason.
 
@@ -109,7 +109,7 @@ The phone apps open without signing in (the owner's choice, 2026-12-27; mock-ups
 A phone that works its pages out itself must come to the server's figures to the last paisa, in Swift and in Kotlin. `shared/examples/worked/*.json` holds the three to the same answers: sets of books as `/api/sync` gives them, and what every page says of them.
 
 - Each file has `about`, `rows` (the books, by table, as a phone keeps them, without revisions), `totals`, and `days`: a day to take as today, and the `pages` read on it, each a `path` of the API and its `answer`. The later days read the same books when more of what is dated ahead has happened.
-- `new-person` is empty books, `cards` the billing cycles (a statement day some months lack, late posting, refunds, overpaying), `household` every feature, `many` half a year of entries with more than one page.
+- `new-contact` is empty books, `cards` the billing cycles (a statement day some months lack, late posting, refunds, overpaying), `household` every feature, `many` half a year of entries with more than one page.
 - The books are written through the API by `tests/worked/books.py`, with the day, the moments and the ids fixed (`clock.py`), and `pages.py` lists the pages. **The server's test also rebuilds the books from `rows` alone and reads the pages again**, so a page that needs something the feed does not carry fails there, before a phone finds out.
 - A test fails when an answer changes. If the change is meant, `make worked-examples` writes the files again: read the difference, then commit it. The phones' own tests then fail until they agree.
 - The phones' tests (`WorkedPagesTest.kt`, `WorkedPagesTests.swift`) read the same files and compare every page they work out themselves; pages still read from the server are skipped there.
@@ -120,6 +120,7 @@ A phone that works its pages out itself must come to the server's figures to the
 
 - **A new table or column**: add the table to `SYNCED`, and write a migration that installs its triggers (each migration carries its own copy) and lists the rows already there. A new column on a synced table reaches a phone only when its row next changes: when phones need it for old rows, the migration gives each person a new epoch.
 - **A column that goes**: an app already installed may not be able to read a row without it. Give its last value in `STILL_SENT` (`services/sync/sync.py`), so the feed goes on sending it until no such app is in use (`accounts.pinned`, 2026-12-27).
+- **An action or a field that is renamed**: an app already installed goes on sending the old words, and a phone can hold them in what waits when it is updated. Both are read: `OLD_ACTIONS` in `schemas/sync.py` on the server, `asCalledNow` (`Waiting.kt`) and `Waiting.read` (`Waiting.swift`) on the phones, where a change that can't be read would be dropped without a word (a person became a contact, 2026-12-27). The server is updated before the apps: it answers 422 to an action it doesn't know yet.
 - **SQLite drops a table's triggers when a migration rebuilds the table**; `migrations/env.py` puts them back. Postgres does not.
 - **A database put back from a copy** (not finode's own restore, which writes through the triggers) goes back to older revisions that phones may be past. Give everyone a new epoch: `UPDATE sync_states SET epoch = replace(gen_random_uuid()::text, '-', '');`
 - The feed holds nothing of its own, so it is not in a backup file.

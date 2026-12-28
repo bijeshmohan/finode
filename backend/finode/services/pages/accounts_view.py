@@ -29,9 +29,9 @@ class Kind:
     items: list[Node]
     total: Decimal
     type: str
-    # The part of the total on people's accounts of this type (what they owe you, or you owe them): one line of its own,
-    # since the accounts themselves are on the People pages.
-    people: Decimal = Decimal("0.00")
+    # The part of the total on contacts' accounts of this type (what they owe you, or you owe them): one line of its own,
+    # since the accounts themselves are on the Contacts pages.
+    contacts: Decimal = Decimal("0.00")
 
     @property
     def owed(self) -> bool:
@@ -40,7 +40,7 @@ class Kind:
     @property
     def all_closed(self) -> bool:
         """A kind whose accounts are all closed hides whole until closed ones are shown."""
-        return bool(self.items) and all(n.closed for n in self.items) and self.people == 0
+        return bool(self.items) and all(n.closed for n in self.items) and self.contacts == 0
 
 
 def find(roots: list[Node], account_id: UUID) -> Node | None:
@@ -62,15 +62,15 @@ def load(accounts: AccountService, account_id: UUID) -> tuple[list[Node], Node]:
 
 def kinds(roots: list[Node], order: list[str] | None = None) -> list[Kind]:
     """The accounts as the page lists them: a row per type in the person's order (an empty one too), its total what
-    its accounts hold (or, for Credit, owe), people's accounts of the type included (the owner's choice, 2026-12-22)."""
+    its accounts hold (or, for Credit, owe), contacts' accounts of the type included (the owner's choice, 2026-12-22)."""
     typed = [n for r in roots for n in r.walk() if n.account.type in TYPE_KEYS]
     totals = {n.account.system_key: n.account.balance for r in roots for n in r.walk() if n.account.system_key}
     rows = []
     for key in order or list(TYPE_KEYS):
         items = [n for n in typed if n.account.type == key and not n.account.contact_account]
         total = totals.get(key, Decimal("0.00"))
-        people = total - sum((n.account.balance for n in items), Decimal("0.00"))
-        rows.append(Kind(TYPE_NAMES[key], TYPE_ROOTS[key], items, total, key, people))
+        contacts = total - sum((n.account.balance for n in items), Decimal("0.00"))
+        rows.append(Kind(TYPE_NAMES[key], TYPE_ROOTS[key], items, total, key, contacts))
     return rows
 
 
@@ -91,10 +91,10 @@ class AccountsPage:
     in_accounts: Decimal
     owed_on_cards: Decimal
     # The two halves of the figure, under it as a key (2026-12-14): what the budget's accounts come to (Cash less
-    # Credit) and what Reserve and Loan come to (put aside less still to repay). People's accounts count with their type.
+    # Credit) and what Reserve and Loan come to (put aside less still to repay). Contacts' accounts count with their type.
     in_budget: Decimal
     outside_budget: Decimal
-    # The page's figure: every account at what was paid, Reserve, Loan and people's included, and its sum.
+    # The page's figure: every account at what was paid, Reserve, Loan and contacts' included, and its sum.
     net_worth: NetWorth
 
 
@@ -144,7 +144,7 @@ class AccountPage:
     bill: CardBill | None
     # A card with its bill days: the billing cycle shown, whose entries are the ones listed.
     cycle: CardCycle | None
-    # Every other account of one's own or a person's: the month shown, whose entries are the ones listed.
+    # Every other account of one's own or a contact's: the month shown, whose entries are the ones listed.
     month: AccountMonth | None
     # How many entries up to today the page has in all (its cycle's or its month's).
     total: int

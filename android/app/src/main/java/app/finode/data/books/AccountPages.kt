@@ -43,7 +43,7 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
         val kinds = ledger.typeOrder.map { type ->
             val accounts = own[type].orEmpty()
             val total = totals.getValue(type)
-            val people = accounts.fold(total) { left, account -> left - balance(account.id) }
+            val contacts = accounts.fold(total) { left, account -> left - balance(account.id) }
             KindRow(
                 type = type,
                 name = TYPE_NAMES.getValue(type),
@@ -51,8 +51,8 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
                 inBudget = type in BUDGET_TYPES,
                 total = total.toPlainString(),
                 owed = owes(type),
-                people = people.toPlainString(),
-                allClosed = accounts.isNotEmpty() && accounts.all { it.closedOn != null } && people.signum() == 0,
+                contacts = contacts.toPlainString(),
+                allClosed = accounts.isNotEmpty() && accounts.all { it.closedOn != null } && contacts.signum() == 0,
                 cards = accounts.map(::card),
             )
         }

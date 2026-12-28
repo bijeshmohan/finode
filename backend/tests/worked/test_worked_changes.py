@@ -191,7 +191,7 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("two tags on one entry", record("both", "expense", [(food, "5")], [(hdfc, "5")], tags=["food", "big-shop"])),
         ("the name of another tag: the two become one", {"do": "rename_tag", "tag": "big-shop", "name": "food"}),
         ("deleting a tag", {"do": "delete_tag", "tag": "food"}),
-        *_people_steps(rows, record, change, sort),
+        *_contacts_steps(rows, record, change, sort),
         ("one's own name, typed with spaces", {"do": "settings", "change": {"first_name": " Asha ", "last_name": "K"}}),
         ("without a last name", {"do": "settings", "change": {"last_name": " "}}),
         ("another currency", {"do": "settings", "change": {"default_currency": "USD"}}),
@@ -199,25 +199,25 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
     ]  # fmt: skip
 
 
-def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tuple[str, dict]]:
-    """The same for people: who they are, what is owed either way, and bills and income shared with them."""
+def _contacts_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tuple[str, dict]]:
+    """The same for contacts: who they are, what is owed either way, and bills and income shared with them."""
     accounts = {a["name"]: a["id"] for a in rows["accounts"] if a["contact_id"] is None}
-    people = {c["name"]: c["id"] for c in rows["contacts"]}
+    contacts = {c["name"]: c["id"] for c in rows["contacts"]}
     done: dict[tuple[str, str], list[str]] = {}
     for d in sorted(rows["dealings"], key=lambda d: d["created"]):
         done.setdefault((d["contact_id"], d["purpose"]), []).append(d["transaction_id"])
     hdfc, visa, fund, loan = (accounts[n] for n in ("HDFC", "Visa", "Index fund", "Home Loan"))
     food, groceries, salary = (accounts[n] for n in ("Food", "Groceries", "Salary"))
     shop = next(e["id"] for e in rows["envelopes"] if e["name"] == "Shop")
-    alice, bob, carol, esha, dev = (people[n] for n in ("Alice", "Bob", "Carol", "Esha", "Dev"))
+    alice, bob, carol, esha, dev = (contacts[n] for n in ("Alice", "Bob", "Carol", "Esha", "Dev"))
     farah, gita = _id("farah"), _id("gita")
 
-    def person(do: str, which: str, **extra) -> dict:
-        return {"do": f"{do}_person", "id": which, **extra}
+    def contact(do: str, which: str, **extra) -> dict:
+        return {"do": f"{do}_contact", "id": which, **extra}
 
     def owed(do: str, name: str, who: str, what: str, direction: str, amount: str, **extra) -> dict:
         said = {"direction": direction, "amount": amount, "date": "2026-09-10", **extra}
-        return {"do": do, "id": _id(name), "person_id": who, what: said}
+        return {"do": do, "id": _id(name), "contact_id": who, what: said}
 
     def opens(name: str, who: str, direction: str, amount: str, **extra) -> dict:
         return owed("open_balance", name, who, "opening", direction, amount, **extra)
@@ -237,7 +237,7 @@ def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tup
     def bill(total: str, *with_, method: str = "equal", mine: str | None = None) -> dict:
         values = [{"contact_id": who} | ({"value": value[0]} if value else {}) for who, *value in with_]
         own = {} if mine is None else {"self_value": mine}
-        return {"total": total, "share": {"kind": "expense", "method": method, "people": values, **own}}
+        return {"total": total, "share": {"kind": "expense", "method": method, "contacts": values, **own}}
 
     def income(total: str, *with_, account: str | None = hdfc, category: str | None = salary) -> dict:
         parts = [
@@ -246,7 +246,7 @@ def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tup
         ]
         return {
             "total": total,
-            "share": {"kind": "income", "account_id": account, "category_id": category, "people": parts},
+            "share": {"kind": "income", "account_id": account, "category_id": category, "contacts": parts},
         }
 
     def paid(*parts) -> dict:
@@ -254,10 +254,10 @@ def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tup
 
     lent, big, dinner, trip, freelance = map(_id, ("lent", "big", "dinner", "trip", "freelance"))
     return [
-        ("a new person", person("add", farah, person={"name": "Farah", "phone": "99", "notes": "Gym"})),
-        ("one by an archived person's name", person("add", _id("dup"), person={"name": "dev"})),
-        ("their name and phone change", person("change", farah, change={"name": "Farah K", "phone": None})),
-        ("to a name another person has", person("change", farah, change={"name": "alice"})),
+        ("a new contact", contact("add", farah, contact={"name": "Farah", "phone": "99", "notes": "Gym"})),
+        ("one by an archived contact's name", contact("add", _id("dup"), contact={"name": "dev"})),
+        ("their name and phone change", contact("change", farah, change={"name": "Farah K", "phone": None})),
+        ("to a name another contact has", contact("change", farah, change={"name": "alice"})),
         ("what they already owed", opens("farah owed", farah, "receivable", "100", description="Old loan")),
         ("it was more, and earlier", opening("farah owed", amount="120.50", date="2026-09-01")),
         ("it was the other way round", opening("farah owed", direction="payable")),
@@ -268,7 +268,7 @@ def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tup
         ("lending from a card", change(lent, "transfer", [(farah, "80")], [(visa, "80")])),
         ("lending with a tag", record("no", "transfer", [(farah, "5")], [(hdfc, "5")], tags=["goa"])),
         ("lending with an envelope", record("no", "transfer", [(farah, "5")], [(hdfc, "5")], **paid((shop, "5")))),
-        ("lending to two people", record("no", "transfer", [(farah, "5"), (alice, "5")], [(hdfc, "10")])),
+        ("lending to two contacts", record("no", "transfer", [(farah, "5"), (alice, "5")], [(hdfc, "10")])),
         ("lending to someone archived", record("no", "transfer", [(dev, "5")], [(hdfc, "5")])),
         ("a large loan, outside the budget", record("big", "transfer", [(farah, "700")], [(hdfc, "700")], outside=True)),
         ("lending outside it from a fund", change(big, "transfer", [(farah, "700")], [(fund, "700")], outside=True)),
@@ -282,7 +282,7 @@ def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tup
         ("but it may grow", opening("farah owed", amount="130")),
         ("being paid back outside the budget", settle("big back", farah, "received", "5200", outside=True)),
         ("undoing that", undo(_id("big back"))),
-        ("paying a person nothing is owed", settle("no", farah, "sent", "5")),
+        ("paying a contact nothing is owed", settle("no", farah, "sent", "5")),
         ("borrowing evens out", record("borrow", "transfer", [(hdfc, "30")], [(farah, "30")])),
         ("borrowing more than they owe", record("borrow more", "transfer", [(hdfc, "200")], [(farah, "200")])),
         ("paying them", settle("pay farah", farah, "sent", "20", visa)),
@@ -294,7 +294,7 @@ def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tup
         ("an income category on it", forgive("no", farah, "receivable", "1", category_id=salary)),
         ("undoing it", undo(_id("let go"))),
         ("being let off what one owes", forgive("let off", carol, "payable", "40", category_id=salary)),
-        ("a person with nothing yet", person("add", gita, person={"name": "Gita"})),
+        ("a contact with nothing yet", contact("add", gita, contact={"name": "Gita"})),
         ("a gift to them", record("gift", "expense", [(food, "60")], [(hdfc, "60")], payee_contact=gita, **paid((shop, "60")))),
         ("a smaller one", change(_id("gift"), "expense", [(food, "50")], [(hdfc, "50")], payee_contact=gita, **paid((shop, "50")))),
         ("a gift with more in its envelope than it is", change(_id("gift"), "expense", [(food, "40")], [(hdfc, "40")], payee_contact=gita)),
@@ -315,7 +315,7 @@ def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tup
         ("a bill becomes a loan", change(trip, "transfer", [(gita, "99.99")], [(visa, "99.99")])),
         ("a loan becomes spending", change(trip, "expense", [(food, "99.99")], [(visa, "99.99")])),
         ("spending becomes a bill", change(trip, "expense", [(food, "50")], [(visa, "99.99")], payee="Trip", **bill("99.99", (gita,)))),
-        ("a person pays for their part", settle("gita pays", gita, "received", "60")),
+        ("a contact pays for their part", settle("gita pays", gita, "received", "60")),
         ("which keeps the bill as it is", change(dinner, "expense", [(food, "50")], [(hdfc, "100")], payee="Dinner", **bill("100", (gita,)))),
         ("and from being undone", undo(dinner)),
         ("undoing what was paid, then the bill", undo(_id("gita pays"))),
@@ -329,17 +329,17 @@ def _people_steps(rows: dict[str, list[dict]], record, change, sort) -> list[tup
         ("deleting it", undo(freelance)),
         ("undoing an old loan paid back in part", undo(done[alice, "loan"][0])),
         ("undoing an old payment", undo(done[alice, "settlement"][0])),
-        ("archiving someone who owes", person("archive", gita)),
-        ("deleting someone who owes", person("remove", gita)),
+        ("archiving someone who owes", contact("archive", gita)),
+        ("deleting someone who owes", contact("remove", gita)),
         ("they pay what is left", settle("gita rest", gita, "received", "50", loan)),
         ("they pay into the bank", settle("gita bank", gita, "received", "4.99")),
-        ("archiving them", person("archive", gita)),
+        ("archiving them", contact("archive", gita)),
         ("lending to them now", record("no", "transfer", [(gita, "5")], [(hdfc, "5")])),
-        ("bringing them back", person("restore", gita)),
-        ("deleting them archives them", person("remove", gita)),
-        ("someone nothing was done with", person("add", _id("hari"), person={"name": "Hari"})),
-        ("is deleted for good", person("remove", _id("hari"))),
-        ("bringing back an old one", person("restore", dev)),
+        ("bringing them back", contact("restore", gita)),
+        ("deleting them archives them", contact("remove", gita)),
+        ("someone nothing was done with", contact("add", _id("hari"), contact={"name": "Hari"})),
+        ("is deleted for good", contact("remove", _id("hari"))),
+        ("bringing back an old one", contact("restore", dev)),
     ]  # fmt: skip
 
 
@@ -351,7 +351,7 @@ def _money(amount: str) -> str:
     return f"{Decimal(amount):.2f}"
 
 
-def _people(rows: dict[str, list[dict]]) -> dict[str, dict]:
+def _contacts(rows: dict[str, list[dict]]) -> dict[str, dict]:
     """Everyone, by id: who they are, their accounts, what is owed and what it came from, in words that do not depend on
     the ids the server picks. An entry that evens two debts out is called "evened"."""
     evened = {d["transaction_id"] for d in rows["dealings"] if d["purpose"] == "netoff"}
@@ -418,7 +418,7 @@ def _after(rows: dict[str, list[dict]], action: dict) -> dict:
         return {"date": found["date"], "note": found["note"], "legs": sorted(legs)}
 
     do = action["do"]
-    if do.endswith("_person"):
+    if do.endswith("_contact"):
         return {}
     if do == "settings":
         (is_,) = rows["profiles"]
@@ -479,7 +479,7 @@ def test_what_a_phones_changes_do_is_what_the_examples_say(frozen, client, reque
     books.write(client)
     feed = client.get("/api/sync").json()
     steps = []
-    known = _people(feed["rows"])
+    known = _contacts(feed["rows"])
     for about, action in _steps(feed["rows"]):
         sent = client.post(
             "/api/sync",
@@ -491,15 +491,15 @@ def test_what_a_phones_changes_do_is_what_the_examples_say(frozen, client, reque
         ).json()
         assert sent.get("status") in {"done", "refused"}, (about, sent)
         rows = {"tags": [], "transaction_tags": [], **client.get("/api/sync").json()["rows"]}
-        people, before = _people(rows), known
-        known = people
-        others = {who: people.get(who) for who in people | before if people.get(who) != before.get(who)}
+        contacts, before = _contacts(rows), known
+        known = contacts
+        others = {who: contacts.get(who) for who in contacts | before if contacts.get(who) != before.get(who)}
         steps.append(
             {
                 "about": about,
                 "action": action,
                 "refused": sent["reason"],
-                "after": _after(rows, action) | ({"people": others} if others else {}),
+                "after": _after(rows, action) | ({"contacts": others} if others else {}),
             }
         )
     lines = ",\n".join("  " + json.dumps(s, ensure_ascii=False, separators=(",", ":"), sort_keys=True) for s in steps)

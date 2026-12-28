@@ -507,11 +507,11 @@ class Pages(private val kept: Ledger, val today: LocalDate) {
     val lists = ListPages(kept, today)
     val envelopes = EnvelopePages(kept, today)
     val sorting = SortingPages(kept, today, envelopes)
-    val people = PeoplePages(kept)
+    val contacts = ContactsPages(kept)
     val entries = EntryPages(kept, today, sorting)
-    val forms = FormPages(kept, today, lists, people, entries)
+    val forms = FormPages(kept, today, lists, contacts, entries)
     val books = BookForms(kept, today)
-    val dealings = PeopleForms(kept, today, people, forms)
+    val dealings = ContactsForms(kept, today, contacts, forms)
 
     internal val export get() = Export(kept, today)
 

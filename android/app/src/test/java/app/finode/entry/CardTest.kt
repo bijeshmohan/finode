@@ -10,7 +10,7 @@ internal val CARD_GROUPS = listOf(
     "Credit" to listOf("card"),
     "Reserve" to listOf("fund"),
     "Loan" to listOf("home-loan"),
-    "People" to listOf("asha"),
+    "Contacts" to listOf("asha"),
     "Income" to listOf("salary"),
     "Expenses" to listOf("food", "emi"),
 ).map { (title, ids) -> PickGroup(title, ids.map { PickOption(it, it.replaceFirstChar(Char::uppercase)) }) }
@@ -122,7 +122,7 @@ class CardTest {
         val bill = BillShare("1000.00", "2000.00")
         assertEquals(listOf("bank credit 3000", "food debit 666.67", "emi debit 333.33", "fun 666.67", "home 333.33"), sent(card, bill))
         assertEquals(setOf(Part.TO, Part.ENVELOPES), layOut(card, CARD_GROUPS, bill).scaled)
-        // Taking the people off brings back what was typed.
+        // Taking the contacts off brings back what was typed.
         assertEquals(listOf("food 2000", "emi 1000"), values(card, Part.TO))
         // One changed there is of the share, and grows back with the rest.
         val changed = card.asDrawn(Part.TO, layOut(card, CARD_GROUPS, bill)).changed(Part.TO, "food") { it.copy(amount = "700") }.changed(Part.TO, "emi") { it.copy(amount = "") }

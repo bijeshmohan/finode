@@ -18,7 +18,7 @@ const INR = { "/api/profile/": [200, { default_currency: "INR" }] as [number, un
 describe("the Accounts page", () => {
   it("before the first account says what each type is for, with no zeros", async () => {
     const view = accounts();
-    const kinds = view.kinds.map((k) => ({ ...k, cards: [], total: "0", people: "0" }));
+    const kinds = view.kinds.map((k) => ({ ...k, cards: [], total: "0", contacts: "0" }));
     renderApp("/accounts", {
       ...SIGNED_IN,
       "/api/views/accounts": [200, { ...view, kinds, net_worth: "0" }],
@@ -59,16 +59,16 @@ describe("the Accounts page", () => {
     expect(hdfc).toHaveTextContent("HDFC+5,000");
   });
 
-  it("counts what people owe in a type's total, as one last row that opens People", async () => {
+  it("counts what contacts owe in a type's total, as one last row that opens Contacts", async () => {
     const view = accounts();
     const [cash, ...rest] = view.kinds as [AccountsView["kinds"][number], ...AccountsView["kinds"]];
-    const kinds = [{ ...cash, people: "1500.00" }, ...rest];
+    const kinds = [{ ...cash, contacts: "1500.00" }, ...rest];
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, { ...view, kinds }] });
     const section = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
     const row = within(section).getAllByRole("link").at(-1);
-    expect(row).toHaveTextContent("People+1,500");
-    expect(row).toHaveAttribute("href", "/people");
-    expect(within(section).getAllByRole("link", { name: /^People/ })).toHaveLength(1);
+    expect(row).toHaveTextContent("Contacts+1,500");
+    expect(row).toHaveAttribute("href", "/contacts");
+    expect(within(section).getAllByRole("link", { name: /^Contacts/ })).toHaveLength(1);
   });
 
   it("closed accounts show only after Load more", async () => {
@@ -87,7 +87,7 @@ describe("the Accounts page", () => {
       ...first,
       name: "Credit",
       type: "liabilities.cards" as const,
-      people: "0.00",
+      contacts: "0.00",
       all_closed: true,
       cards: [card({ name: "Paytm", closed: true })],
     };

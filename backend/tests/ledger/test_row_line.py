@@ -1,6 +1,6 @@
 """A list row's second line (services/pages/transaction_rows.row_line; the owner's choice, 2026-11-29: option A of
 https://claude.ai/artifact/7Vkxm7sDwkJMyfsx2415ug with https://claude.ai/artifact/PSDymjojSdZqDYMESHr6Qe): the account
-with its type's icon, then the category, never an arrow; of several accounts, people or categories, the one with the
+with its type's icon, then the category, never an arrow; of several accounts, contacts or categories, the one with the
 most money and "(+N)" for the rest."""
 
 from dataclasses import dataclass
@@ -58,7 +58,7 @@ INDEX = AccountIndex(
     contacts=frozenset({DUE_FROM_ANU, DUE_TO_ANU, DUE_FROM_RAVI, DUE_FROM_MEERA}),
     opening=OPENING,
     types={BANK: "landmark", CARD: "credit-card", CASH: "banknote", WALLET: "wallet"},
-    people={DUE_FROM_ANU: "Anu", DUE_TO_ANU: "Anu", DUE_FROM_RAVI: "Ravi", DUE_FROM_MEERA: "Meera"},
+    contact_names={DUE_FROM_ANU: "Anu", DUE_TO_ANU: "Anu", DUE_FROM_RAVI: "Ravi", DUE_FROM_MEERA: "Meera"},
 )
 
 
@@ -142,7 +142,7 @@ def test_someone_who_paid_for_you_is_named():
     assert parts == [LinePart("Anu", joint="Paid by ", icon="user")]
 
 
-def test_money_between_accounts_or_people_reads_from_to():
+def test_money_between_accounts_or_contacts_reads_from_to():
     _, bill = row_line(INDEX, [on(CARD, "18400")], [on(BANK, "18400")], payee=True)
     assert bill == [LinePart("HDFC Savings", icon="landmark"), LinePart("HDFC Card", joint=" to ", icon="credit-card")]
     _, lent = row_line(INDEX, [on(DUE_FROM_ANU, "5000")], [on(BANK, "5000")], payee=True)

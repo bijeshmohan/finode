@@ -1,16 +1,16 @@
 // The Split of an income on the Add screen: which part of it is theirs and who received some of it for you. Only what is
-// typed for the people ticked is sent; the server works out the rest and its preview shows it (SharePreview). A bill you
+// typed for the contacts ticked is sent; the server works out the rest and its preview shows it (SharePreview). A bill you
 // paid has a sheet of its own (SplitSheet).
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
 import { Icon } from "../../components/Icon";
 import { ACCOUNT_GROUPS, labelOf } from "../../components/lines/kinds";
-import { PeopleSheet } from "./PeopleSheet";
+import { ContactsSheet } from "./ContactsSheet";
 import { Picker } from "../../components/lines/Picker";
 import type { PickGroup } from "../../components/lines/queries";
 import type { EntryFormView } from "./queries";
-import type { IncomePerson, IncomeShareState } from "./share";
+import type { IncomeContact, IncomeShareState } from "./share";
 import styles from "./ShareEditor.module.css";
 
 function only(groups: PickGroup[], titles: string[]): PickGroup[] {
@@ -61,57 +61,57 @@ function FieldPick({ label, empty, value, groups, clearable = false, onChange }:
   );
 }
 
-export function NoPeople({ what }: { what: string }) {
+export function NoContacts({ what }: { what: string }) {
   return (
     <div className={styles.empty}>
-      <p>Add the people you share {what} with first.</p>
-      <Link className={styles.button} to="/people/new">
-        Add a person
+      <p>Add the contacts you share {what} with first.</p>
+      <Link className={styles.button} to="/contacts/new">
+        Add a contact
       </Link>
     </div>
   );
 }
 
-interface PeopleListProps<P extends { contactId: string }> {
-  people: EntryFormView["people"];
+interface ContactsListProps<P extends { contactId: string }> {
+  contacts: EntryFormView["contacts"];
   chosen: P[];
   make: (contactId: string) => P;
-  onChange: (people: P[]) => void;
-  children: (person: P, name: string, set: (next: Partial<P>) => void) => ReactNode;
+  onChange: (contacts: P[]) => void;
+  children: (contact: P, name: string, set: (next: Partial<P>) => void) => ReactNode;
   before?: ReactNode;
 }
 
-/** The people ticked, one row each with a Remove, and "+ Add people" opening the sheet. */
-function PeopleList<P extends { contactId: string }>({
-  people,
+/** The contacts ticked, one row each with a Remove, and "+ Add contacts" opening the sheet. */
+function ContactsList<P extends { contactId: string }>({
+  contacts,
   chosen,
   make,
   onChange,
   children,
   before,
-}: PeopleListProps<P>) {
+}: ContactsListProps<P>) {
   const [adding, setAdding] = useState(false);
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "";
+  const nameOf = (id: string) => contacts.find((p) => p.id === id)?.name ?? "";
   const toggle = (id: string) => {
     onChange(chosen.some((p) => p.contactId === id) ? chosen.filter((p) => p.contactId !== id) : [...chosen, make(id)]);
   };
   return (
     <div className={styles.tile}>
       {before}
-      {chosen.map((person) => {
-        const name = nameOf(person.contactId);
+      {chosen.map((contact) => {
+        const name = nameOf(contact.contactId);
         return (
-          <div key={person.contactId} className={styles.shareRow}>
+          <div key={contact.contactId} className={styles.shareRow}>
             <span className={styles.name}>{name}</span>
-            {children(person, name, (next) => {
-              onChange(chosen.map((p) => (p.contactId === person.contactId ? { ...p, ...next } : p)));
+            {children(contact, name, (next) => {
+              onChange(chosen.map((p) => (p.contactId === contact.contactId ? { ...p, ...next } : p)));
             })}
             <button
               type="button"
               className={styles.remove}
               aria-label={`Remove ${name}`}
               onClick={() => {
-                toggle(person.contactId);
+                toggle(contact.contactId);
               }}
             >
               <Icon name="close" />
@@ -121,16 +121,16 @@ function PeopleList<P extends { contactId: string }>({
       })}
       <button
         type="button"
-        className={styles.addPeople}
+        className={styles.addContacts}
         onClick={() => {
           setAdding(true);
         }}
       >
-        + Add people
+        + Add contacts
       </button>
       {adding && (
-        <PeopleSheet
-          people={people}
+        <ContactsSheet
+          contacts={contacts}
           chosen={chosen.map((p) => p.contactId)}
           onToggle={toggle}
           onClose={() => {
@@ -180,17 +180,17 @@ function Value({ label, value, onChange }: { label: string; value: string; onCha
 
 interface IncomeProps {
   share: IncomeShareState;
-  people: EntryFormView["people"];
+  contacts: EntryFormView["contacts"];
   groups: PickGroup[];
   onChange: (share: IncomeShareState) => void;
 }
 
-export function IncomeShareEditor({ share, people, groups, onChange }: IncomeProps) {
-  if (people.length === 0) return <NoPeople what="money" />;
+export function IncomeShareEditor({ share, contacts, groups, onChange }: IncomeProps) {
+  if (contacts.length === 0) return <NoContacts what="money" />;
   const set = (next: Partial<IncomeShareState>) => {
     onChange({ ...share, ...next });
   };
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "";
+  const nameOf = (id: string) => contacts.find((p) => p.id === id)?.name ?? "";
   return (
     <div className={styles.editor}>
       <FieldPick
@@ -216,27 +216,27 @@ export function IncomeShareEditor({ share, people, groups, onChange }: IncomePro
         <legend className={styles.legend}>
           Their part <span className={styles.muted}>(you hold it for them; only the rest is your income)</span>
         </legend>
-        <PeopleList<IncomePerson>
-          people={people}
-          chosen={share.people}
+        <ContactsList<IncomeContact>
+          contacts={contacts}
+          chosen={share.contacts}
           make={(contactId) => ({ contactId, theirs: "", received: "" })}
           onChange={(chosen) => {
-            set({ people: chosen });
+            set({ contacts: chosen });
           }}
         >
-          {(person, name, change) => (
+          {(contact, name, change) => (
             <Value
               label={`${name}'s part`}
-              value={person.theirs}
+              value={contact.theirs}
               onChange={(theirs) => {
                 change({ theirs });
               }}
             />
           )}
-        </PeopleList>
+        </ContactsList>
       </fieldset>
-      <Extra title="Someone else received some of it for you" startOpen={share.people.some((p) => p.received !== "")}>
-        {share.people.map((p) => (
+      <Extra title="Someone else received some of it for you" startOpen={share.contacts.some((p) => p.received !== "")}>
+        {share.contacts.map((p) => (
           <label key={p.contactId} className={styles.paid}>
             {nameOf(p.contactId)} received
             <input
@@ -247,7 +247,7 @@ export function IncomeShareEditor({ share, people, groups, onChange }: IncomePro
               value={p.received}
               onChange={(event) => {
                 set({
-                  people: share.people.map((q) =>
+                  contacts: share.contacts.map((q) =>
                     q.contactId === p.contactId ? { ...q, received: event.target.value } : q,
                   ),
                 });

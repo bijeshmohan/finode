@@ -3,7 +3,7 @@ two steps, so an expense or an income may be saved with no category. Its line th
 (`TransactionRepository._line_categories`), and To sort lists it, to be split across categories on its own page.
 
 What is waiting: a line labelled with the built-in Uncategorised (spending or earning) of an entry no contact's activity
-is built on, a bill shared with people aside: the owner's own share of it is an expense like any other, so it waits
+is built on, a bill shared with contacts aside: the owner's own share of it is an expense like any other, so it waits
 and is split across categories here too (2026-12-22). Money kept outside the budget has no category at all and
 never waits."""
 
@@ -21,7 +21,7 @@ from .category import CategoryService
 ZERO = Decimal("0.00")
 
 UNCATEGORISED_PREFIX = "uncategorised."
-# What a person's activity may be built on and still be categorised here: a bill the owner paid and shared.
+# What a contact's activity may be built on and still be categorised here: a bill the owner paid and shared.
 SHARED_BILL = ("expense",)
 
 
@@ -98,7 +98,7 @@ class CategoriseService:
         if len(kinds) > 1 or any(p.side != normal for p in lines):
             reason = "This entry mixes money in and out: change its categories on Edit."
         elif self.tr.owned_by_contacts(transaction_id, but=SHARED_BILL):
-            reason = "This is part of what you did with a person: change it from their page."
+            reason = "This is part of what you did with a contact: change it from their page."
         amounts: dict[UUID, Decimal] = {}
         for p in lines:
             if known[p.account_id].kind == kind:

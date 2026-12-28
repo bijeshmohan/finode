@@ -37,7 +37,7 @@ class SqliteShelf(private val file: File) : Shelf {
     @Synchronized
     override fun waiting(): List<Waiting> = db().rawQuery("SELECT body FROM waiting ORDER BY place", null).use {
         // One this version cannot read must not keep the person from their books.
-        buildList { while (it.moveToNext()) runCatching { json.decodeFromString(Waiting.serializer(), it.getString(0)) }.onSuccess(::add) }
+        buildList { while (it.moveToNext()) runCatching { json.decodeFromJsonElement(Waiting.serializer(), asCalledNow(json.parseToJsonElement(it.getString(0)))) }.onSuccess(::add) }
     }
 
     override var owner: String?

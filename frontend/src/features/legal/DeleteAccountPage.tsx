@@ -34,8 +34,9 @@ export function DeleteAccountPage() {
 
           <h2>What is deleted</h2>
           <p>
-            Everything: your sign-in, your profile, your accounts, transactions, categories, envelopes, tags and people,
-            and any assistant&apos;s access. It can&apos;t be undone, so download a backup first if you may want one.
+            Everything: your sign-in, your profile, your accounts, transactions, categories, envelopes, tags and
+            contacts, and any assistant&apos;s access. It can&apos;t be undone, so download a backup first if you may
+            want one.
           </p>
 
           <h2>What is kept</h2>

@@ -30,7 +30,7 @@ export function PrivacyPage() {
               finode does not connect to your bank and never asks for bank passwords or card numbers.
             </li>
             <li>
-              <strong>People you add:</strong> the names and details you type to keep track of what you share, lend or
+              <strong>Contacts you add:</strong> the names and details you type to keep track of what you share, lend or
               borrow. finode never reads your phone&apos;s contacts and does not contact them.
             </li>
             <li>
@@ -99,7 +99,7 @@ export function PrivacyPage() {
 
           <h2>Security</h2>
           <p>
-            Data travels over an encrypted connection, and each person can reach only their own books. No service can
+            Data travels over an encrypted connection, and each contact can reach only their own books. No service can
             promise perfect security, so use a password you use nowhere else.
           </p>
 

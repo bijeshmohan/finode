@@ -1,4 +1,4 @@
-"""What the API takes and returns for people: contacts, transfers, opening balances, settlements and activity."""
+"""What the API takes and returns for contacts, their transfers, opening balances, settlements and activity."""
 
 import unicodedata
 from datetime import date as Date
@@ -53,7 +53,7 @@ class ContactNew(ContactBase):
 
 
 class ContactCreate(ContactNew):
-    # What they already owed, recorded with them (both or neither; see people_view.add_person).
+    # What they already owed, recorded with them (both or neither; see contacts_view.add_contact).
     opening: OpeningBalanceCreate | None = None
 
 
@@ -118,7 +118,7 @@ class TransferCreate(BaseModel):
     # takes one only outside the budget, when the money crosses its edge (from or into a Cash or Credit account): what it
     # was for going out (Lent), where it came from coming in (Borrowed).
     category_id: UUID | None = None
-    # A loan or borrowing kept outside the budget (on the person's Reserve or Loan account), such as a large loan to family.
+    # A loan or borrowing kept outside the budget (on the contact's Reserve or Loan account), such as a large loan to family.
     outside: bool = False
 
     @field_validator("amount")
@@ -135,8 +135,8 @@ class TransferCreate(BaseModel):
 
 
 class OpeningBalanceCreate(BaseModel):
-    """What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your
-    own accounts move; the person's accounts are inside the budget, so it counts in Unallocated."""
+    """What a contact already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your
+    own accounts move; the contact's accounts are inside the budget, so it counts in Unallocated."""
 
     direction: ObligationDirection
     amount: Decimal = Field(decimal_places=8, max_digits=24)
@@ -163,7 +163,7 @@ ContactCreate.model_rebuild()
 
 
 class ForgiveCreate(BaseModel):
-    """Letting a debt go. `receivable`: what the person owes you and you will not ask back, spent in an Expense
+    """Letting a debt go. `receivable`: what the contact owes you and you will not ask back, spent in an Expense
     category (Gifts given). `payable`: what you owed them and they let you off, income in an Income category (Gifts
     received). It clears what is owed oldest first, never beyond it, and moves the budget through the category."""
 
@@ -236,7 +236,7 @@ class ObligationRead(BaseModel):
     source_transaction_id: UUID
     source_type: ObligationSource
     direction: ObligationDirection
-    # Owed outside the budget (on the person's Reserve or Loan account) rather than inside it.
+    # Owed outside the budget (on the contact's Reserve or Loan account) rather than inside it.
     outside: bool = False
     # What the entry was called ("Dinner", "Personal loan") and when it happened.
     description: str | None
@@ -350,7 +350,7 @@ class ActivityRead(BaseModel):
     # A transfer or settlement: what moved. A shared expense: the contact's share of it.
     amount: Decimal
     description: str | None
-    # Done with what is owed outside the budget (the person's Reserve or Loan accounts).
+    # Done with what is owed outside the budget (the contact's Reserve or Loan accounts).
     outside: bool = False
 
 
@@ -361,7 +361,7 @@ class ActivityPage(BaseModel):
 
 class ContactSummary(BaseModel):
     contact_id: UUID
-    # The ledger is the authority: receivable and payable are the balances of the person's accounts, inside the budget
+    # The ledger is the authority: receivable and payable are the balances of the contact's accounts, inside the budget
     # and outside it together.
     total_receivable: Decimal
     total_payable: Decimal

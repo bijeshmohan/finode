@@ -13,13 +13,13 @@ import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { type EntryKind, KIND_NAMES, KindDot, KindSheet } from "../../components/KindSheet";
 import { DateChip } from "../../components/lines/DateChip";
-import { canSwap, isAccount, type Kind, labelOf, withPerson } from "../../components/lines/kinds";
+import { canSwap, isAccount, type Kind, labelOf, withContact } from "../../components/lines/kinds";
 import { type BillShare, layOut, linesBody, type LinesState } from "../../components/lines/layout";
 import { Lines, swapped, type Typing, withKindChosen } from "../../components/lines/Lines";
 import { datesFrom, type RowState, startRows } from "../../components/lines/rows";
 import { type Grouping, groupAmount, tidyAmount } from "../../lib/amount";
 import { safeNext } from "../../lib/safeNext";
-import { allocation, personNote, positive, sumOf } from "../../lib/split";
+import { allocation, contactNote, positive, sumOf } from "../../lib/split";
 import { useDeleteTransaction } from "../../components/entries/queries";
 import styles from "../../components/lines/Form.module.css";
 import lineStyles from "../../components/lines/Lines.module.css";
@@ -49,11 +49,11 @@ const ASK = "Delete this transaction? Account balances will change. This cannot 
 
 export interface EntryState extends LinesState {
   payee: string;
-  payeePerson: { id: string; name: string } | null;
+  payeeContact: { id: string; name: string } | null;
   comment: string;
   tags: string[];
   related: EntryFormView["related"];
-  /** "split": an expense or an income shared with people. */
+  /** "split": an expense or an income shared with contacts. */
   mode: "simple" | "split";
   expenseShare: ExpenseShareState;
   incomeShare: IncomeShareState;
@@ -67,7 +67,7 @@ function startState(form: EntryFormView, grouping: Grouping, places: number): En
     kind: form.kind,
     total: form.total ? groupAmount(form.total.replace(/\.0+$/, ""), grouping) : "",
     payee: form.payee,
-    payeePerson: form.payee_person,
+    payeeContact: form.payee_contact,
     date: form.date,
     credit: startRows(offered(form.from_rows), grouping),
     debit: startRows(offered(form.to_rows), grouping),
@@ -148,14 +148,14 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   // What the "…" menu opens in a sheet: the posting days, the related entry, or the search for one.
   const [sheet, setSheet] = useState<"posting" | "related" | "find" | null>(null);
   const [typing, setTyping] = useState<Typing>(null);
-  const person =
+  const contact =
     state.kind === "transfer" &&
-    withPerson(
+    withContact(
       [...state.credit, ...state.debit].map((r) => r.choice),
       groups,
     );
-  const outside = person && (state.outside ?? false);
-  const note = outside ? "" : noteForPeople(state, groups, grouping);
+  const outside = contact && (state.outside ?? false);
+  const note = outside ? "" : noteForContacts(state, groups, grouping);
   const editing = transactionId !== undefined;
   const closeSheet = () => {
     setSheet(null);
@@ -168,18 +168,18 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
     update((now) => ({ ...now, ...next }));
   };
 
-  // A transfer has no Split; coming back to an expense or income starts Simple (the people stay ticked). A person is
+  // A transfer has no Split; coming back to an expense or income starts Simple (the contacts stay ticked). A person is
   // named only on an expense or an income.
   const kindChanged = (after: EntryState, before: EntryState): EntryState => {
-    const withPerson = after.kind === "expense" || after.kind === "income";
+    const withContact = after.kind === "expense" || after.kind === "income";
     return {
       ...after,
       mode: shareable(after.kind) && shareable(before.kind) ? before.mode : "simple",
-      payeePerson: withPerson ? before.payeePerson : null,
+      payeeContact: withContact ? before.payeeContact : null,
     };
   };
 
-  const nobody = state.kind === "expense" && state.expenseShare.people.length === 0;
+  const nobody = state.kind === "expense" && state.expenseShare.contacts.length === 0;
   const split = state.mode === "split" && shareable(state.kind) && !nobody;
   // A bill keeps the page's own rows, for what it was paid from; who shares it is one row that opens a sheet.
   const bill = split && state.kind === "expense";
@@ -197,7 +197,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       return {
         ...now,
         mode,
-        payeePerson: null,
+        payeeContact: null,
         incomeShare: carryIncome(now.incomeShare, firstChoice(now.credit), firstChoice(now.debit), groups),
       };
     });
@@ -259,7 +259,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       comment: state.comment,
       tags: state.tags,
       related_id: state.related?.id ?? null,
-      payee_contact: state.payeePerson?.id ?? null,
+      payee_contact: state.payeeContact?.id ?? null,
       rows: lines.rows,
       envelopes: lines.envelopes,
       outside,
@@ -372,7 +372,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
               <SplitPart
                 share={bill ? state.expenseShare : null}
                 opens={state.kind === "expense"}
-                people={form.people}
+                contacts={form.contacts}
                 total={amount}
                 onOpen={() => {
                   if (state.kind === "expense") setSplitting(true);
@@ -388,9 +388,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                 onChange={(payee) => {
                   change({ payee });
                 }}
-                person={state.payeePerson}
-                onPerson={(payeePerson) => {
-                  change({ payeePerson });
+                contact={state.payeeContact}
+                onContact={(payeeContact) => {
+                  change({ payeeContact });
                 }}
                 editing={editing}
                 canName={shareable(state.kind) && !split}
@@ -406,7 +406,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           }
           below={
             <>
-              {person && (
+              {contact && (
                 <>
                   <div className={styles2.seg} role="radiogroup" aria-label="Inside or outside the budget">
                     {([false, true] as const).map((o) => (
@@ -424,7 +424,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                     ))}
                   </div>
                   {outside && (
-                    <p className={styles.personNote} data-testid="outside-note">
+                    <p className={styles.contactNote} data-testid="outside-note">
                       A large loan kept out of the budget: it does not count in Unallocated. Money from a Cash or Credit
                       account still leaves the budget: say which envelopes paid on its page.
                     </p>
@@ -435,14 +435,14 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
               {split && state.kind === "income" && (
                 <IncomeShareEditor
                   share={state.incomeShare}
-                  people={form.people}
+                  contacts={form.contacts}
                   groups={groups}
                   onChange={(incomeShare) => {
                     change({ incomeShare });
                   }}
                 />
               )}
-              {split && !bill && form.people.length > 0 && (
+              {split && !bill && form.contacts.length > 0 && (
                 <SharePreview
                   ask={
                     amount
@@ -580,7 +580,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         </div>
 
         {/* Always in the page, hidden while empty: a live region that appears with its text is not read out. */}
-        <p className={styles.personNote} data-testid="person-note" aria-live="polite" hidden={!note}>
+        <p className={styles.contactNote} data-testid="contact-note" aria-live="polite" hidden={!note}>
           {note}
         </p>
         {(problem ?? (save.isError ? messageOf(save.error) : null)) && (
@@ -620,11 +620,11 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       {splitting && (
         <SplitSheet
           share={state.expenseShare}
-          people={form.people}
+          contacts={form.contacts}
           total={amount}
           onDone={(expenseShare) => {
             change({ expenseShare });
-            chooseMode(expenseShare.people.length > 0 ? "split" : "simple");
+            chooseMode(expenseShare.contacts.length > 0 ? "split" : "simple");
             setSplitting(false);
           }}
           onClose={() => {
@@ -683,20 +683,20 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   );
 }
 
-/** What a transfer with a person does, said under the form: for the last row,
- * From then To, that names a person; nothing when nobody is on the entry. */
-function noteForPeople(state: LinesState, groups: PickGroup[], grouping: Grouping): string {
-  const people = new Map((groups.find((g) => g.title === "People")?.options ?? []).map((o) => [o.id, o]));
+/** What a transfer with a contact does, said under the form: for the last row,
+ * From then To, that names a contact; nothing when nobody is on the entry. */
+function noteForContacts(state: LinesState, groups: PickGroup[], grouping: Grouping): string {
+  const contacts = new Map((groups.find((g) => g.title === "Contacts")?.options ?? []).map((o) => [o.id, o]));
   let note = "";
   for (const [rows, toThem] of [
     [state.credit, false],
     [state.debit, true],
   ] as const) {
     for (const row of rows) {
-      const person = row.choice === null ? undefined : people.get(row.choice);
-      if (person) {
-        note = personNote(
-          { name: person.label, owes: person.balance ?? "0" },
+      const contact = row.choice === null ? undefined : contacts.get(row.choice);
+      if (contact) {
+        note = contactNote(
+          { name: contact.label, owes: contact.balance ?? "0" },
           toThem,
           row.amount,
           state.total,

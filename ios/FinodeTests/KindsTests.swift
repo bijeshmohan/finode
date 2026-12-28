@@ -3,12 +3,12 @@ import XCTest
 
 final class KindsTests: XCTestCase {
     func testEachSideOffersWhatTheKindTakes() {
-        let titles = ["Cash", "Credit", "Reserve", "Loan", "Equity", "People", "Income", "Expenses"]
+        let titles = ["Cash", "Credit", "Reserve", "Loan", "Equity", "Contacts", "Income", "Expenses"]
         let groups = titles.map { PickGroup(title: $0, options: [PickOption(id: $0, label: $0, balance: nil)]) }
         XCTAssertEqual(offered(side(.expense, .from), groups).map(\.title), ["Cash", "Credit", "Reserve", "Loan"])
         XCTAssertEqual(offered(side(.expense, .to), groups).map(\.title), ["Expenses"])
         XCTAssertEqual(offered(side(.income, .from), groups).map(\.title), ["Income"])
-        XCTAssertEqual(offered(side(.transfer, .to), groups).map(\.title), ["Cash", "Credit", "Reserve", "Loan", "People"])
+        XCTAssertEqual(offered(side(.transfer, .to), groups).map(\.title), ["Cash", "Credit", "Reserve", "Loan", "Contacts"])
         XCTAssertEqual(categoryPart(.income), .from)
         XCTAssertNil(categoryPart(.transfer))
     }

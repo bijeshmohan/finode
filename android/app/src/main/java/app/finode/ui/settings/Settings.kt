@@ -411,7 +411,7 @@ private fun importLines(s: app.finode.data.api.ImportSummary): List<String> = bu
 }
 
 private fun restoreLines(s: app.finode.data.api.RestoreSummary): List<String> = listOfNotNull(
-    "${s.accounts} accounts, ${s.categories} categories, ${s.contacts} people",
+    "${s.accounts} accounts, ${s.categories} categories, ${s.contacts} contacts",
     "${s.transactions} entries, ${s.tags} tags" + (s.dateFrom?.let { ", from $it" } ?: ""),
     if (s.recurringLeftOut > 0) "${s.recurringLeftOut} recurring left out: finode no longer keeps them" else null,
 )

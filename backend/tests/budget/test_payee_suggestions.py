@@ -52,7 +52,7 @@ def test_nothing_is_suggested_until_something_is_typed(client, books):
     assert chips(client, "sw") == ["Swiggy"]
 
 
-def test_often_paid_people_come_first_and_typing_narrows(client, books):
+def test_often_paid_contacts_come_first_and_typing_narrows(client, books):
     for _ in range(3):
         pay(client, "DMart", books["hdfc"], books["groceries"])
     pay(client, "Swiggy", books["hdfc"], books["delivery"])
@@ -92,20 +92,20 @@ def test_the_form_starts_with_no_account_chosen_however_often_you_pay_from_one(c
 # ---- the same chips through the JSON API (the finode app) ------------------------------------------------------------
 
 
-def test_api_payee_suggestions_are_names_and_people(client, books):
+def test_api_payee_suggestions_are_names_and_contacts(client, books):
     for payee in ("Swiggy", "Swiggy", "Swiggy Instamart", "Zepto"):
         pay(client, payee, books["hdfc"], books["delivery"])
     found = client.get("/api/transactions/payee-suggestions", params={"payee": "swi"}).json()
-    assert found == {"names": ["Swiggy", "Swiggy Instamart"], "people": []}
+    assert found == {"names": ["Swiggy", "Swiggy Instamart"], "contacts": []}
 
 
-def test_api_suggests_people_after_an_at(client, books):
+def test_api_suggests_contacts_after_an_at(client, books):
     ada = client.post("/api/contacts/", json={"name": "Ada"}).json()
     found = client.get("/api/transactions/payee-suggestions", params={"payee": "@a"}).json()
-    assert found == {"names": [], "people": [{"id": ada["id"], "name": "Ada"}]}
+    assert found == {"names": [], "contacts": [{"id": ada["id"], "name": "Ada"}]}
 
 
-def test_api_only_people(client, books):
+def test_api_only_contacts(client, books):
     pay(client, "Swiggy", books["hdfc"], books["delivery"])
-    found = client.get("/api/transactions/payee-suggestions", params={"payee": "swi", "only": "people"}).json()
-    assert found == {"names": [], "people": []}
+    found = client.get("/api/transactions/payee-suggestions", params={"payee": "swi", "only": "contacts"}).json()
+    assert found == {"names": [], "contacts": []}

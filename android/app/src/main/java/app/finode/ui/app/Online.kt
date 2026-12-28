@@ -32,7 +32,7 @@ import app.finode.data.api.DetailRow
 import app.finode.data.api.savedCopy
 import app.finode.data.books.ChangeEntry
 import app.finode.data.books.OnBooks
-import app.finode.data.books.OnPeople
+import app.finode.data.books.OnContacts
 import app.finode.data.books.Said
 import app.finode.data.books.Waiting
 import app.finode.data.books.Why
@@ -155,7 +155,7 @@ fun StuckDialog(api: Api, books: Books, change: Waiting, onClose: () -> Unit) {
                     Why.CLASH -> "On this phone:\n$here\n\nSomewhere else:\n" +
                         theirs?.let { entry(it.title, it.amount, it.kind, it.date) }.orEmpty()
                     Why.GONE -> "On this phone:\n$here\n\n" +
-                        if (change.action is OnBooks || change.action is OnPeople) "It was deleted, or merged into another, somewhere else." else "The entry itself was deleted somewhere else."
+                        if (change.action is OnBooks || change.action is OnContacts) "It was deleted, or merged into another, somewhere else." else "The entry itself was deleted somewhere else."
                 },
             )
         },

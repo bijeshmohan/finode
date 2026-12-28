@@ -102,7 +102,7 @@ def test_the_form_offers_what_each_envelope_holds_without_the_entry_being_edited
 def test_a_shared_bill_takes_envelopes_for_the_owners_share(client, root_accounts):
     b = books(client, root_accounts)
     ada = client.post("/api/contacts/", json={"name": "Ada"}).json()["id"]
-    share = {"kind": "expense", "method": "equal", "people": [{"contact_id": ada}]}
+    share = {"kind": "expense", "method": "equal", "contacts": [{"contact_id": ada}]}
     form = expense(b, "300", envelopes={"Eating": "150"}, total="300", share=share)
     form["rows"][1]["amount"] = "150"
     made = save(client, form)
@@ -117,7 +117,7 @@ def test_a_shared_bill_takes_envelopes_for_the_owners_share(client, root_account
     assert held(client, plain) == {"Rent": 150}
 
 
-def test_money_to_a_person_takes_no_envelopes_here(client, root_accounts):
+def test_money_to_a_contact_takes_no_envelopes_here(client, root_accounts):
     b = books(client, root_accounts)
     ada = client.post("/api/contacts/", json={"name": "Ada"}).json()["id"]
     form = expense(b, envelopes={"Eating": "300"})

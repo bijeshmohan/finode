@@ -27,7 +27,7 @@ describe("the layout", () => {
     const names = within(side)
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(names).toEqual(["Envelopes", "Accounts", "Categories", "Tags", "Transactions", "People", "Settings"]);
+    expect(names).toEqual(["Envelopes", "Accounts", "Categories", "Tags", "Transactions", "Contacts", "Settings"]);
   });
 
   it("opens on Envelopes", async () => {

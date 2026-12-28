@@ -33,7 +33,7 @@ CARDS = """() => {
 
 @pytest.fixture
 def filled(api: Api, books):
-    """An entry today, one dated ahead and a person who owes, so every page shows its hero."""
+    """An entry today, one dated ahead and a contact who owes, so every page shows its hero."""
     today = local_today()
     api.post(
         "/transactions/",
@@ -75,8 +75,8 @@ def hero_pages(filled: dict) -> list[str]:
         *coming_up,
         "/accounts",
         f"/accounts/{filled['checking']['id']}",
-        "/people",
-        f"/people/{filled['alice']['id']}",
+        "/contacts",
+        f"/contacts/{filled['alice']['id']}",
     ]
 
 

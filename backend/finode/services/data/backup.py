@@ -66,11 +66,11 @@ from ...schemas.backup import (
 )
 from ...schemas.transaction import PostingCreate, TransactionCreate
 from ...tags import clean_names, split_note
+from ..contacts.contact import ROLE_OF_TYPE
 from ..ledger.account import OPENING_BALANCES_ACCOUNT_NAME, AccountService
 from ..ledger.account_types import TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS, outside_type, type_key, type_order
 from ..ledger.category import CategoryService
 from ..ledger.envelope_split import spends_from_categories
-from ..people.contact import ROLE_OF_TYPE
 from .cash_flow import CashFlowConversion
 from .erase import EraseService
 from .flatten import flat_category_names
@@ -116,14 +116,14 @@ class BackupService:
         # A person's accounts are written under their root, as files have always had them: a restore makes them again with
         # the contact.
         named = {c.id: c.name for c in self.contacts.list()}
-        # each written under the person's name (what files have always called them)
-        person_names = {
+        # each written under the contact's name (what files have always called them)
+        contact_names = {
             a.id: named[a.contact_id] + (" (outside)" if outside_type(a) else "")
             for a in every
             if a.contact_id is not None
         }
         root_of = {a.id: a.parent_id for a in every if a.system_key in TYPE_KEYS}
-        for parent, above in parents.items():  # a Contacts sits under its type: its people are written under the root
+        for parent, above in parents.items():  # a Contacts sits under its type: its contacts are written under the root
             parents[parent] = root_of.get(above, above) if above is not None else None
         accounts = [a for a in every if a.id not in parents]
         # A category is an account, written apart in `categories` (version 10): a line on one names its root and it.
@@ -157,7 +157,7 @@ class BackupService:
                 BackupAccount(
                     id=a.id,
                     parent_id=parents.get(a.parent_id, a.parent_id) if a.parent_id is not None else None,
-                    name=person_names.get(a.id, a.name),
+                    name=contact_names.get(a.id, a.name),
                     details=a.details,
                     closed_on=a.closed_on,
                     statement_day=a.statement_day,
@@ -584,7 +584,7 @@ class BackupService:
                     and wanted
                     and (c.receivable_outside_account, c.payable_outside_account) == (None, None)
                 ):
-                    continue  # a file from before people had accounts outside the budget
+                    continue  # a file from before contacts had accounts outside the budget
                 account = accounts.get(ident) if ident is not None else None
                 if account is None or ident is None or root(account) != wanted or ident in used:
                     errors.append(f"contact '{c.name}' needs its own account under {wanted}, and it is missing.")
@@ -623,12 +623,12 @@ class BackupService:
             errors.append("a settlement clears more than was owed.")
             return
         for e in file.shared_expenses:
-            people = [(s.contact, s.is_self) for s in e.shares]
+            sharing = [(s.contact, s.is_self) for s in e.shares]
             if (
                 (e.status == "confirmed") != (e.transaction is not None)
                 or (e.transaction is not None and e.transaction not in entries)
-                or any((c is None) != self_ or (c is not None and c not in contacts) for c, self_ in people)
-                or len(set(people)) != len(people)
+                or any((c is None) != self_ or (c is not None and c not in contacts) for c, self_ in sharing)
+                or len(set(sharing)) != len(sharing)
             ):
                 errors.append(f"the shared expense '{e.description}' is not sound.")
                 return
@@ -798,7 +798,7 @@ class BackupService:
             by_old = {a.id: a for a in file.accounts}
             # A person's accounts are made again with the contact, under each type's Contacts (whatever an older file
             # called them: "Due from Anu" straight under Assets), and the file's ones stand for them.
-            people_roles = {
+            contact_roles = {
                 account: role
                 for c in file.contacts
                 for account, role in (
@@ -826,7 +826,7 @@ class BackupService:
                     opening = opening or self.accounts.opening_balances_account()
                     ids[a.id] = opening.id
                     continue
-                if a.id in people_roles:
+                if a.id in contact_roles:
                     continue
                 created = self.ar.create(
                     AccountBase(
@@ -926,7 +926,7 @@ class BackupService:
                                     # a person's account is in the budget: an older file's settlement may still carry
                                     # the bill's category there, which the bill itself now counts on its own day
                                     category_id=cats.get(p.category)
-                                    if p.category and people_roles.get(p.account) not in ("receivable", "payable")
+                                    if p.category and contact_roles.get(p.account) not in ("receivable", "payable")
                                     else None,
                                     posted_on=p.posted_on,
                                 )
@@ -987,7 +987,7 @@ class BackupService:
             db.flush()
             # An account the file kept outside the budget (a home loan, a fund, a property) tracked a worth: it is retired
             # like an investment or a loan, never put in the budget as Cash or Credit.
-            people = {
+            of_contacts = {
                 a
                 for c in file.contacts
                 for a in (
@@ -1010,7 +1010,7 @@ class BackupService:
                 if a.parent_id is not None
                 and a.id in ids
                 and a.on_budget is False  # said so by a file from before the four types; newer files say nothing
-                and a.id not in people
+                and a.id not in of_contacts
                 and ids[a.id] not in groups
                 and a.name != OPENING_BALANCES_ACCOUNT_NAME
             }

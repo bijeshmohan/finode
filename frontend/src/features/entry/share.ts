@@ -1,5 +1,5 @@
 // The Split of the Add screen as the person types it: amounts stay as typed
-// strings, and what is sent is only what was typed for the people ticked. The server works out every share and what is
+// strings, and what is sent is only what was typed for the contacts ticked. The server works out every share and what is
 // owed (services/entries/entry_share.py).
 import { type Grouping, groupAmount } from "../../lib/amount";
 import { ACCOUNT_GROUPS } from "../../components/lines/kinds";
@@ -8,7 +8,7 @@ import type { EntryBody, EntryFormView } from "./queries";
 
 export type Method = "equal" | "exact" | "percentage" | "shares";
 
-interface ExpensePerson {
+interface ExpenseContact {
   contactId: string;
   value: string;
 }
@@ -16,10 +16,10 @@ interface ExpensePerson {
 export interface ExpenseShareState {
   method: Method;
   selfValue: string;
-  people: ExpensePerson[];
+  contacts: ExpenseContact[];
 }
 
-export interface IncomePerson {
+export interface IncomeContact {
   contactId: string;
   theirs: string;
   received: string;
@@ -28,7 +28,7 @@ export interface IncomePerson {
 export interface IncomeShareState {
   categoryId: string | null;
   accountId: string | null;
-  people: IncomePerson[];
+  contacts: IncomeContact[];
 }
 
 const typed = (value: string | null | undefined, grouping: Grouping) =>
@@ -38,7 +38,7 @@ export function startExpense(share: EntryFormView["expense_share"], grouping: Gr
   return {
     method: share.method,
     selfValue: typed(share.self_value, grouping),
-    people: (share.people ?? []).map((p) => ({
+    contacts: (share.contacts ?? []).map((p) => ({
       contactId: p.contact_id,
       value: typed(p.value, grouping),
     })),
@@ -49,7 +49,7 @@ export function startIncome(share: EntryFormView["income_share"], grouping: Grou
   return {
     categoryId: share.category_id ?? null,
     accountId: share.account_id ?? null,
-    people: (share.people ?? []).map((p) => ({
+    contacts: (share.contacts ?? []).map((p) => ({
       contactId: p.contact_id,
       theirs: typed(p.theirs, grouping),
       received: typed(p.received, grouping),
@@ -70,7 +70,7 @@ export function expenseBody(share: ExpenseShareState): NonNullable<EntryBody["sh
     kind: "expense",
     method: share.method,
     self_value: valued ? sent(share.selfValue) : null,
-    people: share.people.map((p) => ({
+    contacts: share.contacts.map((p) => ({
       contact_id: p.contactId,
       value: valued ? sent(p.value) : null,
     })),
@@ -82,7 +82,7 @@ export function incomeBody(share: IncomeShareState): NonNullable<EntryBody["shar
     kind: "income",
     category_id: share.categoryId,
     account_id: share.accountId,
-    people: share.people.map((p) => ({
+    contacts: share.contacts.map((p) => ({
       contact_id: p.contactId,
       theirs: sent(p.theirs),
       received: sent(p.received),

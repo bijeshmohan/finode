@@ -170,7 +170,7 @@ final class Server: @unchecked Sendable {
             default: return SyncSent(status: "gone", revision: latest)
             }
         }
-        if case .people(let action) = change.action, !action.adds, action.basedOn == nil, !books().contacts.contains(where: { $0.id == action.id }) {
+        if case .contacts(let action) = change.action, !action.adds, action.basedOn == nil, !books().contacts.contains(where: { $0.id == action.id }) {
             if case .remove = action { return SyncSent(status: "done", revision: latest) }
             return SyncSent(status: "gone", revision: latest)
         }
@@ -380,6 +380,27 @@ final class CopyTests: XCTestCase {
         shelf.clear()
         XCTAssertEqual(try SqliteShelf(file: file).waiting(), [])
         XCTAssertNil(try SqliteShelf(file: file).owner())
+    }
+
+    /// Until 2026-12-27 a contact was called a person: what such an app wrote down is still read, and sent, after it is updated.
+    func testWhatWaitedWhenAContactWasCalledAPersonIsNotLost() throws {
+        func read(_ action: String) throws -> Action {
+            try Waiting.read(Data(#"{"key":"one","made":788000000.123,"today":"2026-12-27","action":\#(action)}"#.utf8)).action
+        }
+        XCTAssertEqual(try read(#"{"do":"add_person","id":"a","person":{"name":"Asha"}}"#), .contacts(.add(id: "a", contact: NewContact(name: "Asha"))))
+        XCTAssertEqual(try read(#"{"do":"change_person","id":"a","change":{"phone":"98"}}"#), .contacts(.change(id: "a", change: ContactChange(phone: "98"))))
+        XCTAssertEqual(try read(#"{"do":"archive_person","id":"a"}"#), .contacts(.archive(id: "a")))
+        XCTAssertEqual(try read(#"{"do":"restore_person","id":"a"}"#), .contacts(.restore(id: "a")))
+        XCTAssertEqual(try read(#"{"do":"remove_person","id":"a"}"#), .contacts(.remove(id: "a")))
+        let settled = try read(#"{"do":"settle","id":"s","person_id":"a","settlement":{"direction":"sent","amount":"5","date":"2026-12-27","account_id":"b"}}"#)
+        guard case .contacts(.settle(_, let who, _)) = settled else { return XCTFail("not a settlement") }
+        XCTAssertEqual(who, "a")
+        let form = EntryForm(kind: "expense", date: "2026-12-27", payee: "Dinner", comment: nil, rows: [], tags: [],
+                             share: Share(kind: "expense", method: "equal", contacts: [ShareContact(contactId: "a")]))
+        let now = Waiting(key: "one", action: .record(id: "r", form: form), made: Date(timeIntervalSinceReferenceDate: 788_000_000.123), today: "2026-12-27")
+        let then = String(decoding: try Api.encoder.encode(now), as: UTF8.self).replacingOccurrences(of: "\"contacts\"", with: "\"people\"")
+        XCTAssertTrue(then.contains("people"))
+        XCTAssertEqual(try Waiting.read(Data(then.utf8)), now)
     }
 
     func testADamagedFileIsStartedAgain() throws {
