@@ -1,0 +1,99 @@
+package app.finode.ui.components
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
+import app.finode.data.api.CycleChoice
+import app.finode.data.api.MonthBar
+import app.finode.money.Grouping
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The months as bars (2026-12-28): a tap goes to a month, a swipe only looks. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class PeriodBarsTest {
+    /** The empty screen the bars are drawn on, which the app itself does not have. */
+    @get:Rule(order = 0)
+    val activity = object : ExternalResource() {
+        override fun before() {
+            val app = RuntimeEnvironment.getApplication()
+            val component = ComponentName(app, ComponentActivity::class.java)
+            shadowOf(app.packageManager).addOrUpdateActivity(ActivityInfo().apply {
+                packageName = component.packageName
+                name = component.className
+                theme = android.R.style.Theme_Material_Light_NoActionBar
+            })
+        }
+    }
+
+    @get:Rule(order = 1)
+    val compose = createComposeRule()
+
+    private val bars = monthBarsOf((listOf("2025-11", "2025-12") + (1..11).map { "2026-%02d".format(it) }).map { MonthBar(it, "250.00") })
+
+    @Test
+    fun `a tap goes to a month and a swipe only looks`() {
+        var month by mutableStateOf("2026-11")
+        val picked = mutableListOf<String>()
+        compose.setContent {
+            FinodeTheme {
+                PeriodBars(bars, month, Books("2026-11-13", "INR", Grouping.INDIAN), rememberLazyListState()) {
+                    picked += it
+                    month = it
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("November 2026, ₹250").assertIsSelected().performClick()
+        compose.onNodeWithTag("months").performTouchInput { swipeRight() }
+        compose.onNodeWithTag("months").performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), picked)
+        compose.onNodeWithContentDescription("November 2025, ₹250").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("2025-11"), picked)
+        compose.onNodeWithContentDescription("November 2025, ₹250").assertIsSelected().assertIsDisplayed()
+        // The month chosen in the top bar brings its bar into view.
+        month = "2026-11"
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("November 2026, ₹250").assertIsSelected().assertIsDisplayed()
+    }
+
+    @Test
+    fun `the year is said under the first in view and where another starts`() {
+        fun under(seen: IntRange) = seen.map { yearUnder(bars, it, seen, "2026") }
+        assertEquals(listOf("2025", null, "2026", null, null, null), under(0..5))
+        assertEquals(listOf("2025", "2026", null, null, null, null), under(1..6))
+        assertEquals(List(6) { null }, under(2..7))
+    }
+
+    @Test
+    fun `a card's bills are named by their statement's month`() {
+        val open = CycleChoice("2026-10-16", "2026-11-15", current = true, spent = "90.00")
+        val last = CycleChoice("2026-09-16", "2026-10-15", current = false, spent = "70.00", statementBalance = "120.00")
+        assertEquals(listOf("Oct" to "120.00", "Now" to "90.00"), billBarsOf(listOf(open, last)).map { it.name to it.amount })
+        assertEquals(emptyList<PeriodBar>(), billBarsOf(listOf(open)))
+    }
+}

@@ -78,7 +78,8 @@ struct SortingPages {
             kind: kind, month: picked.monthText,
             total: amountText(found.map(\.change).total()),
             entries: found.map { registerRow($0.entry, $0.change, earning) },
-            nearest: nearestDay(ledger.lines(on: categoryId).map(\.entry.date), first, last, today: today.iso))
+            nearest: nearestDay(ledger.lines(on: categoryId).map(\.entry.date), first, last, today: today.iso),
+            months: monthBars(ledger.lines(on: categoryId).map { ($0.entry.date, signed([$0], kind)) }, today: today))
     }
 
     /// Signed as the money went: what was earned (or a refund of spending) came in, the rest went out.

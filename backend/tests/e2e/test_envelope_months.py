@@ -31,4 +31,5 @@ def test_an_envelopes_month_goes_back_and_only_this_month_fills(signed_in_page: 
     page.wait_for_url(re.compile(rf"\?month={last:%Y-%m}$"))
     expect(page.get_by_test_id("envelope-figure")).to_have_text("₹300")
     expect(card).to_contain_text("At the month's end · started at ₹0")
-    expect(card.get_by_role("button")).to_have_count(0)
+    for name in ("Fill", "Move"):
+        expect(card.get_by_role("button", name=name, exact=True)).to_have_count(0)

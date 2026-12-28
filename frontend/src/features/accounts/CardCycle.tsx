@@ -2,6 +2,7 @@
 // https://claude.ai/artifact/VKbdjzT6et5mrf7xavV4Nt). It follows the cycle chosen on the line under the name: this cycle is what was spent in it, with what is owed in all and the last
 // bill to pay; a closed cycle is its statement, and the latest one what is left to pay of it. The figures are the
 // server's (`AccountView.cycle`, `AccountView.bill`).
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { useCurrency, useGrouping } from "../../hooks/currency";
@@ -18,7 +19,16 @@ import type { AccountView } from "./queries";
 type Cycle = NonNullable<AccountView["cycle"]>;
 type Bill = NonNullable<AccountView["bill"]>;
 
-export function CardCycle({ view, cycle }: { view: AccountView; cycle: Cycle }) {
+export function CardCycle({
+  view,
+  cycle,
+  children,
+}: {
+  view: AccountView;
+  cycle: Cycle;
+  /** The bills as bars, at the card's foot. */
+  children?: ReactNode;
+}) {
   const grouping = useGrouping();
   const code = useCurrency();
   const today = useToday();
@@ -100,6 +110,7 @@ export function CardCycle({ view, cycle }: { view: AccountView; cycle: Cycle }) 
           )}
         </>
       )}
+      {children}
     </section>
   );
 }

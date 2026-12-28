@@ -16,6 +16,7 @@ import { InBar } from "../../components/TopBar";
 import { MonthPill, monthLabel } from "../../components/MonthPill";
 import { longDate, monthName } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
+import { monthBars, PeriodBars } from "../../components/PeriodBars";
 import { type Chosen, FilterSheet, type FilterKey } from "./FilterSheet";
 import { type ListFilters, useTransactionsPages } from "./queries";
 import { TransactionList } from "../../components/entries/TransactionList";
@@ -128,6 +129,10 @@ export function TransactionsPage() {
     return `/transactions?${next.toString()}`;
   }
 
+  const goTo = (chosen: string) => {
+    setParams(new URLSearchParams(addressWith({ month: chosen }).split("?")[1]));
+  };
+
   const applied = first?.applied ?? [];
   // A tag's list (what Tags opens) is a page of its own: its quiet month says where the tag was used, as a category's does.
   const [only] = applied;
@@ -172,13 +177,7 @@ export function TransactionsPage() {
           <Icon name="filter" />
           {applied.length ? `Filter · ${String(applied.length)}` : "Filter"}
         </button>
-        <MonthPill
-          month={month}
-          max={thisMonth}
-          onChange={(m) => {
-            setParams(new URLSearchParams(addressWith({ month: m }).split("?")[1]));
-          }}
-        />
+        <MonthPill month={month} max={thisMonth} onChange={goTo} />
       </div>
       {applied.length > 0 && (
         <p className={styles.applied}>
@@ -193,6 +192,8 @@ export function TransactionsPage() {
           ))}
         </p>
       )}
+
+      <PeriodBars bars={monthBars(first?.months)} selected={month} onPick={goTo} />
 
       {first && first.upcoming.length > 0 && (
         <UpcomingCard

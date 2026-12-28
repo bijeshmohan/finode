@@ -14,6 +14,8 @@ struct CategoryScreen: View {
     @State private var asking = false
     @State private var recording = false
     @State private var choosingMonth = false
+    /// Which months the bars show.
+    @State private var barsFrom: Double?
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -23,7 +25,12 @@ struct CategoryScreen: View {
             // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
             let unused = v.entries.isEmpty && v.nearest == nil
             let earning = v.kind == "income"
+            let bars = PeriodBar.months(v.months)
             List {
+                if !bars.isEmpty {
+                    PeriodBars(bars: bars, selected: v.month, books: books, start: $barsFrom) { month = $0 == thisMonth ? nil : $0 }
+                        .onPaper()
+                }
                 if let closedOn = v.closedOn {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")
@@ -50,7 +57,7 @@ struct CategoryScreen: View {
                 }
             }
             .pageList()
-            .whenEmpty(v.entries.isEmpty) {
+            .whenEmpty(v.entries.isEmpty, under: bars.isEmpty ? 0 : barsRoom) {
                 if let near = v.nearest {
                     EmptyPeriodPage(says: EmptyPeriod(month: v.month, nearest: near, today: books.today)) { month = String(near.prefix(7)) }
                 } else {

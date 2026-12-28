@@ -3,6 +3,7 @@ package app.finode.ui.categories
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,10 +34,12 @@ import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.MonthChip
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
+import app.finode.ui.components.PeriodBars
 import app.finode.ui.components.RegisterRowView
 import app.finode.ui.components.byDay
 import app.finode.ui.components.emptyPage
 import app.finode.ui.components.emptyPeriod
+import app.finode.ui.components.monthBarsOf
 import app.finode.ui.components.periodLine
 import app.finode.ui.components.quietMonth
 import app.finode.ui.components.rememberSaving
@@ -46,6 +49,8 @@ import app.finode.ui.components.rememberSaving
 @Composable
 fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: Modifier, open: Open, onBack: () -> Unit, done: Done) {
     var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    // Which months the bars show.
+    val barsAt = rememberLazyListState()
     // A category is changed and deleted here and nowhere else (the owner's choice, 2026-12-24).
     var menu by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -76,6 +81,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
         val unused = v.entries.isEmpty() && v.nearest == null
         val earning = v.kind == "income"
+        val bars = monthBarsOf(v.months)
         val sub = if (unused) (if (v.closedOn != null) "closed" else null) else periodLine(
             monthLabel(v.month, thisMonth), v.entries.size, "transaction", "transactions",
             if (v.entries.isEmpty()) null else "${withCurrency(formatMoney(v.total, books.grouping), books.currency)} ${if (earning) "earned" else "spent"}",
@@ -102,6 +108,11 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             },
         ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
+            if (bars.isNotEmpty()) {
+                item(key = "months") {
+                    PeriodBars(bars, v.month, books, barsAt, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { month = it }
+                }
+            }
             if (v.closedOn != null) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp)) {
@@ -117,7 +128,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             }
             if (v.entries.isEmpty()) {
                 val near = v.nearest
-                val alone = v.closedOn == null
+                val alone = v.closedOn == null && bars.isEmpty()
                 if (near != null) {
                     emptyPeriod(quietMonth(v.month, near, books.today), alone) { month = near.substring(0, 7) }
                 } else {
@@ -133,7 +144,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                     }
                 }
             }
-            byDay(v.entries, books, date = { it.date }, key = { it.id }, first = v.closedOn == null) { r -> RegisterRowView(r, books, open, showBalance = false) }
+            byDay(v.entries, books, date = { it.date }, key = { it.id }, first = v.closedOn == null && bars.isEmpty()) { r -> RegisterRowView(r, books, open, showBalance = false) }
         }
     }
 }

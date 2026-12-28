@@ -338,6 +338,8 @@ struct EnvelopeScreen: View {
     /// The month chosen; nil: this one.
     @State private var month: String?
     @State private var choosingMonth = false
+    /// Which months the bars show.
+    @State private var barsFrom: Double?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -377,6 +379,9 @@ struct EnvelopeScreen: View {
                             }
                             .controlSize(.large)
                             .padding(.top, 6)
+                        }
+                        CardBars(bars: PeriodBar.months(v.months), selected: m.month, books: books, start: $barsFrom) {
+                            month = $0 == thisMonth ? nil : $0
                         }
                     }
                 }

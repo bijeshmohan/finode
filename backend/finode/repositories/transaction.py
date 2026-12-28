@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import and_, case, not_, or_, update
+from sqlalchemy import and_, case, extract, not_, or_, update
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import Session, col, func, select
@@ -377,6 +377,41 @@ class TransactionRepository:
             statement = statement.where(self._tagged(tag))
         before, after = self.db.exec(statement).one()
         return before or after
+
+    def month_totals(
+        self,
+        through: date,
+        kind: str | None,
+        kind_accounts: tuple[builtins.list[UUID], builtins.list[UUID]],
+        *,
+        account_ids: builtins.list[UUID] | None = None,
+        text: str | None = None,
+        also_ids: builtins.list[UUID] | None = None,
+        payee: str | None = None,
+        tag: str | None = None,
+    ) -> builtins.list[tuple[date, Decimal]]:
+        """What the matching entries of each month that has one come to, up to `through` (one query for all of them): the
+        month's first day and the debits of its entries of that `kind`, of its expenses without one."""
+        found = self._matching(
+            account_ids, None, through, text, kind, kind_accounts, also_ids=also_ids, payee=payee, tag=tag
+        ).subquery()
+        counted = col(Posting.amount)
+        if kind is None:
+            spends = select(Posting.transaction_id).where(
+                Posting.user_id == self.uid,
+                Posting.side == PostingSide.DEBIT,
+                col(Posting.account_id).in_(kind_accounts[0]),
+            )
+            counted = case((found.c.id.in_(spends), counted), else_=0)
+        year, month = extract("year", found.c.date), extract("month", found.c.date)
+        rows = self.db.exec(
+            select(year, month, func.sum(counted))
+            .select_from(found)
+            .join(Posting, col(Posting.transaction_id) == found.c.id)
+            .where(Posting.user_id == self.uid, Posting.side == PostingSide.DEBIT)
+            .group_by(year, month)
+        ).all()
+        return [(date(int(y), int(m), 1), Decimal(total)) for y, m, total in rows]
 
     # ---- tags ------------------------------------------------------------------------------------------------------
 

@@ -87,6 +87,14 @@ class AppliedFilter(BaseModel):
     name: str
 
 
+class MonthBarRead(BaseModel):
+    """One bar of a page's months: the month and its figure."""
+
+    # `YYYY-MM`.
+    month: str
+    amount: Decimal
+
+
 class TransactionsView(BaseModel):
     """A page of the Transactions list for one month."""
 
@@ -103,6 +111,9 @@ class TransactionsView(BaseModel):
     # Only for a month with nothing in it, and no filter but a tag: the nearest day that has an entry (of that tag), the
     # latest before the month or else the first after it. Null then means that nothing is recorded at all.
     nearest: Date | None = None
+    # What was spent each month (with a `kind`, what that kind came to), of what the filters match: every month from the
+    # first entry to this one, oldest first. Empty on later pages, and while there is only one month.
+    months: list[MonthBarRead] = []
 
 
 class FilterChoice(BaseModel):
@@ -496,6 +507,9 @@ class AccountView(BaseModel):
     # For a month or a cycle with nothing in it: the nearest day the account has an entry on (in a cycle, the day the
     # card posts it), the latest before it or else the earliest after; null with entries, or when it never had one.
     nearest: Date | None = None
+    # With a month: the balance at every month's end (what is owed, for a loan or a card), from the first entry's to this
+    # one, oldest first. Empty on later pages, and while there is only one month. A card's bars are its `cycle.cycles`.
+    months: list[MonthBarRead] = []
 
 
 class CategoryRowRead(BaseModel):
@@ -550,6 +564,8 @@ class CategoryView(BaseModel):
     # For a month with nothing in it: the nearest day, up to today, that has an entry, the latest before the month or
     # else the earliest after; null with entries, or when the category never had one.
     nearest: Date | None = None
+    # What was spent (or earned) each month, from the first entry's to this one, oldest first; empty with only one.
+    months: list[MonthBarRead] = []
     # Always none since the monthly budget went (2026-12-19); kept so older apps still read the page.
     budget: CategoryBudgetRead | None
 
@@ -860,6 +876,9 @@ class EnvelopeView(BaseModel):
     # For a month with nothing in it: the nearest day, up to today, the envelope has a line on, the latest before the
     # month or else the earliest after; null with lines, or when nothing ever went in or out.
     nearest: Date | None = None
+    # What was spent from it each month (repaid, for Credit Dues), from the first line's to this one, oldest first; empty
+    # with only one.
+    months: list[MonthBarRead] = []
     # Every other open envelope, for the Move sheet (with what is in each).
     others: list[EnvelopeRowRead]
     # Credit Dues, for the Move sheet of the person's envelopes (none on its own page, or without it).

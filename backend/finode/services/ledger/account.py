@@ -3,7 +3,7 @@ Income), balances derived from postings, closing, reopening, deleting, merging, 
 
 import builtins
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, cast
@@ -77,6 +77,8 @@ class RegisterPage:
     money_out: Decimal = Decimal("0.00")
     # With a span that has no entries: the nearest day that has one (`nearest`).
     nearest: date | None = None
+    # By month (`by_posting=False`): what each entry up to today changed, with its day, oldest first.
+    changes: list[tuple[date, Decimal]] = field(default_factory=list)
 
 
 def nearest(days: Iterable[date], first: date, last: date) -> date | None:
@@ -1094,6 +1096,7 @@ class AccountService:
             money_in=money_in,
             money_out=money_out,
             nearest=near,
+            changes=[] if by_posting else [(when[t][0], changes[t]) for t in ordered if when[t][0] <= today],
         )
 
     def update(self, account_id: UUID, data: AccountUpdate, dated: Dated | None = None) -> AccountRead | None:

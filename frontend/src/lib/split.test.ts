@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { allocation, differs, contactNote, positive, sameAmount } from "./split";
+import { shortAmountCases } from "./cases";
+import { allocation, barShares, differs, contactNote, positive, sameAmount, shortAmount } from "./split";
 
 describe("what is left to allocate on a side", () => {
   it("is the total less the rows that have an amount", () => {
@@ -82,5 +83,17 @@ describe("the note under a contact on a transfer", () => {
       "Alice pays back 1,00,000 of the 2,50,000 owed to you.",
     );
     expect(note("500", false, "200.125")).toBe("Alice pays back 200.125 of the 500 owed to you.");
+  });
+});
+
+describe("the months' bars", () => {
+  it("stand as tall as their share of the tallest in view, and never below nothing", () => {
+    expect(barShares(["50", "200", "0", "-30", "900"], ["50", "200", "0", "-30"])).toEqual([25, 100, 0, 0, 100]);
+    expect(barShares(["0", "-5"], ["0", "-5"])).toEqual([0, 0]);
+    expect(barShares(["0", "-50", "-200"], ["0", "-50", "-200"], true)).toEqual([0, 25, 100]); // a loan
+  });
+
+  it.each(shortAmountCases)("writes %s %s as %s", (value, code, expected) => {
+    expect(shortAmount(value, code)).toBe(expected);
   });
 });

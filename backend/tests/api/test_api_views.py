@@ -2,6 +2,7 @@
 own rows (services/pages/transaction_rows.py)."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 import pytest
@@ -628,3 +629,75 @@ def test_a_cards_empty_cycle_goes_by_the_day_the_card_posts(client, books):
     assert empty["entries"] == []
     assert empty["nearest"] == "2020-03-16"
     assert cycle("2020-04-01")["nearest"] is None
+
+
+# ---- every month as a bar ----------------------------------------------------------------------------------------------
+
+
+def months_of(answer) -> dict[str, str]:
+    """The bars that are not nothing."""
+    return {b["month"]: b["amount"] for b in answer["months"] if Decimal(b["amount"])}
+
+
+def test_a_list_says_what_each_month_spent(client, books):
+    spend(client, books, on=date(2020, 11, 9), amount="100")
+    spend(client, books, on=date(2020, 11, 21), amount="20.50", tags=["goa-trip"])
+    spend(client, books, on=date(2021, 1, 2), amount="7", tags=["goa-trip"])
+    spend(client, books, on=TODAY + timedelta(days=40), amount="999", tags=["goa-trip"])
+    answer = view(client, month="2020-11")
+    months = [b["month"] for b in answer["months"]]
+    assert months[:3] == ["2020-11", "2020-12", "2021-01"], "a month with nothing in it has its bar too"
+    assert months[-1] == MONTH and len(months) == len(set(months)), "up to this month, not to what is dated ahead"
+    amounts = {b["month"]: b["amount"] for b in answer["months"]}
+    assert (amounts["2020-11"], amounts["2020-12"], amounts["2021-01"]) == ("120.50", "0.00", "7.00")
+    assert view(client, month=MONTH)["months"] == answer["months"], "the same whichever month is shown"
+    assert months_of(view(client, tag="goa-trip")) == {"2020-11": "20.50", "2021-01": "7.00"}, "the tag's own"
+    assert view(client, month="2020-11", offset=1)["months"] == [], "said once, with the first page"
+    with signed_in_as(B_USER):
+        assert view(client)["months"] == []
+
+
+def test_income_and_transfers_are_not_spending_but_count_when_asked_for(client, books):
+    lines = [leg(books["bank"], "debit", "500"), leg(books["salary"], "credit", "500")]
+    made = client.post("/api/transactions/", json={"date": "2020-11-05", "payee": "Acme", "postings": lines})
+    assert made.status_code == 201, made.text
+    spend(client, books, on=date(2020, 12, 9), amount="100")
+    by_month = {b["month"]: b["amount"] for b in view(client)["months"]}
+    assert (by_month["2020-11"], by_month["2020-12"]) == ("0.00", "100.00"), "the first entry's month, nothing spent"
+    earned = {b["month"]: b["amount"] for b in view(client, kind="income")["months"]}
+    assert earned["2020-11"] == "500.00"
+
+
+def test_books_of_one_month_have_no_bars(client, books):
+    spend(client, books, on=TODAY, tags=["goa-trip"])
+    assert view(client, tag="goa-trip")["months"] == [], "there is no other month to go to"
+
+
+def test_an_account_a_category_and_an_envelope_say_every_month(client, books):
+    envelope = new_envelope(client, "Trips")["id"]
+    fill(client, envelope, "100", "2020-11-09")
+    fill(client, envelope, "50", "2021-01-09")
+    lines = [leg(books["food"], "debit", "30"), leg(books["bank"], "credit", "30")]
+    for day in ("2020-12-01", "2021-01-31"):
+        body = {"date": day, "postings": lines, "envelopes": [{"envelope_id": envelope, "amount": "30"}]}
+        made = client.post("/api/transactions/", json=body)
+        assert made.status_code == 201, made.text
+
+    def amounts(page, count=3, **params):
+        answer = client.get(f"/api/views/{page}", params=params)
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["months"][-1]["month"] == MONTH
+        return [(b["month"], b["amount"]) for b in answer.json()["months"][:count]]
+
+    bank = amounts(f"accounts/{books['bank']['id']}", 3)
+    assert bank == [("2020-12", "-30.00"), ("2021-01", "-60.00"), ("2021-02", "-60.00")], "each month's last balance"
+    assert amounts(f"categories/{books['food']['id']}") == [
+        ("2020-12", "30.00"),
+        ("2021-01", "30.00"),
+        ("2021-02", "0.00"),
+    ]
+    assert amounts(f"envelope/{envelope}") == [("2020-11", "0.00"), ("2020-12", "30.00"), ("2021-01", "30.00")]
+    for page in (f"accounts/{books['bank']['id']}", f"categories/{books['food']['id']}"):
+        closing = client.get(f"/api/views/{page}", params={"month": "2021-01"}).json()
+        said = closing["month"]["closing"] if "accounts" in page else closing["total"]
+        assert dict(amounts(page, 2))["2021-01"] == said, "a bar is what its month's page says"

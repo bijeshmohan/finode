@@ -210,6 +210,7 @@ class AccountPages(private val ledger: Ledger, private val today: LocalDate) {
             hasMore = offset + page.size < history.size,
             nextOffset = offset + page.size,
             nearest = span?.let { (first, last) -> nearestDay(before.map(dayOf), first, last) },
+            months = if (byMonth && offset == 0) monthBars(before.map { it.entry.date to it.amount }, today, running = true) else emptyList(),
         )
     }
 

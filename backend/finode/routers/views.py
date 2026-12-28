@@ -37,7 +37,7 @@ from ..repositories.transaction import SYSTEM_PAYEES
 from ..schemas.account import AccountType
 from ..schemas.category import CategoryKindName
 from ..schemas.entry import EntryForm, ExpenseShare
-from ..schemas.envelope import EnvelopeRead
+from ..schemas.envelope import EnvelopeLine, EnvelopeRead
 from ..schemas.report import NetWorthLine
 from ..schemas.todo import TodoCard
 from ..schemas.views import (
@@ -79,6 +79,7 @@ from ..schemas.views import (
     KindRow,
     LinePartRead,
     LineRead,
+    MonthBarRead,
     OpeningFormView,
     OpenRowRead,
     PaceRead,
@@ -134,6 +135,7 @@ from ..services.pages.accounts_view import (
 from ..services.pages.categories_view import TABS, categories_page, category_form, category_page
 from ..services.pages.coming_up_view import coming_days
 from ..services.pages.home import greeting, home_view
+from ..services.pages.month_bars import MonthBar, month_bars
 from ..services.pages.pickers import (
     category_groups,
     contacts_group,
@@ -187,6 +189,10 @@ def row_read(row: TransactionRow) -> RowRead:
         icon=row.icon,
         tint=row.tint,
     )
+
+
+def bars_read(bars: list[MonthBar]) -> list[MonthBarRead]:
+    return [MonthBarRead(month=b.month, amount=b.amount) for b in bars]
 
 
 def days_of(rows: list[TransactionRow]) -> list[DayTotal]:
@@ -247,6 +253,7 @@ def transactions_view(
         error=found.error,
         applied=[AppliedFilter(key=a.key, label=a.label, name=a.name) for a in found.applied],
         nearest=found.nearest,
+        months=bars_read(found.months),
     )
 
 
@@ -651,6 +658,7 @@ def account_view(
         has_more=page.has_more,
         next_offset=page.next_offset,
         nearest=page.nearest,
+        months=bars_read(page.months),
     )
 
 
@@ -702,6 +710,7 @@ def category_view(category_id: UUID, categories: Categories, month: str = ""):
         new_transaction_url=page.new_transaction_url,
         entries=[register_read(r) for r in page.entries],
         nearest=page.nearest,
+        months=bars_read(page.months),
         budget=None,
     )
 
@@ -1075,6 +1084,9 @@ def envelope_view(envelope_id: UUID, envelopes: Envelopes, month: str = ""):
     first, last = month_span(parse_month(month, today), today)
     lines = [line for line in detail.lines if first <= line.date <= last]
 
+    def spent(line: EnvelopeLine) -> Decimal:
+        return -line.amount if line.kind in ("spend", "refund", "repaid") else ZERO
+
     def came(*kinds: str) -> Decimal:
         return sum((line.amount for line in lines if line.kind in kinds), ZERO)
 
@@ -1091,13 +1103,14 @@ def envelope_view(envelope_id: UUID, envelopes: Envelopes, month: str = ""):
             opening=opening,
             closing=lines[0].balance if lines else opening,
             filled=came("fill", "move_in", "reserved"),
-            spent=-came("spend", "refund", "repaid"),
+            spent=sum((spent(line) for line in lines), ZERO),
             moved_out=-came("move_out", "take_back"),
         ),
         closed=detail.envelope.closed,
         system=detail.system,
         lines=lines,
         nearest=None if lines else nearest((line.date for line in detail.lines if line.date <= today), first, last),
+        months=bars_read(month_bars(((line.date, spent(line)) for line in detail.lines), today)),
         others=others,
         credit=credit,
     )

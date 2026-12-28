@@ -31,6 +31,11 @@ function plainDecimal(text: string): string | null {
   return `${sign === "-" ? "-" : ""}${padded.slice(0, at) || "0"}.${padded.slice(at)}`;
 }
 
+/** The currency's own sign, where it has one. */
+export function symbolOf(code: string | null): string | undefined {
+  return code ? SYMBOLS[code] : undefined;
+}
+
 /** The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after. */
 export function withCurrency(text: string, code: string | null): string {
   if (!code) return text;

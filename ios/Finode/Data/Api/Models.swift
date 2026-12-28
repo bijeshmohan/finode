@@ -70,6 +70,12 @@ struct TransactionRow: Decodable, Identifiable {
     let tint: String?
 }
 
+/// One bar of a page's months: the month ("YYYY-MM") and its figure (services/pages/month_bars.py).
+struct MonthBar: Decodable, Equatable {
+    let month: String
+    let amount: String
+}
+
 struct TransactionsView: Decodable {
     let month: String
     let isCurrent: Bool
@@ -84,6 +90,9 @@ struct TransactionsView: Decodable {
     var days: [DayTotal]? = nil
     /// For a month with nothing in it: the nearest day that has an entry, before it if there is one (2026-12-25).
     var nearest: String? = nil
+    /// Every month from the first with an entry to this one, oldest first, each with what was spent in it; none while there is only one.
+    /// Optional so a copy saved on the phone before it came still reads.
+    var months: [MonthBar]? = nil
 }
 
 /// What a day of a list spent: the figure at the right of its heading.
@@ -424,6 +433,9 @@ struct AccountView: Decodable {
     /// For a month or a cycle with nothing in it: the nearest day, up to today, that has an entry, before it if there is one; nil
     /// when there never was one (2026-12-27).
     var nearest: String? = nil
+    /// Every month from the first with an entry to this one, oldest first, each with the balance it ended on (a card's bars are its cycles); none while there is only one.
+    /// Optional so a copy saved on the phone before it came still reads.
+    var months: [MonthBar]? = nil
 }
 
 struct CategoryView: Decodable {
@@ -442,6 +454,9 @@ struct CategoryView: Decodable {
     /// For a month with nothing in it: the nearest day, up to today, that has an entry, before it if there is one; nil
     /// when there never was one (2026-12-27).
     var nearest: String? = nil
+    /// Every month from the first with an entry to this one, oldest first, each with what it came to; none while there is only one.
+    /// Optional so a copy saved on the phone before it came still reads.
+    var months: [MonthBar]? = nil
 }
 
 struct ContactRow: Decodable, Identifiable {
@@ -1064,6 +1079,9 @@ struct EnvelopeView: Decodable {
     /// For a month with nothing in it: the nearest day, up to today, that has an entry, before it if there is one; nil
     /// when there never was one (2026-12-27).
     var nearest: String? = nil
+    /// Every month from the first with an entry to this one, oldest first, each with what was spent from the envelope; none while there is only one.
+    /// Optional so a copy saved on the phone before it came still reads.
+    var months: [MonthBar]? = nil
 }
 
 /// Money into an envelope from Unallocated (no `from`), between two, or back to Unallocated (no `to`). Taking more

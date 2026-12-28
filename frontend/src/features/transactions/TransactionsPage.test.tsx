@@ -13,6 +13,7 @@ function page(overrides: Partial<TransactionsView> = {}): TransactionsView {
   return {
     month: "2026-11",
     is_current: true,
+    months: [],
     rows: [row()],
     days: [],
     total: 1,

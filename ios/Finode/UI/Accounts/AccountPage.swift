@@ -20,6 +20,8 @@ struct AccountScreen: View {
     @State private var editing = false
     @State private var asking = false
     @State private var choosingMonth = false
+    /// Which months the bars show.
+    @State private var barsFrom: Double?
     @State private var paying: String?
     @State private var recording = false
     @State private var problem: String?
@@ -244,6 +246,15 @@ struct AccountScreen: View {
         }
         if v.canSetDays {
             Button("Add the bill days") { editing = true }
+        }
+        if let c = v.cycle {
+            CardBars(bars: PeriodBar.bills(c.cycles), selected: c.end, books: books, start: $barsFrom) { end in
+                (cycle, shown) = (c.cycles?.first { $0.end == end }?.current == true ? nil : end, 0)
+            }
+        } else if let m = v.month {
+            CardBars(bars: PeriodBar.months(v.months), selected: m.month, books: books, start: $barsFrom, owed: m.owed) {
+                (month, shown) = ($0 == thisMonth ? nil : $0, 0)
+            }
         }
     }
 

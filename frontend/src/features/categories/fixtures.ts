@@ -29,6 +29,7 @@ export function category(over: Partial<CategoryView> = {}): CategoryView {
     closed_on: null,
     month: "2026-11",
     is_current: true,
+    months: [],
     total: "350.00",
     can_delete: true,
     new_transaction_url: `/transactions/new?category=${ids.food}&back=/categories/${ids.food}`,

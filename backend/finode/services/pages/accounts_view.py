@@ -15,6 +15,7 @@ from ..ledger.account import AccountService, RegisterPage
 from ..ledger.account_tree import Node, build_tree, without_contacts
 from ..ledger.account_types import BUDGET_KEYS, TYPE_KEYS, TYPE_NAMES, TYPE_ROOTS
 from ..ledger.net_worth import NetWorth, net_worth
+from .month_bars import MonthBar, month_bars
 from .transaction_rows import LinePart, RegisterRow, UpcomingItem, account_register_row, is_inflow
 
 # An account whose newest entry is older than this says so on its card; a newer one has nothing to add.
@@ -153,6 +154,8 @@ class AccountPage:
     nearest: date | None
     # Part of a group's balance that was posted to the group itself.
     direct: Decimal | None
+    # With a month: every month's closing balance (the first chunk only).
+    months: list[MonthBar] = field(default_factory=list)
     # A group's open accounts, as cards (name and balance, nothing under them: the owner's choice, 2026-12-15).
     cards: list[Node] = field(default_factory=list)
 
@@ -260,6 +263,7 @@ def account_page(
         direct=node.account.balance - sum((c.account.balance for c in node.children), Decimal("0.00"))
         if node.postable and node.children
         else None,
+        months=month_bars(page.changes, today, running=True) if by_month and offset == 0 else [],
         cards=shown_cards,
     )
 

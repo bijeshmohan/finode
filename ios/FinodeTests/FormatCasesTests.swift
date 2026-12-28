@@ -28,6 +28,10 @@ final class FormatCasesTests: XCTestCase {
         each("amount") { c in XCTAssertEqual(withCurrency(c[0]!, c[1]), c[2]) }
     }
 
+    func testShortAmount() {
+        each("short_amount") { c in XCTAssertEqual(shortAmount(c[0]!, c[1]), c[2]) }
+    }
+
     func testFriendlyDate() {
         each("friendly_date") { c in XCTAssertEqual(friendlyDate(c[0]!, today: c[1]!), c[2]) }
     }

@@ -37,6 +37,8 @@ export function useAccount(id: string, period: { cycle?: string; month?: string 
       ),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.has_more ? last.next_offset : undefined),
+    // Another month shows the last one until it is in, so the bars stay where they are; never another account.
+    placeholderData: (last, of) => (of?.queryKey[2] === id ? last : undefined),
   });
 }
 

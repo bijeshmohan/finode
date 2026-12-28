@@ -35,7 +35,14 @@ struct ListPages {
             upcomingTotal: ahead.isEmpty || ahead.contains { $0.kind == "income" } ? nil : total(ahead.map(\.amount)),
             applied: applied(filter), days: days(shown),
             nearest: found.isEmpty && wholeList(filter) && text.isEmpty && kind == nil
-                ? nearestDay(ledger.entries.filter(matches).map(\.date), picked.iso, last, today: today.iso) : nil)
+                ? nearestDay(ledger.entries.filter(matches).map(\.date), picked.iso, last, today: today.iso) : nil,
+            months: offset == 0 ? monthBars(ledger.entries.filter(matches).map { ($0.date, counted($0, kind)) }, today: today) : [])
+    }
+
+    /// What an entry adds to its month's bar: its amount when it is of the `kind` asked for, spending without one.
+    private func counted(_ entry: KeptEntry, _ kind: String?) -> Decimal {
+        let lines = ledger.lines(of: entry.id)
+        return kind != nil || rows.kind(lines) == "expense" ? lines.filter(\.debit).total() : 0
     }
 
     /// Everything, or all of one tag: a list with a page of its own, whose quiet month says where to go next.

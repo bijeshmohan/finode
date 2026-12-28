@@ -24,6 +24,8 @@ export function useCategory(id: string, month: string | null) {
   const api = useApi();
   return useQuery({
     queryKey: [...VIEWS, "category", id, month ?? ""],
+    // Another month shows the last one until it is in, so the bars stay where they are; never another category.
+    placeholderData: (last, of) => (of?.queryKey[2] === id ? last : undefined),
     queryFn: () =>
       data(
         api.GET("/api/views/categories/{category_id}", {

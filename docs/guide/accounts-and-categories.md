@@ -45,7 +45,7 @@ A credit card's balance is what you owe. A purchase on it is spending the day yo
 
 ### A month of an account
 
-An account's page shows **one month at a time** (a credit card with its bill days shows a billing cycle instead). The month is on the line under its name, and in the top bar on the phones (November; the year shows for another year). The card shows the **balance** (today's for this month, the month's last day for a past one), what it started the month at, and the **money in** and **money out** that month, transfers between your own accounts included. For a loan it is what was **added** and what you **repaid**. The list below holds only that month's transactions. Tap the month to pick another. A category's page and an envelope's page work the same way.
+An account's page shows **one month at a time** (a credit card with its bill days shows a billing cycle instead). The month is on the line under its name, and in the top bar on the phones (November; the year shows for another year). The card shows the **balance** (today's for this month, the month's last day for a past one), what it started the month at, and the **money in** and **money out** that month, transfers between your own accounts included. For a loan it is what was **added** and what you **repaid**. The list below holds only that month's transactions. The **bars** are its last six months, each as tall as the balance at its end (for a card, each bill): tap one to go to that month, swipe them sideways to see older ones, or tap the month's name to pick any. A category's page and an envelope's page work the same way, with what each month spent (or earned).
 
 ### A card's bill
 
@@ -57,7 +57,7 @@ An account that holds a balance cannot be closed. A closed account keeps its his
 
 ## Categories page
 
-**Categories** lists what your money is for, by name: your **Income** categories (Salary, Interest) or your **Expense** categories (Groceries, Rent), one kind at a time, with a switch between them. Envelopes are something else: the money you set aside, kept on the Envelopes page ([Budgeting](budgeting.md)), and a category never picks one. A category is a name, an icon and a colour, and each row shows just that. The **+** at the top adds one (on the web, the line after the list). Tap a category to open its own page: what it came to in a month and that month's transactions (tap the month to pick another). Its **…** menu has **Edit** (change the name, icon or colour) and **Delete** (it asks first).
+**Categories** lists what your money is for, by name: your **Income** categories (Salary, Interest) or your **Expense** categories (Groceries, Rent), one kind at a time, with a switch between them. Envelopes are something else: the money you set aside, kept on the Envelopes page ([Budgeting](budgeting.md)), and a category never picks one. A category is a name, an icon and a colour, and each row shows just that. The **+** at the top adds one (on the web, the line after the list). Tap a category to open its own page: what it came to in a month and that month's transactions (tap a bar, or the month's name, to see another). Its **…** menu has **Edit** (change the name, icon or colour) and **Delete** (it asks first).
 
 <img src="img/categories.png" alt="The Categories page: the switch between Income and Expense, and the categories by name" width="300">
 

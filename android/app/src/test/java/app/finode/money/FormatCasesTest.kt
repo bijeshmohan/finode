@@ -29,6 +29,9 @@ class FormatCasesTest {
     fun amount() = each("amount") { (text, code, expected) -> assertEquals(expected, withCurrency(text!!, code)) }
 
     @Test
+    fun shortAmounts() = each("short_amount") { (value, code, expected) -> assertEquals(expected, shortAmount(value!!, code)) }
+
+    @Test
     fun friendlyDates() = each("friendly_date") { (day, today, expected) ->
         assertEquals(expected, friendlyDate(day!!, today!!))
     }

@@ -58,7 +58,15 @@ class ListPages(private val ledger: Ledger, private val today: LocalDate) {
             } else {
                 null
             },
+            months = if (offset == 0) monthBars(ledger.entries.filter(matches).map { it.date to counted(it, kind) }, today) else emptyList(),
         )
+    }
+
+    /** What an entry adds to its month's bar: its amount when it is of the [kind] asked for, spending without one. */
+    private fun counted(entry: EntryRow, kind: String?): BigDecimal {
+        val lines = ledger.linesOf(entry.id)
+        val counts = !kind.isNullOrEmpty() || rows.kind(lines) == "expense"
+        return if (counts) lines.filter { it.debit }.fold(ZERO) { sum, l -> sum + l.amount } else ZERO
     }
 
     /** Everything, or all of one tag: a list with a page of its own, whose quiet month says where to go next. */

@@ -1,0 +1,179 @@
+package app.finode.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.finode.data.api.CycleChoice
+import app.finode.data.api.MonthBar
+import app.finode.money.formatMoney
+import app.finode.money.monthName
+import app.finode.money.shortAmount
+import app.finode.money.withCurrency
+
+// A page's months as bars (the owner's choice, 2026-12-28; docs/developer/reference/ui-look.md, "Months as bars"): six at a
+// time, swiped sideways for older ones; a tap goes to that month. Swiping only looks: the page stays on its month until a
+// bar is tapped. Material has no chart, so this is its own parts: a row that scrolls and snaps, one of whose items is
+// selected, in the theme's shapes, type and motion.
+
+/** How many are seen at a time. */
+const val BARS_SHOWN = 6
+
+/** One bar: a month, or a card's bill. [id]: the month ("2026-12"), or the statement date of a card's cycle. */
+data class PeriodBar(val id: String, val name: String, val year: String, val amount: String)
+
+fun monthBarsOf(months: List<MonthBar>): List<PeriodBar> =
+    months.map { PeriodBar(it.month, monthName(it.month).take(3), it.month.take(4), it.amount) }
+
+/** Each bill by its statement's month; for the cycle still open ("Now"), what was spent so far. */
+fun billBarsOf(cycles: List<CycleChoice>): List<PeriodBar> = if (cycles.size < 2) emptyList() else cycles.reversed().map {
+    PeriodBar(it.end, if (it.current) "Now" else monthName(it.end).take(3), it.end.take(4), it.statementBalance ?: it.spent)
+}
+
+/** The year said under bar [i]: under the first in view and where another starts, and not at all while all in view are
+ * this year's (the owner's choice, 2026-12-28). [bars] are oldest first, [seen] the ones in view. */
+fun yearUnder(bars: List<PeriodBar>, i: Int, seen: IntRange, thisYear: String): String? = when {
+    seen.none { bars[it].year != thisYear } -> null
+    i == seen.first || startsYear(bars, i) -> bars[i].year
+    else -> null
+}
+
+private fun startsYear(bars: List<PeriodBar>, i: Int) = i > 0 && bars[i].year != bars[i - 1].year
+
+/** [state] is kept by the page, whose list is made anew for every month. It counts from the newest, which stands at the
+ * right however few there are. [owed]: balances of what is owed (a loan), which are below zero, so a bar stands by how
+ * much it is. */
+@Composable
+fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: LazyListState, modifier: Modifier = Modifier, owed: Boolean = false, onPick: (String) -> Unit) {
+    val t = LocalTokens.current
+    val thisYear = books.today.take(4)
+    val last = bars.lastIndex
+    val seen by remember(bars, state) {
+        derivedStateOf {
+            val end = (last - state.firstVisibleItemIndex).coerceIn(0, last)
+            (end - BARS_SHOWN + 1).coerceAtLeast(0)..end
+        }
+    }
+    // Only for drawing: what is written is the amount itself.
+    val heights = remember(bars, owed) { bars.map { ((it.amount.toFloatOrNull() ?: 0f) * if (owed) -1 else 1).coerceAtLeast(0f) } }
+    // As tall as the tallest in view.
+    val top = seen.maxOf { heights[it] }
+    // The room for the years stays, so that nothing under the bars moves as they are swiped.
+    val years = bars.any { it.year != thisYear }
+    // The month chosen in the top bar brings its bar into view.
+    LaunchedEffect(selected, bars.size) {
+        val at = last - bars.indexOfFirst { it.id == selected }
+        if (at <= last && at !in state.firstVisibleItemIndex until state.firstVisibleItemIndex + BARS_SHOWN) {
+            state.animateScrollToItem((at - BARS_SHOWN / 2).coerceAtLeast(0))
+        }
+    }
+    LazyRow(
+        state = state,
+        reverseLayout = true,
+        flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
+        modifier = modifier.fillMaxWidth().selectableGroup().testTag("months"),
+    ) {
+        itemsIndexed(bars.asReversed(), key = { _, bar -> bar.id }) { back, bar ->
+            val i = last - back
+            val on = bar.id == selected
+            // Nothing, or less than nothing, is a stub: the month is still there to tap.
+            val tall by animateFloatAsState(
+                if (top > 0f) (heights[i] / top).coerceIn(STUB, 1f) else STUB,
+                MaterialTheme.motionScheme.defaultSpatialSpec(),
+                label = "bar",
+            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillParentMaxWidth(1f / BARS_SHOWN)
+                    .then(if (startsYear(bars, i)) Modifier.yearLine(t.muted.copy(alpha = 0.5f)) else Modifier)
+                    .clip(MaterialTheme.shapes.medium)
+                    .selectable(selected = on, role = Role.Tab) { if (!on) onPick(bar.id) }
+                    .semantics {
+                        contentDescription = (if (bar.name == "Now") "This cycle" else "${monthName(bar.id)} ${bar.year}") +
+                            ", " + withCurrency(formatMoney(bar.amount, books.grouping), books.currency)
+                    }
+                    .padding(bottom = 4.dp),
+            ) {
+                Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (on) shortAmount(bar.amount, books.currency) else "",
+                        color = t.text,
+                        fontFamily = FigureFont,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentWidth(unbounded = true),
+                    )
+                    Box(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 9.dp), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier.fillMaxWidth().fillMaxHeight(tall.coerceIn(0f, 1f)).clip(MaterialTheme.shapes.small)
+                                .background(if (on) t.text else t.text.copy(alpha = 0.17f)),
+                        )
+                    }
+                    Text(
+                        bar.name,
+                        color = if (on) t.text else t.muted,
+                        fontWeight = if (on) FontWeight.Bold else null,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    if (years) {
+                        Text(yearUnder(bars, i, seen, thisYear).orEmpty(), color = if (on) t.text else t.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val STUB = 0.05f
+
+/** Between a December and the January after it. */
+private fun Modifier.yearLine(color: Color) = drawBehind {
+    val dash = 3.dp.toPx()
+    drawLine(color, Offset.Zero, Offset(0f, size.height), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)))
+}
+
+/** The bars at the foot of a page's card, under a hairline. */
+@Composable
+fun CardBars(bars: List<PeriodBar>, selected: String, books: Books, state: LazyListState, owed: Boolean = false, onPick: (String) -> Unit) {
+    if (bars.isEmpty()) return
+    HorizontalDivider(Modifier.padding(top = 4.dp), color = LocalTokens.current.border)
+    PeriodBars(bars, selected, books, state, owed = owed, onPick = onPick)
+}

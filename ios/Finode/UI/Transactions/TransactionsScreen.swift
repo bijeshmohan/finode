@@ -30,6 +30,8 @@ struct TransactionsScreen: View {
     @State private var attempt = 0
     @State private var filtering = false
     @State private var choosingMonth = false
+    /// Which months the bars show.
+    @State private var barsFrom: Double?
     @State private var upcomingOpen = false
     @Environment(\.record) private var record
 
@@ -158,7 +160,12 @@ struct TransactionsScreen: View {
         let alone = rows.isEmpty && view.upcoming.isEmpty && view.applied.isEmpty
         let early = rows.count < view.total ? LoadsMore.early(rows) : nil
         let more = { shown = rows.count + ListPages.page }
+        let bars = PeriodBar.months(view.months)
         List {
+            if !bars.isEmpty {
+                PeriodBars(bars: bars, selected: view.month, books: books, start: $barsFrom) { (month, shown) = ($0 == thisMonth ? "" : $0, 0) }
+                    .onPaper()
+            }
             ForEach(view.applied) { a in
                 HStack {
                     Text("\(a.label): \(a.name)")
@@ -201,7 +208,7 @@ struct TransactionsScreen: View {
             }
         }
         .pageList()
-        .whenEmpty(alone) { nothing(view) }
+        .whenEmpty(alone, under: bars.isEmpty ? 0 : barsRoom) { nothing(view) }
         // Another month or filter starts at its top, not as far down as the last one was read.
         .id(place)
     }
