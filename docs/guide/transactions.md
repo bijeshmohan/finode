@@ -75,4 +75,4 @@ Open a row and tap **Edit**.  **Delete** asks first, then removes the entry for 
 - A real negative (an overdrawn account, an overspent category, a debt) keeps its `−` and red.
 - In **INR** amounts are grouped the Indian way (`12,34,567.00`), with `₹` in front of large figures. Other currencies are grouped in thousands.
 
-> The details sheet keeps to what you came for: accounts, categories, envelopes, people, related entries, tags and the note.
+> The details sheet keeps to what you came for: accounts, categories, envelopes, contacts, related entries, tags and the note.

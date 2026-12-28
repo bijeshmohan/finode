@@ -108,15 +108,15 @@ private struct PageEdge: View {
 
 /// Where the panel leads: the tabs, then the pages with no tab of their own.
 enum Place: Hashable {
-    case tab(AppTab), people, tags
+    case tab(AppTab), contacts, tags
 
     static let tabs: [Place] = [.tab(.budgets), .tab(.accounts), .tab(.transactions), .tab(.categories)]
-    static let more: [Place] = [.people, .tags]
+    static let more: [Place] = [.contacts, .tags]
 
     var name: String {
         switch self {
         case .tab(let tab): tab.name
-        case .people: "People"
+        case .contacts: "Contacts"
         case .tags: "Tags"
         }
     }
@@ -124,7 +124,7 @@ enum Place: Hashable {
     var symbol: String {
         switch self {
         case .tab(let tab): tab.symbol
-        case .people: "person.2"
+        case .contacts: "person.2"
         case .tags: "number"
         }
     }

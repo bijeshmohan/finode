@@ -1145,6 +1145,31 @@
         "title": "AddCategory",
         "type": "object"
       },
+      "AddContact": {
+        "description": "Add a person, under the id the phone gave them. What they already owed is an `open_balance` after it.",
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/ContactNew"
+          },
+          "do": {
+            "const": "add_contact",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "contact"
+        ],
+        "title": "AddContact",
+        "type": "object"
+      },
       "AddEnvelope": {
         "properties": {
           "do": {
@@ -1167,31 +1192,6 @@
           "envelope"
         ],
         "title": "AddEnvelope",
-        "type": "object"
-      },
-      "AddPerson": {
-        "description": "Add a person, under the id the phone gave them. What they already owed is an `open_balance` after it.",
-        "properties": {
-          "do": {
-            "const": "add_person",
-            "title": "Do",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "person": {
-            "$ref": "#/components/schemas/ContactNew"
-          }
-        },
-        "required": [
-          "do",
-          "id",
-          "person"
-        ],
-        "title": "AddPerson",
         "type": "object"
       },
       "AllocationIn": {
@@ -1424,10 +1424,10 @@
         "title": "AppliedFilter",
         "type": "object"
       },
-      "ArchivePerson": {
+      "ArchiveContact": {
         "properties": {
           "do": {
-            "const": "archive_person",
+            "const": "archive_contact",
             "title": "Do",
             "type": "string"
           },
@@ -1441,7 +1441,7 @@
           "do",
           "id"
         ],
-        "title": "ArchivePerson",
+        "title": "ArchiveContact",
         "type": "object"
       },
       "AssistantsRead": {
@@ -2692,6 +2692,31 @@
         "title": "ChangeCategory",
         "type": "object"
       },
+      "ChangeContact": {
+        "description": "Change what `change` names of a person; an empty email, phone or note clears it.",
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/ContactUpdate"
+          },
+          "do": {
+            "const": "change_contact",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id",
+          "change"
+        ],
+        "title": "ChangeContact",
+        "type": "object"
+      },
       "ChangeEnvelope": {
         "properties": {
           "change": {
@@ -2744,31 +2769,6 @@
           "change"
         ],
         "title": "ChangeOpening",
-        "type": "object"
-      },
-      "ChangePerson": {
-        "description": "Change what `change` names of a person; an empty email, phone or note clears it.",
-        "properties": {
-          "change": {
-            "$ref": "#/components/schemas/ContactUpdate"
-          },
-          "do": {
-            "const": "change_person",
-            "title": "Do",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "do",
-          "id",
-          "change"
-        ],
-        "title": "ChangePerson",
         "type": "object"
       },
       "ChangeSettings": {
@@ -3150,6 +3150,25 @@
         "title": "ConsentResult",
         "type": "object"
       },
+      "ContactChip": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ContactChip",
+        "type": "object"
+      },
       "ContactCreate": {
         "properties": {
           "email": {
@@ -3229,6 +3248,55 @@
           "contact"
         ],
         "title": "ContactDeleteResult",
+        "type": "object"
+      },
+      "ContactEntryView": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_reverse": {
+            "title": "Can Reverse",
+            "type": "boolean"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "title",
+          "date",
+          "amount",
+          "notes",
+          "can_edit",
+          "can_reverse"
+        ],
+        "title": "ContactEntryView",
         "type": "object"
       },
       "ContactNew": {
@@ -3421,6 +3489,112 @@
         "title": "ContactRead",
         "type": "object"
       },
+      "ContactRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ContactRef",
+        "type": "object"
+      },
+      "ContactRowRead": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net",
+            "type": "string"
+          },
+          "sub": {
+            "title": "Sub",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sub",
+          "net"
+        ],
+        "title": "ContactRowRead",
+        "type": "object"
+      },
+      "ContactShare-Input": {
+        "description": "A person a bill is shared with.",
+        "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "contact_id"
+        ],
+        "title": "ContactShare",
+        "type": "object"
+      },
+      "ContactShare-Output": {
+        "description": "A person a bill is shared with.",
+        "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "contact_id"
+        ],
+        "title": "ContactShare",
+        "type": "object"
+      },
       "ContactSummary": {
         "properties": {
           "contact_id": {
@@ -3542,6 +3716,197 @@
           }
         },
         "title": "ContactUpdate",
+        "type": "object"
+      },
+      "ContactView": {
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityRowRead"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inside_net": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Inside Net",
+            "type": "string"
+          },
+          "more_activity": {
+            "title": "More Activity",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "open": {
+            "items": {
+              "$ref": "#/components/schemas/OpenRowRead"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "outside_net": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outside Net",
+            "type": "string"
+          },
+          "payable": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Payable",
+            "type": "string"
+          },
+          "payable_outside": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Payable Outside",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "receivable": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Receivable",
+            "type": "string"
+          },
+          "receivable_outside": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Receivable Outside",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "email",
+          "notes",
+          "archived",
+          "receivable",
+          "payable",
+          "net",
+          "open",
+          "activity",
+          "more_activity"
+        ],
+        "title": "ContactView",
+        "type": "object"
+      },
+      "ContactsView": {
+        "properties": {
+          "difference": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Difference",
+            "type": "string"
+          },
+          "everyone": {
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "has_archived": {
+            "title": "Has Archived",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "owe_total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Owe Total",
+            "type": "string"
+          },
+          "owed_total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Owed Total",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ContactRowRead"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "show": {
+            "enum": [
+              "all",
+              "owed",
+              "owe",
+              "archived"
+            ],
+            "title": "Show",
+            "type": "string"
+          },
+          "shows": {
+            "items": {
+              "$ref": "#/components/schemas/ShowChoice"
+            },
+            "title": "Shows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "show",
+          "shows",
+          "has_archived",
+          "everyone",
+          "owed_total",
+          "owe_total",
+          "difference",
+          "label",
+          "rows"
+        ],
+        "title": "ContactsView",
         "type": "object"
       },
       "CrashReport": {
@@ -3745,7 +4110,7 @@
         "type": "object"
       },
       "Delete": {
-        "description": "Delete an entry, or undo what was done with a person.",
+        "description": "Delete an entry, or undo what was done with a contact.",
         "properties": {
           "based_on": {
             "minimum": 0.0,
@@ -3973,6 +4338,25 @@
             "title": "Comment",
             "type": "string"
           },
+          "contact_page": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Page"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactRef"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -4043,34 +4427,15 @@
             "title": "Payee",
             "type": "string"
           },
-          "payee_person": {
+          "payee_contact": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PersonRef"
+                "$ref": "#/components/schemas/ContactRef"
               },
               {
                 "type": "null"
               }
             ]
-          },
-          "people": {
-            "items": {
-              "$ref": "#/components/schemas/PersonRef"
-            },
-            "title": "People",
-            "type": "array"
-          },
-          "person_page": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Person Page"
           },
           "related": {
             "anyOf": [
@@ -4115,17 +4480,17 @@
           "date",
           "total",
           "payee",
-          "payee_person",
+          "payee_contact",
           "comment",
           "tags",
           "related",
           "from_rows",
           "to_rows",
           "mode",
-          "people",
+          "contacts",
           "expense_share",
           "income_share",
-          "person_page",
+          "contact_page",
           "groups",
           "account_types",
           "envelopes",
@@ -5229,8 +5594,15 @@
         "type": "object"
       },
       "ExpenseShare-Input": {
-        "description": "A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each\nowes you. The accounts it was paid from are the form's rows.",
+        "description": "A bill you paid and share with contacts, as the Split form describes it. The server works out the shares and what each\nowes you. The accounts it was paid from are the form's rows.",
         "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactShare-Input"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
           "kind": {
             "const": "expense",
             "default": "expense",
@@ -5247,13 +5619,6 @@
             ],
             "title": "Method",
             "type": "string"
-          },
-          "people": {
-            "items": {
-              "$ref": "#/components/schemas/PersonShare-Input"
-            },
-            "title": "People",
-            "type": "array"
           },
           "self_value": {
             "anyOf": [
@@ -5275,8 +5640,15 @@
         "type": "object"
       },
       "ExpenseShare-Output": {
-        "description": "A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each\nowes you. The accounts it was paid from are the form's rows.",
+        "description": "A bill you paid and share with contacts, as the Split form describes it. The server works out the shares and what each\nowes you. The accounts it was paid from are the form's rows.",
         "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactShare-Output"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
           "kind": {
             "const": "expense",
             "default": "expense",
@@ -5293,13 +5665,6 @@
             ],
             "title": "Method",
             "type": "string"
-          },
-          "people": {
-            "items": {
-              "$ref": "#/components/schemas/PersonShare-Output"
-            },
-            "title": "People",
-            "type": "array"
           },
           "self_value": {
             "anyOf": [
@@ -5406,7 +5771,7 @@
         "type": "object"
       },
       "ForgiveCreate": {
-        "description": "Letting a debt go. `receivable`: what the person owes you and you will not ask back, spent in an Expense\ncategory (Gifts given). `payable`: what you owed them and they let you off, income in an Income category (Gifts\nreceived). It clears what is owed oldest first, never beyond it, and moves the budget through the category.",
+        "description": "Letting a debt go. `receivable`: what the contact owes you and you will not ask back, spent in an Expense\ncategory (Gifts given). `payable`: what you owed them and they let you off, income in an Income category (Gifts\nreceived). It clears what is owed oldest first, never beyond it, and moves the budget through the category.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -5480,6 +5845,10 @@
             "title": "Categories",
             "type": "array"
           },
+          "contact_name": {
+            "title": "Contact Name",
+            "type": "string"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -5509,14 +5878,10 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Owed",
             "type": "string"
-          },
-          "person_name": {
-            "title": "Person Name",
-            "type": "string"
           }
         },
         "required": [
-          "person_name",
+          "contact_name",
           "direction",
           "owed",
           "date",
@@ -5537,7 +5902,7 @@
         "type": "object"
       },
       "FormRow": {
-        "description": "One row of the Add screen: what it shows (an account, a category or a person) and, when it has one, its amount,\nthe category of a payment into a loan or fund, and the day it posts.",
+        "description": "One row of the Add screen: what it shows (an account, a category or a contact) and, when it has one, its amount,\nthe category of a payment into a loan or fund, and the day it posts.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -6104,7 +6469,7 @@
         "type": "object"
       },
       "IncomeShare-Input": {
-        "description": "Income shared with people, as the Split form describes it.",
+        "description": "Income shared with contacts, as the Split form describes it.",
         "properties": {
           "account_id": {
             "anyOf": [
@@ -6130,25 +6495,25 @@
             ],
             "title": "Category Id"
           },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/IncomePart-Input"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
           "kind": {
             "const": "income",
             "default": "income",
             "title": "Kind",
             "type": "string"
-          },
-          "people": {
-            "items": {
-              "$ref": "#/components/schemas/IncomePart-Input"
-            },
-            "title": "People",
-            "type": "array"
           }
         },
         "title": "IncomeShare",
         "type": "object"
       },
       "IncomeShare-Output": {
-        "description": "Income shared with people, as the Split form describes it.",
+        "description": "Income shared with contacts, as the Split form describes it.",
         "properties": {
           "account_id": {
             "anyOf": [
@@ -6174,18 +6539,18 @@
             ],
             "title": "Category Id"
           },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/IncomePart-Output"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
           "kind": {
             "const": "income",
             "default": "income",
             "title": "Kind",
             "type": "string"
-          },
-          "people": {
-            "items": {
-              "$ref": "#/components/schemas/IncomePart-Output"
-            },
-            "title": "People",
-            "type": "array"
           }
         },
         "title": "IncomeShare",
@@ -6241,6 +6606,11 @@
             "title": "Cards",
             "type": "array"
           },
+          "contacts": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Contacts",
+            "type": "string"
+          },
           "icon": {
             "title": "Icon",
             "type": "string"
@@ -6256,11 +6626,6 @@
           "owed": {
             "title": "Owed",
             "type": "boolean"
-          },
-          "people": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "People",
-            "type": "string"
           },
           "total": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -6285,7 +6650,7 @@
           "in_budget",
           "total",
           "owed",
-          "people",
+          "contacts",
           "all_closed",
           "cards"
         ],
@@ -6295,6 +6660,11 @@
       "LetGo": {
         "description": "Forgive what is owed, either way: the entry `id`.",
         "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
           "do": {
             "const": "forgive",
             "title": "Do",
@@ -6307,17 +6677,12 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
-          },
-          "person_id": {
-            "format": "uuid",
-            "title": "Person Id",
-            "type": "string"
           }
         },
         "required": [
           "do",
           "id",
-          "person_id",
+          "contact_id",
           "forgive"
         ],
         "title": "LetGo",
@@ -6663,6 +7028,11 @@
       "OpenBalance": {
         "description": "What a person already owed, or was owed, before finode: the entry `id` (`opening_id`: see `AddAccount`).",
         "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
           "do": {
             "const": "open_balance",
             "title": "Do",
@@ -6687,17 +7057,12 @@
               }
             ],
             "title": "Opening Id"
-          },
-          "person_id": {
-            "format": "uuid",
-            "title": "Person Id",
-            "type": "string"
           }
         },
         "required": [
           "do",
           "id",
-          "person_id",
+          "contact_id",
           "opening"
         ],
         "title": "OpenBalance",
@@ -6776,7 +7141,7 @@
         "type": "object"
       },
       "OpeningBalanceCreate": {
-        "description": "What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your\nown accounts move; the person's accounts are inside the budget, so it counts in Unallocated.",
+        "description": "What a contact already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your\nown accounts move; the contact's accounts are inside the budget, so it counts in Unallocated.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -6903,6 +7268,10 @@
             ],
             "title": "Amount"
           },
+          "contact_name": {
+            "title": "Contact Name",
+            "type": "string"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -6940,14 +7309,10 @@
               }
             ],
             "title": "Paid"
-          },
-          "person_name": {
-            "title": "Person Name",
-            "type": "string"
           }
         },
         "required": [
-          "person_name",
+          "contact_name",
           "editing",
           "direction",
           "amount",
@@ -7135,393 +7500,28 @@
         "type": "object"
       },
       "PayeeSuggestions": {
-        "description": "The chips under the payee field: names to fill in, or after an \"@\" people to name on the entry.",
+        "description": "The chips under the payee field: names to fill in, or after an \"@\" contacts to name on the entry.",
         "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactChip"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
           "names": {
             "items": {
               "type": "string"
             },
             "title": "Names",
             "type": "array"
-          },
-          "people": {
-            "items": {
-              "$ref": "#/components/schemas/PersonChip"
-            },
-            "title": "People",
-            "type": "array"
           }
         },
         "title": "PayeeSuggestions",
         "type": "object"
       },
-      "PeopleView": {
-        "properties": {
-          "difference": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Difference",
-            "type": "string"
-          },
-          "everyone": {
-            "title": "Everyone",
-            "type": "boolean"
-          },
-          "has_archived": {
-            "title": "Has Archived",
-            "type": "boolean"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "owe_total": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Owe Total",
-            "type": "string"
-          },
-          "owed_total": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Owed Total",
-            "type": "string"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/PersonRowRead"
-            },
-            "title": "Rows",
-            "type": "array"
-          },
-          "show": {
-            "enum": [
-              "all",
-              "owed",
-              "owe",
-              "archived"
-            ],
-            "title": "Show",
-            "type": "string"
-          },
-          "shows": {
-            "items": {
-              "$ref": "#/components/schemas/ShowChoice"
-            },
-            "title": "Shows",
-            "type": "array"
-          }
-        },
-        "required": [
-          "show",
-          "shows",
-          "has_archived",
-          "everyone",
-          "owed_total",
-          "owe_total",
-          "difference",
-          "label",
-          "rows"
-        ],
-        "title": "PeopleView",
-        "type": "object"
-      },
-      "PersonChip": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "PersonChip",
-        "type": "object"
-      },
-      "PersonEntryView": {
-        "properties": {
-          "amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Amount",
-            "type": "string"
-          },
-          "can_edit": {
-            "title": "Can Edit",
-            "type": "boolean"
-          },
-          "can_reverse": {
-            "title": "Can Reverse",
-            "type": "boolean"
-          },
-          "date": {
-            "format": "date",
-            "title": "Date",
-            "type": "string"
-          },
-          "notes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Notes",
-            "type": "array"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "transaction_id": {
-            "format": "uuid",
-            "title": "Transaction Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "transaction_id",
-          "title",
-          "date",
-          "amount",
-          "notes",
-          "can_edit",
-          "can_reverse"
-        ],
-        "title": "PersonEntryView",
-        "type": "object"
-      },
-      "PersonRef": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "PersonRef",
-        "type": "object"
-      },
-      "PersonRowRead": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "net": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Net",
-            "type": "string"
-          },
-          "sub": {
-            "title": "Sub",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "sub",
-          "net"
-        ],
-        "title": "PersonRowRead",
-        "type": "object"
-      },
-      "PersonShare-Input": {
-        "description": "A person a bill is shared with.",
-        "properties": {
-          "contact_id": {
-            "format": "uuid",
-            "title": "Contact Id",
-            "type": "string"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "required": [
-          "contact_id"
-        ],
-        "title": "PersonShare",
-        "type": "object"
-      },
-      "PersonShare-Output": {
-        "description": "A person a bill is shared with.",
-        "properties": {
-          "contact_id": {
-            "format": "uuid",
-            "title": "Contact Id",
-            "type": "string"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "required": [
-          "contact_id"
-        ],
-        "title": "PersonShare",
-        "type": "object"
-      },
-      "PersonView": {
-        "properties": {
-          "activity": {
-            "items": {
-              "$ref": "#/components/schemas/ActivityRowRead"
-            },
-            "title": "Activity",
-            "type": "array"
-          },
-          "archived": {
-            "title": "Archived",
-            "type": "boolean"
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "inside_net": {
-            "default": "0",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Inside Net",
-            "type": "string"
-          },
-          "more_activity": {
-            "title": "More Activity",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "net": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Net",
-            "type": "string"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "open": {
-            "items": {
-              "$ref": "#/components/schemas/OpenRowRead"
-            },
-            "title": "Open",
-            "type": "array"
-          },
-          "outside_net": {
-            "default": "0",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Outside Net",
-            "type": "string"
-          },
-          "payable": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Payable",
-            "type": "string"
-          },
-          "payable_outside": {
-            "default": "0",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Payable Outside",
-            "type": "string"
-          },
-          "phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone"
-          },
-          "receivable": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Receivable",
-            "type": "string"
-          },
-          "receivable_outside": {
-            "default": "0",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Receivable Outside",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "phone",
-          "email",
-          "notes",
-          "archived",
-          "receivable",
-          "payable",
-          "net",
-          "open",
-          "activity",
-          "more_activity"
-        ],
-        "title": "PersonView",
-        "type": "object"
-      },
       "PickGroupRead": {
-        "description": "One group of the pickers, named for its type: Assets, Liabilities, Equity, People, Income or Expenses.",
+        "description": "One group of the pickers, named for its type: Assets, Liabilities, Equity, Contacts, Income or Expenses.",
         "properties": {
           "options": {
             "items": {
@@ -7926,7 +7926,7 @@
         "type": "object"
       },
       "Record": {
-        "description": "Record a new entry, under the id the phone gave it: an ordinary one, money to or from a person, or a bill or an\nincome shared with people.",
+        "description": "Record a new entry, under the id the phone gave it: an ordinary one, money to or from a contact, or a bill or an\nincome shared with contacts.",
         "properties": {
           "do": {
             "const": "record",
@@ -8212,6 +8212,27 @@
         "title": "RemoveCategory",
         "type": "object"
       },
+      "RemoveContact": {
+        "description": "Delete a person nothing was ever done with, or archive one with history.",
+        "properties": {
+          "do": {
+            "const": "remove_contact",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "RemoveContact",
+        "type": "object"
+      },
       "RemoveEnvelope": {
         "description": "Delete an envelope nothing went through, or close one with history: what is in it goes back to Unallocated on\n`date`, as the move `move_id`.",
         "properties": {
@@ -8243,27 +8264,6 @@
           "move_id"
         ],
         "title": "RemoveEnvelope",
-        "type": "object"
-      },
-      "RemovePerson": {
-        "description": "Delete a person nothing was ever done with, or archive one with history.",
-        "properties": {
-          "do": {
-            "const": "remove_person",
-            "title": "Do",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "do",
-          "id"
-        ],
-        "title": "RemovePerson",
         "type": "object"
       },
       "RenameTag": {
@@ -8354,10 +8354,10 @@
         "title": "ResetPassword",
         "type": "object"
       },
-      "RestorePerson": {
+      "RestoreContact": {
         "properties": {
           "do": {
-            "const": "restore_person",
+            "const": "restore_contact",
             "title": "Do",
             "type": "string"
           },
@@ -8371,7 +8371,7 @@
           "do",
           "id"
         ],
-        "title": "RestorePerson",
+        "title": "RestoreContact",
         "type": "object"
       },
       "RestoreSummary": {
@@ -8615,6 +8615,11 @@
       "Settle": {
         "description": "Pay back what is owed, or be paid back, oldest first: the entry `id`.",
         "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
           "do": {
             "const": "settle",
             "title": "Do",
@@ -8625,11 +8630,6 @@
             "title": "Id",
             "type": "string"
           },
-          "person_id": {
-            "format": "uuid",
-            "title": "Person Id",
-            "type": "string"
-          },
           "settlement": {
             "$ref": "#/components/schemas/SettlementCreate"
           }
@@ -8637,7 +8637,7 @@
         "required": [
           "do",
           "id",
-          "person_id",
+          "contact_id",
           "settlement"
         ],
         "title": "Settle",
@@ -8943,7 +8943,7 @@
         "type": "object"
       },
       "SharePreview": {
-        "description": "What a bill or an income shared with people would do: `expense` for a bill, `income` for an income.",
+        "description": "What a bill or an income shared with contacts would do: `expense` for a bill, `income` for an income.",
         "properties": {
           "expense": {
             "anyOf": [
@@ -9038,7 +9038,7 @@
         "title": "SharePreviewAsk",
         "type": "object"
       },
-      "SharedPersonRead": {
+      "SharedContactRead": {
         "description": "A contact a bill was shared with, and how it stands between you now.",
         "properties": {
           "contact_id": {
@@ -9089,17 +9089,17 @@
           "outstanding",
           "settled_on"
         ],
-        "title": "SharedPersonRead",
+        "title": "SharedContactRead",
         "type": "object"
       },
       "SharedWithRead": {
         "description": "Who a bill was shared with, for the entry's own page.",
         "properties": {
-          "people": {
+          "contacts": {
             "items": {
-              "$ref": "#/components/schemas/SharedPersonRead"
+              "$ref": "#/components/schemas/SharedContactRead"
             },
-            "title": "People",
+            "title": "Contacts",
             "type": "array"
           },
           "still_owed": {
@@ -9116,7 +9116,7 @@
         "required": [
           "your_share",
           "still_owed",
-          "people"
+          "contacts"
         ],
         "title": "SharedWithRead",
         "type": "object"
@@ -9534,16 +9534,16 @@
               "mapping": {
                 "add_account": "#/components/schemas/AddAccount",
                 "add_category": "#/components/schemas/AddCategory",
+                "add_contact": "#/components/schemas/AddContact",
                 "add_envelope": "#/components/schemas/AddEnvelope",
-                "add_person": "#/components/schemas/AddPerson",
-                "archive_person": "#/components/schemas/ArchivePerson",
+                "archive_contact": "#/components/schemas/ArchiveContact",
                 "categories": "#/components/schemas/SortCategories",
                 "change": "#/components/schemas/Change",
                 "change_account": "#/components/schemas/ChangeAccount",
                 "change_category": "#/components/schemas/ChangeCategory",
+                "change_contact": "#/components/schemas/ChangeContact",
                 "change_envelope": "#/components/schemas/ChangeEnvelope",
                 "change_opening": "#/components/schemas/ChangeOpening",
-                "change_person": "#/components/schemas/ChangePerson",
                 "close_account": "#/components/schemas/CloseAccount",
                 "delete": "#/components/schemas/Delete",
                 "delete_account": "#/components/schemas/DeleteAccount",
@@ -9555,12 +9555,12 @@
                 "open_balance": "#/components/schemas/OpenBalance",
                 "record": "#/components/schemas/Record",
                 "remove_category": "#/components/schemas/RemoveCategory",
+                "remove_contact": "#/components/schemas/RemoveContact",
                 "remove_envelope": "#/components/schemas/RemoveEnvelope",
-                "remove_person": "#/components/schemas/RemovePerson",
                 "rename_tag": "#/components/schemas/RenameTag",
                 "reopen_account": "#/components/schemas/ReopenAccount",
                 "reopen_category": "#/components/schemas/ReopenCategory",
-                "restore_person": "#/components/schemas/RestorePerson",
+                "restore_contact": "#/components/schemas/RestoreContact",
                 "settings": "#/components/schemas/ChangeSettings",
                 "settle": "#/components/schemas/Settle"
               },
@@ -9631,19 +9631,19 @@
                 "$ref": "#/components/schemas/DeleteTag"
               },
               {
-                "$ref": "#/components/schemas/AddPerson"
+                "$ref": "#/components/schemas/AddContact"
               },
               {
-                "$ref": "#/components/schemas/ChangePerson"
+                "$ref": "#/components/schemas/ChangeContact"
               },
               {
-                "$ref": "#/components/schemas/ArchivePerson"
+                "$ref": "#/components/schemas/ArchiveContact"
               },
               {
-                "$ref": "#/components/schemas/RestorePerson"
+                "$ref": "#/components/schemas/RestoreContact"
               },
               {
-                "$ref": "#/components/schemas/RemovePerson"
+                "$ref": "#/components/schemas/RemoveContact"
               },
               {
                 "$ref": "#/components/schemas/OpenBalance"
@@ -10209,6 +10209,16 @@
             ],
             "title": "Comment"
           },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "envelopes": {
             "$ref": "#/components/schemas/EnvelopeSplitRead"
           },
@@ -10237,16 +10247,6 @@
           "loan_like": {
             "title": "Loan Like",
             "type": "boolean"
-          },
-          "person": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "related": {
             "items": {
@@ -10336,7 +10336,7 @@
           "tags",
           "related_to",
           "related",
-          "person",
+          "contact",
           "loan_like",
           "with_names",
           "shared_with",
@@ -14649,7 +14649,7 @@
     },
     "/api/entries": {
       "post": {
-        "description": "Record what the Add screen says. A category on a row posts on Expenses or Income with it; a person on a transfer is\na loan or a borrowing (paying back what is owed first); `payee_contact` names a person as a gift; `share` with `total`\nrecords a bill or an income shared with people (the Split), the server working out each share and what is owed.\nThe phone apps send an `Idempotency-Key` with each entry they saved offline: the same key again answers with the\nentry it already recorded, so a retry never records it twice.",
+        "description": "Record what the Add screen says. A category on a row posts on Expenses or Income with it; a person on a transfer is\na loan or a borrowing (paying back what is owed first); `payee_contact` names a contact as a gift; `share` with `total`\nrecords a bill or an income shared with contacts (the Split), the server working out each share and what is owed.\nThe phone apps send an `Idempotency-Key` with each entry they saved offline: the same key again answers with the\nentry it already recorded, so a retry never records it twice.",
         "operationId": "create_entry_api_entries_post",
         "parameters": [
           {
@@ -16588,7 +16588,7 @@
     },
     "/api/transactions/payee-suggestions": {
       "get": {
-        "description": "The Add screen's chips: names of people you pay that match what is typed (most paid first), or after an \"@\"\nyour people; `only=people` offers people only. Names only, never accounts.",
+        "description": "The Add screen's chips: names of people you pay that match what is typed (most paid first), or after an \"@\"\nyour contacts; `only=contacts` offers contacts only. Names only, never accounts.",
         "operationId": "payee_suggestions_api_transactions_payee_suggestions_get",
         "parameters": [
           {
@@ -16899,7 +16899,7 @@
         ]
       },
       "put": {
-        "description": "Split an entry's expense or income across categories of its kind, each with an amount, together at most the\nwhole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are\nuntouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a person, the wrong kind, too much.",
+        "description": "Split an entry's expense or income across categories of its kind, each with an amount, together at most the\nwhole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are\nuntouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a contact, the wrong kind, too much.",
         "operationId": "set_entry_categories_api_transactions__transaction_id__categories_put",
         "parameters": [
           {
@@ -17228,7 +17228,7 @@
     },
     "/api/views/accounts": {
       "get": {
-        "description": "The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind\nit, then a row of cards per type in the person's order, each card with its balance.\nClosed accounts are listed too, marked, for \"Load more\".",
+        "description": "The Accounts page: its figure, net worth (every account at what was paid, contacts' included) with the sum behind\nit, then a row of cards per type in the person's order, each card with its balance.\nClosed accounts are listed too, marked, for \"Load more\".",
         "operationId": "accounts_view_api_views_accounts_get",
         "responses": {
           "200": {
@@ -17563,9 +17563,225 @@
         ]
       }
     },
+    "/api/views/contacts": {
+      "get": {
+        "description": "The Contacts list (`show`: `all`, `owed`: they owe you, `owe`: you owe them, `archived`): each person's `net` (above\nzero they owe you) and quiet line (`sub`), what is owed to you and by you in all, and whether anyone is archived.",
+        "operationId": "contacts_view_api_views_contacts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "title": "Show",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Contacts View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/api/views/contacts/{contact_id}": {
+      "get": {
+        "description": "A contact's page: what they owe you or you owe them, the `open` amounts (`who` says which way only when they are\nowed both ways; `settled` of `original` when part is paid) and the newest 30 entries done with them (`title`, `sub`,\n`income`), with how many older ones are not listed.",
+        "operationId": "contact_view_api_views_contacts__contact_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Contact View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/api/views/contacts/{contact_id}/entries/{transaction_id}": {
+      "get": {
+        "description": "One entry done with a contact, as its sheet shows it: `title`, the `notes` under it, whether it can be edited\n(an opening balance) or reversed (everything but an evened-out entry). 404 for an entry that is not theirs.",
+        "operationId": "contact_entry_view_api_views_contacts__contact_id__entries__transaction_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEntryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Contact Entry View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/api/views/contacts/{contact_id}/forgive": {
+      "get": {
+        "description": "Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the\namount it offers), today, and the categories of that side: Expense ones to let go of what they owe you, Income\nones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.\n404 for a contact who is not the caller's.",
+        "operationId": "forgive_form_view_api_views_contacts__contact_id__forgive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outside",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Outside",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgiveFormView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Forgive Form View",
+        "tags": [
+          "views"
+        ]
+      }
+    },
     "/api/views/entry-form": {
       "get": {
-        "description": "Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a\n`category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,\ninside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their\nbalances and budget flags, the people, the categories, the envelopes, and where a new account or category can go.",
+        "description": "Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a\n`category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,\ninside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their\nbalances and budget flags, the contacts, the categories, the envelopes, and where a new account or category can go.",
         "operationId": "entry_form_api_views_entry_form_get",
         "parameters": [
           {
@@ -17763,7 +17979,7 @@
     },
     "/api/views/entry-share-preview": {
       "post": {
-        "description": "What the Add screen's Split would do, as typed so far: each share and what is owed for a bill, your income and\nthe people's parts for an income. Nothing is saved. A Split that cannot be saved yet is refused with the reason (400;\n404 for a person, account or category that is not the caller's), which the screen shows in place of the preview.",
+        "description": "What the Add screen's Split would do, as typed so far: each share and what is owed for a bill, your income and\nthe contacts' parts for an income. Nothing is saved. A Split that cannot be saved yet is refused with the reason (400;\n404 for a contact, account or category that is not the caller's), which the screen shows in place of the preview.",
         "operationId": "entry_share_preview_api_views_entry_share_preview_post",
         "requestBody": {
           "content": {
@@ -17945,7 +18161,7 @@
     },
     "/api/views/opening-form": {
       "get": {
-        "description": "Where the opening balance form starts: blank (they owe you, today) or the person's opening balance\n`transaction_id`, with what was already `paid` back. 404 for a person or entry that is not the caller's, or an entry\nthat is not this person's opening balance.",
+        "description": "Where the opening balance form starts: blank (they owe you, today) or the contact's opening balance\n`transaction_id`, with what was already `paid` back. 404 for a contact or entry that is not the caller's, or an entry\nthat is not this contact's opening balance.",
         "operationId": "opening_form_view_api_views_opening_form_get",
         "parameters": [
           {
@@ -18004,222 +18220,6 @@
           }
         ],
         "summary": "Opening Form View",
-        "tags": [
-          "views"
-        ]
-      }
-    },
-    "/api/views/people": {
-      "get": {
-        "description": "The People list (`show`: `all`, `owed`: they owe you, `owe`: you owe them, `archived`): each person's `net` (above\nzero they owe you) and quiet line (`sub`), what is owed to you and by you in all, and whether anyone is archived.",
-        "operationId": "people_view_api_views_people_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "show",
-            "required": false,
-            "schema": {
-              "default": "all",
-              "title": "Show",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PeopleView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "People View",
-        "tags": [
-          "views"
-        ]
-      }
-    },
-    "/api/views/people/{contact_id}": {
-      "get": {
-        "description": "A person's page: what they owe you or you owe them, the `open` amounts (`who` says which way only when they are\nowed both ways; `settled` of `original` when part is paid) and the newest 30 entries done with them (`title`, `sub`,\n`income`), with how many older ones are not listed.",
-        "operationId": "person_view_api_views_people__contact_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "contact_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Contact Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PersonView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Person View",
-        "tags": [
-          "views"
-        ]
-      }
-    },
-    "/api/views/people/{contact_id}/entries/{transaction_id}": {
-      "get": {
-        "description": "One entry done with a person, as its sheet shows it: `title`, the `notes` under it, whether it can be edited\n(an opening balance) or reversed (everything but an evened-out entry). 404 for an entry that is not theirs.",
-        "operationId": "person_entry_view_api_views_people__contact_id__entries__transaction_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "contact_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Contact Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "transaction_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Transaction Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PersonEntryView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Person Entry View",
-        "tags": [
-          "views"
-        ]
-      }
-    },
-    "/api/views/people/{contact_id}/forgive": {
-      "get": {
-        "description": "Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the\namount it offers), today, and the categories of that side: Expense ones to let go of what they owe you, Income\nones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.\n404 for a person who is not the caller's.",
-        "operationId": "forgive_form_view_api_views_people__contact_id__forgive_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "contact_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Contact Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "outside",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Outside",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForgiveFormView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Forgive Form View",
         "tags": [
           "views"
         ]

@@ -14,7 +14,7 @@ from finode.routers import data as data_router
 from finode.schemas.backup import BackupFile
 from tests.books import fill, leg, new_envelope, post_account, split
 from tests.conftest import TEST_USER_ID
-from tests.people.sharing import sharing
+from tests.contacts.sharing import sharing
 from tests.svc import balanced
 
 MISSING_ID = "00000000-0000-4000-8000-0000000000ff"
@@ -519,7 +519,7 @@ def test_a_broken_file_is_refused_and_saves_nothing(client, rich):
         after = client.get("/api/backup").json()
         assert after["transactions"] == [] and not [
             a for a in after["accounts"] if a["parent_id"] and not a.get("system_key")
-        ], "nothing was saved (the four types are every person's from the start)"
+        ], "nothing was saved (the four types are every contact's from the start)"
     finally:
         as_user(TEST_USER_ID)
 
@@ -682,8 +682,8 @@ def test_a_backup_carries_contacts_and_their_accounts(client, rich):
     names = {a["id"]: a["name"] for a in doc["accounts"]}
     assert names[alice["receivable_account"]] == "Alice" == names[alice["payable_account"]]
     assert names[alice["receivable_outside_account"]] == "Alice (outside)", "every file calls them the same"
-    people = {alice[k] for k in alice if k.endswith("_account")}
-    written = [a for a in doc["accounts"] if a["id"] in people]
+    contacts = {alice[k] for k in alice if k.endswith("_account")}
+    written = [a for a in doc["accounts"] if a["id"] in contacts]
     roots = {a["id"] for a in doc["accounts"] if a["parent_id"] is None}
     assert len(written) == 4 and all(a["type"] is None and a["parent_id"] in roots for a in written)
     try:
@@ -705,15 +705,15 @@ def test_a_backup_before_contacts_restores_without_them(client, rich):
     doc = client.get("/api/backup").json()
     doc["version"] = 5
     # A file from before contacts has no accounts of a person's, nor entries with them.
-    people = {
+    contacts = {
         c[role]
         for c in doc["contacts"]
         for role in ("receivable_account", "payable_account", "receivable_outside_account", "payable_outside_account")
     }
     for key in ("contacts", "party_transactions", "obligations", "settlements", "shared_expenses"):
         del doc[key]
-    doc["accounts"] = [a for a in doc["accounts"] if a["id"] not in people]
-    doc["transactions"] = [t for t in doc["transactions"] if not {p["account"] for p in t["postings"]} & people]
+    doc["accounts"] = [a for a in doc["accounts"] if a["id"] not in contacts]
+    doc["transactions"] = [t for t in doc["transactions"] if not {p["account"] for p in t["postings"]} & contacts]
     kept = {t["id"] for t in doc["transactions"]}
     for t in doc["transactions"]:
         if t.get("related_id") not in kept:

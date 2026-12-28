@@ -4,7 +4,7 @@
 import type { components } from "../../api/schema";
 import { tidyAmount } from "../../lib/amount";
 import { crossing, positive, sameAmount, scaled, size } from "../../lib/split";
-import { chosen, isCategorySide, type Kind, KINDS, labelOf, type Side, withPerson } from "./kinds";
+import { chosen, isCategorySide, type Kind, KINDS, labelOf, type Side, withContact } from "./kinds";
 import type { PickGroup } from "./queries";
 import { amountOf, drawn, type RowState } from "./rows";
 
@@ -24,9 +24,9 @@ export interface LinesState {
   envelopes: RowState[];
   /** What a part's amounts were typed for, where that was one's own share of a bill; else they were for the whole
    * entry. A bill shared (or no longer) after its rows were filled in shows them scaled from it, and keeps what was
-   * typed, so that taking the people off brings it back. */
+   * typed, so that taking the contacts off brings it back. */
   typedFor?: Partial<Record<Part, string>>;
-  /** Money with a person kept outside the budget (the Add screen's switch). */
+  /** Money with a contact kept outside the budget (the Add screen's switch). */
   outside?: boolean;
 }
 
@@ -55,8 +55,8 @@ export interface Layout {
   /** What an amount typed now is for: your share of a bill, "" while it is not known, null for the whole entry. */
   typesFor: Record<Part, string | null>;
   way: Way;
-  /** Whether the entry is with a person: its envelopes are filed from its own page. */
-  person: boolean;
+  /** Whether the entry is with a contact: its envelopes are filed from its own page. */
+  contact: boolean;
 }
 
 function valued(rows: RowState[], whole: string, places: number): PartRow[] {
@@ -94,7 +94,7 @@ export function layOut(state: LinesState, groups: PickGroup[], places: number, b
   const debit = sideOf("debit");
   const inBudget = (rows: PartRow[]) => rows.filter((r) => chosen(r.choice, groups)?.budget);
   const [gave, given] = [inBudget(credit), inBudget(debit)];
-  const person = withPerson(
+  const contact = withContact(
     [...state.credit, ...state.debit].map((r) => r.choice),
     groups,
   );
@@ -103,7 +103,7 @@ export function layOut(state: LinesState, groups: PickGroup[], places: number, b
   let covers = "";
   let entire = "";
   const account = state.kind === "expense" ? state.credit : state.debit;
-  if (person) way = null;
+  if (contact) way = null;
   else if ((state.kind === "expense" || state.kind === "income") && account.length === 0) {
     // No account yet: most entries are paid from the budget, so the row is there from the start.
     way = state.kind === "expense" ? "out" : "in";
@@ -138,7 +138,7 @@ export function layOut(state: LinesState, groups: PickGroup[], places: number, b
     },
     whole: { credit: wholeOf("credit"), debit: wholeOf("debit"), envelopes: covers },
     way,
-    person,
+    contact,
   };
 }
 
@@ -201,8 +201,8 @@ export function linesBody(
       });
     }
   }
-  // An entry with a person says nothing of envelopes: a new one waits, a changed one keeps its split.
-  if (laid.person) return { rows, envelopes: null };
+  // An entry with a contact says nothing of envelopes: a new one waits, a changed one keeps its split.
+  if (laid.contact) return { rows, envelopes: null };
   const parts: EnvelopePart[] = [];
   for (const row of laid.way === null ? [] : laid.envelopes) {
     if (row.choice === null) continue;

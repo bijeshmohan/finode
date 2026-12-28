@@ -52,7 +52,7 @@ def test_sign_up_is_hidden_until_it_is_set_up(client, monkeypatch):
 
 
 @pytest.mark.usefixtures("signup_on")
-def test_signing_up_signs_the_person_in(client, supabase):
+def test_signing_up_signs_the_contact_in(client, supabase):
     done = sign_up(client)
     assert done.status_code == 201 and done.json() == {"signed_in": True, "check_email": False}
     assert any(c.startswith(f"{ACCESS_COOKIE}=access-1") for c in done.headers.get_list("set-cookie"))

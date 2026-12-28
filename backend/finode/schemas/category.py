@@ -129,6 +129,6 @@ class CategorySplitRead(BaseModel):
     split: Decimal
     left: Decimal
     parts: list[CategoryPartRead]
-    # Whether the split can be changed here; when not, `reason` says where (a person's page, Edit).
+    # Whether the split can be changed here; when not, `reason` says where (a contact's page, Edit).
     editable: bool
     reason: str | None = None

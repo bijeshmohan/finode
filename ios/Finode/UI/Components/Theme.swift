@@ -61,6 +61,9 @@ struct Books {
     let today: String
     let currency: String?
     var grouping: Grouping { Finode.grouping(for: currency) }
+
+    /// The same books once the day is `day`; nil while it still is `today`.
+    func on(_ day: String) -> Books? { day == today ? nil : Books(today: day, currency: currency) }
 }
 
 /// How far under its title every page starts (2026-12-24: it had differed from page to page). `pageList` sets it once
@@ -295,7 +298,7 @@ struct LoadError: View {
     }
 }
 
-/// A page about one thing (an account, a person) that is no longer there: trying again would not bring it back.
+/// A page about one thing (an account, a contact) that is no longer there: trying again would not bring it back.
 struct GoneError: View {
     /// What it was: "account", "envelope", "category", "person" or "transaction".
     let what: String

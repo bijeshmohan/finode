@@ -183,7 +183,7 @@ internal class Server(example: JsonObject) : Feed {
             }
         }
         if (action is OnBooks && !action.adds && !isThere(action)) return overtaken(change)
-        if (action is OnPeople && action !is OnEntry && !action.adds && all("contacts").none { text(it, "id") == action.id }) return overtaken(change)
+        if (action is OnContacts && action !is OnEntry && !action.adds && all("contacts").none { text(it, "id") == action.id }) return overtaken(change)
         val before = latest
         try {
             make(made, at)

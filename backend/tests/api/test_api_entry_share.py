@@ -1,11 +1,11 @@
-"""The finode app's Split and quick-add through the API: a bill or an income shared with people saved with
+"""The finode app's Split and quick-add through the API: a bill or an income shared with contacts saved with
 /api/entries, the form's view of it (and of several lines), the share preview, and where a new account or category can
 go."""
 
 from tests.api.test_api_entries import entry, made
 from tests.books import category, new_envelope, post_account
+from tests.contacts.sharing import sharing
 from tests.guards.test_isolation import B_USER, signed_in_as
-from tests.people.sharing import sharing
 from tests.svc import services
 
 
@@ -26,14 +26,14 @@ def shared_bill(bank, food, ada, total="900", **share):
         ],
         "share": {
             "kind": "expense",
-            "people": [{"contact_id": ada["id"]}],
+            "contacts": [{"contact_id": ada["id"]}],
             **share,
         },
     }
 
 
-def owed(client, person):
-    got = client.get(f"/api/contacts/{person['id']}").json()
+def owed(client, contact):
+    got = client.get(f"/api/contacts/{contact['id']}").json()
     return got["receivable"], got["payable"]
 
 
@@ -59,7 +59,7 @@ def test_an_income_shared_through_the_api(client, session, root_accounts):
                 "kind": "income",
                 "category_id": rent["id"],
                 "account_id": bank["id"],
-                "people": [{"contact_id": ada["id"], "theirs": "4000"}],
+                "contacts": [{"contact_id": ada["id"], "theirs": "4000"}],
             },
         },
     )
@@ -99,7 +99,7 @@ def test_a_conflict_is_409_and_a_stranger_is_404(client, root_accounts):
 def test_the_form_view_of_a_shared_bill(client, root_accounts):
     bank, food, ada = made(client, root_accounts)
     body = shared_bill(bank, food, ada, "1000", method="percentage", self_value="60")
-    body["share"]["people"] = [{"contact_id": ada["id"], "value": "40"}]
+    body["share"]["contacts"] = [{"contact_id": ada["id"], "value": "40"}]
     saved = client.post("/api/entries", json=body).json()
     seen = form_view(client, transaction_id=saved["transaction_id"])
     assert (seen["mode"], seen["kind"], seen["total"]) == ("split", "expense", "1000.00")
@@ -107,8 +107,8 @@ def test_the_form_view_of_a_shared_bill(client, root_accounts):
     assert share["method"] == "percentage"
     assert [(r["choice"], r["amount"]) for r in seen["from_rows"]] == [(bank["id"], "1000.00")]
     assert [(r["choice"], r["amount"]) for r in seen["to_rows"]] == [(food["id"], "600.00")], "your own share"
-    assert [p["contact_id"] for p in share["people"]] == [ada["id"]]
-    assert seen["people"] == [{"id": ada["id"], "name": "Ada"}]
+    assert [p["contact_id"] for p in share["contacts"]] == [ada["id"]]
+    assert seen["contacts"] == [{"id": ada["id"], "name": "Ada"}]
     assert "simple" not in seen
 
 
@@ -135,11 +135,11 @@ def test_the_form_view_of_several_lines(client, root_accounts):
     assert seen["from_rows"][0]["posted_on"] == "2026-11-03"
 
 
-def test_split_with_a_person_starts_ticked(client, root_accounts):
+def test_split_with_a_contact_starts_ticked(client, root_accounts):
     _, _, ada = made(client, root_accounts)
     seen = form_view(client, mode="split", **{"with": ada["id"]})
     assert (seen["mode"], seen["kind"]) == ("split", "expense")
-    assert [p["contact_id"] for p in seen["expense_share"]["people"]] == [ada["id"]]
+    assert [p["contact_id"] for p in seen["expense_share"]["contacts"]] == [ada["id"]]
     assert form_view(client)["mode"] == "simple"
 
 
@@ -167,7 +167,7 @@ def test_the_share_preview(client, root_accounts):
 
 def test_the_share_preview_says_what_is_wrong(client, root_accounts):
     bank, food, ada = made(client, root_accounts)
-    body = shared_bill(bank, food, ada, people=[])
+    body = shared_bill(bank, food, ada, contacts=[])
     refused = client.post("/api/views/entry-share-preview", json=body)
     assert (refused.status_code, refused.json()["detail"]) == (400, "choose who shares it!")
     with signed_in_as(B_USER):
@@ -190,7 +190,7 @@ def test_a_bill_paid_from_two_accounts_is_split_and_sorted_on_its_page(client, s
     bank, food, ada = made(client, root_accounts)
     card = post_account(client, {"name": "Visa", "parent_id": root_accounts["Liabilities"]}).json()
     fun, envelope = category(client, "Fun"), new_envelope(client, "Weekend")
-    body = shared_bill(bank, food, ada, "3000", people=[{"contact_id": ada["id"]}])
+    body = shared_bill(bank, food, ada, "3000", contacts=[{"contact_id": ada["id"]}])
     body["date"] = "2026-11-02"
     body["rows"] = [
         {"choice": bank["id"], "side": "credit", "amount": "2000"},
@@ -214,7 +214,7 @@ def test_a_bill_paid_from_two_accounts_is_split_and_sorted_on_its_page(client, s
     assert page["shared_with"] == {
         "your_share": "1500.00",
         "still_owed": "1500.00",
-        "people": [
+        "contacts": [
             {
                 "contact_id": ada["id"],
                 "name": "Ada",
@@ -235,7 +235,7 @@ def test_a_bill_paid_from_two_accounts_is_split_and_sorted_on_its_page(client, s
     assert page["envelopes"]["parts"][0]["balance"] == "-1500.00", "nothing was filled: it is short by what it paid"
 
     # Changing how it is shared keeps the categories, in proportion; the envelopes hold no more than your share.
-    body["share"] |= {"method": "exact", "self_value": "900", "people": [{"contact_id": ada["id"], "value": "2100"}]}
+    body["share"] |= {"method": "exact", "self_value": "900", "contacts": [{"contact_id": ada["id"], "value": "2100"}]}
     changed = client.put(f"/api/entries/{entry_id}", json=body)
     assert changed.status_code == 200, changed.text
     page = client.get(f"/api/views/transactions/{entry_id}").json()
@@ -249,7 +249,7 @@ def test_a_bill_paid_from_two_accounts_is_split_and_sorted_on_its_page(client, s
     assert paid.status_code == 201, paid.text
     shared = client.get(f"/api/views/transactions/{entry_id}").json()["shared_with"]
     assert shared["still_owed"] == "0.00"
-    assert (shared["people"][0]["outstanding"], shared["people"][0]["settled_on"]) == ("0.00", "2026-11-09")
+    assert (shared["contacts"][0]["outstanding"], shared["contacts"][0]["settled_on"]) == ("0.00", "2026-11-09")
     assert services(session).reports.trial_balance().balanced
 
 
@@ -271,10 +271,10 @@ def test_a_bill_a_friend_paid_part_of_is_read_and_reversed_not_edited(client, ro
         contact_id=ada["id"], total="600", paid="600", category_id=food["id"], account_id=bank["id"]
     )
     assert old["paid_by_others"] is True and owed(client, ada) == ("0.00", "300.00")
-    assert form_view(client, transaction_id=old["transaction_id"])["person_page"] == ada["id"]
+    assert form_view(client, transaction_id=old["transaction_id"])["contact_page"] == ada["id"]
     page = client.get(f"/api/views/transactions/{old['transaction_id']}").json()
     assert page["loan_like"] is False
-    assert (page["shared_with"]["still_owed"], page["shared_with"]["people"][0]["direction"]) == ("0.00", "payable")
+    assert (page["shared_with"]["still_owed"], page["shared_with"]["contacts"][0]["direction"]) == ("0.00", "payable")
     gone = client.post(f"/api/contacts/{ada['id']}/entries/{old['transaction_id']}/reverse")
     assert gone.status_code in (200, 204), gone.text
     assert owed(client, ada) == ("0.00", "0.00")
@@ -288,7 +288,7 @@ def test_a_bill_paid_from_savings_outside_the_budget_is_shared_too(client, sessi
         "payee": "Dinner",
         "total": "900",
         "rows": [{"choice": fund["id"], "side": "credit", "amount": "900"}],
-        "share": {"kind": "expense", "people": [{"contact_id": ada["id"]}]},
+        "share": {"kind": "expense", "contacts": [{"contact_id": ada["id"]}]},
     }
     saved = client.post("/api/entries", json=body)
     assert saved.status_code == 201, saved.text

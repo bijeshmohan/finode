@@ -96,10 +96,10 @@ class WorkedPagesTest {
             where == "views/categories" -> check(path, answer, pages.sorting.categories(asked.getValue("tab")))
             where.startsWith("views/categories/") -> check(path, answer, pages.sorting.category(last, asked["month"])!!)
             where.startsWith("transactions/") && last == "categories" -> check(path, answer, pages.sorting.split(where.split('/')[1]))
-            where == "views/people" -> check(path, answer, pages.people.people(asked.getValue("show")))
-            where.startsWith("views/people/") && "/entries/" in where ->
-                check(path, answer, pages.people.entry(where.split('/')[2], last)!!)
-            where.startsWith("views/people/") && last != "forgive" -> check(path, answer, pages.people.person(last)!!)
+            where == "views/contacts" -> check(path, answer, pages.contacts.contacts(asked.getValue("show")))
+            where.startsWith("views/contacts/") && "/entries/" in where ->
+                check(path, answer, pages.contacts.entry(where.split('/')[2], last)!!)
+            where.startsWith("views/contacts/") && last != "forgive" -> check(path, answer, pages.contacts.contact(last)!!)
             last == "forgive" -> check(path, answer, pages.dealings.forgive(where.split('/')[2], asked["outside"] == "true")!!)
             where == "views/opening-form" -> check(path, answer, pages.dealings.opening(asked.getValue("contact_id"), asked["transaction_id"])!!)
             where.startsWith("views/transactions/") -> check(path, answer, pages.entries.entry(last)!!)
@@ -113,7 +113,7 @@ class WorkedPagesTest {
             where.startsWith("envelopes/") -> check(path, answer, pages.books.envelope(last)!!)
             where == "tags/suggestions" -> check(path, answer, pages.books.tags(asked["payee"].orEmpty()))
             where == "categories/" -> check(path, open(answer), pages.forms.categories(asked.getValue("kind")))
-            where == "transactions/payee-suggestions" -> check(path, answer, pages.forms.suggestions(asked["payee"].orEmpty(), peopleOnly = false))
+            where == "transactions/payee-suggestions" -> check(path, answer, pages.forms.suggestions(asked["payee"].orEmpty(), contactsOnly = false))
             else -> {
                 fail("$path is not compared")
                 false
@@ -139,7 +139,7 @@ class WorkedPagesTest {
     }
 
     @Test
-    fun newPerson() = example("new-person")
+    fun newContact() = example("new-contact")
 
     @Test
     fun cards() = example("cards")

@@ -44,11 +44,11 @@ struct FormLine<Content: View>: View {
     }
 }
 
-/// The people an entry is shared with, as the form's With part, right before what it was for, since that is said of one's
+/// The contacts an entry is shared with, as the form's With part, right before what it was for, since that is said of one's
 /// own share only (the owner's choice, 2026-12-25): "Just me" (`none`) until some are chosen, then each with their share
 /// once the server has worked it out and one's own (`mine`), or `note`, what is still asked for.
-struct WithPeople {
-    var people: [(name: String, share: String?)] = []
+struct WithContacts {
+    var contacts: [(name: String, share: String?)] = []
     var note: String?
     var mine: String?
     var none = false
@@ -64,7 +64,7 @@ struct FormRows: View {
     let groups: [PickGroup]
     let envelopes: [PickOption]
     let books: Books
-    let shared: WithPeople?
+    let shared: WithContacts?
     let writing: FocusState<String?>.Binding
     let amount: (Part, UUID) -> Binding<String>
     let pick: (Part, LaidRow) -> Void
@@ -75,7 +75,7 @@ struct FormRows: View {
         let parts = partsShown(card.kind, laid)
         ForEach(parts) { part in
             group(part, last: part == parts.last)
-            // The people stand after the accounts: an expense or an income has one part of those.
+            // The contacts stand after the accounts: an expense or an income has one part of those.
             if part == parts.first, let shared { with(shared) }
         }
     }
@@ -97,8 +97,8 @@ struct FormRows: View {
         }
     }
 
-    @ViewBuilder private func with(_ shared: WithPeople) -> some View {
-        let several = shared.people.count + (shared.note == nil ? 0 : 1) > 1
+    @ViewBuilder private func with(_ shared: WithContacts) -> some View {
+        let several = shared.contacts.count + (shared.note == nil ? 0 : 1) > 1
         if shared.none {
             Button(action: shared.open) {
                 FormLine(label: "With") {
@@ -114,12 +114,12 @@ struct FormRows: View {
             .accessibilityLabel("With: just me")
             .formRow(ends: true)
         }
-        ForEach(Array(shared.people.enumerated()), id: \.offset) { i, person in
+        ForEach(Array(shared.contacts.enumerated()), id: \.offset) { i, contact in
             Button(action: shared.open) {
                 FormLine(label: i == 0 ? "With" : nil, several: several) {
-                    Text(person.name).font(.body.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(1)
+                    Text(contact.name).font(.body.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(1)
                     Spacer(minLength: 4)
-                    if let share = person.share { Text(money(share)).font(.figure(.body, weight: .semibold)).foregroundStyle(Tokens.text) }
+                    if let share = contact.share { Text(money(share)).font(.figure(.body, weight: .semibold)).foregroundStyle(Tokens.text) }
                     if !several { chevron }
                 }
                 .contentShape(Rectangle())
@@ -127,12 +127,12 @@ struct FormRows: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("With \(person.name)" + (person.share.map { ", \(money($0))" } ?? ""))
-            .formRow(starts: i == 0, ends: i == shared.people.count - 1 && shared.note == nil && shared.mine == nil)
+            .accessibilityLabel("With \(contact.name)" + (contact.share.map { ", \(money($0))" } ?? ""))
+            .formRow(starts: i == 0, ends: i == shared.contacts.count - 1 && shared.note == nil && shared.mine == nil)
         }
         if let note = shared.note {
             Button(action: shared.open) {
-                FormLine(label: shared.people.isEmpty ? "With" : nil, several: several) {
+                FormLine(label: shared.contacts.isEmpty ? "With" : nil, several: several) {
                     Text(note).font(.subheadline).foregroundStyle(Tokens.muted)
                     Spacer(minLength: 4)
                     if !several { chevron }
@@ -140,7 +140,7 @@ struct FormRows: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .formRow(starts: shared.people.isEmpty, ends: shared.mine == nil)
+            .formRow(starts: shared.contacts.isEmpty, ends: shared.mine == nil)
         }
         if let mine = shared.mine { said("Your share \(money(mine))", Tokens.text, ends: true) }
     }
@@ -234,14 +234,14 @@ struct FormRows: View {
         } else {
             Image(systemName: part == .envelopes ? "envelope" : symbol(group))
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(part == .envelopes || group == "People" ? Tokens.muted : BudgetColour.of(budgetGroups.contains(group ?? "")))
+                .foregroundStyle(part == .envelopes || group == "Contacts" ? Tokens.muted : BudgetColour.of(budgetGroups.contains(group ?? "")))
                 .frame(width: 26, height: 28)
                 .accessibilityHidden(true)
         }
     }
 
     private func symbol(_ group: String?) -> String {
-        group == "People" ? "person" : TypeSymbol.name(ofType: group ?? "")
+        group == "Contacts" ? "person" : TypeSymbol.name(ofType: group ?? "")
     }
 }
 

@@ -93,9 +93,9 @@ def test_the_bell_sits_where_the_web_page_puts_it(signed_in_page: Page, api: Api
     side = page.get_by_role("navigation", name="Sidebar")
     todo = side.get_by_role("button", name=re.compile("To do")).bounding_box()
     gear = side.get_by_role("link", name="Settings").bounding_box()
-    people = side.get_by_role("link", name="People").bounding_box()
-    assert todo and gear and people
-    assert people["y"] + 100 < todo["y"] < gear["y"], "at the foot, above Settings"
+    contacts = side.get_by_role("link", name="Contacts").bounding_box()
+    assert todo and gear and contacts
+    assert contacts["y"] + 100 < todo["y"] < gear["y"], "at the foot, above Settings"
 
 
 # ---- Coming up --------------------------------------------------------------------------------------------------

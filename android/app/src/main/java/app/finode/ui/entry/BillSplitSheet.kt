@@ -72,9 +72,9 @@ internal fun NobodySheet(title: String, onDismiss: () -> Unit, onAdd: () -> Unit
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             EmptyPage(
                 "user",
-                "No people yet",
+                "No contacts yet",
                 "Add who you share this with, and finode works out who owes what.",
-                EmptyAction("Add person", onClick = onAdd),
+                EmptyAction("Add contact", onClick = onAdd),
             )
         }
     }
@@ -89,7 +89,7 @@ internal fun NobodySheet(title: String, onDismiss: () -> Unit, onAdd: () -> Unit
 internal fun BillSplitSheet(
     api: Api,
     books: Books,
-    people: List<PickOption>,
+    contacts: List<PickOption>,
     /** The bill, as typed; empty while there is none. */
     total: String,
     date: String,
@@ -111,7 +111,7 @@ internal fun BillSplitSheet(
         preview = null
         note = null
         when (val d = billShare(total, split)) {
-            is ShareDraft.Missing -> note = d.what.takeIf { split.people.isNotEmpty() }
+            is ShareDraft.Missing -> note = d.what.takeIf { split.contacts.isNotEmpty() }
             is ShareDraft.Ready -> {
                 if (valued) delay(300)
                 try {
@@ -125,8 +125,8 @@ internal fun BillSplitSheet(
 
     // A row: the tick and the name, what the share comes to, and, when shares are typed, its box.
     @Composable
-    fun PersonRow(id: String?, name: String) {
-        val on = id == null || id in split.people
+    fun ContactRow(id: String?, name: String) {
+        val on = id == null || id in split.contacts
         val part = preview?.shares?.firstOrNull { if (id == null) it.isSelf else it.contactId == id }?.shareAmount
         val blue = t.tints["blue"]
         val tick: @Composable () -> Unit = {
@@ -183,7 +183,7 @@ internal fun BillSplitSheet(
                 checked = on,
                 onCheckedChange = {
                     split = split.toggled(id)
-                    wanted = id.takeIf { it in split.people }
+                    wanted = id.takeIf { it in split.contacts }
                 },
                 shapes = pieceShapes(),
                 colors = pieceColors(chosen = blue?.first ?: t.containerHigh),
@@ -218,13 +218,13 @@ internal fun BillSplitSheet(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
-                Piece(0, people.size + 1) { PersonRow(null, "You") }
-                people.forEachIndexed { i, one -> Piece(i + 1, people.size + 1) { PersonRow(one.id, one.label) } }
+                Piece(0, contacts.size + 1) { ContactRow(null, "You") }
+                contacts.forEachIndexed { i, one -> Piece(i + 1, contacts.size + 1) { ContactRow(one.id, one.label) } }
             }
             Column(Modifier.heightIn(min = 46.dp).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val bill = preview
                 if (bill != null) {
-                    val names = people.filter { it.id in split.people }.map { it.label }
+                    val names = contacts.filter { it.id in split.contacts }.map { it.label }
                     SummaryLine("Your share", money(bill.userShare))
                     SummaryLine("${namesOf(names)} ${if (names.size == 1) "owes" else "owe"} you", money(bill.othersOwe))
                 } else {

@@ -17,7 +17,7 @@ enum SlipMark: Equatable {
 
 /// Where a row leads.
 enum SlipGoal: Equatable {
-    case account(String), person(String), entry(String)
+    case account(String), contact(String), entry(String)
     case split(SplitWhat)
 }
 
@@ -60,9 +60,9 @@ private let openingIcon = "flag"
 private func size(_ amount: String) -> String { amount.hasPrefix("-") ? String(amount.dropFirst()) : amount }
 private func isMore(_ amount: String) -> Bool { sign(of: amount) == .incoming }
 
-/// Where a person's share of a bill stands: "owes you", "owes you ₹500", "paid 24 Dec". A bill recorded before
+/// Where a contact's share of a bill stands: "owes you", "owes you ₹500", "paid 24 Dec". A bill recorded before
 /// 2026-12-22 may be one they paid part of: then you owe them.
-func standing(_ p: SharedPerson, today: String, money: (String) -> String) -> String {
+func standing(_ p: SharedContact, today: String, money: (String) -> String) -> String {
     let payable = p.direction == "payable"
     if sign(of: p.outstanding) != .none {
         let word = payable ? "you owe them" : "owes you"
@@ -78,15 +78,15 @@ func slipGroups(_ d: TransactionDetails, today: String, money: (String) -> Strin
     // A line without an account is a category's or what waits for one: the Category group says those.
     let from = d.fromLines.filter { $0.accountId != nil }
     let to = d.toLines.filter { $0.accountId != nil }
-    let people = d.sharedWith?.people ?? []
-    let shared = Set(people.map(\.contactId))
+    let contacts = d.sharedWith?.contacts ?? []
+    let shared = Set(contacts.map(\.contactId))
 
     func account(_ line: DetailLine) -> SlipItem {
         let mark: SlipMark
         var goal: SlipGoal?
-        if let person = line.contactId {
+        if let contact = line.contactId {
             mark = .tile("user", tint: nil)
-            goal = .person(person)
+            goal = .contact(contact)
         } else {
             mark = line.icon.map { SlipMark.account($0, inBudget: line.inBudget == true) } ?? .tile("user", tint: nil)
             goal = line.icon == openingIcon ? nil : line.accountId.map { SlipGoal.account($0) }
@@ -122,8 +122,8 @@ func slipGroups(_ d: TransactionDetails, today: String, money: (String) -> Strin
         if let dues = e.dues, isMore(dues) { envelope.append(SlipItem(mark: .envelope, name: "Credit Dues", amount: dues)) }
     }
 
-    let with = people.map {
-        SlipItem(mark: .tile("user", tint: nil), name: $0.name, sub: standing($0, today: today, money: money), amount: $0.share, goal: .person($0.contactId))
+    let with = contacts.map {
+        SlipItem(mark: .tile("user", tint: nil), name: $0.name, sub: standing($0, today: today, money: money), amount: $0.share, goal: .contact($0.contactId))
     } + alongside.map(account)
     let related = (d.relatedTo.map { [$0] } ?? d.related ?? []).map {
         SlipItem(mark: .tile($0.icon.isEmpty ? "circle-dashed" : $0.icon, tint: $0.tint), name: $0.title, sub: shortDate($0.date, today: today),

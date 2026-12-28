@@ -61,7 +61,7 @@ describe("what the envelopes can cover", () => {
     ["between two accounts of the budget", ids.bank, ids.card, null],
     ["into a fund", ids.bank, ids.fund, "out"],
     ["out of a fund", ids.fund, ids.bank, "in"],
-    ["to a person", ids.bank, ids.ada, null],
+    ["to a contact", ids.bank, ids.ada, null],
   ])("a transfer %s", (_, from, to, way) => {
     for (const total of ["", "500"]) {
       expect(lay(entry({ kind: "transfer", total, credit: [row(from)], debit: [row(to)] })).way).toBe(way);
@@ -78,7 +78,7 @@ describe("what the envelopes can cover", () => {
     expect(body(state).envelopes).toEqual([]);
   });
 
-  it("an entry with a person says nothing of envelopes", () => {
+  it("an entry with a contact says nothing of envelopes", () => {
     const state = entry({ kind: "transfer", credit: [row(ids.bank)], debit: [row(ids.ada)] });
     expect(body(state).envelopes).toBeNull();
   });

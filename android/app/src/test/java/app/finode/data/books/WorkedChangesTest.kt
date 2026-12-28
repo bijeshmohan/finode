@@ -47,7 +47,7 @@ class WorkedChangesTest {
 
     /** A phone leaves out what the person did not change, so it clears a detail with an empty text, not with null. */
     private fun cleared(action: JsonObject): Map<String, JsonElement> {
-        if (action.getValue("do").jsonPrimitive.content !in setOf("change_person", "change_opening")) return emptyMap()
+        if (action.getValue("do").jsonPrimitive.content !in setOf("change_contact", "change_opening")) return emptyMap()
         return mapOf("change" to JsonObject(action.getValue("change").jsonObject.mapValues { if (it.value is JsonNull) JsonPrimitive("") else it.value }))
     }
 
@@ -88,7 +88,7 @@ class WorkedChangesTest {
                 })
                 return@buildJsonObject
             }
-            is AddPerson, is ChangePerson, is ArchivePerson, is RestorePerson, is RemovePerson -> return@buildJsonObject
+            is AddContact, is ChangeContact, is ArchiveContact, is RestoreContact, is RemoveContact -> return@buildJsonObject
             else -> {}
         }
         if (action is OnBooks) { // a tag
@@ -129,7 +129,7 @@ class WorkedChangesTest {
     }
 
     /** Everyone, by id: who they are, their accounts, what is owed and what it came from. */
-    private fun people(rows: Rows): Map<String, JsonObject> {
+    private fun contacts(rows: Rows): Map<String, JsonObject> {
         val evened = rows.dealings.filter { it.purpose == "netoff" }.mapTo(mutableSetOf()) { it.entryId }
         val dates = rows.entries.associate { it.id to it.date }
         fun entry(id: String) = if (id in evened) "evened" else id
@@ -173,7 +173,7 @@ class WorkedChangesTest {
         var now = Instant.parse("2026-09-10T06:00:00Z")
         val steps = example.getValue("steps").jsonArray.map { it.jsonObject }
         assertTrue("nothing to compare", steps.size > 150)
-        var known = people(rows)
+        var known = contacts(rows)
         for (step in steps) {
             val about = step.getValue("about").jsonPrimitive.content
             val asked = step.getValue("action").jsonObject
@@ -188,12 +188,12 @@ class WorkedChangesTest {
                 e.message
             }
             assertEquals(about, step.getValue("refused").jsonPrimitive.contentOrNull, refused)
-            val people = people(rows)
-            val others = (people.keys + known.keys).filter { people[it] != known[it] }.associateWith { people[it] ?: JsonNull }
-            known = people
+            val contacts = contacts(rows)
+            val others = (contacts.keys + known.keys).filter { contacts[it] != known[it] }.associateWith { contacts[it] ?: JsonNull }
+            known = contacts
             val expected = step.getValue("after").jsonObject
-            assertEquals(about, JsonObject(expected - "people"), after(rows, action))
-            assertEquals("$about: people", expected["people"]?.jsonObject.orEmpty(), others)
+            assertEquals(about, JsonObject(expected - "contacts"), after(rows, action))
+            assertEquals("$about: contacts", expected["contacts"]?.jsonObject.orEmpty(), others)
             assertTrue("$about: the budget's moves add up to zero", rows.legs.groupBy { it.moveId }.values.all { legs -> legs.sumOf { BigDecimal(it.amount) }.signum() == 0 })
         }
     }

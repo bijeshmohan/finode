@@ -29,7 +29,7 @@ function names(list: HTMLElement) {
 }
 
 describe("the order of the account types", () => {
-  it("lists the types in the person's order, with up and down buttons where they can move", async () => {
+  it("lists the types in the contact's order, with up and down buttons where they can move", async () => {
     open({ "/api/profile/": [200, profile(START)] });
     const list = await screen.findByRole("list", { name: "Order of account types" });
     expect(names(list)).toEqual(["Cash", "Credit", "Reserve", "Loan"]);

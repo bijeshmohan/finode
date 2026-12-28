@@ -5,8 +5,8 @@ import app.finode.data.api.ComingRow
 import app.finode.data.api.ComingUpView
 import app.finode.data.api.DetailLine
 import app.finode.data.api.DetailRow
-import app.finode.data.api.PersonRef
-import app.finode.data.api.SharedPerson
+import app.finode.data.api.ContactRef
+import app.finode.data.api.SharedContact
 import app.finode.data.api.SharedWith
 import app.finode.data.api.TagRead
 import app.finode.data.api.TodoBill
@@ -49,7 +49,7 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
             )
         }
         val (from, to) = SIDE_LABELS.getValue(row.kind)
-        // What people made of the entry. A gift only names the person: that entry is an ordinary one.
+        // What contacts made of the entry. A gift only names the person: that entry is an ordinary one.
         val dealings = ledger.dealingsOf[entryId].orEmpty().filter { it.purpose != "gift" }
         val made = entry.createdVia.orEmpty()
         val changed = entry.updatedVia.orEmpty()
@@ -64,7 +64,7 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
             tags = ledger.tagsOf(entryId),
             relatedTo = entry.relatedId?.let(ledger.entriesById::get)?.let(::row),
             related = ledger.relatedTo[entryId].orEmpty().map(::row),
-            person = dealings.firstOrNull()?.let { ledger.contacts[it.contactId] }?.let { PersonRef(it.id, it.name) },
+            contact = dealings.firstOrNull()?.let { ledger.contacts[it.contactId] }?.let { ContactRef(it.id, it.name) },
             loanLike = editedHere(entryId, dealings.map { it.purpose }.toSet()),
             withNames = dealings.mapNotNull { ledger.contacts[it.contactId]?.name }.distinct().sorted(),
             source = entry.source,
@@ -76,7 +76,7 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
         )
     }
 
-    /** Whether an entry made with people is changed on its own page: a loan, a borrowing, income shared, or a bill shared
+    /** Whether an entry made with contacts is changed on its own page: a loan, a borrowing, income shared, or a bill shared
      * (unless a friend paid part of it, before 2026-12-22: the form cannot say that any more). */
     private fun editedHere(entryId: String, purposes: Set<String>): Boolean {
         if (purposes.isEmpty()) return false
@@ -93,12 +93,12 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
     private fun sharedWith(entryId: String): SharedWith? {
         val shares = ledger.sharesOf(entryId).ifEmpty { return null }
         val owed = ledger.obligations.filter { it.entryId == entryId }.associateBy { it.contactId }
-        val people = shares.mapNotNull { share ->
+        val contacts = shares.mapNotNull { share ->
             val contact = ledger.contacts[share.contactId] ?: return@mapNotNull null
             val obligation = owed[contact.id]
             val settled = obligation?.let { ledger.settlementsOf[it.id] }.orEmpty()
             val left = if (obligation == null) ZERO else settled.fold(BigDecimal(obligation.amount)) { sum, s -> sum - BigDecimal(s.amount) }
-            SharedPerson(
+            SharedContact(
                 contactId = contact.id,
                 name = contact.name,
                 share = share.amount,
@@ -109,8 +109,8 @@ class EntryPages(private val ledger: Ledger, private val today: LocalDate, priva
         }
         return SharedWith(
             yourShare = shares.firstOrNull { it.isSelf }?.amount ?: ZERO.toPlainString(),
-            stillOwed = people.filter { it.direction == "receivable" }.fold(ZERO) { sum, p -> sum + BigDecimal(p.outstanding) }.toPlainString(),
-            people = people,
+            stillOwed = contacts.filter { it.direction == "receivable" }.fold(ZERO) { sum, p -> sum + BigDecimal(p.outstanding) }.toPlainString(),
+            contacts = contacts,
         )
     }
 

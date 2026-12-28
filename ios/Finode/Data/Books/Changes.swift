@@ -11,14 +11,14 @@ enum Action: Equatable {
     case envelopes(id: String, basedOn: Int, parts: [EnvelopePartBody])
     case move(id: String, move: MoveForm)
     case books(BooksAction)
-    case people(PeopleAction)
+    case contacts(ContactsAction)
 
-    /// What this is about: an entry, a move between envelopes, an account, a category, an envelope, a tag or a person.
+    /// What this is about: an entry, a move between envelopes, an account, a category, an envelope, a tag or a contact.
     var id: String {
         switch self {
         case .record(let id, _), .change(let id, _, _), .delete(let id, _), .categories(let id, _, _), .envelopes(let id, _, _), .move(let id, _): return id
         case .books(let action): return action.id
-        case .people(let action): return action.id
+        case .contacts(let action): return action.id
         }
     }
 
@@ -27,12 +27,12 @@ enum Action: Equatable {
         switch self {
         case .record, .move: return true
         case .books(let action): return action.adds
-        case .people(let action): return action.adds
+        case .contacts(let action): return action.adds
         default: return false
         }
     }
 
-    /// What else it names: accounts, categories, envelopes, people, another entry.
+    /// What else it names: accounts, categories, envelopes, contacts, another entry.
     var names: [String] {
         switch self {
         case .record(_, let form), .change(_, _, let form):
@@ -43,14 +43,14 @@ enum Action: Equatable {
         case .move(_, let move): return [move.fromEnvelopeId, move.toEnvelopeId].compactMap { $0 }
         case .books(.mergeEnvelope(_, let into)): return [into]
         case .books: return []
-        case .people(let action): return action.names
+        case .contacts(let action): return action.names
         }
     }
 
     /// Nil for what is new, which nobody else can have changed, and for what never clashes.
     var basedOn: Int? {
         switch self {
-        case .people(let action): return action.basedOn
+        case .contacts(let action): return action.basedOn
         case .record, .move, .books: return nil
         case .change(_, let revision, _), .delete(_, let revision), .categories(_, let revision, _), .envelopes(_, let revision, _): return revision
         }
@@ -58,8 +58,8 @@ enum Action: Equatable {
 
     func based(on revision: Int) -> Action {
         switch self {
-        case .people(.changeOpening(let id, _, let change)): return .people(.changeOpening(id: id, basedOn: revision, change: change))
-        case .record, .move, .books, .people: return self
+        case .contacts(.changeOpening(let id, _, let change)): return .contacts(.changeOpening(id: id, basedOn: revision, change: change))
+        case .record, .move, .books, .contacts: return self
         case .change(let id, _, let form): return .change(id: id, basedOn: revision, form: form)
         case .delete(let id, _): return .delete(id: id, basedOn: revision)
         case .categories(let id, _, let parts): return .categories(id: id, basedOn: revision, parts: parts)
@@ -86,7 +86,7 @@ extension Action: Codable {
         let box = try decoder.container(keyedBy: Keys.self)
         let what = try box.decode(String.self, forKey: .what)
         guard Action.onEntries.contains(what) else {
-            self = PeopleAction.known.contains(what) ? .people(try PeopleAction(from: decoder)) : .books(try BooksAction(from: decoder))
+            self = ContactsAction.known.contains(what) ? .contacts(try ContactsAction(from: decoder)) : .books(try BooksAction(from: decoder))
             return
         }
         let id = try box.decode(String.self, forKey: .id)
@@ -104,7 +104,7 @@ extension Action: Codable {
 
     func encode(to encoder: Encoder) throws {
         if case .books(let action) = self { return try action.encode(to: encoder) }
-        if case .people(let action) = self { return try action.encode(to: encoder) }
+        if case .contacts(let action) = self { return try action.encode(to: encoder) }
         var box = encoder.container(keyedBy: Keys.self)
         try box.encode(id, forKey: .id)
         try box.encodeIfPresent(basedOn, forKey: .basedOn)
@@ -125,17 +125,17 @@ extension Action: Codable {
         case .move(_, let move):
             try box.encode("move", forKey: .what)
             try box.encode(move, forKey: .move)
-        case .books, .people: break
+        case .books, .contacts: break
         }
     }
 }
 
 private extension EntryForm {
-    /// The accounts, categories, envelopes, people and entry it names.
+    /// The accounts, categories, envelopes, contacts and entry it names.
     var names: [String] {
         var all = rows.flatMap { [$0.choice, $0.categoryId] } + [relatedId, payeeContact, share?.categoryId, share?.accountId]
         all += (envelopes ?? []).map(\.envelopeId)
-        all += (share?.people ?? []).map(\.contactId)
+        all += (share?.contacts ?? []).map(\.contactId)
         return all.compactMap { $0 }
     }
 }
@@ -174,20 +174,20 @@ struct Changing {
     }
 
     func make(_ action: Action) throws -> Rows {
-        var people = Dealings(rows: rows, now: now, today: today)
+        var contacts = Dealings(rows: rows, now: now, today: today)
         switch action {
         case .record(let id, let form):
             if rows.entries.contains(where: { $0.id == id }) { throw Refused("this was already saved: check it before saving it again!") }
-            if people.concerns(form) { return try people.record(id, form) }
+            if contacts.concerns(form) { return try contacts.record(id, form) }
             let blank = KeptEntry(id: id, date: form.date, payee: nil, comment: nil, relatedId: nil, createdVia: nil, updatedVia: nil,
                                   source: nil, created: moment(0))
             return try ordinary(blank, form)
         case .change(let id, _, let form): 
             let entry = try the(id)
-            return people.concerns(id) || people.concerns(form) ? try people.change(entry, form) : try ordinary(entry, form)
+            return contacts.concerns(id) || contacts.concerns(form) ? try contacts.change(entry, form) : try ordinary(entry, form)
         case .delete(let id, _): 
             _ = try the(id)
-            return people.concerns(id) ? try people.delete(id) : erased(id)
+            return contacts.concerns(id) ? try contacts.delete(id) : erased(id)
         case .categories(let id, _, let parts): return try sortCategories(try the(id), parts)
         case .envelopes(let id, _, let parts):
             let entry = try the(id)
@@ -195,7 +195,7 @@ struct Changing {
             return try post(rows, entry, lines, try checked(lines, parts))
         case .move(let id, let form): return try move(id, form)
         case .books(let action): return try Keeping(rows: rows, now: now, today: today).make(action)
-        case .people(let action): return try people.make(action)
+        case .contacts(let action): return try contacts.make(action)
         }
     }
 
@@ -240,7 +240,7 @@ struct Changing {
 
     // MARK: An entry
 
-    /// Writes an entry as its form says it: its rows are accounts and categories, no people.
+    /// Writes an entry as its form says it: its rows are accounts and categories, no contacts.
     func ordinary(_ before: KeptEntry, _ form: EntryForm) throws -> Rows {
         var entry = before
         entry.date = form.date
@@ -357,7 +357,7 @@ struct Changing {
             throw Refused("This entry mixes money in and out: change its categories on Edit.")
         }
         if rows.dealings.contains(where: { $0.transactionId == entry.id && $0.purpose != "gift" && $0.purpose != "expense" }) {
-            throw Refused("This is part of what you did with a person: change it from their page.")
+            throw Refused("This is part of what you did with a contact: change it from their page.")
         }
         let name = expense ? "Expenses" : "Income"
         for part in parts {

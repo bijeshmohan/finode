@@ -340,7 +340,7 @@ def test_editing_an_entry_with_one_line_and_with_several(client, books):
     assert several["mode"] == "simple" and len(several["to_rows"]) == 2
 
 
-def test_a_loan_opens_with_the_person_on_its_row(client, books):
+def test_a_loan_opens_with_the_contact_on_its_row(client, books):
     ada = client.post("/api/contacts/", json={"name": "Ada"}).json()
     lent = client.post(
         "/api/entries",
@@ -353,8 +353,8 @@ def test_a_loan_opens_with_the_person_on_its_row(client, books):
         },
     ).json()
     seen = form_view(client, transaction_id=lent["transaction_id"])
-    assert seen["to_rows"][0]["choice"] == ada["id"] and seen["person_page"] is None
-    assert "People" in [g["title"] for g in seen["groups"]]
+    assert seen["to_rows"][0]["choice"] == ada["id"] and seen["contact_page"] is None
+    assert "Contacts" in [g["title"] for g in seen["groups"]]
 
 
 def test_pay_a_card(client, books, root_accounts):

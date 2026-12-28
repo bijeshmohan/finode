@@ -78,18 +78,18 @@ function Content({
     );
   }
 
-  // What was done with a person is changed and reversed from their page; only the bill itself is edited here.
+  // What was done with a contact is changed and reversed from their page; only the bill itself is edited here.
   const actions =
-    d.person && !d.loan_like ? (
-      <Link className={styles.button} to={`/people/${d.person.id}`}>
-        Open {d.person.name}
+    d.contact && !d.loan_like ? (
+      <Link className={styles.button} to={`/contacts/${d.contact.id}`}>
+        Open {d.contact.name}
       </Link>
     ) : (
       <div className={styles.actions}>
         <Link className={styles.button} to={`/transactions/${row.id}/edit?back=${encodeURIComponent(back)}`}>
           Edit
         </Link>
-        {!d.person && (
+        {!d.contact && (
           <Menu open={menu} onToggle={setMenu}>
             <Link to={`/transactions/new?repeat=${row.id}`}>
               <Icon name="repeat" />

@@ -36,7 +36,7 @@ class Account(TimestampMixin, table=True):
             "type IS NULL OR type IN ('assets.cash', 'liabilities.cards', 'assets.investment', 'liabilities.loan')",
             name="ck_accounts_type",
         ),
-        # A person has one account of each type (their type says what it stands for: services/people/contact.py).
+        # A person has one account of each type (their type says what it stands for: services/contacts/contact.py).
         CheckConstraint("contact_id IS NULL OR type IS NOT NULL", name="ck_accounts_contact_has_type"),
         Index(
             "uq_accounts_contact_type",

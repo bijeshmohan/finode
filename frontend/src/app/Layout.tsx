@@ -37,7 +37,7 @@ const ACCOUNTS: Page = { to: "/accounts", label: "Accounts", icon: "accounts" };
 const CATEGORIES: Page = { to: "/categories", label: "Categories", icon: "tag" };
 const TAGS: Page = { to: "/tags", label: "Tags", icon: "hash" };
 const TRANSACTIONS: Page = { to: "/transactions", label: "Transactions", icon: "list" };
-const PEOPLE: Page = { to: "/people", label: "People", icon: "user" };
+const CONTACTS: Page = { to: "/contacts", label: "Contacts", icon: "user" };
 
 function PageLink({ page, className = "" }: { page: Page; className?: string }) {
   return (
@@ -168,7 +168,7 @@ function Frame() {
           <span>New transaction</span>
         </NewEntryButton>
         <nav className={styles.sidenav} aria-label="Sidebar">
-          {[ENVELOPES, ACCOUNTS, CATEGORIES, TAGS, TRANSACTIONS, PEOPLE].map((page) => (
+          {[ENVELOPES, ACCOUNTS, CATEGORIES, TAGS, TRANSACTIONS, CONTACTS].map((page) => (
             <PageLink key={page.to} page={page} />
           ))}
           <TodoBell place="side" />

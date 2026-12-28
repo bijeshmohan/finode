@@ -1,5 +1,5 @@
 """What the Add screen saves (/api/entries): the entry's details and its rows as the person chose
-them. A row names an account, a category or a person; the server decides what that records (services/entries/entry.py)."""
+them. A row names an account, a category or a contact; the server decides what that records (services/entries/entry.py)."""
 
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -13,7 +13,7 @@ from .envelope import EnvelopePart
 
 
 class EntryRow(BaseModel):
-    # An account, a category (the line posts on Expenses or Income with it) or a person (a loan or a borrowing). None
+    # An account, a category (the line posts on Expenses or Income with it) or a contact (a loan or a borrowing). None
     # on the category side of an entry wholly outside the budget (interest added to a loan, interest earned on a
     # reserve): the line posts on Expenses (the To side) or Income (the From side) with no category.
     choice: UUID | None = None
@@ -25,7 +25,7 @@ class EntryRow(BaseModel):
     posted_on: Day | None = None
 
 
-class PersonShare(BaseModel):
+class ContactShare(BaseModel):
     """A person a bill is shared with."""
 
     contact_id: UUID
@@ -34,13 +34,13 @@ class PersonShare(BaseModel):
 
 
 class ExpenseShare(BaseModel):
-    """A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each
+    """A bill you paid and share with contacts, as the Split form describes it. The server works out the shares and what each
     owes you. The accounts it was paid from are the form's rows."""
 
     kind: Literal["expense"] = "expense"
     method: Literal["equal", "exact", "percentage", "shares"] = "equal"
     self_value: Decimal | None = None
-    people: list[PersonShare] = Field(default_factory=list)
+    contacts: list[ContactShare] = Field(default_factory=list)
 
 
 class IncomePart(BaseModel):
@@ -52,13 +52,13 @@ class IncomePart(BaseModel):
 
 
 class IncomeShare(BaseModel):
-    """Income shared with people, as the Split form describes it."""
+    """Income shared with contacts, as the Split form describes it."""
 
     kind: Literal["income"] = "income"
     category_id: UUID | None = None
     # The account it was paid into.
     account_id: UUID | None = None
-    people: list[IncomePart] = Field(default_factory=list)
+    contacts: list[IncomePart] = Field(default_factory=list)
 
 
 Share = Annotated[ExpenseShare | IncomeShare, Field(discriminator="kind")]
@@ -74,10 +74,10 @@ class EntryForm(BaseModel):
     # The person an expense or an income names after "@": a gift to or from them, nothing owed.
     payee_contact: UUID | None = None
     rows: list[EntryRow] = Field(default_factory=list)
-    # Money lent to or borrowed from a person, kept outside the budget (their Outside account). The person's row then
+    # Money lent to or borrowed from a contact, kept outside the budget (their Outside account). The person's row then
     # carries a category when the money comes from or goes into a Cash or Credit account (Lent; Borrowed).
     outside: bool = False
-    # A bill or an income shared with people (the form's Split): its amount, and how it is shared. A bill's rows on the
+    # A bill or an income shared with contacts (the form's Split): its amount, and how it is shared. A bill's rows on the
     # From side are the accounts it was paid from; rows on the To side, if any, are the categories of your own share. An
     # income has no rows.
     total: Decimal | None = None
@@ -90,6 +90,6 @@ class EntryForm(BaseModel):
 
 class EntrySaved(BaseModel):
     transaction_id: UUID
-    # "transfer": money to or from a person, recorded by the people services (a loan, a borrowing, paying back);
-    # "expense-shared" / "income-shared": a bill or an income shared with people.
+    # "transfer": money to or from a contact, recorded by the contacts services (a loan, a borrowing, paying back);
+    # "expense-shared" / "income-shared": a bill or an income shared with contacts.
     recorded: Literal["transaction", "transfer", "expense-shared", "income-shared"]

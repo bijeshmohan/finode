@@ -114,15 +114,15 @@ class NoAccountTest {
         fun places(name: String) = compose.onAllNodesWithText(name).fetchSemanticsNodes().size
         compose.onNodeWithText("Transactions").performClick()
         shows("No transactions yet")
-        assertEquals("People is not in the bar", 0, places("People"))
+        assertEquals("Contacts is not in the bar", 0, places("Contacts"))
         compose.onNodeWithContentDescription("Menu").performClick()
-        shows("People")
+        shows("Contacts")
         for (name in listOf("Tabs", "More", "Tags")) shows(name)
         val foot = compose.onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot
         val last = compose.onNodeWithText("Tags").fetchSemanticsNode().boundsInRoot
         assertTrue("Settings is at the foot", foot.top > last.bottom + 100)
-        compose.onNodeWithText("People").performClick()
-        shows("No people yet")
+        compose.onNodeWithText("Contacts").performClick()
+        shows("No contacts yet")
         compose.waitUntilDoesNotExist(hasText("More"), 10_000)
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
         compose.onNodeWithContentDescription("Menu").assertIsDisplayed()

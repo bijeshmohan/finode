@@ -1,17 +1,17 @@
 import Foundation
 
 // Where the Add screen starts: from what the server (or the phone's own books) says an entry is. An expense, an income
-// or a transfer is changed here whatever it is split into, shared with people or not; an entry a person's page looks after
+// or a transfer is changed here whatever it is split into, shared with contacts or not; an entry a contact's page looks after
 // and a general entry are changed where they can be shown whole.
 
 enum EditStart: Equatable {
     case ready(EntryCard)
-    /// Why this entry is not edited here: `person` (their page looks after it) or `other`.
+    /// Why this entry is not edited here: `contact` (their page looks after it) or `other`.
     case elsewhere(String)
 }
 
 func editStart(_ form: EntryFormView) -> EditStart {
-    if form.personPage != nil { return .elsewhere("person") }
+    if form.contactPage != nil { return .elsewhere("contact") }
     guard Kind(rawValue: form.kind ?? "") != nil else { return .elsewhere("other") }
     return .ready(started(form))
 }
@@ -31,22 +31,22 @@ private func typedShare(_ value: String?) -> String { number(value).map { "\($0)
 /// Who shares a bill as the form has it.
 func startBill(_ form: EntryFormView) -> BillSplit {
     guard form.mode == "split", form.kind == Kind.expense.rawValue, let share = form.expenseShare else { return BillSplit() }
-    let values = share.people.filter { $0.value != nil }.map { ($0.contactId, typedShare($0.value)) }
-    return BillSplit(method: SplitMethod(rawValue: share.method ?? "") ?? .equal, people: share.people.map(\.contactId),
+    let values = share.contacts.filter { $0.value != nil }.map { ($0.contactId, typedShare($0.value)) }
+    return BillSplit(method: SplitMethod(rawValue: share.method ?? "") ?? .equal, contacts: share.contacts.map(\.contactId),
                      values: Dictionary(values) { $1 }, mine: typedShare(share.selfValue))
 }
 
 /// Whose parts of an income the form has, and what each received of it for you.
 struct IncomeStart: Equatable {
-    var people: [String] = []
+    var contacts: [String] = []
     var parts: [String: String] = [:]
     var received: [String: String] = [:]
 }
 
 func startIncome(_ form: EntryFormView) -> IncomeStart {
-    guard form.mode == "split", form.kind == Kind.income.rawValue, let people = form.incomeShare?.people else { return IncomeStart() }
-    var start = IncomeStart(people: people.map(\.contactId))
-    for one in people {
+    guard form.mode == "split", form.kind == Kind.income.rawValue, let contacts = form.incomeShare?.contacts else { return IncomeStart() }
+    var start = IncomeStart(contacts: contacts.map(\.contactId))
+    for one in contacts {
         start.parts[one.contactId] = typedShare(one.theirs ?? "0")
         if let got = one.received { start.received[one.contactId] = typedShare(got) }
     }
@@ -58,7 +58,7 @@ func started(_ form: EntryFormView) -> EntryCard {
     let known = Set(form.groups.flatMap { $0.options.map(\.id) })
     var card = EntryCard(kind: Kind(rawValue: form.kind ?? "") ?? .expense)
     card.total = typedAmount(form.total ?? form.fromRows?.first?.amount ?? form.toRows?.first?.amount)
-    // An income shared with people says where it came from and went apart from its rows.
+    // An income shared with contacts says where it came from and went apart from its rows.
     let income = form.mode == "split" && form.kind == Kind.income.rawValue ? form.incomeShare : nil
     card.from = startRows(income.map { [FormRow(choice: $0.categoryId)] } ?? form.fromRows ?? [], offers: known.contains)
     card.to = startRows(income.map { [FormRow(choice: $0.accountId)] } ?? form.toRows ?? [], offers: known.contains)

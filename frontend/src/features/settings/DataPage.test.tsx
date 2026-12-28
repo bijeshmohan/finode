@@ -38,7 +38,7 @@ function open(more: Answers = {}, options = OPTIONS, seed?: (queryClient: QueryC
 }
 
 /** What the app holds about the books besides the open screen's: a view, the tags and the payees offered. */
-const HELD = [["views", "people", "all"], ["tags"], ["payee-suggestions", "", ""]];
+const HELD = [["views", "contacts", "all"], ["tags"], ["payee-suggestions", "", ""]];
 
 function holdSome(queryClient: QueryClient) {
   for (const key of HELD) queryClient.setQueryData(key, []);

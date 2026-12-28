@@ -123,10 +123,10 @@ struct BookPages: Sendable {
     var lists: ListPages { ListPages(ledger: ledger, today: today) }
     var envelopes: EnvelopePages { EnvelopePages(ledger: ledger, today: today) }
     var sorting: SortingPages { SortingPages(ledger: ledger, today: today, envelopePages: envelopes) }
-    var people: PeoplePages { PeoplePages(ledger: ledger) }
+    var contacts: ContactsPages { ContactsPages(ledger: ledger) }
     var entries: EntryPages { EntryPages(ledger: ledger, today: today, sorting: sorting) }
-    var forms: FormPages { FormPages(ledger: ledger, today: today, lists: lists, people: people, entries: entries) }
-    var dealings: PeopleForms { PeopleForms(ledger: ledger, today: today, people: people, forms: forms) }
+    var forms: FormPages { FormPages(ledger: ledger, today: today, lists: lists, contacts: contacts, entries: entries) }
+    var dealings: ContactsForms { ContactsForms(ledger: ledger, today: today, contacts: contacts, forms: forms) }
     var export: Export { Export(ledger: ledger, today: today) }
     var books: BookForms { BookForms(ledger: ledger, today: today.iso) }
     /// What the entries that put a balance right are posted against: a new name for it when the books have none yet.

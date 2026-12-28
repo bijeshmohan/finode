@@ -97,7 +97,7 @@ data class ContactRow(
     @SerialName("archived_at") val archivedAt: String? = null,
 )
 
-/** What an entry was with a person: a loan, a shared bill, a settlement… */
+/** What an entry was with a contact: a loan, a shared bill, a settlement… */
 @Serializable
 data class DealingRow(
     val id: String,
@@ -128,7 +128,7 @@ data class SettlementRow(
     val amount: String,
 )
 
-/** A bill shared with people. */
+/** A bill shared with contacts. */
 @Serializable
 data class SplitRow(
     val id: String,
@@ -243,9 +243,9 @@ class Ledger(val rows: Rows) {
 
     fun sharesOf(entryId: String): List<ShareRow> = splits[entryId]?.let { sharesBySplit[it.id] }.orEmpty()
 
-    /** Whether what was done with a person is built on the entry, leaving out the purposes in [but]. A gift is an
+    /** Whether what was done with a contact is built on the entry, leaving out the purposes in [but]. A gift is an
      * ordinary entry that only names the person. */
-    fun ownedByPeople(entryId: String, vararg but: String): Boolean =
+    fun ownedByContacts(entryId: String, vararg but: String): Boolean =
         dealingsOf[entryId].orEmpty().any { it.purpose != "gift" && it.purpose !in but }
 
     private val roots: Map<String, String> = rows.accounts.associate { it.id to rootName(it) }

@@ -80,8 +80,8 @@ def household(client) -> None:
     """The ledger the backup tests use (every feature), with what it leaves out."""
     accounts = {a["name"]: a for a in ok(client.get("/api/accounts/"))}
     categories = {c["name"]: c for c in ok(client.get("/api/categories/", params={"include_closed": True}))}
-    people = {p["name"]: p for p in ok(client.get("/api/contacts/", params={"include_archived": True}))}
-    bank, loan, alice = accounts["HDFC"], accounts["Home Loan"], people["Alice"]
+    contacts = {p["name"]: p for p in ok(client.get("/api/contacts/", params={"include_archived": True}))}
+    bank, loan, alice = accounts["HDFC"], accounts["Home Loan"], contacts["Alice"]
     order = ["liabilities.cards", "assets.cash", "liabilities.loan", "assets.investment"]
     ok(client.patch("/api/profile/", json={"account_type_order": order}))
     # Interest: outside the budget, on no category, and on one.
@@ -145,7 +145,7 @@ def many(client) -> None:
 
 
 BOOKS = {
-    "new-person": Example("Someone who has just signed up", date(2026, 3, 5), (date(2026, 3, 5),), nothing),
+    "new-contact": Example("Someone who has just signed up", date(2026, 3, 5), (date(2026, 3, 5),), nothing),
     "cards": Example(
         "Credit cards: statement days some months lack, late posting, refunds, overpaying, entries dated ahead",
         date(2026, 3, 10),
@@ -153,7 +153,7 @@ BOOKS = {
         cards,
     ),
     "household": Example(
-        "Every feature: people, shared bills and income, envelopes, loans, reserves, closed accounts, tags",
+        "Every feature: contacts, shared bills and income, envelopes, loans, reserves, closed accounts, tags",
         date(2026, 9, 10),
         (date(2026, 9, 10), date(2026, 10, 1)),
         household,

@@ -34,19 +34,19 @@ from .services import (
 from .services.access.api_token import ApiTokenService
 from .services.access.oauth_grant import OAuthGrantService
 from .services.budget.envelope import EnvelopeService
+from .services.contacts.contact import ContactService
+from .services.contacts.contact_summary import ContactSummaryService
+from .services.contacts.expense_sharing import ExpenseSharingService
+from .services.contacts.income_sharing import IncomeSharingService
+from .services.contacts.obligation import ObligationService
+from .services.contacts.settlement import SettlementService
+from .services.contacts.transfer import TransferService
 from .services.data.backup import BackupService
 from .services.data.erase import EraseService
 from .services.entries.entry import EntryService
 from .services.ledger.categorise import CategoriseService
 from .services.ledger.category import CategoryService
 from .services.pages.todo import TodoService
-from .services.people.contact import ContactService
-from .services.people.contact_summary import ContactSummaryService
-from .services.people.expense_sharing import ExpenseSharingService
-from .services.people.income_sharing import IncomeSharingService
-from .services.people.obligation import ObligationService
-from .services.people.settlement import SettlementService
-from .services.people.transfer import TransferService
 from .services.sync.phone import PhoneService
 from .services.sync.sync import SyncService
 

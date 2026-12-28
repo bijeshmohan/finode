@@ -15,8 +15,8 @@ enum class Kind(val key: String, val label: String) {
 val BUDGET_GROUPS = listOf("Cash", "Credit")
 val OUTSIDE_GROUPS = listOf("Reserve", "Loan")
 private val ACCOUNT_GROUPS = BUDGET_GROUPS + OUTSIDE_GROUPS
-// A transfer can also go to or come from a person: lending to them, borrowing from them.
-private val TRANSFER_GROUPS = ACCOUNT_GROUPS + "People"
+// A transfer can also go to or come from a contact: lending to them, borrowing from them.
+private val TRANSFER_GROUPS = ACCOUNT_GROUPS + "Contacts"
 const val SPENDING = "Expenses"
 const val EARNING = "Income"
 

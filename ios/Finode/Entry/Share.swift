@@ -1,6 +1,6 @@
 import Foundation
 
-// A bill or an income shared with people, as the Add screen builds it. The server works out every share and what is
+// A bill or an income shared with contacts, as the Add screen builds it. The server works out every share and what is
 // owed; this only says what is still missing before it is asked. A bill is always one you paid (2026-12-22): who else
 // paid is not asked, and its accounts, category and envelope are the page's own (Entry/Card.swift).
 
@@ -27,7 +27,7 @@ enum ShareDraft: Equatable {
 /// `mine` your own; neither is asked when it is split equally.
 struct BillSplit: Equatable {
     var method = SplitMethod.equal
-    var people: [String] = []
+    var contacts: [String] = []
     var values: [String: String] = [:]
     var mine = ""
 
@@ -39,12 +39,12 @@ struct BillSplit: Equatable {
         mine = ""
     }
 
-    mutating func toggle(_ person: String) {
-        if people.contains(person) {
-            people.removeAll { $0 == person }
-            values[person] = nil
+    mutating func toggle(_ contact: String) {
+        if contacts.contains(contact) {
+            contacts.removeAll { $0 == contact }
+            values[contact] = nil
         } else {
-            people.append(person)
+            contacts.append(contact)
         }
     }
 }
@@ -53,27 +53,27 @@ private func nothing(_ amount: String) -> Bool { amount.allSatisfy { $0 == "0" |
 
 func billShare(_ amount: String, _ split: BillSplit) -> ShareDraft {
     if nothing(amount) { return .missing("Enter an amount") }
-    if split.people.isEmpty { return .missing("Choose who shares it") }
+    if split.contacts.isEmpty { return .missing("Choose who shares it") }
     if split.method == .equal {
-        return .ready(Share(kind: "expense", method: split.method.rawValue, people: split.people.map { SharePerson(contactId: $0) }))
+        return .ready(Share(kind: "expense", method: split.method.rawValue, contacts: split.contacts.map { ShareContact(contactId: $0) }))
     }
     if split.mine.isEmpty { return .missing("Give your own share") }
-    if split.people.contains(where: { (split.values[$0] ?? "").isEmpty }) { return .missing("Give everyone a share") }
+    if split.contacts.contains(where: { (split.values[$0] ?? "").isEmpty }) { return .missing("Give everyone a share") }
     return .ready(Share(kind: "expense", method: split.method.rawValue, selfValue: split.mine,
-                        people: split.people.map { SharePerson(contactId: $0, value: split.values[$0]) }))
+                        contacts: split.contacts.map { ShareContact(contactId: $0, value: split.values[$0]) }))
 }
 
-/// An income: `from` is the earning category, `to` the account it was paid into, `values` each person's part of it, and
+/// An income: `from` is the earning category, `to` the account it was paid into, `values` each contact's part of it, and
 /// `received` what each of them received of it for you.
-func incomeShare(_ amount: String, from: String?, to: String?, people: [String], values: [String: String],
+func incomeShare(_ amount: String, from: String?, to: String?, contacts: [String], values: [String: String],
                  received: [String: String] = [:]) -> ShareDraft {
     if nothing(amount) { return .missing("Enter an amount") }
     guard let from else { return .missing("Choose a category for shared income") }
     guard let to else { return .missing("Choose where it was paid into") }
-    if people.isEmpty { return .missing("Choose who shares it") }
-    if people.contains(where: { (values[$0] ?? "").isEmpty }) { return .missing("Say each person's part") }
-    return .ready(Share(kind: "income", categoryId: from, accountId: to, people: people.map { id in
-        SharePerson(contactId: id, theirs: values[id], received: (received[id] ?? "").isEmpty ? nil : received[id])
+    if contacts.isEmpty { return .missing("Choose who shares it") }
+    if contacts.contains(where: { (values[$0] ?? "").isEmpty }) { return .missing("Say each contact's part") }
+    return .ready(Share(kind: "income", categoryId: from, accountId: to, contacts: contacts.map { id in
+        ShareContact(contactId: id, theirs: values[id], received: (received[id] ?? "").isEmpty ? nil : received[id])
     }))
 }
 

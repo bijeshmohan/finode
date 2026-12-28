@@ -5,7 +5,7 @@ import app.finode.data.api.EnvelopePartBody
 import app.finode.data.api.FormRow
 import app.finode.data.api.PickOption
 import app.finode.data.api.Share
-import app.finode.data.api.SharePerson
+import app.finode.data.api.ShareContact
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,10 +16,10 @@ class EditTest {
         to: List<FormRow>,
         total: String? = null,
         mode: String = "simple",
-        person: String? = null,
+        contact: String? = null,
         envelopes: List<EnvelopePartBody> = emptyList(),
     ) = EntryFormView(
-        "2026-12-08", CARD_GROUPS, kind = kind, total = total, fromRows = from, toRows = to, mode = mode, personPage = person,
+        "2026-12-08", CARD_GROUPS, kind = kind, total = total, fromRows = from, toRows = to, mode = mode, contactPage = contact,
         envelopes = listOf(PickOption("fun", "Fun", balance = "100"), PickOption("home", "Home", balance = "0")), envelopeRows = envelopes,
     )
 
@@ -66,8 +66,8 @@ class EditTest {
     }
 
     @Test
-    fun personAndGeneralEntriesAreEditedElsewhere() {
-        assertEquals(EditStart.Elsewhere("person"), editStart(form("transfer", emptyList(), emptyList(), person = "asha")))
+    fun contactAndGeneralEntriesAreEditedElsewhere() {
+        assertEquals(EditStart.Elsewhere("contact"), editStart(form("transfer", emptyList(), emptyList(), contact = "asha")))
         assertEquals(EditStart.Elsewhere("other"), editStart(form("other", listOf(FormRow("a")), listOf(FormRow("b")))))
     }
 
@@ -77,7 +77,7 @@ class EditTest {
         val shared = form(
             "expense", listOf(FormRow("bank", "900.00")), listOf(FormRow("food", "200.00"), FormRow("emi", "100.00")), total = "900.00", mode = "split",
             envelopes = listOf(EnvelopePartBody("fun", "300.00")),
-        ).copy(expenseShare = Share("expense", method = "shares", selfValue = "1.00", people = listOf(SharePerson("asha", value = "2.500"))))
+        ).copy(expenseShare = Share("expense", method = "shares", selfValue = "1.00", contacts = listOf(ShareContact("asha", value = "2.500"))))
         val card = (editStart(shared) as EditStart.Ready).card
         assertEquals(
             EntryCard(total = "900", from = listOf(row("bank")), to = listOf(row("food", "200"), row("emi")), envelopes = listOf(row("fun"))),
@@ -92,12 +92,12 @@ class EditTest {
     @Test
     fun sharedIncomeStartsWithEachOnesPart() {
         val shared = form("income", listOf(FormRow()), listOf(FormRow()), total = "1000.00", mode = "split").copy(
-            incomeShare = Share("income", categoryId = "salary", accountId = "bank", people = listOf(SharePerson("asha", theirs = "400.00"), SharePerson("ravi", received = "100.00"))),
+            incomeShare = Share("income", categoryId = "salary", accountId = "bank", contacts = listOf(ShareContact("asha", theirs = "400.00"), ShareContact("ravi", received = "100.00"))),
         )
         val card = (editStart(shared) as EditStart.Ready).card
         assertEquals(listOf("salary") to listOf("bank"), card.from.map { it.choice } to card.to.map { it.choice })
         val start = startIncome(shared)
-        assertEquals(listOf("asha", "ravi"), start.people)
+        assertEquals(listOf("asha", "ravi"), start.contacts)
         assertEquals(mapOf("asha" to "400", "ravi" to "0") to mapOf("ravi" to "100"), start.parts to start.received)
     }
 

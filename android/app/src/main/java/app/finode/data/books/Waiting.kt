@@ -2,6 +2,9 @@ package app.finode.data.books
 
 import java.time.Instant
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** A change made on this phone, from the moment it is made until the copy of the books has come back with it. [key]
  * names it to the server, which makes it once however often it is sent. */
@@ -17,6 +20,21 @@ data class Waiting(
     /** The server could not make it, and it is money: the person decides. */
     val stuck: Stuck? = null,
 )
+
+private val OLD_ACTIONS = listOf("add", "change", "archive", "restore", "remove").associate { "${it}_person" to "${it}_contact" }
+
+/** A change as it was written down, in today's words: until 2026-12-27 a contact was called a person. What waited when the
+ * app was updated would otherwise be unreadable, and so lost. */
+internal fun asCalledNow(waiting: JsonElement): JsonElement {
+    val action = (waiting as? JsonObject)?.get("action") as? JsonObject ?: return waiting
+    fun JsonObject.renamed(vararg names: Pair<String, String>) = JsonObject(mapKeys { (key, _) -> names.toMap()[key] ?: key })
+    val now = action.renamed("person" to "contact", "person_id" to "contact_id").toMutableMap()
+    (now["do"] as? JsonPrimitive)?.let { OLD_ACTIONS[it.content] }?.let { now["do"] = JsonPrimitive(it) }
+    val form = now["form"] as? JsonObject
+    val share = form?.get("share") as? JsonObject
+    if (share != null) now["form"] = JsonObject(form + ("share" to share.renamed("people" to "contacts")))
+    return JsonObject(waiting + ("action" to JsonObject(now)))
+}
 
 @Serializable
 data class Stuck(val reason: String? = null)

@@ -1,5 +1,5 @@
 /* The named rows with a figure at the right in one tile and the switcher bar above them (.cat-bar): Categories, a
-   category's page, Budgets' group page and People. The page head, hero and title are Page.module.css. */
+   category's page, Budgets' group page and Contacts. The page head, hero and title are Page.module.css. */
 .catBar {
   display: flex;
   flex-wrap: wrap;

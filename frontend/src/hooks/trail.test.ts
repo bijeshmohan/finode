@@ -17,8 +17,8 @@ describe("the way back", () => {
   });
 
   it("finds a page however it was filtered, but not with a sheet open", () => {
-    const trail = walk("/people?show=owed", "/people?show=owed&open=x", "/people/p1");
-    expect(stepsBackTo(trail, "/people")).toBe(-2);
+    const trail = walk("/contacts?show=owed", "/contacts?show=owed&open=x", "/contacts/p1");
+    expect(stepsBackTo(trail, "/contacts")).toBe(-2);
   });
 
   it("does not take one list for another", () => {
@@ -31,7 +31,7 @@ describe("the way back", () => {
     trail = visit(trail, "/accounts", NavigationType.Pop);
     trail = visit(trail, "/tags");
     expect(trail.steps.map((s) => s.pathname)).toEqual(["/accounts", "/tags"]);
-    trail = visit(trail, "/people", NavigationType.Replace);
+    trail = visit(trail, "/contacts", NavigationType.Replace);
     expect(stepsBackTo(trail, "/accounts")).toBe(-1);
   });
 

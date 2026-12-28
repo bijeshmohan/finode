@@ -59,7 +59,7 @@ The Add screen (`features/entry`, described in full in `reference/ui-pages.md`) 
 
 - A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. A new entry starts there, on the device's own number pad, which shows only while an amount is typed. **+ Payee** sits right under it, and becomes the field, then the name.
 - The kind, **Expense**, **Income** or **Transfer**, is at the top with its small round mark, the only colour of its own on the page: a tap changes it. The kind only narrows the account pickers.
-- **Labelled rows** in one card: the accounts, the people of a shared bill, the category and the envelope. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
+- **Labelled rows** in one card: the accounts, the contacts of a shared bill, the category and the envelope. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
 - The **date** has a second card, and nothing optional takes room before it is used: a split, tags, a note and the rest wait in one quiet line (a floating toolbar on the phones), and become a row once said.
 - **Payee suggestions** only while typing, one row on any width.
 

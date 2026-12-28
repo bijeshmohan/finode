@@ -10,7 +10,7 @@ import { Sheet } from "../../components/Sheet";
 import { positive } from "../../lib/split";
 import { type EntryFormView, type SharePreviewAsk, useSharePreview } from "./queries";
 import { expenseBody, type ExpenseShareState, type Method } from "./share";
-import { NoPeople } from "./ShareEditor";
+import { NoContacts } from "./ShareEditor";
 import styles from "./SplitSheet.module.css";
 import parts from "./ShareEditor.module.css";
 
@@ -29,37 +29,37 @@ function namesOf(names: string[]): string {
 
 /** What the server is asked while the bill has an amount and someone to share it with. */
 export function askOf(total: string, share: ExpenseShareState): SharePreviewAsk | null {
-  return positive(total) && share.people.length > 0 ? { total, payee: "", share: expenseBody(share) } : null;
+  return positive(total) && share.contacts.length > 0 ? { total, payee: "", share: expenseBody(share) } : null;
 }
 
 interface SplitSheetProps {
   share: ExpenseShareState;
-  people: EntryFormView["people"];
+  contacts: EntryFormView["contacts"];
   /** The bill, as plain digits; empty while none is typed. */
   total: string;
   onDone: (share: ExpenseShareState) => void;
   onClose: () => void;
 }
 
-export function SplitSheet({ share: start, people, total, onDone, onClose }: SplitSheetProps) {
+export function SplitSheet({ share: start, contacts, total, onDone, onClose }: SplitSheetProps) {
   const cash = useSignedMoney();
   const [share, setShare] = useState(start);
   const ask = askOf(total, share);
   const preview = useSharePreview(ask);
   const money = (value: string) => cash(value, "");
-  // A figure is shown only for the people it was worked out for.
+  // A figure is shown only for the contacts it was worked out for.
   const bill = ask !== null && !preview.isError ? preview.data?.expense : undefined;
   const partOf = (contactId: string | null) =>
     bill?.shares.find((s) => (contactId === null ? s.is_self : s.contact_id === contactId))?.share_amount;
   const valued = share.method !== "equal";
-  const names = people.filter((p) => share.people.some((q) => q.contactId === p.id)).map((p) => p.name);
+  const names = contacts.filter((p) => share.contacts.some((q) => q.contactId === p.id)).map((p) => p.name);
 
   const toggle = (id: string) => {
     setShare((now) => ({
       ...now,
-      people: now.people.some((p) => p.contactId === id)
-        ? now.people.filter((p) => p.contactId !== id)
-        : [...now.people, { contactId: id, value: "" }],
+      contacts: now.contacts.some((p) => p.contactId === id)
+        ? now.contacts.filter((p) => p.contactId !== id)
+        : [...now.contacts, { contactId: id, value: "" }],
     }));
   };
 
@@ -90,8 +90,8 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
 
   return (
     <Sheet open onClose={onClose} title={positive(total) ? `Split ${money(total)}` : "Split"}>
-      {people.length === 0 ? (
-        <NoPeople what="costs" />
+      {contacts.length === 0 ? (
+        <NoContacts what="costs" />
       ) : (
         <div className={styles.sheet}>
           <fieldset className={parts.plain}>
@@ -109,7 +109,7 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
                         ...now,
                         method: key,
                         selfValue: "",
-                        people: now.people.map((p) => ({ ...p, value: "" })),
+                        contacts: now.contacts.map((p) => ({ ...p, value: "" })),
                       }));
                     }}
                   />
@@ -118,8 +118,8 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
               ))}
             </div>
           </fieldset>
-          <ul className={styles.people}>
-            <li className={styles.person}>
+          <ul className={styles.contacts}>
+            <li className={styles.contact}>
               <span className={styles.you}>
                 <span className={`${styles.tick} ${styles.always}`} aria-hidden="true" />
                 You
@@ -128,10 +128,10 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
                 setShare((now) => ({ ...now, selfValue }));
               })}
             </li>
-            {people.map((p) => {
-              const mine = share.people.find((q) => q.contactId === p.id);
+            {contacts.map((p) => {
+              const mine = share.contacts.find((q) => q.contactId === p.id);
               return (
-                <li key={p.id} className={styles.person}>
+                <li key={p.id} className={styles.contact}>
                   <button
                     type="button"
                     className={styles.pick}
@@ -147,7 +147,7 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
                     figure(p.id, `${p.name}'s share value`, mine.value, (value) => {
                       setShare((now) => ({
                         ...now,
-                        people: now.people.map((q) => (q.contactId === p.id ? { ...q, value } : q)),
+                        contacts: now.contacts.map((q) => (q.contactId === p.id ? { ...q, value } : q)),
                       }));
                     })}
                 </li>
@@ -176,7 +176,7 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
               onDone(share);
             }}
           >
-            {share.people.length === 0 && start.people.length > 0 ? "Don't split" : "Done"}
+            {share.contacts.length === 0 && start.contacts.length > 0 ? "Don't split" : "Done"}
           </button>
         </div>
       )}
@@ -185,12 +185,12 @@ export function SplitSheet({ share: start, people, total, onDone, onClose }: Spl
 }
 
 /** Who shares the entry, in the Add screen's card, right after its account and before what it was for, since that is
- * said of one's own share only (the owner's choice, 2026-12-25). "Just me" until people are chosen; then each with what
+ * said of one's own share only (the owner's choice, 2026-12-25). "Just me" until contacts are chosen; then each with what
  * they owe, and one's own share. A tap opens the sheet to change it. */
 export function SplitPart({
   share,
   opens,
-  people,
+  contacts,
   total,
   onOpen,
 }: {
@@ -198,14 +198,14 @@ export function SplitPart({
   share: ExpenseShareState | null;
   /** Whether a tap opens a sheet (an income asks on the page). */
   opens: boolean;
-  people: EntryFormView["people"];
+  contacts: EntryFormView["contacts"];
   total: string;
   onOpen: () => void;
 }) {
   const cash = useSignedMoney();
   const ask = share && askOf(total, share);
   const preview = useSharePreview(ask);
-  const theirs = people.filter((p) => share?.people.some((q) => q.contactId === p.id));
+  const theirs = contacts.filter((p) => share?.contacts.some((q) => q.contactId === p.id));
   const bill = ask !== null && !preview.isError ? preview.data?.expense : undefined;
   const says = bill
     ? `${theirs.length === 1 ? "owes" : "owe"} ${cash(bill.others_owe, "")}`

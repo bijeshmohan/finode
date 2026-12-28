@@ -134,7 +134,7 @@ def test_bad_tags_are_refused(client, account, expense_account):
     assert client.post("/api/transactions/", json=too_many).status_code == 422
 
 
-def test_a_person_has_only_so_many_tags(client, account, expense_account, monkeypatch):
+def test_a_contact_has_only_so_many_tags(client, account, expense_account, monkeypatch):
     from finode.config import settings
 
     monkeypatch.setattr(settings, "max_tags", 2)

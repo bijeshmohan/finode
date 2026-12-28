@@ -45,7 +45,7 @@ CEILING = {
 # The other screens, measured on the larger books of their tests, with one to spare (step 10: they used to be held to
 # the old pages they stood for).
 ONE_ACCOUNT_CEILING = {"view": 8, "list": 14}
-PEOPLE_CEILING = {"list": 7, "one": 15}
+CONTACTS_CEILING = {"list": 7, "one": 15}
 ONE_CATEGORY_CEILING = 10
 SCHEDULE_CEILING = {"todo": 2, "coming up": 4}
 # With entries waiting for a category: Envelopes reads what waits and which of them a person's bill owns (+2); To sort
@@ -54,7 +54,7 @@ WAITING_CEILING = {"envelopes": 9, "to-sort": 11}
 
 from tests.books import category, fill, post_account  # noqa: E402
 from tests.conftest import TEST_USER_ID  # noqa: E402
-from tests.people.sharing import sharing  # noqa: E402
+from tests.contacts.sharing import sharing  # noqa: E402
 from tests.svc import balanced, month  # noqa: E402
 
 
@@ -137,14 +137,14 @@ def test_saving_a_split_does_not_ask_more_as_it_gets_longer(client, root_account
     assert long <= short + 1, (short, long)
 
 
-def test_the_people_pages_do_not_ask_per_person_or_per_row(client, root_accounts, count_queries):
+def test_the_contacts_pages_do_not_ask_per_person_or_per_row(client, root_accounts, count_queries):
     grow(client, root_accounts, accounts=4, transactions=4)
     bank = next(a for a in client.get("/api/accounts/").json() if a["name"] == "Acct1")
 
-    def add_people(count: int, start: int) -> str:
+    def add_contacts(count: int, start: int) -> str:
         first = ""
         for i in range(start, start + count):
-            who = client.post("/api/contacts/", json={"name": f"Person {i}"}).json()
+            who = client.post("/api/contacts/", json={"name": f"Contact {i}"}).json()
             first = first or who["id"]
             client.post(
                 f"/api/contacts/{who['id']}/transfers",
@@ -152,24 +152,24 @@ def test_the_people_pages_do_not_ask_per_person_or_per_row(client, root_accounts
             )
         return first
 
-    first = add_people(3, 0)
+    first = add_contacts(3, 0)
     pages = [
         "/api/contacts/",
         f"/api/contacts/{first}/summary",
-        "/api/views/people",
-        f"/api/views/people/{first}",
+        "/api/views/contacts",
+        f"/api/views/contacts/{first}",
     ]
     small = {p: count_queries(lambda p=p: client.get(p)) for p in pages}
-    add_people(25, 3)
+    add_contacts(25, 3)
     large = {p: count_queries(lambda p=p: client.get(p)) for p in pages}
     for page in pages:
-        assert large[page] <= small[page] + 1, f"{page} asks more as the people grow: {small[page]} -> {large[page]}"
+        assert large[page] <= small[page] + 1, f"{page} asks more as the contacts grow: {small[page]} -> {large[page]}"
         assert large[page] <= 25, f"{page} makes {large[page]} queries"
-    assert large["/api/views/people"] <= PEOPLE_CEILING["list"], large
-    assert large[f"/api/views/people/{first}"] <= PEOPLE_CEILING["one"], large
+    assert large["/api/views/contacts"] <= CONTACTS_CEILING["list"], large
+    assert large[f"/api/views/contacts/{first}"] <= CONTACTS_CEILING["one"], large
 
 
-def test_one_persons_pages_do_not_ask_more_as_their_history_grows(client, root_accounts, count_queries):
+def test_one_contacts_pages_do_not_ask_more_as_their_history_grows(client, root_accounts, count_queries):
     """Loans, shared bills and settlements with one person: their page and lists used to ask once per entry."""
     bank = post_account(client, {"name": "HDFC", "parent_id": root_accounts["Assets"], "balance": "1000000"}).json()
     dining = category(client, "Dining")
@@ -200,7 +200,7 @@ def test_one_persons_pages_do_not_ask_more_as_their_history_grows(client, root_a
             assert [r.status_code for r in made] == [201, 201, 201], [r.text for r in made]
 
     pages = [
-        f"/api/views/people/{alice}",
+        f"/api/views/contacts/{alice}",
         f"/api/contacts/{alice}/summary",
         f"/api/contacts/{alice}/activity",
         f"/api/contacts/{alice}/obligations",
@@ -226,8 +226,8 @@ def test_paying_back_several_bills_at_once_does_not_read_once_per_bill(client, r
         if statement.lstrip().upper().startswith("SELECT"):
             reads.append(statement)
 
-    def pay_back(person: str, bills: int) -> int:
-        who = client.post("/api/contacts/", json={"name": person}).json()["id"]
+    def pay_back(contact: str, bills: int) -> int:
+        who = client.post("/api/contacts/", json={"name": contact}).json()["id"]
         for _ in range(bills):
             sharing(client).old_bill(contact_id=who, total="60", paid="60", category_id=dining["id"])
         reads.clear()
@@ -459,11 +459,11 @@ def _journal(entries: int) -> str:
 def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
     """A journal or a backup can hold years of entries: they are written together, so a long file costs the same few
     round trips as a short one. (Three per entry, as it was, made a few thousand entries take minutes.)"""
-    people = [UUID(f"00000000-0000-4000-8000-0000000000c{n}") for n in range(4)]
+    contacts = [UUID(f"00000000-0000-4000-8000-0000000000c{n}") for n in range(4)]
     counts, backups = [], []
     try:
-        for person, entries in zip(people[:2], (3, 30), strict=True):
-            _as(person)
+        for contact, entries in zip(contacts[:2], (3, 30), strict=True):
+            _as(contact)
             journal = _journal(entries).encode()
             counts.append(
                 _statements(session, lambda journal=journal: client.post("/api/import", files={"file": ("a", journal)}))
@@ -480,8 +480,8 @@ def test_an_import_and_a_restore_do_not_ask_once_per_entry(client, session):
         assert many <= few, f"an import asks more as the journal holds more entries: {few} -> {many}"
 
         counts = []
-        for person, backup in zip(people[2:], backups, strict=True):
-            _as(person)
+        for contact, backup in zip(contacts[2:], backups, strict=True):
+            _as(contact)
             sent = json.dumps(backup)
             counts.append(
                 _statements(
@@ -531,9 +531,9 @@ def test_a_backup_does_not_read_once_per_shared_bill(client, root_accounts, sess
 
 
 # The Add screen's other views, for the finode app, with what each asks today and one to spare. Editing a bill shared
-# with people reads the entry, who it was made with (people, their accounts), the bill with its shares and what is owed,
+# with contacts reads the entry, who it was made with (contacts, their accounts), the bill with its shares and what is owed,
 # the gift and related entry, then the picker groups and the envelopes (2026-12-24); the related picker reads the newest entries and their names; the
-# Split's preview reads the people and the currency. None of them asks per row or per person.
+# Split's preview reads the contacts and the currency. None of them asks per row or per person.
 SHARE_CEILING = {"edit": 17, "related": 7, "preview": 7}
 
 
@@ -549,7 +549,7 @@ def test_the_add_screens_other_views_do_not_grow_with_the_books(client, root_acc
                 {"choice": bank["id"], "side": "credit", "amount": "900"},
                 {"choice": food["id"], "side": "debit", "amount": "900"},
             ],
-            "share": {"kind": "expense", "people": [{"contact_id": ada["id"]}]},
+            "share": {"kind": "expense", "contacts": [{"contact_id": ada["id"]}]},
         }
         saved = client.post("/api/entries", json=body)
         assert saved.status_code == 201, saved.text

@@ -1,7 +1,7 @@
 package app.finode.entry
 
 import app.finode.data.api.DetailLine
-import app.finode.data.api.SharedPerson
+import app.finode.data.api.SharedContact
 import app.finode.data.api.TransactionDetails
 import app.finode.money.Sign
 import app.finode.money.shortDate
@@ -50,11 +50,11 @@ data class SlipGroup(val label: String, val items: List<SlipItem>)
 const val LONG_SLIP = 13
 
 private const val OPENING_ICON = "flag"
-private const val PERSON_ICON = "user"
+private const val CONTACT_ICON = "user"
 
-/** Where a person's share of a bill stands: "owes you", "owes you ₹500", "paid 24 Dec". A bill recorded before
+/** Where a contact's share of a bill stands: "owes you", "owes you ₹500", "paid 24 Dec". A bill recorded before
  * 2026-12-22 may be one they paid part of: then you owe them. */
-fun standing(p: SharedPerson, today: String, money: (String) -> String): String {
+fun standing(p: SharedContact, today: String, money: (String) -> String): String {
     val payable = p.direction == "payable"
     if (signOf(p.outstanding) != Sign.NONE) {
         val word = if (payable) "you owe them" else "owes you"
@@ -68,12 +68,12 @@ private fun accountItem(line: DetailLine, today: String): SlipItem {
     val icon = line.icon
     val mine = line.contactId == null && icon != null
     return SlipItem(
-        mark = if (mine) SlipMark.Account(icon.orEmpty(), line.inBudget) else SlipMark.Tile(PERSON_ICON),
+        mark = if (mine) SlipMark.Account(icon.orEmpty(), line.inBudget) else SlipMark.Tile(CONTACT_ICON),
         name = line.name,
         sub = line.postedOn?.let { "on " + shortDate(it, today) },
         amount = line.amount,
         goal = when {
-            line.contactId != null -> SlipGoal.Page("person/${line.contactId}")
+            line.contactId != null -> SlipGoal.Page("contact/${line.contactId}")
             icon == OPENING_ICON || line.accountId == null -> null
             else -> SlipGoal.Page("account/${line.accountId}")
         },
@@ -117,8 +117,8 @@ fun slipGroups(d: TransactionDetails, today: String, money: (String) -> String):
     // A line without an account is a category's or what waits for one: the Category group says those.
     val from = d.fromLines.filter { it.accountId != null }
     val to = d.toLines.filter { it.accountId != null }
-    val people = d.sharedWith?.people.orEmpty()
-    val shared = people.map { it.contactId }.toSet()
+    val contacts = d.sharedWith?.contacts.orEmpty()
+    val shared = contacts.map { it.contactId }.toSet()
 
     // On an expense the money's far side is what it was spent on, so a person there is one it was shared with.
     val far = when (kind) {
@@ -129,8 +129,8 @@ fun slipGroups(d: TransactionDetails, today: String, money: (String) -> String):
     val alongside = far.filter { it.contactId != null && it.contactId !in shared }
     val fromItems = from.filter { kind != "income" || it.contactId == null }.map { accountItem(it, today) }
     val toItems = to.filter { kind != "expense" || it.contactId == null }.map { accountItem(it, today) }
-    val with = people.map { p ->
-        SlipItem(SlipMark.Tile(PERSON_ICON), p.name, standing(p, today, money), p.share, goal = SlipGoal.Page("person/${p.contactId}"))
+    val with = contacts.map { p ->
+        SlipItem(SlipMark.Tile(CONTACT_ICON), p.name, standing(p, today, money), p.share, goal = SlipGoal.Page("contact/${p.contactId}"))
     } + alongside.map { accountItem(it, today) }
     val related = (d.relatedTo?.let { listOf(it) } ?: d.related).map { r ->
         SlipItem(

@@ -49,7 +49,7 @@ final class BackupTests: XCTestCase {
     }
 
     func testABackupFileIsTheServersAndHoldsTheBooks() throws {
-        for name in ["new-person", "cards", "household", "many"] {
+        for name in ["new-contact", "cards", "household", "many"] {
             let example = try workedExample(name)
             let server = try JSONSerialization.data(withJSONObject: XCTUnwrap(example["backup"]))
             let rows = try Tables().with(workedRows(example), without: []).rows

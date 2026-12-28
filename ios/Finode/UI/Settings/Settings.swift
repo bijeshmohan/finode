@@ -239,7 +239,7 @@ struct SettingsScreen: View {
                 if restore {
                     let s = try await api.restoreFile(name: name, file: data, dryRun: true)
                     incoming = Incoming(restore: true, name: name, data: data, summary: [
-                        "\(s.accounts) accounts, \(s.categories) categories, \(s.contacts) people",
+                        "\(s.accounts) accounts, \(s.categories) categories, \(s.contacts) contacts",
                         "\(s.transactions) entries, \(s.tags) tags" + (s.dateFrom.map { ", from \($0)" } ?? ""),
                     ] + (s.recurringLeftOut > 0 ? ["\(s.recurringLeftOut) recurring left out: finode no longer keeps them"] : []), errors: s.errors)
                 } else {

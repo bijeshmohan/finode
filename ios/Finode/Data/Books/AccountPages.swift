@@ -29,11 +29,11 @@ struct AccountPages {
         let kinds = ledger.typeOrder.map { type -> KindRow in
             let accounts = own[type] ?? []
             let total = totals[type] ?? 0
-            let people = accounts.reduce(total) { $0 - balance($1.id) }
+            let contacts = accounts.reduce(total) { $0 - balance($1.id) }
             return KindRow(type: type, name: AccountTypes.names[type]!, icon: AccountTypes.icons[type]!,
                            inBudget: AccountTypes.budget.contains(type), total: amountText(total),
-                           owed: AccountTypes.owed(type), people: amountText(people),
-                           allClosed: !accounts.isEmpty && accounts.allSatisfy { $0.closedOn != nil } && people == 0,
+                           owed: AccountTypes.owed(type), contacts: amountText(contacts),
+                           allClosed: !accounts.isEmpty && accounts.allSatisfy { $0.closedOn != nil } && contacts == 0,
                            cards: accounts.map(card))
         }
         let cash = totals["assets.cash"] ?? 0, credit = totals["liabilities.cards"] ?? 0

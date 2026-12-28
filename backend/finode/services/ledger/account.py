@@ -174,7 +174,7 @@ class AccountService:
 
     def rename_contact_account(self, account_id: UUID, name: str) -> None:
         """Give one of the accounts named after a person their new name (the contact's service calls this; the caller commits).
-        Names are unique among people, so no other account is checked."""
+        Names are unique among contacts, so no other account is checked."""
         if self.ar.read(account_id) is None:
             raise ValueError("account not found!")
         self.ar.update(account_id, AccountUpdate(name=name))
@@ -507,7 +507,7 @@ class AccountService:
         """Two accounts under one root may not read the same (capitals aside), whatever their types or parents: a
         person names an account by its name alone (HDFC) as well as by its path (Assets:Cash:HDFC), so the name must
         tell accounts apart. A type's own parent and a root are not counted. A person's accounts stand apart: they are
-        named after the person (whose names are unique among people) and never by a name alone."""
+        named after the person (whose names are unique among contacts) and never by a name alone."""
         by_id = {a.id: a for a in all_accounts}
         parent = by_id.get(parent_id) if parent_id is not None else None
         if parent is None:
@@ -515,7 +515,7 @@ class AccountService:
         root = self.root_name(parent, by_id)
         wanted = name.casefold()
         if parent.system_key in TYPE_KEYS and wanted == CONTACTS_NAME.casefold():
-            raise ValueError(f"'{CONTACTS_NAME}' is where finode keeps people's accounts: pick another name!")
+            raise ValueError(f"'{CONTACTS_NAME}' is where finode keeps your contacts' accounts: pick another name!")
         for other in all_accounts:
             if (
                 other.id != exclude
@@ -578,7 +578,9 @@ class AccountService:
                 parent = self.ar.create(
                     AccountBase(
                         name=CONTACTS_NAME,
-                        details="What people owe you" if TYPE_ROOTS[key] == "Assets" else "What you owe people",
+                        details="What your contacts owe you"
+                        if TYPE_ROOTS[key] == "Assets"
+                        else "What you owe your contacts",
                         parent_id=self.type_parent(all_accounts, key).id,
                         system_key=cast(AccountKey, parent_key),
                     )
@@ -599,9 +601,9 @@ class AccountService:
     ) -> AccountRead:
         """`key`: a type key no account a person adds carries (none today)."""
         parent = next(a for a in all_accounts if a.id == account.parent_id)
-        # People's accounts are not counted: contacts have a limit of their own.
-        people = self.ar.contact_account_ids()
-        ensure_room(len([a for a in all_accounts if a.id not in people]), settings.max_accounts, "accounts")
+        # Contacts' accounts are not counted: contacts have a limit of their own.
+        contacts = self.ar.contact_account_ids()
+        ensure_room(len([a for a in all_accounts if a.id not in contacts]), settings.max_accounts, "accounts")
         if parent.closed_on is not None:
             raise ValueError(f"'{parent.name}' is closed: reopen it to add accounts to it!")
         self._check_name_free(account.name, account.parent_id, all_accounts)

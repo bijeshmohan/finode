@@ -120,7 +120,7 @@ def line(data, name):
     return next(l for l in data["lines"] if l["name"] == name)
 
 
-def test_a_person_with_an_opening_balance_and_reversing_an_entry_of_theirs(client, books):
+def test_a_contact_with_an_opening_balance_and_reversing_an_entry_of_theirs(client, books):
     made = client.post("/api/contacts/", json={"name": "Asha", "opening": {"direction": "payable", "amount": "40"}})
     assert made.status_code == 201 and made.json()["payable"] == "40.00"
     who = made.json()["id"]
@@ -135,7 +135,7 @@ def test_forgiving_a_debt_and_reversing_it(client, books):
     who = client.post("/api/contacts/", json={"name": "Asha", "opening": {"direction": "receivable", "amount": "40"}})
     who = who.json()["id"]
     gifts = client.post("/api/categories/", json={"name": "Gifts", "kind": "expense", "icon": "tag"}).json()
-    form = client.get(f"/api/views/people/{who}/forgive").json()
+    form = client.get(f"/api/views/contacts/{who}/forgive").json()
     assert form["direction"] == "receivable" and form["owed"] == "40.00"
     done = client.post(
         f"/api/contacts/{who}/forgive", json={"direction": "receivable", "amount": "40", "category_id": gifts["id"]}
@@ -154,8 +154,8 @@ def test_the_linking_routes_are_gone(client, books):
         assert client.post(f"/api/contacts/{who}/{path}", json={}).status_code in (404, 405), path
     for path in ("/api/invites/open", "/api/invites/accept", "/api/proposals/accept"):
         assert client.post(path, json={}).status_code in (404, 405), path
-    person = client.get(f"/api/views/people/{who}").json()
-    assert "link" not in person and "waiting" not in person
+    contact = client.get(f"/api/views/contacts/{who}").json()
+    assert "link" not in contact and "waiting" not in contact
 
 
 def test_the_monthly_budget_routes_are_gone(client, books):

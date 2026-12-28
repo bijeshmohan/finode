@@ -1,9 +1,9 @@
 package app.finode.entry
 
 import app.finode.data.api.Share
-import app.finode.data.api.SharePerson
+import app.finode.data.api.ShareContact
 
-// A bill or an income shared with people, as the Add screen builds it. The server works out every share and what is
+// A bill or an income shared with contacts, as the Add screen builds it. The server works out every share and what is
 // owed; this only says what is still missing before it is asked. A bill is always one you paid (2026-12-22): who else
 // paid is not asked, and its accounts are the page's own.
 
@@ -26,17 +26,17 @@ sealed interface ShareDraft {
  */
 data class BillSplit(
     val method: Method = Method.EQUAL,
-    val people: List<String> = emptyList(),
+    val contacts: List<String> = emptyList(),
     val values: Map<String, String> = emptyMap(),
     val mine: String = "",
 ) {
     /** Another way to split: what was typed means something else now (₹300 is not 300%). */
-    fun using(next: Method): BillSplit = if (next == method) this else BillSplit(next, people)
+    fun using(next: Method): BillSplit = if (next == method) this else BillSplit(next, contacts)
 
-    fun toggled(person: String): BillSplit =
-        if (person in people) copy(people = people - person, values = values - person) else copy(people = people + person)
+    fun toggled(contact: String): BillSplit =
+        if (contact in contacts) copy(contacts = contacts - contact, values = values - contact) else copy(contacts = contacts + contact)
 
-    /** What was typed for a person, or for you ([who] null). */
+    /** What was typed for a contact, or for you ([who] null). */
     fun valueOf(who: String?): String = if (who == null) mine else values[who].orEmpty()
 
     fun withValue(who: String?, value: String): BillSplit = if (who == null) copy(mine = value) else copy(values = values + (who to value))
@@ -46,38 +46,38 @@ private fun nothing(amount: String): Boolean = amount.all { it == '0' || it == '
 
 fun billShare(amount: String, split: BillSplit): ShareDraft {
     if (nothing(amount)) return ShareDraft.Missing("Enter an amount")
-    if (split.people.isEmpty()) return ShareDraft.Missing("Choose who shares it")
+    if (split.contacts.isEmpty()) return ShareDraft.Missing("Choose who shares it")
     if (split.method == Method.EQUAL) {
-        return ShareDraft.Ready(Share("expense", method = split.method.key, people = split.people.map { SharePerson(it) }))
+        return ShareDraft.Ready(Share("expense", method = split.method.key, contacts = split.contacts.map { ShareContact(it) }))
     }
     if (split.mine.isEmpty()) return ShareDraft.Missing("Give your own share")
-    if (split.people.any { split.valueOf(it).isEmpty() }) return ShareDraft.Missing("Give everyone a share")
+    if (split.contacts.any { split.valueOf(it).isEmpty() }) return ShareDraft.Missing("Give everyone a share")
     return ShareDraft.Ready(
-        Share("expense", method = split.method.key, selfValue = split.mine, people = split.people.map { SharePerson(it, value = split.valueOf(it)) }),
+        Share("expense", method = split.method.key, selfValue = split.mine, contacts = split.contacts.map { ShareContact(it, value = split.valueOf(it)) }),
     )
 }
 
-/** An income: [from] is the earning category, [to] the account it was paid into, [values] each person's part of it, and
+/** An income: [from] is the earning category, [to] the account it was paid into, [values] each contact's part of it, and
  * [received] what each of them received of it for you. */
 fun incomeShare(
     amount: String,
     from: String?,
     to: String?,
-    people: List<String>,
+    contacts: List<String>,
     values: Map<String, String>,
     received: Map<String, String> = emptyMap(),
 ): ShareDraft {
     if (nothing(amount)) return ShareDraft.Missing("Enter an amount")
     if (from == null) return ShareDraft.Missing("Choose where it was earned from")
     if (to == null) return ShareDraft.Missing("Choose where it was paid into")
-    if (people.isEmpty()) return ShareDraft.Missing("Choose who shares it")
-    if (people.any { values[it].isNullOrEmpty() }) return ShareDraft.Missing("Say each person's part")
+    if (contacts.isEmpty()) return ShareDraft.Missing("Choose who shares it")
+    if (contacts.any { values[it].isNullOrEmpty() }) return ShareDraft.Missing("Say each contact's part")
     return ShareDraft.Ready(
         Share(
             "income",
             categoryId = from,
             accountId = to,
-            people = people.map { id -> SharePerson(id, theirs = values.getValue(id), received = received[id]?.takeIf { it.isNotEmpty() }) },
+            contacts = contacts.map { id -> ShareContact(id, theirs = values.getValue(id), received = received[id]?.takeIf { it.isNotEmpty() }) },
         ),
     )
 }

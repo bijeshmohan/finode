@@ -95,7 +95,7 @@ def test_small_pages_come_to_the_same_books(client, rich):
     assert_same(phone, Phone(client))
 
 
-def test_a_new_person_starts_with_their_roots_and_settings(client):
+def test_a_new_contact_starts_with_their_roots_and_settings(client):
     phone = Phone(client)
     phone.pull()
     assert {"Assets", "Liabilities", "Equity", "Income", "Expenses"} <= {
@@ -228,7 +228,7 @@ def test_an_unknown_epoch_or_a_revision_ahead_starts_again(client, rich):
     assert client.get("/api/sync", params={"epoch": phone.epoch, "after": -1}).status_code == 422
 
 
-def test_nothing_of_another_persons_is_in_the_feed(client, session, rich):
+def test_nothing_of_another_contacts_is_in_the_feed(client, session, rich):
     mine = Phone(client)
     mine.pull()
     other = CurrentUser(id=uuid4(), email=None)

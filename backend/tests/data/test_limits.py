@@ -72,7 +72,7 @@ def test_one_email_is_slowed_down_from_every_address(client, failing_sign_in, mo
     monkeypatch.setattr(auth_router, "client_address", lambda request: request.headers["x-test-ip"])
     for ip in ("1.1.1.1", "2.2.2.2"):
         sign_in(client, "victim@x.com", ip=ip)
-    assert sign_in(client, "victim@x.com", ip="3.3.3.3").status_code == 429, "one person guessed from many addresses"
+    assert sign_in(client, "victim@x.com", ip="3.3.3.3").status_code == 429, "one contact guessed from many addresses"
     assert sign_in(client, "someone@x.com", ip="3.3.3.3").status_code == 401
 
 

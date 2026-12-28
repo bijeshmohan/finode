@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allocation, differs, personNote, positive, sameAmount } from "./split";
+import { allocation, differs, contactNote, positive, sameAmount } from "./split";
 
 describe("what is left to allocate on a side", () => {
   it("is the total less the rows that have an amount", () => {
@@ -40,10 +40,10 @@ describe("comparing typed amounts", () => {
   });
 });
 
-describe("the note under a person on a transfer", () => {
+describe("the note under a contact on a transfer", () => {
   const alice = (owes: string) => ({ name: "Alice", owes });
   const note = (owes: string, toThem: boolean, amount: string, total = "") =>
-    personNote(alice(owes), toThem, amount, total, "western");
+    contactNote(alice(owes), toThem, amount, total, "western");
 
   it("with nothing owed that way, it is a new loan or borrowing", () => {
     expect(note("0", true, "100")).toBe(
@@ -77,8 +77,8 @@ describe("the note under a person on a transfer", () => {
   });
 
   it("groups as the currency does, and keeps decimals beyond two", () => {
-    expect(personNote(alice("100000"), false, "1,00,000", "", "indian")).toBe("Alice pays back in full.");
-    expect(personNote(alice("250000"), false, "1,00,000", "", "indian")).toBe(
+    expect(contactNote(alice("100000"), false, "1,00,000", "", "indian")).toBe("Alice pays back in full.");
+    expect(contactNote(alice("250000"), false, "1,00,000", "", "indian")).toBe(
       "Alice pays back 1,00,000 of the 2,50,000 owed to you.",
     );
     expect(note("500", false, "200.125")).toBe("Alice pays back 200.125 of the 500 owed to you.");

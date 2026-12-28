@@ -45,7 +45,7 @@ export function EntryRoute() {
       />
     );
   if (!form.data) return <h1 className="sr-only">{transactionId ? "Edit transaction" : "New transaction"}</h1>;
-  if (form.data.person_page) return <Navigate to={`/people/${form.data.person_page}`} replace />;
+  if (form.data.contact_page) return <Navigate to={`/contacts/${form.data.contact_page}`} replace />;
   return (
     <EntryScreen
       // A different entry (or a different way of starting one) is a fresh form.

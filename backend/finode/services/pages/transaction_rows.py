@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Literal, Protocol
 from uuid import UUID
 
-from ...category_icons import OPENING, PERSON
+from ...category_icons import CONTACT, OPENING
 from ...models.transaction import PostingSide
 from ...schemas import AccountRead
 from ...schemas.account import RegisterEntry
@@ -20,12 +20,12 @@ from ...schemas.category import CategoryRead
 from ...schemas.shared_expense import SharedWithRead
 from ...schemas.transaction import PostingBase, RelatedRef, TransactionRead
 from ...tags import clean_tag
-from ..ledger.account_tree import build_tree, person_labels, without_contacts
+from ..contacts.contact import ContactService
+from ..contacts.expense_sharing import ExpenseSharingService
+from ..ledger.account_tree import build_tree, contact_labels, without_contacts
 from ..ledger.account_types import in_budget, type_icon
 from ..ledger.row_icon import IconLine, row_icon, row_tint
 from ..ledger.transaction import TransactionService
-from ..people.contact import ContactService
-from ..people.expense_sharing import ExpenseSharingService
 
 PAGE_SIZE = 25
 
@@ -42,7 +42,7 @@ STOCK_OPENING_NOTE = "Initial account balance"
 @dataclass(frozen=True)
 class LinePart:
     """One piece of a row's second line: what joins it to the piece before (" · ", " to ", " · with "), its text
-    ("HDFC Card (+1)") and, when it names an account or a person, that account type's icon or the person mark."""
+    ("HDFC Card (+1)") and, when it names an account or a contact, that account type's icon or the person mark."""
 
     text: str
     joint: str = ""
@@ -112,7 +112,7 @@ class AccountIndex:
     roots: dict[UUID, str]
     # The categories' names: a line on Expenses or Income is named for what it was for.
     categories: dict[UUID, str] = field(default_factory=dict)
-    # What a row leads with: the categories' icons, the people's accounts and Opening Balances (services/ledger/row_icon.py).
+    # What a row leads with: the categories' icons, the contacts' accounts and Opening Balances (services/ledger/row_icon.py).
     icons: dict[UUID, str] = field(default_factory=dict)
     # The colours people picked for their categories (only those given one).
     tints: dict[UUID, str] = field(default_factory=dict)
@@ -120,14 +120,14 @@ class AccountIndex:
     opening: UUID | None = None
     # Each typed account's type icon: a transfer shows the receiving account's.
     types: dict[UUID, str] = field(default_factory=dict)
-    # The person behind each of the people's accounts.
-    people: dict[UUID, str] = field(default_factory=dict)
+    # Whose each of the contacts' accounts is.
+    contact_names: dict[UUID, str] = field(default_factory=dict)
     # The accounts inside the budget.
     budget: frozenset[UUID] = frozenset()
 
     @classmethod
     def build(cls, accounts: list[AccountRead], categories: list[CategoryRead] | None = None) -> AccountIndex:
-        people, labels = person_labels(accounts)
+        contact_names, labels = contact_labels(accounts)
         names = {a.id: labels.get(a.id, a.name) for a in accounts}
         roots = {node.account.id: root.account.name for root in build_tree(accounts) for node in root.walk()}
         return cls(
@@ -139,14 +139,14 @@ class AccountIndex:
             frozenset(a.id for a in accounts if a.contact_account),
             next((a.id for a in accounts if a.name == OPENING_BALANCES and roots.get(a.id) == "Equity"), None),
             {a.id: icon for a in accounts if (icon := type_icon(a))},
-            people,
+            contact_names,
             frozenset(a.id for a in accounts if in_budget(a)),
         )
 
     def line_icon(self, account_id: UUID) -> str | None:
         """The mark beside an account in an entry's own page: a person, Opening Balances or the account's type."""
         if account_id in self.contacts:
-            return PERSON
+            return CONTACT
         return OPENING if account_id == self.opening else self.types.get(account_id)
 
     def icon(self, lines: list[IconLine], into: list[UUID]) -> str:
@@ -179,8 +179,8 @@ class AccountIndex:
         tile), a person by their name with the person mark, an account by its name with its type's icon."""
         if self.is_category(leg):
             return self.category_name(leg.account_id, leg.category_id), None
-        if leg.account_id in self.people:
-            return self.people[leg.account_id], PERSON
+        if leg.account_id in self.contact_names:
+            return self.contact_names[leg.account_id], CONTACT
         return self.names.get(leg.account_id, "?"), self.types.get(leg.account_id)
 
 
@@ -207,7 +207,7 @@ def row_line(
     show (the owner's choice, 2026-12-13, day cards; reference/ui-pages.md, "A row's second line"). The icon shows the
     category and the entry's own screen the account, so neither is repeated: the line names the categories only when
     there are several ("Household (+1)"), someone who paid for you, who a bill was shared with, then the note. Money
-    between accounts or people reads "from to"; an opening balance or adjustment names just the account. Without a
+    between accounts or contacts reads "from to"; an opening balance or adjustment names just the account. Without a
     payee the title is where the money went: the category of a spending, the account of an income or a transfer."""
     if index.opening is not None and any(leg.account_id == index.opening for leg in [*debits, *credits]):
         found = _piece(index, (leg for leg in [*debits, *credits] if leg.account_id != index.opening))
@@ -223,8 +223,8 @@ def row_line(
             categories = [leg for leg in side if index.is_category(leg)]
             category = _piece(index, categories)
             several = category if len({index.label(leg)[0] for leg in categories}) > 1 else None
-            paid_by = _piece(index, (leg for leg in other if leg.account_id in index.people), " · paid by ")
-            shared = _piece(index, (leg for leg in side if leg.account_id in index.people), " · with ")
+            paid_by = _piece(index, (leg for leg in other if leg.account_id in index.contact_names), " · paid by ")
+            shared = _piece(index, (leg for leg in side if leg.account_id in index.contact_names), " · with ")
             # Without a payee the title is where the money went: the category of a spending, the account of an income.
             into = category if spending else account
             if payee:
@@ -530,8 +530,8 @@ class Details:
     to_lines: list[Line]
     related_to: TransactionRow | None
     related: list[TransactionRow]
-    person_id: UUID | None
-    person_name: str | None
+    contact_id: UUID | None
+    contact_name: str | None
     loan_like: bool
     with_names: list[str]
     # Who a bill was shared with and what each still owes; none for anything else.
@@ -559,19 +559,19 @@ def transaction_details(
     transaction = transactions.read(transaction_id)
     if transaction is None:
         return None
-    # An entry made through a person (a loan, a shared bill, a settlement) is looked after on that person's page.
+    # An entry made through a person (a loan, a shared bill, a settlement) is looked after on that contact's page.
     party = contacts.made_of(transaction_id)
-    with_person = contacts.read(party[0].contact_id) if party else None
+    with_contact = contacts.read(party[0].contact_id) if party else None
     purposes = {r.purpose for r in party}
-    # A loan, a borrowing or a bill shared with people is edited here too; the rest of what people made is on their page.
+    # A loan, a borrowing or a bill shared with contacts is edited here too; the rest of what contacts made is on their page.
     # Not a bill a friend paid part of (recorded before 2026-12-22): the form cannot say that any more.
     bill = expenses.of_entry(transaction_id) if purposes == {"expense"} else None
     loan_like = bool(party) and (
         purposes <= {"loan", "borrowing"} or purposes == {"income"} or (bill is not None and not bill.paid_by_others)
     )
-    names = {c.id: c.name for c in contacts.people()}
+    names = {c.id: c.name for c in contacts.everyone()}
     row = to_row(transaction, index)
-    owners = contacts.person_by_account()
+    owners = contacts.contact_by_account()
 
     def line(entry: TransactionRead, p: PostingBase) -> Line:
         said = Line(index.line_name(p), p.amount, p.posted_on if p.posted_on != entry.date else None)
@@ -595,8 +595,8 @@ def transaction_details(
         to_lines=lines(transaction, PostingSide.DEBIT),
         related_to=related_info(transactions, index, transaction.related_id),
         related=[to_row(r, index) for r in transactions.related(transaction_id)],
-        person_id=with_person.id if with_person else None,
-        person_name=with_person.name if with_person else None,
+        contact_id=with_contact.id if with_contact else None,
+        contact_name=with_contact.name if with_contact else None,
         loan_like=loan_like,
         with_names=sorted({names[r.contact_id] for r in party if r.contact_id in names}),
         shared_with=expenses.shared_with(bill) if bill is not None else None,
@@ -635,7 +635,7 @@ def is_inflow(root_name: str, change: Decimal) -> bool:
 def account_register_row(entry: RegisterEntry, root_name: str) -> RegisterRow:
     """An entry on an account's (or a group's) page. Its quiet line says only what the row does not show (2026-12-13,
     day cards): a group's entries name its accounts first, so rows of different accounts are told apart; a move to or
-    from another account or a person names it ("To ICICI Card"); then the note. A category is shown by the icon."""
+    from another account or a contact names it ("To ICICI Card"); then the note. A category is shown by the icon."""
     counter = ", ".join(entry.counter_accounts)
     inflow = is_inflow(root_name, entry.change)
     moved = entry.payee and counter and counter != OPENING_BALANCES and not entry.categorised
