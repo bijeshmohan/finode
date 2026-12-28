@@ -1,6 +1,6 @@
 """Isolation audit: nobody can see or change somebody else's books, whichever door they use.
 
-Two people share one database. Person A has a complete ledger (every feature the app has); person B signs in
+Two contacts share one database. Person A has a complete ledger (every feature the app has); person B signs in
 and tries everything against A's ids and names: every route that takes an id, every list and page, references
 to A's accounts inside B's own requests, the assistants' tools, and doors without any sign-in. Nothing of A's may
 come back, and A's books must be exactly as they were afterwards.
@@ -90,7 +90,7 @@ LISTS = {
     ("GET", "/api/views/todo"),
     ("GET", "/api/views/to-sort"),
     ("GET", "/api/views/coming-up"),
-    ("GET", "/api/views/people"),
+    ("GET", "/api/views/contacts"),
     ("GET", "/api/views/related-entries"),
     ("GET", "/api/accounts/"),
     ("GET", "/api/categories/"),
@@ -419,13 +419,13 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             rows = [{"choice": account or mine, "side": "credit", "amount": "10"}]
             if category:
                 rows.append({"choice": category, "side": "debit", "amount": "10"})
-            people = [{"contact_id": contact or world.b_contact["id"]}]
+            contacts = [{"contact_id": contact or world.b_contact["id"]}]
             return {
                 "kind": "expense",
                 "total": "10",
                 "date": "2026-11-01",
                 "rows": rows,
-                "share": {"kind": "expense", "people": people},
+                "share": {"kind": "expense", "contacts": contacts},
             }
 
         for label, body in (
@@ -455,7 +455,7 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             f"/api/contacts/{world.b_contact['id']}/forgive",
             json={"direction": "receivable", "amount": "1", "category_id": a["Groceries"]},
         )
-        refused("forgive form of A's person", "GET", f"/api/views/people/{world.contact_ids[0]}/forgive")
+        refused("forgive form of A's contact", "GET", f"/api/views/contacts/{world.contact_ids[0]}/forgive")
         refused(
             "a settlement of A's contact",
             "POST",
@@ -566,7 +566,7 @@ def test_b_cannot_use_a_s_things_in_requests(client: TestClient, world: World):
             "account under A's group (again)", "POST", "/api/accounts/", json={"name": "x", "parent_id": a["Banks"]}
         )
         refused(
-            "opening form of A's person", "GET", "/api/views/opening-form", params={"contact_id": world.contact_ids[0]}
+            "opening form of A's contact", "GET", "/api/views/opening-form", params={"contact_id": world.contact_ids[0]}
         )
         refused("API reopen A's account", "POST", f"/api/accounts/{a['HDFC']}/reopen")
         refused("API register of A's account", "GET", f"/api/accounts/{a['HDFC']}/register")

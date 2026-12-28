@@ -41,7 +41,7 @@ def test_a_rule_that_refuses_is_told_by_its_place_in_the_code(client: TestClient
     account = {"name": SECRET, "parent_id": root_accounts["Assets"]}
     post_account(client, account)
     answer = post_account(client, account)
-    assert answer.status_code == 400 and SECRET in answer.text, "the person is told in words"
+    assert answer.status_code == 400 and SECRET in answer.text, "the contact is told in words"
     line = last(kept)
     assert line["code.file.path"] == "finode/services/ledger/account.py"
     assert line["code.function.name"].startswith("AccountService.") and int(line["code.line.number"]) > 0

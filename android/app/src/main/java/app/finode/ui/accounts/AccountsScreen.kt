@@ -59,8 +59,8 @@ private val TYPE_SAYS = mapOf(
     "liabilities.loan" to "Home, car and other loans",
 )
 
-/** No account at all, closed ones and people's included. */
-private fun isNew(v: AccountsView) = v.kinds.all { it.cards.isEmpty() && signOf(it.people ?: "0") == Sign.NONE }
+/** No account at all, closed ones and contacts' included. */
+private fun isNew(v: AccountsView) = v.kinds.all { it.cards.isEmpty() && signOf(it.contacts ?: "0") == Sign.NONE }
 
 /** Accounts: net worth as the hero, then the accounts under their types in the person's order. Before the first account
  * the four types stand there instead, each saying what it holds and opening the form on it (the owner's choice,
@@ -142,22 +142,22 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                     }
                 }
                 val cards = kind.cards.filter { showClosed || !it.closed }
-                // What people owe you (or you owe them) counts in the total: one last row that opens People, so the rows
+                // What your contacts owe you (or you owe them) counts in the total: one last row that opens Contacts, so the rows
                 // add up (the owner's choice, 2026-12-22).
-                val people = kind.people?.takeUnless { signOf(it) == Sign.NONE }
-                val rows = cards.size + if (people == null) 0 else 1
+                val contacts = kind.contacts?.takeUnless { signOf(it) == Sign.NONE }
+                val rows = cards.size + if (contacts == null) 0 else 1
                 itemsIndexed(cards, key = { _, x -> x.id }) { i, card ->
                     ListPiece(i, rows) { AccountRow(card, books) { open("account/${card.id}") } }
                 }
-                if (people != null) {
-                    item(key = "people-${kind.type}") {
+                if (contacts != null) {
+                    item(key = "contacts-${kind.type}") {
                         ListPiece(cards.size, rows) {
                             ListRow(
                                 icon = null,
-                                title = "People",
+                                title = "Contacts",
                                 line = null,
-                                figure = signedMoney(people, books.grouping, books.currency, owedSign(people, kind.owed)),
-                                onClick = { open("people") },
+                                figure = signedMoney(contacts, books.grouping, books.currency, owedSign(contacts, kind.owed)),
+                                onClick = { open("contacts") },
                             )
                         }
                     }
@@ -180,7 +180,7 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
 private fun NetWorthSheet(v: AccountsView, books: Books, onDismiss: () -> Unit) {
     val t = LocalTokens.current
     ActionSheet("Net worth", onDismiss) {
-        Text("Every account at what was paid, Reserve, Loan and people included.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
+        Text("Every account at what was paid, Reserve, Loan and contacts included.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         v.netWorthLines.forEach { line ->
             Row(Modifier.fillMaxWidth()) {
                 Text((if (line.owed) "less " else "") + line.name, color = t.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

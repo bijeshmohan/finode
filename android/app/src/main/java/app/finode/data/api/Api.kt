@@ -5,14 +5,14 @@ import app.finode.data.books.Action
 import app.finode.data.books.AddAccount
 import app.finode.data.books.AddCategory
 import app.finode.data.books.AddEnvelope
-import app.finode.data.books.AddPerson
-import app.finode.data.books.ArchivePerson
+import app.finode.data.books.AddContact
+import app.finode.data.books.ArchiveContact
 import app.finode.data.books.ChangeAccount
 import app.finode.data.books.ChangeCategory
 import app.finode.data.books.ChangeEntry
 import app.finode.data.books.ChangeEnvelope
 import app.finode.data.books.ChangeOpening
-import app.finode.data.books.ChangePerson
+import app.finode.data.books.ChangeContact
 import app.finode.data.books.CloseAccount
 import app.finode.data.books.Copy
 import app.finode.data.books.DeleteAccount
@@ -27,21 +27,21 @@ import app.finode.data.books.ListPages
 import app.finode.data.books.MergeEnvelope
 import app.finode.data.books.MoveForm
 import app.finode.data.books.MoveMoney
-import app.finode.data.books.NewPerson
+import app.finode.data.books.NewContact
 import app.finode.data.books.OpenBalance
 import app.finode.data.books.OpeningChange
 import app.finode.data.books.Pages
-import app.finode.data.books.PersonChange
+import app.finode.data.books.ContactChange
 import app.finode.data.books.Record
 import app.finode.data.books.Refused
 import app.finode.data.books.Stored
 import app.finode.data.books.RemoveCategory
 import app.finode.data.books.RemoveEnvelope
-import app.finode.data.books.RemovePerson
+import app.finode.data.books.RemoveContact
 import app.finode.data.books.RenameTag
 import app.finode.data.books.ReopenAccount
 import app.finode.data.books.ReopenCategory
-import app.finode.data.books.RestorePerson
+import app.finode.data.books.RestoreContact
 import app.finode.data.books.Said
 import app.finode.data.books.Settle
 import app.finode.data.books.Settlement
@@ -753,36 +753,36 @@ class Api(
         local { it.sorting.category(id, month) } ?: get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
 
     /** `show`: all, owed (they owe you), owe (you owe them) or archived. */
-    suspend fun people(show: String = "all"): PeopleView =
-        local { it.people.people(show) } ?: get("/api/views/people", PeopleView.serializer(), mapOf("show" to show))
+    suspend fun contacts(show: String = "all"): ContactsView =
+        local { it.contacts.contacts(show) } ?: get("/api/views/contacts", ContactsView.serializer(), mapOf("show" to show))
 
-    suspend fun personEntry(contactId: String, transactionId: String): PersonEntryView =
-        local { it.people.entry(contactId, transactionId) }
-            ?: get("/api/views/people/$contactId/entries/$transactionId", PersonEntryView.serializer())
+    suspend fun contactEntry(contactId: String, transactionId: String): ContactEntryView =
+        local { it.contacts.entry(contactId, transactionId) }
+            ?: get("/api/views/contacts/$contactId/entries/$transactionId", ContactEntryView.serializer())
 
-    suspend fun addPerson(body: ContactWrite) {
+    suspend fun addContact(body: ContactWrite) {
         val id = newId()
         val opening = body.opening?.let { OpenBalance(newId(), id, openingBalances(), it) }
-        if (make(AddPerson(id, NewPerson(body.name, body.email, body.phone, body.notes)), *listOfNotNull(opening).toTypedArray())) return
+        if (make(AddContact(id, NewContact(body.name, body.email, body.phone, body.notes)), *listOfNotNull(opening).toTypedArray())) return
         post("/api/contacts/", body, ContactWrite.serializer(), JsonElement.serializer())
     }
 
     /** Only what the person changed: the last to change something of it is right. */
-    suspend fun updatePerson(id: String, change: PersonChange) {
-        if (change == PersonChange() || make(ChangePerson(id, change))) return
-        patch("/api/contacts/$id", json.encodeToString(PersonChange.serializer(), change))
+    suspend fun updateContact(id: String, change: ContactChange) {
+        if (change == ContactChange() || make(ChangeContact(id, change))) return
+        patch("/api/contacts/$id", json.encodeToString(ContactChange.serializer(), change))
     }
 
     /** `archive` or `restore`. */
-    suspend fun personAction(id: String, action: String) {
-        if (make(if (action == "archive") ArchivePerson(id) else RestorePerson(id))) return
+    suspend fun contactAction(id: String, action: String) {
+        if (make(if (action == "archive") ArchiveContact(id) else RestoreContact(id))) return
         post("/api/contacts/$id/$action", JsonObject(emptyMap()), JsonObject.serializer(), JsonElement.serializer())
     }
 
     /** Removes someone never dealt with; anyone else is archived. The answer says which: deleted or archived. */
-    suspend fun removePerson(id: String): String {
+    suspend fun removeContact(id: String): String {
         val known = local(now = true) { it.dealings.dealtWith(id) }
-        if (known != null && make(RemovePerson(id))) return if (known) "archived" else "deleted"
+        if (known != null && make(RemoveContact(id))) return if (known) "archived" else "deleted"
         return call(Request.Builder().url(url("/api/contacts/$id")).delete().build(), client, ContactDeleted.serializer()).outcome
     }
 
@@ -801,20 +801,20 @@ class Api(
     }
 
     suspend fun forgiveForm(contactId: String, outside: Boolean = false): ForgiveFormView = local { it.dealings.forgive(contactId, outside) }
-        ?: get("/api/views/people/$contactId/forgive", ForgiveFormView.serializer(), mapOf("outside" to if (outside) "true" else null))
+        ?: get("/api/views/contacts/$contactId/forgive", ForgiveFormView.serializer(), mapOf("outside" to if (outside) "true" else null))
 
     suspend fun forgive(contactId: String, body: Forgive) {
         if (make(LetGo(newId(), contactId, body))) return
         post("/api/contacts/$contactId/forgive", body, Forgive.serializer(), JsonElement.serializer())
     }
 
-    /** Undoes an entry with a person: it goes, and what it moved goes back. */
+    /** Undoes an entry with a contact: it goes, and what it moved goes back. */
     suspend fun reverseEntry(contactId: String, transactionId: String, seen: String? = null) {
         if (make(DeleteEntry(transactionId, 0), seen = seen)) return
         send(Request.Builder().url(url("/api/contacts/$contactId/entries/$transactionId/reverse")).post("{}".toRequestBody(jsonType)).build())
     }
 
-    suspend fun person(id: String): PersonView = local { it.people.person(id) } ?: get("/api/views/people/$id", PersonView.serializer())
+    suspend fun contact(id: String): ContactView = local { it.contacts.contact(id) } ?: get("/api/views/contacts/$id", ContactView.serializer())
 
     suspend fun todo(): TodoView = local { it.entries.todo() } ?: get("/api/views/todo", TodoView.serializer())
 
@@ -851,7 +851,7 @@ class Api(
         if (!make(Record(newId(), form))) post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
     }
 
-    /** What sharing a bill or an income with people would do, with nothing saved; refused with the reason while it can't
+    /** What sharing a bill or an income with contacts would do, with nothing saved; refused with the reason while it can't
      * be saved. */
     suspend fun sharePreview(ask: SharePreviewAsk): SharePreview = try {
         local(now = true) { it.dealings.share(ask) }
@@ -917,20 +917,20 @@ class Api(
         post("/api/categories/", body, NewCategory.serializer(), JsonElement.serializer())
     }
 
-    /** Settles up with a person, oldest amounts first: they pay you back, or you pay them. */
+    /** Settles up with a contact, oldest amounts first: they pay you back, or you pay them. */
     suspend fun settle(contactId: String, theyPay: Boolean, amount: String, accountId: String) {
         val body = Settlement(if (theyPay) "received" else "sent", amount, today(), accountId)
         if (make(Settle(newId(), contactId, body))) return
         post("/api/contacts/$contactId/settlements", body, Settlement.serializer(), JsonElement.serializer())
     }
 
-    /** The chips under the payee: names that match what is typed, or after an "@" people (`only` people: just them). */
-    suspend fun payeeSuggestions(payee: String, peopleOnly: Boolean): PayeeSuggestions = local(now = true) {
-        it.forms.suggestions(payee, peopleOnly)
+    /** The chips under the payee: names that match what is typed, or after an "@" contacts (`only` contacts: just them). */
+    suspend fun payeeSuggestions(payee: String, contactsOnly: Boolean): PayeeSuggestions = local(now = true) {
+        it.forms.suggestions(payee, contactsOnly)
     } ?: get(
         "/api/transactions/payee-suggestions",
         PayeeSuggestions.serializer(),
-        mapOf("payee" to payee, "only" to if (peopleOnly) "people" else null),
+        mapOf("payee" to payee, "only" to if (contactsOnly) "contacts" else null),
     )
 
     // ---- settings

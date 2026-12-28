@@ -173,7 +173,7 @@ def test_a_cards_bill_and_the_days_to_set(client, tree):
     assert seen["bill_soon"] is (0 <= seen["bill"]["days_to_due"] <= 5)
 
 
-def test_another_persons_account_is_not_found(client, tree):
+def test_another_contacts_account_is_not_found(client, tree):
     with signed_in_as(B_USER):
         assert client.get(f"/api/views/accounts/{tree['hdfc']}").status_code == 404
         assert "HDFC" not in client.get("/api/views/accounts").text

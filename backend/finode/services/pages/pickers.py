@@ -1,4 +1,4 @@
-"""What the Add screen's pickers offer: accounts grouped by their type, the people, and the categories; for the finode
+"""What the Add screen's pickers offer: accounts grouped by their type, the contacts, and the categories; for the finode
 app's form view."""
 
 from collections.abc import Collection
@@ -7,9 +7,9 @@ from decimal import Decimal
 from uuid import UUID
 
 from ...schemas.category import CategoryRead
+from ..contacts.contact import ContactService
 from ..ledger.account_tree import Node
 from ..ledger.account_types import TYPE_KEYS, TYPE_NAMES, in_budget, type_icon
-from ..people.contact import ContactService
 
 
 @dataclass
@@ -81,15 +81,15 @@ def category_groups(categories: list[CategoryRead], keep: Collection[UUID] = fro
     return found
 
 
-def people_group(contacts: ContactService | None, keep: Collection[UUID] = frozenset()) -> PickGroups:
-    """The people a transfer can go to or come from, as one more group in the pickers. Nobody with no contacts pays a
+def contacts_group(contacts: ContactService | None, keep: Collection[UUID] = frozenset()) -> PickGroups:
+    """The contacts a transfer can go to or come from, as one more group in the pickers. Nobody with no contacts pays a
     query for it: the contact accounts are known from the account list."""
-    if contacts is None or not contacts.has_people():
+    if contacts is None or not contacts.has_any():
         return []
     # The balance of a person is what they owe you (a negative one: what you owe them); the form says what a transfer does.
-    people = [
+    offered = [
         PickOption(c.id, c.name, balance=c.net)
         for c in contacts.list(include_archived=True)
         if not c.archived or c.id in keep
     ]
-    return [("People", sorted(people, key=lambda o: o.label.casefold()))] if people else []
+    return [("Contacts", sorted(offered, key=lambda o: o.label.casefold()))] if offered else []

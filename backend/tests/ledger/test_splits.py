@@ -1,4 +1,4 @@
-"""Splitting an amount among people: exact to the last unit, the same every time."""
+"""Splitting an amount among contacts: exact to the last unit, the same every time."""
 
 from decimal import Decimal as D
 
@@ -55,7 +55,7 @@ def test_bad_input_is_refused():
 
 
 @pytest.mark.parametrize("total", ["0.01", "1", "99.99", "1234567.89"])
-@pytest.mark.parametrize("people", [2, 3, 7, 13])
-def test_any_equal_split_adds_up(total, people):
-    shares = split(D(total), "equal", [None] * people, 2)
+@pytest.mark.parametrize("contacts", [2, 3, 7, 13])
+def test_any_equal_split_adds_up(total, contacts):
+    shares = split(D(total), "equal", [None] * contacts, 2)
     assert sum(shares) == D(total) and max(shares) - min(shares) <= D("0.01")

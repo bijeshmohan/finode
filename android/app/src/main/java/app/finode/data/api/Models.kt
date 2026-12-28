@@ -173,22 +173,22 @@ data class EntryFormView(
     val comment: String = "",
     val tags: List<String> = emptyList(),
     val related: DetailRow? = null,
-    @SerialName("payee_person") val payeePerson: PersonRef? = null,
+    @SerialName("payee_contact") val payeeContact: ContactRef? = null,
     @SerialName("from_rows") val fromRows: List<FormRow> = emptyList(),
     @SerialName("to_rows") val toRows: List<FormRow> = emptyList(),
     val mode: String = "simple",
-    @SerialName("person_page") val personPage: String? = null,
-    // Money with a person kept outside the budget (their Outside account).
+    @SerialName("contact_page") val contactPage: String? = null,
+    // Money with a contact kept outside the budget (their Outside account).
     val outside: Boolean = false,
     // The envelopes it can take from, each with what it holds without this entry, and what each has of it.
     val envelopes: List<PickOption> = emptyList(),
     @SerialName("envelope_rows") val envelopeRows: List<EnvelopePartBody> = emptyList(),
     // How a bill or an income is shared, for its kind ([mode] `split`).
-    @SerialName("expense_share") val expenseShare: Share = Share("expense", method = "equal", people = emptyList()),
-    @SerialName("income_share") val incomeShare: Share = Share("income", people = emptyList()),
+    @SerialName("expense_share") val expenseShare: Share = Share("expense", method = "equal", contacts = emptyList()),
+    @SerialName("income_share") val incomeShare: Share = Share("income", contacts = emptyList()),
 )
 
-/** One row of an entry as the Add screen starts it: an account, a category or a person, with its amount. */
+/** One row of an entry as the Add screen starts it: an account, a category or a contact, with its amount. */
 @Serializable
 data class FormRow(
     val choice: String? = null,
@@ -220,11 +220,11 @@ data class EntryForm(
     @SerialName("related_id") val relatedId: String? = null,
     // The person an expense or an income names after "@": a gift to or from them, nothing owed.
     @SerialName("payee_contact") val payeeContact: String? = null,
-    // Shared with people: its amount and how it is shared. A bill's rows are the accounts it was paid from; an income
+    // Shared with contacts: its amount and how it is shared. A bill's rows are the accounts it was paid from; an income
     // has none.
     val total: String? = null,
     val share: Share? = null,
-    // A loan or borrowing with a person kept outside the budget; the person's row then says what it was for when the
+    // A loan or borrowing with a contact kept outside the budget; the contact's row then says what it was for when the
     // other side is a Cash or Credit account.
     val outside: Boolean = false,
     // How much of it each envelope covers; null says nothing (a new entry waits to be sorted, a change keeps its split).
@@ -234,7 +234,7 @@ data class EntryForm(
 /** A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part, `received`:
  * what they received of it for you). */
 @Serializable
-data class SharePerson(
+data class ShareContact(
     @SerialName("contact_id") val contactId: String,
     val value: String? = null,
     val theirs: String? = null,
@@ -242,7 +242,7 @@ data class SharePerson(
 )
 
 /** A bill (`kind` expense: you paid all of it, from the accounts in the entry's rows, shared by `method`) or an income
- * (`kind` income, from `category_id`: all of it paid into `account_id`, part of it theirs) shared with people. */
+ * (`kind` income, from `category_id`: all of it paid into `account_id`, part of it theirs) shared with contacts. */
 @Serializable
 data class Share(
     val kind: String,
@@ -250,13 +250,13 @@ data class Share(
     @SerialName("account_id") val accountId: String? = null,
     val method: String? = null,
     @SerialName("self_value") val selfValue: String? = null,
-    val people: List<SharePerson>,
+    val contacts: List<ShareContact>,
 )
 
 @Serializable
 data class SharePreviewAsk(val total: String, val date: String, val payee: String, val share: Share)
 
-/** One share of a bill: yours ([contactId] null) or a person's. */
+/** One share of a bill: yours ([contactId] null) or a contact's. */
 @Serializable
 data class ShareLine(
     @SerialName("is_self") val isSelf: Boolean,
@@ -309,8 +309,8 @@ data class KindRow(
     @SerialName("in_budget") val inBudget: Boolean? = null,
     val total: String,
     val owed: Boolean = false,
-    /** The part of the total on people's accounts of this type; null in a copy saved before 2026-12-22. */
-    val people: String? = null,
+    /** The part of the total on contacts' accounts of this type; null in a copy saved before 2026-12-22. */
+    val contacts: String? = null,
     @SerialName("all_closed") val allClosed: Boolean = false,
     val cards: List<AccountCard> = emptyList(),
 )
@@ -328,7 +328,7 @@ data class AccountsView(
     @SerialName("has_closed") val hasClosed: Boolean = false,
 )
 
-/** A line of the sum behind net worth: Cash and Reserve, less Credit and Loan (people's accounts count with their type). */
+/** A line of the sum behind net worth: Cash and Reserve, less Credit and Loan (contacts' accounts count with their type). */
 @Serializable
 data class NetWorthLine(val key: String, val name: String, val amount: String, val owed: Boolean = false)
 
@@ -479,14 +479,14 @@ data class CategoryView(
 )
 
 @Serializable
-data class PersonRow(val id: String, val name: String, val net: String, val sub: String = "")
+data class ContactRowRead(val id: String, val name: String, val net: String, val sub: String = "")
 
 @Serializable
-data class PeopleView(
+data class ContactsView(
     val label: String,
     val difference: String,
-    val rows: List<PersonRow> = emptyList(),
-    // Which people are listed: all, owed (they owe you), owe (you owe them) or archived.
+    val rows: List<ContactRowRead> = emptyList(),
+    // Which contacts are listed: all, owed (they owe you), owe (you owe them) or archived.
     val show: String = "all",
     val shows: List<ShowChoice> = emptyList(),
     @SerialName("has_archived") val hasArchived: Boolean = false,
@@ -510,7 +510,7 @@ data class ActivityRow(
 )
 
 @Serializable
-data class PersonView(
+data class ContactView(
     val id: String,
     val name: String,
     val net: String,
@@ -531,7 +531,7 @@ data class PersonView(
     @SerialName("more_activity") val moreActivity: Int = 0,
 )
 
-/** Something still owed with a person: what it was, what is left of it, and (when part was paid back) of what. */
+/** Something still owed with a contact: what it was, what is left of it, and (when part was paid back) of what. */
 @Serializable
 data class OpenRow(
     @SerialName("transaction_id") val transactionId: String,
@@ -546,9 +546,9 @@ data class OpenRow(
     val outside: Boolean = false,
 )
 
-/** One entry with a person, as its sheet shows it: what can be done with it. */
+/** One entry with a contact, as its sheet shows it: what can be done with it. */
 @Serializable
-data class PersonEntryView(
+data class ContactEntryView(
     @SerialName("transaction_id") val transactionId: String,
     val title: String,
     val date: String,
@@ -581,7 +581,7 @@ data class OpeningBalance(
 
 @Serializable
 data class OpeningFormView(
-    @SerialName("person_name") val personName: String,
+    @SerialName("contact_name") val contactName: String,
     val editing: Boolean = false,
     val direction: String = "receivable",
     val amount: String? = null,
@@ -595,7 +595,7 @@ data class OpeningFormView(
 
 @Serializable
 data class ForgiveFormView(
-    @SerialName("person_name") val personName: String,
+    @SerialName("contact_name") val contactName: String,
     // Who owes whom now; none when nothing is owed either way.
     val direction: String? = null,
     val owed: String = "0",
@@ -683,8 +683,8 @@ data class TransactionDetails(
     val tags: List<String> = emptyList(),
     @SerialName("related_to") val relatedTo: DetailRow? = null,
     val related: List<DetailRow> = emptyList(),
-    val person: PersonRef? = null,
-    /** Whether an entry made with a person is still changed here (a loan, a bill shared); the rest is on their page. */
+    val contact: ContactRef? = null,
+    /** Whether an entry made with a contact is still changed here (a loan, a bill shared); the rest is on their page. */
     @SerialName("loan_like") val loanLike: Boolean = false,
     @SerialName("with_names") val withNames: List<String> = emptyList(),
     val source: String? = null,
@@ -693,7 +693,7 @@ data class TransactionDetails(
     /** Its two parts (2026-12-20): categories (what the money was for) and envelopes (which part of the budget paid). */
     val categories: CategorySplit? = null,
     val envelopes: EnvelopeSplit? = null,
-    /** A bill shared with people (2026-12-22): your share, and what each of them still owes. Its categories and
+    /** A bill shared with contacts (2026-12-22): your share, and what each of them still owes. Its categories and
      * envelopes split only your share. */
     @SerialName("shared_with") val sharedWith: SharedWith? = null,
 )
@@ -702,13 +702,13 @@ data class TransactionDetails(
 data class SharedWith(
     @SerialName("your_share") val yourShare: String,
     @SerialName("still_owed") val stillOwed: String,
-    val people: List<SharedPerson> = emptyList(),
+    val contacts: List<SharedContact> = emptyList(),
 )
 
 /** A person on a shared bill: [direction] "receivable" (they owe you) or "payable", and the day the last of it was paid
  * back, once nothing is owed. */
 @Serializable
-data class SharedPerson(
+data class SharedContact(
     @SerialName("contact_id") val contactId: String,
     val name: String,
     val share: String,
@@ -844,7 +844,7 @@ data class EnvelopeMerge(
 data class EnvelopeDeleted(val outcome: String)
 
 @Serializable
-data class PersonRef(val id: String, val name: String)
+data class ContactRef(val id: String, val name: String)
 
 // ---- actions
 
@@ -955,7 +955,7 @@ data class RestoreSummary(
 // ---- payee chips
 
 @Serializable
-data class PayeeSuggestions(val names: List<String> = emptyList(), val people: List<PersonRef> = emptyList())
+data class PayeeSuggestions(val names: List<String> = emptyList(), val contacts: List<ContactRef> = emptyList())
 
 // ---------------------------------------------------------------- Envelopes
 

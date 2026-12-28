@@ -1,5 +1,5 @@
 // The Add screen's only arithmetic on money (the spec's "split preview"): what is left to allocate on a side with
-// several rows, whether a row's amount is the whole total, and what a transfer with a person does. big.js keeps every
+// several rows, whether a row's amount is the whole total, and what a transfer with a contact does. big.js keeps every
 // digit; everything else about an entry, its shares included, is worked out by the server.
 import Big from "big.js";
 
@@ -53,20 +53,20 @@ function more(text: string): Big | null {
   return value?.gt(0) ? value : null;
 }
 
-/** What a transfer with a person does. `owes` is what they owe you (a
+/** What a transfer with a contact does. `owes` is what they owe you (a
  * negative one: what you owe them); `toThem` is money going to them. The amount is the row's, else the total's. Money
  * from someone who owes you pays that back first, and money to someone you owe does the same; only the rest is a new
  * loan or borrowing, which is not income or spending. */
-export function personNote(
-  person: { name: string; owes: string },
+export function contactNote(
+  contact: { name: string; owes: string },
   toThem: boolean,
   amount: string,
   total: string,
   grouping: Grouping,
 ): string {
-  const { name } = person;
+  const { name } = contact;
   const money = (value: Big) => formatMoney(value.toString(), grouping);
-  const owes = read(person.owes) ?? new Big(0);
+  const owes = read(contact.owes) ?? new Big(0);
   const owed = toThem ? (owes.lt(0) ? owes.neg() : new Big(0)) : owes.gt(0) ? owes : new Big(0);
   const paid = more(amount) ?? more(total) ?? new Big(0);
   if (owed.eq(0)) {

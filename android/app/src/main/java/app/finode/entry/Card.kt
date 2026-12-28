@@ -39,7 +39,7 @@ data class EntryCard(
     val envelopes: List<CardRow> = emptyList(),
     /** What a part's amounts were typed for, where that was one's own share of a bill; else they were for the whole entry.
      * A bill shared (or no longer) after its rows were filled in shows them scaled from it, and keeps what was typed, so
-     * that taking the people off brings it back. */
+     * that taking the contacts off brings it back. */
     val typedFor: Map<Part, String> = emptyMap(),
 ) {
     operator fun get(part: Part): List<CardRow> = when (part) {
@@ -121,7 +121,7 @@ data class CardLayout(
     val whole: Map<Part, String>,
     val way: Way?,
     /** With a person on it, an entry's envelopes are chosen on its own page. */
-    val person: Boolean,
+    val contact: Boolean,
     /** Whether nothing of a shared bill is yours (the others owe all of it): there is nothing to sort. */
     val theirs: Boolean = false,
     /** The parts whose amounts are what was typed, scaled to another total. */
@@ -199,7 +199,7 @@ fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): C
     fun side(part: Part) = if (part == category) rows(part, whole(part), card.total) else laid(card[part], card.total)
     val from = side(Part.FROM)
     val to = side(Part.TO)
-    val person = (card.from + card.to).any { groupOf(it.choice, groups) == "People" }
+    val contact = (card.from + card.to).any { groupOf(it.choice, groups) == "Contacts" }
     fun budget(rows: List<LaidRow>) = rows.filter { groupOf(it.choice, groups) in BUDGET_GROUPS }
     fun sum(rows: List<LaidRow>) = rows.fold(BigDecimal.ZERO) { all, row -> all + figure(row.value) }
     val gave = budget(from)
@@ -210,7 +210,7 @@ fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): C
     var entire = ""
     val transfer = card.kind == Kind.TRANSFER
     val account = if (card.kind == Kind.EXPENSE) card.from else card.to
-    if (person || (transfer && (card.from.isEmpty() || card.to.isEmpty()))) {
+    if (contact || (transfer && (card.from.isEmpty() || card.to.isEmpty()))) {
         way = null
     } else if (!transfer && account.isEmpty()) {
         // No account yet: most entries are paid from the budget, so the row is there from the start.
@@ -231,7 +231,7 @@ fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): C
         rows = mapOf(Part.FROM to from, Part.TO to to, Part.ENVELOPES to paid),
         whole = mapOf(Part.FROM to whole(Part.FROM), Part.TO to whole(Part.TO), Part.ENVELOPES to covers),
         way = way,
-        person = person,
+        contact = contact,
         theirs = bill != null && bill.mine.isNotEmpty() && figure(bill.mine).signum() == 0,
         scaled = moved,
         typesFor = if (bill == null || category == null) emptyMap() else mapOf(category to bill.mine, Part.ENVELOPES to covers),
@@ -247,7 +247,7 @@ fun partsShown(kind: Kind, card: CardLayout): List<Part> {
 
 /** An entry ready to be sent, or what is missing. */
 sealed interface Draft {
-    /** [envelopes] null: nothing is said of them (an entry with a person). */
+    /** [envelopes] null: nothing is said of them (an entry with a contact). */
     data class Ready(val rows: List<EntryRow>, val envelopes: List<EnvelopePartBody>?) : Draft
     data class Missing(val what: String) : Draft
 }
@@ -281,7 +281,7 @@ fun draft(card: EntryCard, laid: CardLayout, groups: List<PickGroup>, envelopes:
     }
     val ids = rows.mapNotNull { it.choice }
     if (ids.toSet().size != ids.size) return Draft.Missing("Choose two different accounts")
-    if (laid.person) return Draft.Ready(rows, null)
+    if (laid.contact) return Draft.Ready(rows, null)
     val parts = mutableListOf<EnvelopePartBody>()
     for (row in if (laid.way == null) emptyList() else laid.rows.getValue(Part.ENVELOPES)) {
         val choice = row.choice ?: continue

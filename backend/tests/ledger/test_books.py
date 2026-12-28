@@ -13,7 +13,7 @@ from tests.data.test_backup import rich  # noqa: F401
 from tests.guards.test_isolation import B_USER, signed_in_as
 
 
-def test_a_new_person_gets_one_book_with_their_roots(client, session):
+def test_a_new_contact_gets_one_book_with_their_roots(client, session):
     assert session.exec(select(Book)).all() == []
     client.get("/api/accounts/")
     client.get("/api/accounts/")
@@ -21,7 +21,7 @@ def test_a_new_person_gets_one_book_with_their_roots(client, session):
     assert book.user_id == TEST_USER_ID and book.name == "My book"
 
 
-def test_everything_recorded_is_in_the_persons_own_book(client, session, rich, svc):
+def test_everything_recorded_is_in_the_contacts_own_book(client, session, rich, svc):
     with signed_in_as(B_USER):
         client.get("/api/accounts/")
         category(client, "Theirs")

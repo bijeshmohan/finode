@@ -60,7 +60,7 @@ def test_a_deleted_entry_lets_go_of_its_key(client, root_accounts):
     assert send(client, entry(bank, food), "gone")["transaction_id"] != first["transaction_id"]
 
 
-def test_keys_are_each_persons_own(client, root_accounts):
+def test_keys_are_each_contacts_own(client, root_accounts):
     bank, food, _ = made(client, root_accounts)
     send(client, entry(bank, food), "same-key")
     with signed_in_as(B_USER):

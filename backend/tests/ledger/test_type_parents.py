@@ -11,8 +11,8 @@ from finode.models import Posting
 from finode.schemas.account import AccountCreate, AccountUpdate
 from finode.schemas.contact import ContactCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
+from finode.services.contacts.contact import ContactService
 from finode.services.ledger.account_types import TYPE_KEYS, in_budget, type_key
-from finode.services.people.contact import ContactService
 from tests.svc import services
 
 
@@ -120,21 +120,21 @@ def test_type_and_budget_come_from_the_column(s):
         "assets.investment": False,
         "liabilities.loan": False,
     }, "the type decides the budget: Reserve and Loan are outside it"
-    people = [by_id[i] for i in s.accounts.ar.contact_account_ids()]
-    assert {a.type for a in people} == set(TYPE_KEYS) and len(people) == 4, "one of each type"
-    assert {a.type for a in people if in_budget(a)} == {"assets.cash", "liabilities.cards"}, "by the same rule"
+    contacts = [by_id[i] for i in s.accounts.ar.contact_account_ids()]
+    assert {a.type for a in contacts} == set(TYPE_KEYS) and len(contacts) == 4, "one of each type"
+    assert {a.type for a in contacts if in_budget(a)} == {"assets.cash", "liabilities.cards"}, "by the same rule"
     parents = _parents(s)
-    for a in people:
+    for a in contacts:
         holder = by_id[a.parent_id]
         assert a.name == "Asha" and (holder.name, holder.system_key) == ("Contacts", f"{a.type}.contacts")
         assert holder.parent_id == parents[a.type].id
 
 
 def test_contacts_is_not_a_name_for_an_account(s):
-    with pytest.raises(ValueError, match="where finode keeps people's accounts"):
+    with pytest.raises(ValueError, match="where finode keeps your contacts' accounts"):
         _make(s, "contacts", "assets.cash")
     hdfc = _make(s, "HDFC", "assets.cash")
-    with pytest.raises(ValueError, match="where finode keeps people's accounts"):
+    with pytest.raises(ValueError, match="where finode keeps your contacts' accounts"):
         s.accounts.update(hdfc.id, AccountUpdate(name="Contacts"))
 
 

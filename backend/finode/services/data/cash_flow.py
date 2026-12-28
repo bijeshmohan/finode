@@ -10,7 +10,7 @@ a backup made before the four types: the file's accounts are written as they wer
   posts to Expenses with its own spending category, else a category named after the account; money **out of** it
   posts to Income with its own earning category, else "Borrowed" (a loan) or "Redeemed" (an investment).
 - An entry that touches no kept account and no person (an opening balance of a loan, a fund's value update) is deleted.
-- An entry between a retired account and a person with nothing in the budget is rewritten as above; one the rewrite
+- An entry between a retired account and a contact with nothing in the budget is rewritten as above; one the rewrite
   would put on both sides of Expenses or Income posts its retired lines to Opening Balances instead (cash unchanged,
   nothing for the budget).
 - Every kept account moves straight under its root with its type: the one chosen in `types`, else the type of the
@@ -226,8 +226,8 @@ class CashFlowConversion:
             head = f"{entry.date.isoformat()} {entry.payee or 'No payee'}"
             change = EntryChange(transaction_id=transaction_id, day=entry.date, summary=head)
             touches_budget = any(p.account_id in kept for p in entry_lines)
-            touches_people = any(p.account_id in contacts for p in entry_lines)
-            if not touches_budget and not touches_people:
+            touches_contacts = any(p.account_id in contacts for p in entry_lines)
+            if not touches_budget and not touches_contacts:
                 plan.deleted.append(change)
                 work.deletes.append(transaction_id)
                 continue

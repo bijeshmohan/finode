@@ -12,8 +12,8 @@ enum Kind: String, CaseIterable, Identifiable {
 let budgetGroups = ["Cash", "Credit"]
 let outsideGroups = ["Reserve", "Loan"]
 private let accountGroups = budgetGroups + outsideGroups
-// A transfer can also go to or come from a person: lending to them, borrowing from them.
-private let transferGroups = accountGroups + ["People"]
+// A transfer can also go to or come from a contact: lending to them, borrowing from them.
+private let transferGroups = accountGroups + ["Contacts"]
 let spendingGroup = "Expenses"
 let earningGroup = "Income"
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the person does with others, as `Changing` does it to entries: who they are, money lent, borrowed, paid back or
-/// let go, bills and income shared (services/people and services/entries/entry.py). A person is never owed both ways on
+/// let go, bills and income shared (services/contacts and services/entries/entry.py). A person is never owed both ways on
 /// the same side of the budget's edge: what saves something owed ends by evening it out, and what undoes it first undoes
 /// that.
 struct Dealings {
@@ -15,7 +15,7 @@ struct Dealings {
     private static let mostName = 30
     private static let saved = Refused("this was already saved: check it before saving it again!")
     private static let paidBack = Refused("something was paid back against this: reverse that first!")
-    private static let withAPerson = "money moved to or from a person"
+    private static let withAContact = "money moved to or from a contact"
     private static let lent: Set<String> = ["loan", "borrowing"]
 
     init(rows: Rows, now: Date, today: String) {
@@ -32,9 +32,9 @@ struct Dealings {
 
     private mutating func moment(_ place: Int = 0) -> String { writing().moment(place) }
 
-    mutating func make(_ action: PeopleAction) throws -> Rows {
+    mutating func make(_ action: ContactsAction) throws -> Rows {
         switch action {
-        case .add(let id, let person): try add(id, person)
+        case .add(let id, let contact): try add(id, contact)
         case .change(let id, let change): try self.change(try contact(id), change)
         case .archive(let id): try archive(try contact(id))
         case .restore(let id):
@@ -42,19 +42,19 @@ struct Dealings {
             found.archivedAt = nil
             put(found)
         case .remove(let id): try remove(try contact(id))
-        case .open(let id, let person, let openingId, let opening): try open(id, try active(person), opening, openingId)
+        case .open(let id, let contact, let openingId, let opening): try open(id, try active(contact), opening, openingId)
         case .changeOpening(let id, _, let change): try self.change(opening: id, change)
-        case .settle(let id, let person, let form):
-            let contact = try active(person)
+        case .settle(let id, let who, let form):
+            let contact = try active(who)
             let money = Money(sent: form.direction == "sent", amount: try amount(form.amount), date: form.date, accountId: try own(form.accountId),
                               description: detail(form.description), outside: form.outside == true)
             try settle(id, contact, money, excess: nil)
-        case .forgive(let id, let person, let form): try forgive(id, try active(person), form)
+        case .forgive(let id, let contact, let form): try forgive(id, try active(contact), form)
         }
         return rows
     }
 
-    // MARK: The people themselves
+    // MARK: The contacts themselves
 
     private func contact(_ id: String) throws -> KeptContact {
         guard let found = rows.contacts.first(where: { $0.id == id }) else { throw Refused("contact not found!") }
@@ -97,13 +97,13 @@ struct Dealings {
         return tidy.isEmpty ? nil : tidy
     }
 
-    /// What holds the people's accounts of a type, made with the first person.
+    /// What holds the contacts' accounts of a type, made with the first person.
     static func contactsParent(_ type: String, under typeId: String) -> KeptAccount {
-        KeptAccount(id: newId(), name: "Contacts", details: AccountTypes.owed(type) ? "What you owe people" : "What people owe you",
+        KeptAccount(id: newId(), name: "Contacts", details: AccountTypes.owed(type) ? "What you owe your contacts" : "What your contacts owe you",
                     parentId: typeId, systemKey: "\(type).contacts", billRounding: "none")
     }
 
-    private mutating func add(_ id: String, _ new: NewPerson) throws {
+    private mutating func add(_ id: String, _ new: NewContact) throws {
         let name = try Keeping.clean(new.name, most: Dealings.mostName)
         try check(name: name)
         put(KeptContact(id: id, name: name, email: detail(new.email), phone: detail(new.phone), notes: detail(new.notes), archivedAt: nil))
@@ -122,7 +122,7 @@ struct Dealings {
     }
 
     /// What is nil was not changed; an empty detail is cleared.
-    private mutating func change(_ before: KeptContact, _ change: PersonChange) throws {
+    private mutating func change(_ before: KeptContact, _ change: ContactChange) throws {
         var contact = before
         if let typed = change.name {
             let name = try Keeping.clean(typed, most: Dealings.mostName)
@@ -237,7 +237,7 @@ struct Dealings {
         }
     }
 
-    /// Everything kept about an entry done with people.
+    /// Everything kept about an entry done with contacts.
     private mutating func purge(_ entryId: String) {
         let owed = Set(owed(from: entryId).map(\.id))
         let splits = Set(rows.splits.filter { $0.transactionId == entryId }.map(\.id))
@@ -262,17 +262,17 @@ struct Dealings {
         return owed
     }
 
-    // MARK: An entry with people on it
+    // MARK: An entry with contacts on it
 
-    /// What people made of an entry; a gift only names someone, so that entry is an ordinary one.
+    /// What contacts made of an entry; a gift only names someone, so that entry is an ordinary one.
     private func made(of entryId: String) -> [KeptDealing] { rows.dealings.filter { $0.transactionId == entryId && $0.purpose != "gift" } }
 
     func concerns(_ form: EntryForm) -> Bool { form.share != nil || form.payeeContact != nil || !named(form).isEmpty }
     func concerns(_ entryId: String) -> Bool { rows.dealings.contains { $0.transactionId == entryId } }
 
     private func named(_ form: EntryForm) -> Set<String> {
-        let people = Set(rows.contacts.map(\.id))
-        return Set(form.rows.compactMap(\.choice).filter(people.contains))
+        let contacts = Set(rows.contacts.map(\.id))
+        return Set(form.rows.compactMap(\.choice).filter(contacts.contains))
     }
 
     mutating func record(_ id: String, _ form: EntryForm) throws -> Rows {
@@ -280,13 +280,13 @@ struct Dealings {
         if let share = form.share {
             try self.share(fresh, form, share, onto: false)
         } else if !named(form).isEmpty {
-            if !form.tags.isEmpty || form.relatedId != nil { throw Refused("tags and related entries are not available for money moved to or from a person!") }
+            if !form.tags.isEmpty || form.relatedId != nil { throw Refused("tags and related entries are not available for money moved to or from a contact!") }
             let (contact, money) = try transfer(form)
             try move(id, contact, money)
         } else {
             let way = try gift(form)
             rows = try writing().ordinary(fresh, form)
-            if let person = form.payeeContact { try dealt(try active(person).id, id, "gift", way) }
+            if let contact = form.payeeContact { try dealt(try active(contact).id, id, "gift", way) }
         }
         return rows
     }
@@ -297,7 +297,7 @@ struct Dealings {
             try release(entry.id, purposes)
             try self.share(entry, form, share, onto: true)
         } else if !named(form).isEmpty {
-            try noEnvelopes(form, Dealings.withAPerson)
+            try noEnvelopes(form, Dealings.withAContact)
             if !purposes.isSubset(of: Dealings.lent) { try release(entry.id, purposes) }
             let (contact, money) = try transfer(form)
             try lend(entry, contact, money, form)
@@ -305,13 +305,13 @@ struct Dealings {
             try release(entry.id, purposes)
             let way = try gift(form)
             rows.dealings.removeAll { $0.transactionId == entry.id && $0.purpose == "gift" }
-            if let person = form.payeeContact { try dealt(try active(person).id, entry.id, "gift", way) }
+            if let contact = form.payeeContact { try dealt(try active(contact).id, entry.id, "gift", way) }
             rows = try writing().ordinary(entry, form)
         }
         return rows
     }
 
-    /// What was done with people is undone, each kind its own way.
+    /// What was done with contacts is undone, each kind its own way.
     mutating func delete(_ entryId: String) throws -> Rows {
         switch made(of: entryId).first?.purpose {
         case nil: rows = writing().erased(entryId)
@@ -324,28 +324,28 @@ struct Dealings {
     }
 
     private mutating func undo(_ entryId: String, or refusal: Refused) throws {
-        let people = made(of: entryId).map(\.contactId)
+        let contacts = made(of: entryId).map(\.contactId)
         try unpaid(entryId, or: refusal)
         erase(entryId)
-        try evenOut(people)
+        try evenOut(contacts)
     }
 
     /// Before an entry is saved as something else, what it was goes.
     private mutating func release(_ entryId: String, _ purposes: Set<String>) throws {
         if purposes.isEmpty { return }
         if purposes != ["expense"], purposes != ["income"], !purposes.isSubset(of: Dealings.lent) {
-            throw Refused("only a loan, a borrowing, or a bill or income shared with people can be changed here: use the person's page!")
+            throw Refused("only a loan, a borrowing, or a bill or income shared with contacts can be changed here: use the contact's page!")
         }
-        let people = made(of: entryId).map(\.contactId)
+        let contacts = made(of: entryId).map(\.contactId)
         try unpaid(entryId, or: Dealings.paidBack)
         purge(entryId)
-        try evenOut(people)
+        try evenOut(contacts)
     }
 
     /// Which way a gift goes; refused where nobody can be named.
     private func gift(_ form: EntryForm) throws -> String {
         if form.payeeContact != nil, form.kind != "expense", form.kind != "income" {
-            throw Refused("a person can be named on an expense or an income only: use a transfer to lend or borrow!")
+            throw Refused("a contact can be named on an expense or an income only: use a transfer to lend or borrow!")
         }
         return form.kind == "income" ? "received" : "sent"
     }
@@ -402,15 +402,15 @@ struct Dealings {
 
     /// The loan or borrowing a form describes: a person on one side, one of the person's accounts on the other.
     private func transfer(_ form: EntryForm) throws -> (KeptContact, Money) {
-        try noEnvelopes(form, Dealings.withAPerson)
-        let people = named(form)
-        let theirs = form.rows.filter { $0.choice.map(people.contains) == true }, mine = form.rows.filter { $0.choice.map(people.contains) != true }
-        guard theirs.count == 1, mine.count == 1, let person = theirs[0].choice, let account = mine[0].choice, theirs[0].side != mine[0].side else {
-            throw Refused("a person goes on one side, one of your accounts on the other, for one amount!")
+        try noEnvelopes(form, Dealings.withAContact)
+        let contacts = named(form)
+        let theirs = form.rows.filter { $0.choice.map(contacts.contains) == true }, mine = form.rows.filter { $0.choice.map(contacts.contains) != true }
+        guard theirs.count == 1, mine.count == 1, let contact = theirs[0].choice, let account = mine[0].choice, theirs[0].side != mine[0].side else {
+            throw Refused("a contact goes on one side, one of your accounts on the other, for one amount!")
         }
         let amount = try amount(theirs[0].amount)
-        if try self.amount(mine[0].amount) != amount { throw Refused("the amount to or from a person must be the same on both sides!") }
-        return (try active(person), Money(sent: theirs[0].side == "debit", amount: amount, date: form.date, accountId: try own(account),
+        if try self.amount(mine[0].amount) != amount { throw Refused("the amount to or from a contact must be the same on both sides!") }
+        return (try active(contact), Money(sent: theirs[0].side == "debit", amount: amount, date: form.date, accountId: try own(account),
                                           description: detail(form.comment), outside: form.outside))
     }
 
@@ -434,7 +434,7 @@ struct Dealings {
     private mutating func lend(_ entry: KeptEntry, _ contact: KeptContact, _ money: Money, _ form: EntryForm) throws {
         let made = rows.dealings.filter { $0.transactionId == entry.id }
         if let first = made.first, !Dealings.lent.contains(first.purpose) {
-            throw Refused("only a loan or a borrowing can be changed here: change the rest on the person's page!")
+            throw Refused("only a loan or a borrowing can be changed here: change the rest on the contact's page!")
         }
         try unpaid(entry.id, or: Dealings.paidBack)
         var changed = entry
@@ -571,9 +571,9 @@ struct Dealings {
         if share.kind == "income" { try income(entry, form, share, total) } else { try bill(entry, form, share, total, onto: onto) }
     }
 
-    private func check(people share: Share) throws {
+    private func check(contacts share: Share) throws {
         let known = Set(rows.contacts.map(\.id))
-        if share.people.contains(where: { !known.contains($0.contactId) }) { throw Refused("contact not found!") }
+        if share.contacts.contains(where: { !known.contains($0.contactId) }) { throw Refused("contact not found!") }
     }
 
     private func titled(_ entry: KeptEntry, _ form: EntryForm, or otherwise: String) -> KeptEntry {
@@ -641,14 +641,14 @@ struct Dealings {
 
     /// Who bears how much of a bill.
     func split(_ share: Share, _ total: Decimal) throws -> [Part] {
-        try check(people: share)
-        if share.people.isEmpty { throw Refused("choose who shares it!") }
+        try check(contacts: share)
+        if share.contacts.isEmpty { throw Refused("choose who shares it!") }
         if tooFine(total) { throw tooManyPlaces }
-        let ids = share.people.map(\.contactId)
+        let ids = share.contacts.map(\.contactId)
         if Set(ids).count != ids.count { throw Refused("a contact is listed twice!") }
         for id in ids { _ = try active(id) }
         let method = share.method ?? "equal"
-        let typed = [number(share.selfValue)] + share.people.map { number($0.value) }
+        let typed = [number(share.selfValue)] + share.contacts.map { number($0.value) }
         let amounts = method == "equal" ? shared(total, typed.map { _ in 1 }, places: places) : try byValues(method, typed, total)
         return zip([nil] + ids.map(Optional.some), zip(amounts, typed)).map { Part(contactId: $0, amount: $1.0, value: method == "equal" ? nil : $1.1) }
     }
@@ -672,9 +672,9 @@ struct Dealings {
         }
     }
 
-    /// Income shared with people: what is theirs is held for them, what they received is owed by them.
+    /// Income shared with contacts: what is theirs is held for them, what they received is owed by them.
     private mutating func income(_ entry: KeptEntry, _ form: EntryForm, _ share: Share, _ total: Decimal) throws {
-        try noEnvelopes(form, "income shared with people")
+        try noEnvelopes(form, "income shared with contacts")
         let parts = try incomeParts(share, total)
         var lines: [EntryRow] = []
         if parts.mine > 0 { lines.append(line(try share.categoryId ?? root("Income").id, "credit", parts.mine)) }
@@ -704,19 +704,19 @@ struct Dealings {
     }
 
     func incomeParts(_ share: Share, _ total: Decimal) throws -> IncomeParts {
-        try check(people: share)
-        func typed(_ value: (SharePerson) -> String?) -> [Held] {
-            share.people.compactMap { one in number(value(one)).flatMap { $0 > 0 ? (one.contactId, $0) : nil } }
+        try check(contacts: share)
+        func typed(_ value: (ShareContact) -> String?) -> [Held] {
+            share.contacts.compactMap { one in number(value(one)).flatMap { $0 > 0 ? (one.contactId, $0) : nil } }
         }
         let theirs = typed(\.theirs), received = typed(\.received)
         let landed = total - received.map(\.amount).total()
         if landed > 0, share.accountId == nil { throw Refused("choose the account it was paid into!") }
         if ([total] + (theirs + received).map(\.amount)).contains(where: tooFine) { throw tooManyPlaces }
         if let category = share.categoryId { try check(category: category, under: try root("Income"), "income") }
-        if theirs.isEmpty, received.isEmpty { throw Refused("name a person: a part that is theirs, or money they received for you!") }
+        if theirs.isEmpty, received.isEmpty { throw Refused("name a contact: a part that is theirs, or money they received for you!") }
         let held = Set(theirs.map(\.id)), got = Set(received.map(\.id))
-        if held.count != theirs.count || got.count != received.count { throw Refused("a person is listed twice!") }
-        if !held.isDisjoint(with: got) { throw Refused("a person can't have both a part of this and have received it for you!") }
+        if held.count != theirs.count || got.count != received.count { throw Refused("a contact is listed twice!") }
+        if !held.isDisjoint(with: got) { throw Refused("a contact can't have both a part of this and have received it for you!") }
         for one in theirs + received { _ = try active(one.id) }
         if landed > 0, let into = share.accountId { _ = try own(into) }
         let mine = total - theirs.map(\.amount).total()

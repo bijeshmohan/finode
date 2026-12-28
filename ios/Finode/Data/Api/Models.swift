@@ -154,22 +154,22 @@ struct EntryFormView: Decodable {
     var fromRows: [FormRow]? = nil
     var toRows: [FormRow]? = nil
     var mode: String? = nil
-    var personPage: String? = nil
+    var contactPage: String? = nil
     /// The entry a new one is related to (a refund of a purchase).
     var related: DetailRow? = nil
     /// The person an expense or an income names after "@".
-    var payeePerson: PersonRef? = nil
-    /// Money with a person kept outside the budget (their Outside account).
+    var payeeContact: ContactRef? = nil
+    /// Money with a contact kept outside the budget (their Outside account).
     var outside: Bool? = nil
     /// The envelopes it can come from, A to Z, and the ones it starts with (an edited or repeated entry's).
     var envelopes: [PickOption]? = nil
     var envelopeRows: [EnvelopePartBody]? = nil
     /// How a bill or an income is shared, for its kind (`mode` split).
-    var expenseShare: Share? = Share(kind: "expense", method: "equal", people: [])
-    var incomeShare: Share? = Share(kind: "income", people: [])
+    var expenseShare: Share? = Share(kind: "expense", method: "equal", contacts: [])
+    var incomeShare: Share? = Share(kind: "income", contacts: [])
 }
 
-/// One row of an entry as the Add screen starts it: an account, a category or a person, with its amount.
+/// One row of an entry as the Add screen starts it: an account, a category or a contact, with its amount.
 struct FormRow: Decodable, Equatable {
     var choice: String? = nil
     var amount: String? = nil
@@ -198,11 +198,11 @@ struct EntryForm: Codable, Equatable {
     var relatedId: String? = nil
     /// The person an expense or an income names after "@": a gift to or from them, nothing owed.
     var payeeContact: String? = nil
-    /// Shared with people: its amount and how it is shared. A bill's rows are the accounts it was paid from; an income
+    /// Shared with contacts: its amount and how it is shared. A bill's rows are the accounts it was paid from; an income
     /// has none.
     var total: String? = nil
     var share: Share? = nil
-    /// A loan or borrowing with a person kept outside the budget; the person's row then says what it was for when the
+    /// A loan or borrowing with a contact kept outside the budget; the contact's row then says what it was for when the
     /// other side is a Cash or Credit account.
     var outside: Bool = false
     /// How what left the budget (or came back into it) is split across envelopes. Nil: not said (a new entry waits to be
@@ -227,7 +227,7 @@ extension EntryForm {
 
 /// A person on a shared bill (`value`: their share by the method) or a shared income (`theirs`: their part, `received`:
 /// what they received of it for you).
-struct SharePerson: Codable, Equatable {
+struct ShareContact: Codable, Equatable {
     let contactId: String
     var value: String? = nil
     var theirs: String? = nil
@@ -235,19 +235,19 @@ struct SharePerson: Codable, Equatable {
 }
 
 /// A bill (`kind` expense: you paid all of it, from the accounts in the entry's rows, shared by `method`) or an income
-/// (`kind` income, from `categoryId`: all of it paid into `accountId`, part of it theirs) shared with people.
+/// (`kind` income, from `categoryId`: all of it paid into `accountId`, part of it theirs) shared with contacts.
 struct Share: Codable, Equatable {
     let kind: String
     var categoryId: String? = nil
     var accountId: String? = nil
     var method: String? = nil
     var selfValue: String? = nil
-    let people: [SharePerson]
+    let contacts: [ShareContact]
 }
 
 struct SharePreviewAsk: Encodable { let total: String; let date: String; let payee: String; let share: Share }
 
-/// One share of a bill: yours (`contactId` nil) or a person's.
+/// One share of a bill: yours (`contactId` nil) or a contact's.
 struct ShareLine: Decodable { let isSelf: Bool; var contactId: String? = nil; let name: String; let shareAmount: String }
 
 struct ExpensePreview: Decodable {
@@ -284,8 +284,8 @@ struct KindRow: Decodable, Identifiable {
     var inBudget: Bool? = nil
     let total: String
     let owed: Bool
-    /// The part of the total on people's accounts of this type; nil in a copy saved before 2026-12-22.
-    var people: String? = nil
+    /// The part of the total on contacts' accounts of this type; nil in a copy saved before 2026-12-22.
+    var contacts: String? = nil
     let allClosed: Bool
     let cards: [AccountCard]
     var id: String { type }
@@ -303,7 +303,7 @@ struct AccountsView: Decodable {
     let hasClosed: Bool
 }
 
-/// A line of the sum behind net worth: Cash and Reserve, less Credit and Loan (people's accounts count with their type).
+/// A line of the sum behind net worth: Cash and Reserve, less Credit and Loan (contacts' accounts count with their type).
 struct NetWorthLine: Decodable, Identifiable {
     let key: String
     let name: String
@@ -444,18 +444,18 @@ struct CategoryView: Decodable {
     var nearest: String? = nil
 }
 
-struct PersonRow: Decodable, Identifiable {
+struct ContactRow: Decodable, Identifiable {
     let id: String
     let name: String
     let net: String
     let sub: String
 }
 
-struct PeopleView: Decodable {
+struct ContactsView: Decodable {
     let label: String
     let difference: String
-    let rows: [PersonRow]
-    /// Which people are listed: all, owed (they owe you), owe (you owe them) or archived.
+    let rows: [ContactRow]
+    /// Which contacts are listed: all, owed (they owe you), owe (you owe them) or archived.
     let show: String
     let shows: [ShowChoice]
     let hasArchived: Bool
@@ -477,7 +477,7 @@ struct ActivityRow: Decodable, Identifiable {
     var id: String { transactionId }
 }
 
-struct PersonView: Decodable {
+struct ContactView: Decodable {
     let id: String
     let name: String
     let net: String
@@ -498,7 +498,7 @@ struct PersonView: Decodable {
     let moreActivity: Int
 }
 
-/// Something still owed with a person: what it was, what is left of it, and (when part was paid back) of what.
+/// Something still owed with a contact: what it was, what is left of it, and (when part was paid back) of what.
 struct OpenRow: Decodable, Identifiable {
     let transactionId: String
     let name: String
@@ -513,8 +513,8 @@ struct OpenRow: Decodable, Identifiable {
     var id: String { transactionId }
 }
 
-/// One entry with a person, as its sheet shows it: what can be done with it.
-struct PersonEntryView: Decodable {
+/// One entry with a contact, as its sheet shows it: what can be done with it.
+struct ContactEntryView: Decodable {
     let transactionId: String
     let title: String
     let date: String
@@ -556,7 +556,7 @@ struct OpeningBalance: Codable, Equatable {
 }
 
 struct OpeningFormView: Decodable {
-    let personName: String
+    let contactName: String
     let editing: Bool
     let direction: String
     var amount: String? = nil
@@ -569,7 +569,7 @@ struct OpeningFormView: Decodable {
 }
 
 struct ForgiveFormView: Decodable {
-    let personName: String
+    let contactName: String
     /// Who owes whom now; none when nothing is owed either way.
     var direction: String? = nil
     let owed: String
@@ -658,9 +658,9 @@ struct DetailRow: Decodable {
     var tint: String? = nil
 }
 
-struct PersonRef: Decodable, Equatable { let id: String; let name: String }
+struct ContactRef: Decodable, Equatable { let id: String; let name: String }
 
-struct PayeeSuggestions: Decodable { var names: [String] = []; var people: [PersonRef] = [] }
+struct PayeeSuggestions: Decodable { var names: [String] = []; var contacts: [ContactRef] = [] }
 
 struct TransactionDetails: Decodable {
     let row: DetailRow
@@ -672,8 +672,8 @@ struct TransactionDetails: Decodable {
     let tags: [String]
     var relatedTo: DetailRow? = nil
     var related: [DetailRow]? = nil
-    var person: PersonRef? = nil
-    /// Whether an entry made with a person is still changed here (a loan, a bill shared); the rest is on their page.
+    var contact: ContactRef? = nil
+    /// Whether an entry made with a contact is still changed here (a loan, a bill shared); the rest is on their page.
     var loanLike: Bool? = nil
     var withNames: [String]? = nil
     var source: String? = nil
@@ -682,7 +682,7 @@ struct TransactionDetails: Decodable {
     /// Its two parts (2026-12-20): categories (what the money was for) and envelopes (which part of the budget paid).
     var categories: CategorySplit? = nil
     var envelopes: EnvelopeSplit? = nil
-    /// A bill shared with people (2026-12-22): your share, and what each of them still owes. Its categories and envelopes
+    /// A bill shared with contacts (2026-12-22): your share, and what each of them still owes. Its categories and envelopes
     /// split only your share.
     var sharedWith: SharedWith? = nil
 }
@@ -690,10 +690,10 @@ struct TransactionDetails: Decodable {
 struct SharedWith: Decodable {
     let yourShare: String
     let stillOwed: String
-    let people: [SharedPerson]
+    let contacts: [SharedContact]
 }
 
-struct SharedPerson: Decodable, Identifiable {
+struct SharedContact: Decodable, Identifiable {
     let contactId: String
     let name: String
     let share: String

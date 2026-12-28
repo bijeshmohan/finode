@@ -56,10 +56,10 @@ final class SlipTests: XCTestCase {
         XCTAssertNil(slipGroups(owed, today: today, money: { $0 })[1].items[0].goal)
     }
 
-    func testASharedBillNamesItsPeopleOnceAndIncomeStartsWithWhereItWent() {
+    func testASharedBillNamesItsContactsOnceAndIncomeStartsWithWhereItWent() {
         let asha = DetailLine(name: "Asha", amount: "400.00", accountId: "x", icon: "user", contactId: "asha", inBudget: true)
-        let shared = SharedWith(yourShare: "600.00", stillOwed: "400.00", people: [
-            SharedPerson(contactId: "asha", name: "Asha", share: "400.00", direction: "receivable", outstanding: "400.00"),
+        let shared = SharedWith(yourShare: "600.00", stillOwed: "400.00", contacts: [
+            SharedContact(contactId: "asha", name: "Asha", share: "400.00", direction: "receivable", outstanding: "400.00"),
         ])
         XCTAssertEqual(said(entry("expense", [hdfc()], [food, asha], categories: onFood(total: "600.00", left: "0.00"), shared: shared)),
                        ["From: HDFC", "Category: Food [600.00]", "With: Asha owes you [400.00]"])

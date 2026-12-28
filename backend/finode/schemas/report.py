@@ -22,7 +22,7 @@ class SummaryRead(BaseModel):
 
 
 class NetWorthLine(BaseModel):
-    # The parent it sums: a type (assets.cash…), people's accounts of it included.
+    # The parent it sums: a type (assets.cash…), contacts' accounts of it included.
     key: str
     # Cash, Reserve, Credit, Loan.
     name: str

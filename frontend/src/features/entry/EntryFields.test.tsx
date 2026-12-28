@@ -14,14 +14,14 @@ const BASE: Answers = {
   "/api/entries": [201, { transaction_id: "t1", recorded: "transaction" }],
   "/api/transactions/payee-suggestions": (url) =>
     (url.searchParams.get("payee") ?? "").startsWith("@")
-      ? [200, { names: [], people: [{ id: ids.ada, name: "Ada" }] }]
+      ? [200, { names: [], contacts: [{ id: ids.ada, name: "Ada" }] }]
       : [
           200,
           {
             names: ["Swiggy", "Swiggy Instamart"].filter((n) =>
               n.toLowerCase().startsWith((url.searchParams.get("payee") ?? "").toLowerCase()),
             ),
-            people: [],
+            contacts: [],
           },
         ],
   "/api/tags/": [200, [{ tag: "goa-trip", uses: 2, last_used: "2026-11-01" }]],
@@ -86,7 +86,7 @@ describe("the payee", () => {
     expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Account");
   });
 
-  it("after an @, a person is named on the entry and sent with it", async () => {
+  it("after an @, a contact is named on the entry and sent with it", async () => {
     const { fetch } = await open();
     await userEvent.click(screen.getByRole("button", { name: "Add a payee" }));
     await userEvent.type(screen.getByLabelText("Payee"), "@a");
@@ -96,7 +96,7 @@ describe("the payee", () => {
     expect(await sent(fetch)).toMatchObject({ payee: "Ada", payee_contact: ids.ada });
   });
 
-  it("a transfer cannot name a person: switching to one takes them off", async () => {
+  it("a transfer cannot name a contact: switching to one takes them off", async () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Add a payee" }));
     await userEvent.type(screen.getByLabelText("Payee"), "@a");

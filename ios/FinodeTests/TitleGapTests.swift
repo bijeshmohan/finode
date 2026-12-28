@@ -63,9 +63,9 @@ final class TitleGapTests: XCTestCase {
         try await measure("Transactions", words: true, TransactionsScreen(api: api, books: books, changes: 0))
         try await measure("To sort", ToSortScreen(api: api, books: books, changes: 0))
         try await measure("To-do", words: true, TodoScreen(api: api, books: books, changes: 0))
-        try await measure("People", PeopleScreen(api: api, books: books, changes: 0, changed: go))
+        try await measure("Contacts", ContactsScreen(api: api, books: books, changes: 0, changed: go))
         for name in ["Alice", "Bob"] {
-            try await measure("Person \(name)", PersonScreen(api: api, books: books, id: try id("/api/views/people/", name), changes: 0, changed: go))
+            try await measure("Contact \(name)", ContactScreen(api: api, books: books, id: try id("/api/views/contacts/", name), changes: 0, changed: go))
         }
         // Old Savings never had an entry, and such a page has no card (2026-12-27): it is drawn as in a quiet month.
         let quiet = "/api/views/accounts/" + (try id("/api/views/accounts/", "Old Savings"))

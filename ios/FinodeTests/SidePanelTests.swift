@@ -16,11 +16,11 @@ final class SidePanelTests: XCTestCase {
 
     // MARK: - Where a choice leads
 
-    func testPeopleAndTagsOpenOverTheTabAndLeaveWithIt() {
+    func testContactsAndTagsOpenOverTheTabAndLeaveWithIt() {
         var at = Whereabouts(tab: .accounts)
         XCTAssertEqual(at.place, .tab(.accounts))
-        at.go(.people)
-        XCTAssertEqual(at.place, .people)
+        at.go(.contacts)
+        XCTAssertEqual(at.place, .contacts)
         XCTAssertEqual(at.tab, .accounts)
         XCTAssertTrue(at.onMainPage)
         at.go(.tags)
@@ -31,9 +31,9 @@ final class SidePanelTests: XCTestCase {
         XCTAssertEqual(at.place, .tab(.accounts), "Accounts still shows Tags")
     }
 
-    func testChoosingTheTabUnderPeopleShowsItAgain() {
+    func testChoosingTheTabUnderContactsShowsItAgain() {
         var at = Whereabouts(tab: .budgets)
-        at.go(.people)
+        at.go(.contacts)
         at.go(.tab(.budgets))
         XCTAssertEqual(at.place, .tab(.budgets))
     }
@@ -44,9 +44,9 @@ final class SidePanelTests: XCTestCase {
         at.go(.tab(.categories))
         at.go(.tab(.accounts))
         XCTAssertEqual(at.paths[.accounts], [.account("a")])
-        at.paths[.accounts] = [.mainPeople, .person("p")]
-        XCTAssertFalse(at.onMainPage, "A person's page has Back, not the menu")
-        XCTAssertEqual(at.place, .people)
+        at.paths[.accounts] = [.mainContacts, .contact("p")]
+        XCTAssertFalse(at.onMainPage, "A contact's page has Back, not the menu")
+        XCTAssertEqual(at.place, .contacts)
     }
 
     // MARK: - On screen
@@ -75,14 +75,14 @@ final class SidePanelTests: XCTestCase {
         XCTAssertNil(quick.pending)
     }
 
-    /// Picked from the panel, People is a main page: no Back, and the ≡ in its place.
-    func testPeopleFromThePanelHasTheMenuNotBack() async throws {
-        let bar = try await tabBar(at: Whereabouts(tab: .accounts, paths: [.accounts: [.mainPeople]]))
+    /// Picked from the panel, Contacts is a main page: no Back, and the ≡ in its place.
+    func testContactsFromThePanelHasTheMenuNotBack() async throws {
+        let bar = try await tabBar(at: Whereabouts(tab: .accounts, paths: [.accounts: [.mainContacts]]))
         XCTAssertEqual(bar.selectedItem?.title, "Accounts")
         let tops = views(UINavigationBar.self, in: try XCTUnwrap(window)).compactMap(\.topItem)
-        let people = try XCTUnwrap(tops.first { $0.title == "People" }, "\(tops.map(\.title))")
-        XCTAssertTrue(people.hidesBackButton)
-        XCTAssertFalse(people.leadingItemGroups.isEmpty, "The menu button is missing")
+        let contacts = try XCTUnwrap(tops.first { $0.title == "Contacts" }, "\(tops.map(\.title))")
+        XCTAssertTrue(contacts.hidesBackButton)
+        XCTAssertFalse(contacts.leadingItemGroups.isEmpty, "The menu button is missing")
     }
 
     // MARK: - Parts

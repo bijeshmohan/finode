@@ -56,7 +56,7 @@ def test_an_expense_on_a_category(session, places):
     assert balanced(session)
 
 
-def test_a_person_on_a_transfer_is_a_loan(client, session, places):
+def test_a_contact_on_a_transfer_is_a_loan(client, session, places):
     saved = entries(session).create(
         form("transfer", ((places["bank"], "credit", "200"), (places["ada"], "debit", "200")))
     )
@@ -65,7 +65,7 @@ def test_a_person_on_a_transfer_is_a_loan(client, session, places):
     assert balanced(session)
 
 
-def test_naming_a_person_after_at_is_a_gift(client, session, places):
+def test_naming_a_contact_after_at_is_a_gift(client, session, places):
     saved = entries(session).create(
         form(
             lines=((places["bank"], "credit", "50"), (places["food"], "debit", "50")),
@@ -103,7 +103,7 @@ def test_a_failed_edit_leaves_the_loan_as_it_was(client, session, places):
 
 def test_refusals_say_why(session, places):
     with pytest.raises(
-        ValueError, match="a person goes on one side, one of your accounts on the other, for one amount!"
+        ValueError, match="a contact goes on one side, one of your accounts on the other, for one amount!"
     ):
         entries(session).create(form("transfer", ((places["ada"], "credit", "10"), (places["ada"], "debit", "10"))))
 

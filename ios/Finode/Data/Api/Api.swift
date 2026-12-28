@@ -624,39 +624,39 @@ actor Api {
         return try await call(url("/api/views/categories/\(id)", ["month": month]))
     }
     /// `show`: all, owed (they owe you), owe (you owe them) or archived.
-    func people(show: String = "all") async throws -> PeopleView {
-        if let page = try await local({ $0.people.people(show: show) }) { return page }
-        return try await call(url("/api/views/people", ["show": show]))
+    func contacts(show: String = "all") async throws -> ContactsView {
+        if let page = try await local({ $0.contacts.contacts(show: show) }) { return page }
+        return try await call(url("/api/views/contacts", ["show": show]))
     }
-    func personEntry(_ contactId: String, _ transactionId: String) async throws -> PersonEntryView {
-        if let page = try await local({ $0.people.entry(contactId, transactionId) }) { return page }
-        return try await call(url("/api/views/people/\(contactId)/entries/\(transactionId)"))
+    func contactEntry(_ contactId: String, _ transactionId: String) async throws -> ContactEntryView {
+        if let page = try await local({ $0.contacts.entry(contactId, transactionId) }) { return page }
+        return try await call(url("/api/views/contacts/\(contactId)/entries/\(transactionId)"))
     }
-    func addPerson(_ body: ContactWrite) async throws {
+    func addContact(_ body: ContactWrite) async throws {
         let id = newId()
-        var actions = [Action.people(.add(id: id, person: NewPerson(name: body.name, email: body.email, phone: body.phone, notes: body.notes)))]
+        var actions = [Action.contacts(.add(id: id, contact: NewContact(name: body.name, email: body.email, phone: body.phone, notes: body.notes)))]
         if let opening = body.opening { actions.append(await openingAction(id, opening)) }
         if try await make(actions) { return }
         try await write("/api/contacts/", body)
     }
     private func openingAction(_ contactId: String, _ opening: OpeningBalance) async -> Action {
-        .people(.open(id: newId(), personId: contactId, openingId: await openingBalances(), opening: opening))
+        .contacts(.open(id: newId(), contactId: contactId, openingId: await openingBalances(), opening: opening))
     }
     /// Only what the person changed: the last to change something of it is right.
-    func updatePerson(_ id: String, _ change: PersonChange) async throws {
-        if change == PersonChange() { return }
-        if try await make([.people(.change(id: id, change: change))]) { return }
+    func updateContact(_ id: String, _ change: ContactChange) async throws {
+        if change == ContactChange() { return }
+        if try await make([.contacts(.change(id: id, change: change))]) { return }
         try await write("/api/contacts/\(id)", change, method: "PATCH")
     }
     /// `archive` or `restore`.
-    func personAction(_ id: String, _ action: String) async throws {
-        if try await make([.people(action == "archive" ? .archive(id: id) : .restore(id: id))]) { return }
+    func contactAction(_ id: String, _ action: String) async throws {
+        if try await make([.contacts(action == "archive" ? .archive(id: id) : .restore(id: id))]) { return }
         try await write("/api/contacts/\(id)/\(action)", NoBody())
     }
     /// Removes someone never dealt with; anyone else is archived. The answer says which: deleted or archived.
-    func removePerson(_ id: String) async throws -> String {
+    func removeContact(_ id: String) async throws -> String {
         if let known = try await local(now: true, { $0.dealings.dealtWith(id) }),
-           try await make([.people(.remove(id: id))]) { return known ? "archived" : "deleted" }
+           try await make([.contacts(.remove(id: id))]) { return known ? "archived" : "deleted" }
         let answer: ContactDeleted = try await call(url("/api/contacts/\(id)"), method: "DELETE")
         return answer.outcome
     }
@@ -670,26 +670,26 @@ actor Api {
     }
     func updateOpening(_ transactionId: String, _ change: OpeningChange, seen: String? = nil) async throws {
         if change == OpeningChange() { return }
-        if try await make([.people(.changeOpening(id: transactionId, basedOn: 0, change: change))], seen: seen) { return }
+        if try await make([.contacts(.changeOpening(id: transactionId, basedOn: 0, change: change))], seen: seen) { return }
         try await write("/api/transfers/\(transactionId)", change, method: "PATCH")
     }
     func forgiveForm(_ contactId: String, outside: Bool = false) async throws -> ForgiveFormView {
         if let form = try await local({ $0.dealings.forgive(contactId, outside: outside) }) { return form }
-        return try await call(url("/api/views/people/\(contactId)/forgive", ["outside": outside ? "true" : nil]))
+        return try await call(url("/api/views/contacts/\(contactId)/forgive", ["outside": outside ? "true" : nil]))
     }
     func forgive(_ contactId: String, _ body: Forgive) async throws {
-        if try await make([.people(.forgive(id: newId(), personId: contactId, forgive: body))]) { return }
+        if try await make([.contacts(.forgive(id: newId(), contactId: contactId, forgive: body))]) { return }
         try await write("/api/contacts/\(contactId)/forgive", body)
     }
-    /// Undoes an entry with a person: it goes, and what it moved goes back. The server answers with no body.
+    /// Undoes an entry with a contact: it goes, and what it moved goes back. The server answers with no body.
     func reverseEntry(_ contactId: String, _ transactionId: String, seen: String? = nil) async throws {
         if try await make([.delete(id: transactionId, basedOn: 0)], seen: seen) { return }
         let _: Empty = try await call(url("/api/contacts/\(contactId)/entries/\(transactionId)/reverse"), method: "POST",
                                       body: try Api.encoder.encode(NoBody()))
     }
-    func person(_ id: String) async throws -> PersonView {
-        if let page = try await local({ $0.people.person(id) }) { return page }
-        return try await call(url("/api/views/people/\(id)"))
+    func contact(_ id: String) async throws -> ContactView {
+        if let page = try await local({ $0.contacts.contact(id) }) { return page }
+        return try await call(url("/api/views/contacts/\(id)"))
     }
     func todo() async throws -> TodoView {
         if let page = try await local({ $0.entries.todo() }) { return page }
@@ -737,7 +737,7 @@ actor Api {
         let _: EntrySaved = try await call(url("/api/entries"), method: "POST", body: try Api.encoder.encode(form))
     }
 
-    /// What sharing a bill or an income with people would do, with nothing saved; refused with the reason while it can't be
+    /// What sharing a bill or an income with contacts would do, with nothing saved; refused with the reason while it can't be
     /// saved.
     func sharePreview(_ ask: SharePreviewAsk) async throws -> SharePreview {
         do {
@@ -811,10 +811,10 @@ actor Api {
         try await write("/api/categories/", body)
     }
 
-    /// The chips under the payee: names that match what is typed, or after an "@" people (`peopleOnly`: just them).
-    func payeeSuggestions(_ payee: String, peopleOnly: Bool) async throws -> PayeeSuggestions {
-        if let chips = try await local(now: true, { $0.forms.suggestions(payee, peopleOnly: peopleOnly) }) { return chips }
-        return try await call(url("/api/transactions/payee-suggestions", ["payee": payee, "only": peopleOnly ? "people" : nil]))
+    /// The chips under the payee: names that match what is typed, or after an "@" contacts (`contactsOnly`: just them).
+    func payeeSuggestions(_ payee: String, contactsOnly: Bool) async throws -> PayeeSuggestions {
+        if let chips = try await local(now: true, { $0.forms.suggestions(payee, contactsOnly: contactsOnly) }) { return chips }
+        return try await call(url("/api/transactions/payee-suggestions", ["payee": payee, "only": contactsOnly ? "contacts" : nil]))
     }
 
     // MARK: Settings
@@ -895,10 +895,10 @@ actor Api {
         let _: Empty = try await call(url("/api/tags/\(name)"), method: "DELETE")
     }
 
-    /// Settles up with a person, oldest amounts first: `received` when they pay you back, `sent` when you pay them.
+    /// Settles up with a contact, oldest amounts first: `received` when they pay you back, `sent` when you pay them.
     func settle(_ contactId: String, theyPay: Bool, amount: String, accountId: String) async throws {
         let body = Settlement(direction: theyPay ? "received" : "sent", amount: amount, date: await today(), accountId: accountId)
-        if try await make([.people(.settle(id: newId(), personId: contactId, settlement: body))]) { return }
+        if try await make([.contacts(.settle(id: newId(), contactId: contactId, settlement: body))]) { return }
         try await write("/api/contacts/\(contactId)/settlements", body)
     }
 }

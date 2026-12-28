@@ -1,5 +1,5 @@
 """Every read-only assistant tool, called against a ledger that uses every feature (cards in the budget, loans outside it,
-people, shared bills, split entries, tags, a plan for last month and this one).
+contacts, shared bills, split entries, tags, a plan for last month and this one).
 
 A tool's answer is built from many branches that only run when the books have the matching thing (a card, a loan, a
 contact). A rename that misses one of them fails there, so this test runs them all and fails for a read tool it has no
@@ -12,8 +12,8 @@ import pytest
 
 from tests.books import category, fill, leg, new_envelope, post_account, split
 from tests.conftest import TEST_USER_ID
+from tests.contacts.sharing import sharing
 from tests.mcputil import make_token, mcp_client, payload, running_app
-from tests.people.sharing import sharing
 
 pytestmark = pytest.mark.anyio
 

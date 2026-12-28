@@ -1134,8 +1134,8 @@ export interface paths {
         /**
          * Create Entry
          * @description Record what the Add screen says. A category on a row posts on Expenses or Income with it; a person on a transfer is
-         *     a loan or a borrowing (paying back what is owed first); `payee_contact` names a person as a gift; `share` with `total`
-         *     records a bill or an income shared with people (the Split), the server working out each share and what is owed.
+         *     a loan or a borrowing (paying back what is owed first); `payee_contact` names a contact as a gift; `share` with `total`
+         *     records a bill or an income shared with contacts (the Split), the server working out each share and what is owed.
          *     The phone apps send an `Idempotency-Key` with each entry they saved offline: the same key again answers with the
          *     entry it already recorded, so a retry never records it twice.
          */
@@ -1710,7 +1710,7 @@ export interface paths {
         /**
          * Payee Suggestions
          * @description The Add screen's chips: names of people you pay that match what is typed (most paid first), or after an "@"
-         *     your people; `only=people` offers people only. Names only, never accounts.
+         *     your contacts; `only=contacts` offers contacts only. Names only, never accounts.
          */
         get: operations["payee_suggestions_api_transactions_payee_suggestions_get"];
         put?: never;
@@ -1787,7 +1787,7 @@ export interface paths {
          * Set Entry Categories
          * @description Split an entry's expense or income across categories of its kind, each with an amount, together at most the
          *     whole; the rest stays on the Expenses or Income root, waiting. `[]` puts it all back. The accounts' lines are
-         *     untouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a person, the wrong kind, too much.
+         *     untouched. 404: no such entry or category of yours; 400: a transfer, a loan or an income shared with a contact, the wrong kind, too much.
          */
         put: operations["set_entry_categories_api_transactions__transaction_id__categories_put"];
         post?: never;
@@ -1875,7 +1875,7 @@ export interface paths {
         };
         /**
          * Accounts View
-         * @description The Accounts page: its figure, net worth (every account at what was paid, people's included) with the sum behind
+         * @description The Accounts page: its figure, net worth (every account at what was paid, contacts' included) with the sum behind
          *     it, then a row of cards per type in the person's order, each card with its balance.
          *     Closed accounts are listed too, marked, for "Load more".
          */
@@ -1996,6 +1996,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/views/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contacts View
+         * @description The Contacts list (`show`: `all`, `owed`: they owe you, `owe`: you owe them, `archived`): each person's `net` (above
+         *     zero they owe you) and quiet line (`sub`), what is owed to you and by you in all, and whether anyone is archived.
+         */
+        get: operations["contacts_view_api_views_contacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contact View
+         * @description A contact's page: what they owe you or you owe them, the `open` amounts (`who` says which way only when they are
+         *     owed both ways; `settled` of `original` when part is paid) and the newest 30 entries done with them (`title`, `sub`,
+         *     `income`), with how many older ones are not listed.
+         */
+        get: operations["contact_view_api_views_contacts__contact_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/contacts/{contact_id}/entries/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contact Entry View
+         * @description One entry done with a contact, as its sheet shows it: `title`, the `notes` under it, whether it can be edited
+         *     (an opening balance) or reversed (everything but an evened-out entry). 404 for an entry that is not theirs.
+         */
+        get: operations["contact_entry_view_api_views_contacts__contact_id__entries__transaction_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/contacts/{contact_id}/forgive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Forgive Form View
+         * @description Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
+         *     amount it offers), today, and the categories of that side: Expense ones to let go of what they owe you, Income
+         *     ones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.
+         *     404 for a contact who is not the caller's.
+         */
+        get: operations["forgive_form_view_api_views_contacts__contact_id__forgive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/views/entry-form": {
         parameters: {
             query?: never;
@@ -2008,7 +2095,7 @@ export interface paths {
          * @description Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a
          *     `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
          *     inside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
-         *     balances and budget flags, the people, the categories, the envelopes, and where a new account or category can go.
+         *     balances and budget flags, the contacts, the categories, the envelopes, and where a new account or category can go.
          */
         get: operations["entry_form_api_views_entry_form_get"];
         put?: never;
@@ -2031,8 +2118,8 @@ export interface paths {
         /**
          * Entry Share Preview
          * @description What the Add screen's Split would do, as typed so far: each share and what is owed for a bill, your income and
-         *     the people's parts for an income. Nothing is saved. A Split that cannot be saved yet is refused with the reason (400;
-         *     404 for a person, account or category that is not the caller's), which the screen shows in place of the preview.
+         *     the contacts' parts for an income. Nothing is saved. A Split that cannot be saved yet is refused with the reason (400;
+         *     404 for a contact, account or category that is not the caller's), which the screen shows in place of the preview.
          */
         post: operations["entry_share_preview_api_views_entry_share_preview_post"];
         delete?: never;
@@ -2113,98 +2200,11 @@ export interface paths {
         };
         /**
          * Opening Form View
-         * @description Where the opening balance form starts: blank (they owe you, today) or the person's opening balance
-         *     `transaction_id`, with what was already `paid` back. 404 for a person or entry that is not the caller's, or an entry
-         *     that is not this person's opening balance.
+         * @description Where the opening balance form starts: blank (they owe you, today) or the contact's opening balance
+         *     `transaction_id`, with what was already `paid` back. 404 for a contact or entry that is not the caller's, or an entry
+         *     that is not this contact's opening balance.
          */
         get: operations["opening_form_view_api_views_opening_form_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/views/people": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * People View
-         * @description The People list (`show`: `all`, `owed`: they owe you, `owe`: you owe them, `archived`): each person's `net` (above
-         *     zero they owe you) and quiet line (`sub`), what is owed to you and by you in all, and whether anyone is archived.
-         */
-        get: operations["people_view_api_views_people_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/views/people/{contact_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Person View
-         * @description A person's page: what they owe you or you owe them, the `open` amounts (`who` says which way only when they are
-         *     owed both ways; `settled` of `original` when part is paid) and the newest 30 entries done with them (`title`, `sub`,
-         *     `income`), with how many older ones are not listed.
-         */
-        get: operations["person_view_api_views_people__contact_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/views/people/{contact_id}/entries/{transaction_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Person Entry View
-         * @description One entry done with a person, as its sheet shows it: `title`, the `notes` under it, whether it can be edited
-         *     (an opening balance) or reversed (everything but an evened-out entry). 404 for an entry that is not theirs.
-         */
-        get: operations["person_entry_view_api_views_people__contact_id__entries__transaction_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/views/people/{contact_id}/forgive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Forgive Form View
-         * @description Where the Forgive form starts: who owes whom (`direction`, null when nothing is owed), how much (`owed`, the
-         *     amount it offers), today, and the categories of that side: Expense ones to let go of what they owe you, Income
-         *     ones when they let you off what you owe. With `outside`, what is owed outside the budget, which takes no category.
-         *     404 for a person who is not the caller's.
-         */
-        get: operations["forgive_form_view_api_views_people__contact_id__forgive_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2731,6 +2731,23 @@ export interface components {
              */
             id: string;
         };
+        /**
+         * AddContact
+         * @description Add a person, under the id the phone gave them. What they already owed is an `open_balance` after it.
+         */
+        AddContact: {
+            contact: components["schemas"]["ContactNew"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "add_contact";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** AddEnvelope */
         AddEnvelope: {
             /**
@@ -2744,23 +2761,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-        };
-        /**
-         * AddPerson
-         * @description Add a person, under the id the phone gave them. What they already owed is an `open_balance` after it.
-         */
-        AddPerson: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            do: "add_person";
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            person: components["schemas"]["ContactNew"];
         };
         /** AllocationIn */
         AllocationIn: {
@@ -2856,13 +2856,13 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** ArchivePerson */
-        ArchivePerson: {
+        /** ArchiveContact */
+        ArchiveContact: {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            do: "archive_person";
+            do: "archive_contact";
             /**
              * Id
              * Format: uuid
@@ -3379,6 +3379,23 @@ export interface components {
              */
             own_tint: boolean;
         };
+        /**
+         * ChangeContact
+         * @description Change what `change` names of a person; an empty email, phone or note clears it.
+         */
+        ChangeContact: {
+            change: components["schemas"]["ContactUpdate"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "change_contact";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** ChangeEnvelope */
         ChangeEnvelope: {
             change: components["schemas"]["EnvelopeUpdate"];
@@ -3403,23 +3420,6 @@ export interface components {
              * @enum {string}
              */
             do: "change_opening";
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-        };
-        /**
-         * ChangePerson
-         * @description Change what `change` names of a person; an empty email, phone or note clears it.
-         */
-        ChangePerson: {
-            change: components["schemas"]["ContactUpdate"];
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            do: "change_person";
             /**
              * Id
              * Format: uuid
@@ -3603,6 +3603,16 @@ export interface components {
             /** Redirect Url */
             redirect_url: string;
         };
+        /** ContactChip */
+        ContactChip: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ContactCreate */
         ContactCreate: {
             /** Email */
@@ -3623,6 +3633,29 @@ export interface components {
              * @enum {string}
              */
             outcome: "deleted" | "archived";
+        };
+        /** ContactEntryView */
+        ContactEntryView: {
+            /** Amount */
+            amount: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Reverse */
+            can_reverse: boolean;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Notes */
+            notes: string[];
+            /** Title */
+            title: string;
+            /**
+             * Transaction Id
+             * Format: uuid
+             */
+            transaction_id: string;
         };
         /** ContactNew */
         ContactNew: {
@@ -3687,6 +3720,56 @@ export interface components {
              */
             receivable_outside_account_id: string;
         };
+        /** ContactRef */
+        ContactRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** ContactRowRead */
+        ContactRowRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Net */
+            net: string;
+            /** Sub */
+            sub: string;
+        };
+        /**
+         * ContactShare
+         * @description A person a bill is shared with.
+         */
+        "ContactShare-Input": {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /** Value */
+            value?: number | string | null;
+        };
+        /**
+         * ContactShare
+         * @description A person a bill is shared with.
+         */
+        "ContactShare-Output": {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /** Value */
+            value?: string | null;
+        };
         /** ContactSummary */
         ContactSummary: {
             /**
@@ -3723,6 +3806,80 @@ export interface components {
             notes?: string | null;
             /** Phone */
             phone?: string | null;
+        };
+        /** ContactView */
+        ContactView: {
+            /** Activity */
+            activity: components["schemas"]["ActivityRowRead"][];
+            /** Archived */
+            archived: boolean;
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Inside Net
+             * @default 0
+             */
+            inside_net: string;
+            /** More Activity */
+            more_activity: number;
+            /** Name */
+            name: string;
+            /** Net */
+            net: string;
+            /** Notes */
+            notes: string | null;
+            /** Open */
+            open: components["schemas"]["OpenRowRead"][];
+            /**
+             * Outside Net
+             * @default 0
+             */
+            outside_net: string;
+            /** Payable */
+            payable: string;
+            /**
+             * Payable Outside
+             * @default 0
+             */
+            payable_outside: string;
+            /** Phone */
+            phone: string | null;
+            /** Receivable */
+            receivable: string;
+            /**
+             * Receivable Outside
+             * @default 0
+             */
+            receivable_outside: string;
+        };
+        /** ContactsView */
+        ContactsView: {
+            /** Difference */
+            difference: string;
+            /** Everyone */
+            everyone: boolean;
+            /** Has Archived */
+            has_archived: boolean;
+            /** Label */
+            label: string;
+            /** Owe Total */
+            owe_total: string;
+            /** Owed Total */
+            owed_total: string;
+            /** Rows */
+            rows: components["schemas"]["ContactRowRead"][];
+            /**
+             * Show
+             * @enum {string}
+             */
+            show: "all" | "owed" | "owe" | "archived";
+            /** Shows */
+            shows: components["schemas"]["ShowChoice"][];
         };
         /** CrashReport */
         CrashReport: {
@@ -3810,7 +3967,7 @@ export interface components {
         };
         /**
          * Delete
-         * @description Delete an entry, or undo what was done with a person.
+         * @description Delete an entry, or undo what was done with a contact.
          */
         Delete: {
             /** Based On */
@@ -3892,6 +4049,10 @@ export interface components {
             account_types: components["schemas"]["AccountTypeOption"][];
             /** Comment */
             comment: string;
+            /** Contact Page */
+            contact_page: string | null;
+            /** Contacts */
+            contacts: components["schemas"]["ContactRef"][];
             /**
              * Date
              * Format: date
@@ -3926,11 +4087,7 @@ export interface components {
             outside: boolean;
             /** Payee */
             payee: string;
-            payee_person: components["schemas"]["PersonRef"] | null;
-            /** People */
-            people: components["schemas"]["PersonRef"][];
-            /** Person Page */
-            person_page: string | null;
+            payee_contact: components["schemas"]["ContactRef"] | null;
             related: components["schemas"]["RowRead"] | null;
             /** Tags */
             tags: string[];
@@ -4351,10 +4508,12 @@ export interface components {
         };
         /**
          * ExpenseShare
-         * @description A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each
+         * @description A bill you paid and share with contacts, as the Split form describes it. The server works out the shares and what each
          *     owes you. The accounts it was paid from are the form's rows.
          */
         "ExpenseShare-Input": {
+            /** Contacts */
+            contacts?: components["schemas"]["ContactShare-Input"][];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -4366,17 +4525,17 @@ export interface components {
              * @enum {string}
              */
             method: "equal" | "exact" | "percentage" | "shares";
-            /** People */
-            people?: components["schemas"]["PersonShare-Input"][];
             /** Self Value */
             self_value?: number | string | null;
         };
         /**
          * ExpenseShare
-         * @description A bill you paid and share with people, as the Split form describes it. The server works out the shares and what each
+         * @description A bill you paid and share with contacts, as the Split form describes it. The server works out the shares and what each
          *     owes you. The accounts it was paid from are the form's rows.
          */
         "ExpenseShare-Output": {
+            /** Contacts */
+            contacts?: components["schemas"]["ContactShare-Output"][];
             /**
              * Kind
              * @default expense
@@ -4389,8 +4548,6 @@ export interface components {
              * @enum {string}
              */
             method: "equal" | "exact" | "percentage" | "shares";
-            /** People */
-            people?: components["schemas"]["PersonShare-Output"][];
             /** Self Value */
             self_value?: string | null;
         };
@@ -4429,7 +4586,7 @@ export interface components {
         };
         /**
          * ForgiveCreate
-         * @description Letting a debt go. `receivable`: what the person owes you and you will not ask back, spent in an Expense
+         * @description Letting a debt go. `receivable`: what the contact owes you and you will not ask back, spent in an Expense
          *     category (Gifts given). `payable`: what you owed them and they let you off, income in an Income category (Gifts
          *     received). It clears what is owed oldest first, never beyond it, and moves the budget through the category.
          */
@@ -4464,6 +4621,8 @@ export interface components {
         ForgiveFormView: {
             /** Categories */
             categories: components["schemas"]["PickGroupRead"][];
+            /** Contact Name */
+            contact_name: string;
             /**
              * Date
              * Format: date
@@ -4478,8 +4637,6 @@ export interface components {
             outside: boolean;
             /** Owed */
             owed: string;
-            /** Person Name */
-            person_name: string;
         };
         /** ForgotPassword */
         ForgotPassword: {
@@ -4491,7 +4648,7 @@ export interface components {
         };
         /**
          * FormRow
-         * @description One row of the Add screen: what it shows (an account, a category or a person) and, when it has one, its amount,
+         * @description One row of the Add screen: what it shows (an account, a category or a contact) and, when it has one, its amount,
          *     the category of a payment into a loan or fund, and the day it posts.
          */
         FormRow: {
@@ -4693,38 +4850,38 @@ export interface components {
         };
         /**
          * IncomeShare
-         * @description Income shared with people, as the Split form describes it.
+         * @description Income shared with contacts, as the Split form describes it.
          */
         "IncomeShare-Input": {
             /** Account Id */
             account_id?: string | null;
             /** Category Id */
             category_id?: string | null;
+            /** Contacts */
+            contacts?: components["schemas"]["IncomePart-Input"][];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "income";
-            /** People */
-            people?: components["schemas"]["IncomePart-Input"][];
         };
         /**
          * IncomeShare
-         * @description Income shared with people, as the Split form describes it.
+         * @description Income shared with contacts, as the Split form describes it.
          */
         "IncomeShare-Output": {
             /** Account Id */
             account_id?: string | null;
             /** Category Id */
             category_id?: string | null;
+            /** Contacts */
+            contacts?: components["schemas"]["IncomePart-Output"][];
             /**
              * Kind
              * @default income
              * @constant
              */
             kind: "income";
-            /** People */
-            people?: components["schemas"]["IncomePart-Output"][];
         };
         /**
          * InsightRead
@@ -4754,6 +4911,8 @@ export interface components {
             all_closed: boolean;
             /** Cards */
             cards: components["schemas"]["AccountCard"][];
+            /** Contacts */
+            contacts: string;
             /** Icon */
             icon: string;
             /** In Budget */
@@ -4762,8 +4921,6 @@ export interface components {
             name: string;
             /** Owed */
             owed: boolean;
-            /** People */
-            people: string;
             /** Total */
             total: string;
             /**
@@ -4778,6 +4935,11 @@ export interface components {
          */
         LetGo: {
             /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
@@ -4788,11 +4950,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Person Id
-             * Format: uuid
-             */
-            person_id: string;
         };
         /**
          * LinePartRead
@@ -4959,6 +5116,11 @@ export interface components {
          */
         OpenBalance: {
             /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
@@ -4971,11 +5133,6 @@ export interface components {
             opening: components["schemas"]["OpeningBalanceCreate"];
             /** Opening Id */
             opening_id?: string | null;
-            /**
-             * Person Id
-             * Format: uuid
-             */
-            person_id: string;
         };
         /** OpenRowRead */
         OpenRowRead: {
@@ -5009,8 +5166,8 @@ export interface components {
         };
         /**
          * OpeningBalanceCreate
-         * @description What a person already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your
-         *     own accounts move; the person's accounts are inside the budget, so it counts in Unallocated.
+         * @description What a contact already owed before finode: they owe you (`receivable`) or you owe them (`payable`). None of your
+         *     own accounts move; the contact's accounts are inside the budget, so it counts in Unallocated.
          */
         OpeningBalanceCreate: {
             /** Amount */
@@ -5052,6 +5209,8 @@ export interface components {
         OpeningFormView: {
             /** Amount */
             amount: string | null;
+            /** Contact Name */
+            contact_name: string;
             /**
              * Date
              * Format: date
@@ -5073,8 +5232,6 @@ export interface components {
             outside: boolean;
             /** Paid */
             paid: string | null;
-            /** Person Name */
-            person_name: string;
         };
         /** OwedRead */
         OwedRead: {
@@ -5149,174 +5306,17 @@ export interface components {
         };
         /**
          * PayeeSuggestions
-         * @description The chips under the payee field: names to fill in, or after an "@" people to name on the entry.
+         * @description The chips under the payee field: names to fill in, or after an "@" contacts to name on the entry.
          */
         PayeeSuggestions: {
+            /** Contacts */
+            contacts?: components["schemas"]["ContactChip"][];
             /** Names */
             names?: string[];
-            /** People */
-            people?: components["schemas"]["PersonChip"][];
-        };
-        /** PeopleView */
-        PeopleView: {
-            /** Difference */
-            difference: string;
-            /** Everyone */
-            everyone: boolean;
-            /** Has Archived */
-            has_archived: boolean;
-            /** Label */
-            label: string;
-            /** Owe Total */
-            owe_total: string;
-            /** Owed Total */
-            owed_total: string;
-            /** Rows */
-            rows: components["schemas"]["PersonRowRead"][];
-            /**
-             * Show
-             * @enum {string}
-             */
-            show: "all" | "owed" | "owe" | "archived";
-            /** Shows */
-            shows: components["schemas"]["ShowChoice"][];
-        };
-        /** PersonChip */
-        PersonChip: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-        };
-        /** PersonEntryView */
-        PersonEntryView: {
-            /** Amount */
-            amount: string;
-            /** Can Edit */
-            can_edit: boolean;
-            /** Can Reverse */
-            can_reverse: boolean;
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Notes */
-            notes: string[];
-            /** Title */
-            title: string;
-            /**
-             * Transaction Id
-             * Format: uuid
-             */
-            transaction_id: string;
-        };
-        /** PersonRef */
-        PersonRef: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-        };
-        /** PersonRowRead */
-        PersonRowRead: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Net */
-            net: string;
-            /** Sub */
-            sub: string;
-        };
-        /**
-         * PersonShare
-         * @description A person a bill is shared with.
-         */
-        "PersonShare-Input": {
-            /**
-             * Contact Id
-             * Format: uuid
-             */
-            contact_id: string;
-            /** Value */
-            value?: number | string | null;
-        };
-        /**
-         * PersonShare
-         * @description A person a bill is shared with.
-         */
-        "PersonShare-Output": {
-            /**
-             * Contact Id
-             * Format: uuid
-             */
-            contact_id: string;
-            /** Value */
-            value?: string | null;
-        };
-        /** PersonView */
-        PersonView: {
-            /** Activity */
-            activity: components["schemas"]["ActivityRowRead"][];
-            /** Archived */
-            archived: boolean;
-            /** Email */
-            email: string | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Inside Net
-             * @default 0
-             */
-            inside_net: string;
-            /** More Activity */
-            more_activity: number;
-            /** Name */
-            name: string;
-            /** Net */
-            net: string;
-            /** Notes */
-            notes: string | null;
-            /** Open */
-            open: components["schemas"]["OpenRowRead"][];
-            /**
-             * Outside Net
-             * @default 0
-             */
-            outside_net: string;
-            /** Payable */
-            payable: string;
-            /**
-             * Payable Outside
-             * @default 0
-             */
-            payable_outside: string;
-            /** Phone */
-            phone: string | null;
-            /** Receivable */
-            receivable: string;
-            /**
-             * Receivable Outside
-             * @default 0
-             */
-            receivable_outside: string;
         };
         /**
          * PickGroupRead
-         * @description One group of the pickers, named for its type: Assets, Liabilities, Equity, People, Income or Expenses.
+         * @description One group of the pickers, named for its type: Assets, Liabilities, Equity, Contacts, Income or Expenses.
          */
         PickGroupRead: {
             /** Options */
@@ -5440,8 +5440,8 @@ export interface components {
         };
         /**
          * Record
-         * @description Record a new entry, under the id the phone gave it: an ordinary one, money to or from a person, or a bill or an
-         *     income shared with people.
+         * @description Record a new entry, under the id the phone gave it: an ordinary one, money to or from a contact, or a bill or an
+         *     income shared with contacts.
          */
         Record: {
             /**
@@ -5572,6 +5572,22 @@ export interface components {
             id: string;
         };
         /**
+         * RemoveContact
+         * @description Delete a person nothing was ever done with, or archive one with history.
+         */
+        RemoveContact: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "remove_contact";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
          * RemoveEnvelope
          * @description Delete an envelope nothing went through, or close one with history: what is in it goes back to Unallocated on
          *     `date`, as the move `move_id`.
@@ -5597,22 +5613,6 @@ export interface components {
              * Format: uuid
              */
             move_id: string;
-        };
-        /**
-         * RemovePerson
-         * @description Delete a person nothing was ever done with, or archive one with history.
-         */
-        RemovePerson: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            do: "remove_person";
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
         };
         /**
          * RenameTag
@@ -5673,13 +5673,13 @@ export interface components {
              */
             token_hash: string;
         };
-        /** RestorePerson */
-        RestorePerson: {
+        /** RestoreContact */
+        RestoreContact: {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            do: "restore_person";
+            do: "restore_contact";
             /**
              * Id
              * Format: uuid
@@ -5817,6 +5817,11 @@ export interface components {
          */
         Settle: {
             /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
@@ -5826,11 +5831,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Person Id
-             * Format: uuid
-             */
-            person_id: string;
             settlement: components["schemas"]["SettlementCreate"];
         };
         /**
@@ -5942,7 +5942,7 @@ export interface components {
         };
         /**
          * SharePreview
-         * @description What a bill or an income shared with people would do: `expense` for a bill, `income` for an income.
+         * @description What a bill or an income shared with contacts would do: `expense` for a bill, `income` for an income.
          */
         SharePreview: {
             expense?: components["schemas"]["ExpensePreview"] | null;
@@ -5971,10 +5971,10 @@ export interface components {
             total: number | string;
         };
         /**
-         * SharedPersonRead
+         * SharedContactRead
          * @description A contact a bill was shared with, and how it stands between you now.
          */
-        SharedPersonRead: {
+        SharedContactRead: {
             /**
              * Contact Id
              * Format: uuid
@@ -5999,8 +5999,8 @@ export interface components {
          * @description Who a bill was shared with, for the entry's own page.
          */
         SharedWithRead: {
-            /** People */
-            people: components["schemas"]["SharedPersonRead"][];
+            /** Contacts */
+            contacts: components["schemas"]["SharedContactRead"][];
             /** Still Owed */
             still_owed: string;
             /** Your Share */
@@ -6219,7 +6219,7 @@ export interface components {
          */
         SyncSend: {
             /** Action */
-            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"] | components["schemas"]["AddAccount"] | components["schemas"]["ChangeAccount"] | components["schemas"]["CloseAccount"] | components["schemas"]["ReopenAccount"] | components["schemas"]["DeleteAccount"] | components["schemas"]["AddCategory"] | components["schemas"]["ChangeCategory"] | components["schemas"]["RemoveCategory"] | components["schemas"]["ReopenCategory"] | components["schemas"]["AddEnvelope"] | components["schemas"]["ChangeEnvelope"] | components["schemas"]["RemoveEnvelope"] | components["schemas"]["MergeEnvelope"] | components["schemas"]["RenameTag"] | components["schemas"]["DeleteTag"] | components["schemas"]["AddPerson"] | components["schemas"]["ChangePerson"] | components["schemas"]["ArchivePerson"] | components["schemas"]["RestorePerson"] | components["schemas"]["RemovePerson"] | components["schemas"]["OpenBalance"] | components["schemas"]["ChangeOpening"] | components["schemas"]["Settle"] | components["schemas"]["LetGo"] | components["schemas"]["ChangeSettings"];
+            action: components["schemas"]["Record"] | components["schemas"]["Change"] | components["schemas"]["Delete"] | components["schemas"]["SortCategories"] | components["schemas"]["SortEnvelopes"] | components["schemas"]["MoveMoney"] | components["schemas"]["AddAccount"] | components["schemas"]["ChangeAccount"] | components["schemas"]["CloseAccount"] | components["schemas"]["ReopenAccount"] | components["schemas"]["DeleteAccount"] | components["schemas"]["AddCategory"] | components["schemas"]["ChangeCategory"] | components["schemas"]["RemoveCategory"] | components["schemas"]["ReopenCategory"] | components["schemas"]["AddEnvelope"] | components["schemas"]["ChangeEnvelope"] | components["schemas"]["RemoveEnvelope"] | components["schemas"]["MergeEnvelope"] | components["schemas"]["RenameTag"] | components["schemas"]["DeleteTag"] | components["schemas"]["AddContact"] | components["schemas"]["ChangeContact"] | components["schemas"]["ArchiveContact"] | components["schemas"]["RestoreContact"] | components["schemas"]["RemoveContact"] | components["schemas"]["OpenBalance"] | components["schemas"]["ChangeOpening"] | components["schemas"]["Settle"] | components["schemas"]["LetGo"] | components["schemas"]["ChangeSettings"];
             /** Epoch */
             epoch: string;
             /** Key */
@@ -6432,6 +6432,7 @@ export interface components {
             changed_by: string | null;
             /** Comment */
             comment: string | null;
+            contact: components["schemas"]["ContactRef"] | null;
             envelopes: components["schemas"]["EnvelopeSplitRead"];
             /** External Id */
             external_id: string | null;
@@ -6441,7 +6442,6 @@ export interface components {
             from_lines: components["schemas"]["LineRead"][];
             /** Loan Like */
             loan_like: boolean;
-            person: components["schemas"]["PersonRef"] | null;
             /** Related */
             related: components["schemas"]["RowRead"][];
             related_to: components["schemas"]["RowRead"] | null;
@@ -10424,6 +10424,133 @@ export interface operations {
             };
         };
     };
+    contacts_view_api_views_contacts_get: {
+        parameters: {
+            query?: {
+                show?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contact_view_api_views_contacts__contact_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contact_entry_view_api_views_contacts__contact_id__entries__transaction_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactEntryView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forgive_form_view_api_views_contacts__contact_id__forgive_get: {
+        parameters: {
+            query?: {
+                outside?: boolean;
+            };
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgiveFormView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     entry_form_api_views_entry_form_get: {
         parameters: {
             query?: {
@@ -10601,133 +10728,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpeningFormView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    people_view_api_views_people_get: {
-        parameters: {
-            query?: {
-                show?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PeopleView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    person_view_api_views_people__contact_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contact_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PersonView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    person_entry_view_api_views_people__contact_id__entries__transaction_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contact_id: string;
-                transaction_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PersonEntryView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    forgive_form_view_api_views_people__contact_id__forgive_get: {
-        parameters: {
-            query?: {
-                outside?: boolean;
-            };
-            header?: never;
-            path: {
-                contact_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ForgiveFormView"];
                 };
             };
             /** @description Validation Error */

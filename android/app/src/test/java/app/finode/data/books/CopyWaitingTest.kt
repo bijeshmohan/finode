@@ -14,7 +14,7 @@ import app.finode.data.api.OpeningBalance
 import app.finode.data.api.ProfileRead
 import app.finode.data.api.ProfileUpdate
 import app.finode.data.api.Share
-import app.finode.data.api.SharePerson
+import app.finode.data.api.ShareContact
 import app.finode.data.api.SharePreviewAsk
 import java.io.File
 import java.time.LocalDate
@@ -105,7 +105,7 @@ class CopyWaitingTest {
     /** A bill paid from HDFC and halved with someone. */
     private fun shared(with: String, amount: String) = EntryForm(
         "expense", "2026-09-10", "Dinner", rows = listOf(FormLine(hdfc, "credit", amount)), total = amount,
-        share = Share("expense", method = "equal", people = listOf(SharePerson(with))),
+        share = Share("expense", method = "equal", contacts = listOf(ShareContact(with))),
     )
 
     private val tea = "11111111-1111-4111-8111-111111111111"
@@ -311,31 +311,31 @@ class CopyWaitingTest {
 
     /** Someone new, money lent, a bill shared and what is owed settled in part, all before the server has heard of any. */
     @Test
-    fun `everything done with a person works with no network`() {
+    fun `everything done with a contact works with no network`() {
         val phone = phone()
         val (gita, loan, bill) = listOf(newId(), newId(), newId())
         phone.line.cut = true
-        phone.make(AddPerson(gita, NewPerson("Gita", phone = "98")), OpenBalance(newId(), gita, "unused", OpeningBalance("payable", "30", "2026-09-01")))
+        phone.make(AddContact(gita, NewContact("Gita", phone = "98")), OpenBalance(newId(), gita, "unused", OpeningBalance("payable", "30", "2026-09-01")))
         phone.make(Record(loan, lent(gita, "100")))
         phone.make(Record(bill, shared(gita, "50.01")))
         phone.make(Settle(newId(), gita, Settlement("received", "20", "2026-09-10", hdfc)))
-        phone.make(ChangePerson(gita, PersonChange("Gita K", phone = "")))
+        phone.make(ChangeContact(gita, ContactChange("Gita K", phone = "")))
         assertFalse(phone.sync())
         phone.restart()
-        fun person() = phone.copy.pages()!!.people.person(gita)!!
+        fun contact() = phone.copy.pages()!!.contacts.contact(gita)!!
         // 100 lent and 25 of the bill, less the 30 owed to her (evened out) and the 20 she paid back.
-        assertEquals("75.00", person().net)
-        assertEquals("Gita K", person().name)
-        assertNull(person().phone)
+        assertEquals("75.00", contact().net)
+        assertEquals("Gita K", contact().name)
+        assertNull(contact().phone)
         assertEquals("75.00", phone.copy.pages()!!.dealings.forgive(gita, outside = false)!!.owed)
         assertThrows(Refused::class.java) { phone.copy.make(listOf(DeleteEntry(loan, 0))) }
         phone.make(DeleteEntry(bill, 0))
-        assertEquals("50.00", person().net)
+        assertEquals("50.00", contact().net)
 
         phone.line.cut = false
         assertTrue(phone.sync())
         assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
-        assertEquals("50.00", phone().copy.pages()!!.people.person(gita)!!.net)
+        assertEquals("50.00", phone().copy.pages()!!.contacts.contact(gita)!!.net)
     }
 
     /** A phone that never syncs: books of its own, whole after every start, that ask nothing of the server. */
@@ -352,16 +352,16 @@ class CopyWaitingTest {
             return (rows.accounts.map { listOf(it.name, it.details, it.parentId?.let(names::get), it.systemKey, it.type) } +
                 rows.envelopes.map { listOf(it.name, it.details, it.systemKey) }).toSet()
         }
-        val new = workedRows("new-person")
+        val new = workedRows("new-contact")
         assertEquals(told(new), told(Tables.of(phone.shelf.stored!!.rows).rows()))
 
         val (gita, food, bill) = listOf(newId(), newId(), newId())
         fun open() = phone.copy.pages()!!
         phone.make(bank("Axis"))
-        phone.make(AddCategory(food, NewCategory("Food", "expense", "utensils")), AddPerson(gita, NewPerson("Gita")))
+        phone.make(AddCategory(food, NewCategory("Food", "expense", "utensils")), AddContact(gita, NewContact("Gita")))
         phone.make(Record(bill, EntryForm(
             "expense", "2026-09-10", "Dinner", rows = listOf(FormLine(food, "debit", "30"), FormLine(axis, "credit", "30")), total = "30",
-            share = Share("expense", method = "equal", people = listOf(SharePerson(gita))),
+            share = Share("expense", method = "equal", contacts = listOf(ShareContact(gita))),
         )))
         phone.make(DeleteEntry(bill, 0))
         phone.make(Record(tea, EntryForm("expense", "2026-09-10", "Tea", rows = listOf(FormLine(food, "debit", "40.50"), FormLine(axis, "credit", "40.50")))))
@@ -375,12 +375,12 @@ class CopyWaitingTest {
         assertTrue(phone.copy.own)
         assertEquals(before, open().accounts.accounts())
         assertEquals("59.50", open().books.account(axis)!!.balance)
-        assertEquals("0.00", open().people.person(gita)!!.net)
+        assertEquals("0.00", open().contacts.contact(gita)!!.net)
         assertEquals(ProfileRead("EUR", "Asha", null, TYPE_NAMES.keys.reversed()), open().profile)
         assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
         assertEquals(emptyList<SyncSend>(), phone.line.sent)
         assertFalse("nothing of what was deleted stays", phone.shelf.stored!!.rows.any { it.table in setOf("splits", "shares", "obligations", "dealings") })
-        assertThrows(Refused::class.java) { phone.make(AddPerson(newId(), NewPerson("gita"))) }
+        assertThrows(Refused::class.java) { phone.make(AddContact(newId(), NewContact("gita"))) }
 
         // Its backup file opens on another phone, but only over books with nothing in them.
         val file = phone.copy.backup()!!
@@ -450,20 +450,20 @@ class CopyWaitingTest {
     fun `sharing says each part before anything is saved`() {
         val phone = phone()
         val (gita, bala) = newId() to newId()
-        phone.make(AddPerson(gita, NewPerson("Gita")), AddPerson(bala, NewPerson("Bala")))
+        phone.make(AddContact(gita, NewContact("Gita")), AddContact(bala, NewContact("Bala")))
         fun ask(total: String, share: Share) = phone.copy.pages()!!.dealings.share(SharePreviewAsk(total, "2026-09-10", "", share))
-        val both = listOf(SharePerson(gita), SharePerson(bala))
-        val bill = ask("100", Share("expense", method = "equal", people = both)).expense!!
+        val both = listOf(ShareContact(gita), ShareContact(bala))
+        val bill = ask("100", Share("expense", method = "equal", contacts = both)).expense!!
         assertEquals(listOf("You" to "33.34", "Gita" to "33.33", "Bala" to "33.33"), bill.shares.map { it.name to it.shareAmount })
         assertEquals("66.66", bill.othersOwe)
-        val income = ask("900", Share("income", accountId = hdfc, people = listOf(SharePerson(gita, theirs = "200"), SharePerson(bala, received = "300")))).income!!
+        val income = ask("900", Share("income", accountId = hdfc, contacts = listOf(ShareContact(gita, theirs = "200"), ShareContact(bala, received = "300")))).income!!
         assertEquals("700.00", income.yourIncome)
         assertEquals(listOf("Gita" to "200.00"), income.theirs.map { it.name to it.amount })
         assertEquals(listOf("Bala" to "300.00"), income.receivedBy.map { it.name to it.amount })
         fun why(total: String, share: Share) = assertThrows(Refused::class.java) { ask(total, share) }.message
-        assertEquals("choose who shares it!", why("100", Share("expense", method = "equal", people = emptyList())))
-        val typed = listOf(SharePerson(gita, "50"))
-        assertEquals("the percentages add up to 90, not 100!", why("100", Share("expense", method = "percentage", selfValue = "40", people = typed)))
+        assertEquals("choose who shares it!", why("100", Share("expense", method = "equal", contacts = emptyList())))
+        val typed = listOf(ShareContact(gita, "50"))
+        assertEquals("the percentages add up to 90, not 100!", why("100", Share("expense", method = "percentage", selfValue = "40", contacts = typed)))
     }
 
     /** Its name was taken on the web meanwhile: what was spent from it is not sent on its own, to be refused for want of the
@@ -575,7 +575,7 @@ class CopyWaitingTest {
             var made = 0
             var dropped = 0
             val gita = newId()
-            books.make(AddPerson(gita, NewPerson("Gita")))
+            books.make(AddContact(gita, NewContact("Gita")))
             fun some(): Action? {
                 val id = entries.randomOrNull(dice)
                 val amount = "${dice.nextInt(1, 90)}.${dice.nextInt(10, 99)}"

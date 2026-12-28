@@ -66,7 +66,7 @@ internal class Keeping(private val rows: Rows, private val now: Instant, private
     private fun rootOf(account: AccountRow): AccountRow = generateSequence(account) { it.parentId?.let(accounts::get) }.last()
     private fun root(name: String) = rows.accounts.first { it.parentId == null && it.name == name }.id
 
-    /** An account the person added. finode's own and people's are changed nowhere here. */
+    /** An account the person added. finode's own and contacts' are changed nowhere here. */
     private fun mine(id: String): AccountRow {
         val account = accounts[id] ?: throw Refused("account not found!")
         if (account.contactId != null) throw Refused("'${account.name}' belongs to a contact and can't be changed here: change the contact!")
@@ -106,9 +106,9 @@ internal class Keeping(private val rows: Rows, private val now: Instant, private
         return post(changed, account, held - balance(account, action.date), entry, action.openingId)
     }
 
-    /** Two accounts under one root may not read the same; people's stand apart. */
+    /** Two accounts under one root may not read the same; contacts' stand apart. */
     private fun checkName(account: AccountRow) {
-        if (account.name.lowercase() == "contacts") throw Refused("'Contacts' is where finode keeps people's accounts: pick another name!")
+        if (account.name.lowercase() == "contacts") throw Refused("'Contacts' is where finode keeps your contacts' accounts: pick another name!")
         val root = rootOf(account).name
         val other = rows.accounts.firstOrNull {
             it.id != account.id && it.parentId != null && it.systemKey == null && it.contactId == null &&

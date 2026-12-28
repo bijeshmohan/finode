@@ -43,7 +43,7 @@ def test_an_entry_on_a_category_posts_on_expenses_with_the_category(client, root
     )
 
 
-def test_a_transfer_to_a_person_is_a_loan(client, root_accounts):
+def test_a_transfer_to_a_contact_is_a_loan(client, root_accounts):
     bank, _, ada = made(client, root_accounts)
     saved = client.post("/api/entries", json={**entry(bank, ada, "200"), "kind": "transfer"})
     assert saved.status_code == 201 and saved.json()["recorded"] == "transfer"
@@ -67,7 +67,7 @@ def test_refusals_say_why(client, root_accounts):
     assert refused.status_code == 400 and refused.json()["detail"]
 
 
-def test_another_persons_entry_is_not_found(client, root_accounts):
+def test_another_contacts_entry_is_not_found(client, root_accounts):
     bank, food, _ = made(client, root_accounts)
     saved = client.post("/api/entries", json=entry(bank, food)).json()
     with signed_in_as(B_USER):

@@ -72,7 +72,7 @@ def test_a_rollback_makes_the_session_forget(session):
     assert "Doomed" not in {a.name for a in repo.list()}
 
 
-def test_one_person_never_sees_anothers_remembered_rows(session):
+def test_one_contact_never_sees_anothers_remembered_rows(session):
     other = uuid4()
     mine = services(session)
     mine.accounts.list()

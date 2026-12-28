@@ -139,7 +139,7 @@ struct SlipCard: View {
     @ViewBuilder private func row(_ item: SlipItem, _ fit: SlipFit) -> some View {
         switch item.goal {
         case .account(let id): NavigationLink(value: Page.account(id)) { inside(item, fit) }.buttonStyle(.plain)
-        case .person(let id): NavigationLink(value: Page.person(id)) { inside(item, fit) }.buttonStyle(.plain)
+        case .contact(let id): NavigationLink(value: Page.contact(id)) { inside(item, fit) }.buttonStyle(.plain)
         case .entry(let id): NavigationLink(value: Page.entry(id)) { inside(item, fit) }.buttonStyle(.plain)
         case .split(let what): Button { split(what) } label: { inside(item, fit) }.buttonStyle(.plain)
         case nil: inside(item, fit)

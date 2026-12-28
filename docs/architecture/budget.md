@@ -19,7 +19,7 @@ Balances are **derived on demand** from the legs, never stored. An entry's move 
 
 `services/budget/envelope.py` (`EnvelopeService`), counted to today (or any day):
 
-- **Cash**: money in the budget's accounts (Cash less what is owed on Credit, people's accounts under them included).
+- **Cash**: money in the budget's accounts (Cash less what is owed on Credit, contacts' accounts under them included).
 - **An envelope's balance**: every fill and move into it, less moves out and take-backs, less what was spent from it, since budgeting started. Below zero it is **short**, and it stays short until money is moved in: there is no monthly reset.
 - **In envelopes**: all the balances together, short ones counting below zero, with what Credit Dues holds above what is owed (below zero when money was moved out of it).
 - **Unallocated**: its own envelope's balance, always equal to cash − in envelopes, cash being Cash accounts less what is owed on Credit.
@@ -27,7 +27,7 @@ Balances are **derived on demand** from the legs, never stored. An entry's move 
 
 ```mermaid
 flowchart LR
-    CASH["Money in budget accounts<br/>(Cash and people, less Credit owed)"] --> UN
+    CASH["Money in budget accounts<br/>(Cash and contacts, less Credit owed)"] --> UN
     ENV["Σ envelope balances<br/>(fills − spending)"] -->|subtract| UN
     UN(["Unallocated"])
 ```

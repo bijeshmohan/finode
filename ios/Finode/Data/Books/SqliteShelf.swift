@@ -120,7 +120,7 @@ final class SqliteShelf: Shelf, @unchecked Sendable {
             var found: [Waiting] = []
             try each(db, "SELECT body FROM waiting ORDER BY place") { row in
                 // One this version cannot read must not keep the person from their books.
-                if let one = try? Api.decoder.decode(Waiting.self, from: Data(text(row, 0).utf8)) { found.append(one) }
+                if let one = try? Waiting.read(Data(text(row, 0).utf8)) { found.append(one) }
             }
             return found
         }

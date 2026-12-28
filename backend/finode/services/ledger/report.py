@@ -29,7 +29,7 @@ class ReportService:
         self.cr = CategoryRepository(tr.db, tr.uid)
 
     def net_worth(self, as_of: date | None = None) -> NetWorthRead:
-        """Net worth on a day (today by default): every account at what was paid, people's included."""
+        """Net worth on a day (today by default): every account at what was paid, contacts' included."""
         day = as_of or local_today()
         found = net_worth(self.accounts.list(as_of=day))
         return NetWorthRead(

@@ -298,7 +298,7 @@ struct LoadError: View {
     }
 }
 
-/// A page about one thing (an account, a person) that is no longer there: trying again would not bring it back.
+/// A page about one thing (an account, a contact) that is no longer there: trying again would not bring it back.
 struct GoneError: View {
     /// What it was: "account", "envelope", "category", "person" or "transaction".
     let what: String

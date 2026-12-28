@@ -130,7 +130,7 @@ struct Keeping {
         return id
     }
 
-    /// An account the person added. finode's own and people's are changed nowhere here.
+    /// An account the person added. finode's own and contacts' are changed nowhere here.
     private func mine(_ id: String) throws -> KeptAccount {
         guard let account = accounts[id] else { throw Refused("account not found!") }
         if account.contactId != nil { throw Refused("'\(account.name)' belongs to a contact and can't be changed here: change the contact!") }
@@ -169,10 +169,10 @@ struct Keeping {
         return try post(changed, account, try amount(balance) - held(account, date), entry, openingId)
     }
 
-    /// Two accounts under one root may not read the same; people's stand apart.
+    /// Two accounts under one root may not read the same; contacts' stand apart.
     private func checkName(_ account: KeptAccount) throws {
         let wanted = account.name.lowercased()
-        if wanted == "contacts" { throw Refused("'Contacts' is where finode keeps people's accounts: pick another name!") }
+        if wanted == "contacts" { throw Refused("'Contacts' is where finode keeps your contacts' accounts: pick another name!") }
         let root = rootName(account)
         let other = rows.accounts.first {
             $0.id != account.id && $0.parentId != nil && $0.systemKey == nil && $0.contactId == nil && $0.name.lowercased() == wanted && rootName($0) == root

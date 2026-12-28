@@ -1,6 +1,6 @@
 """Net worth: everything owned less everything owed, inside the budget or not, at what was paid. Read from the
 parents finode makes, so every account counts once: Cash and Reserve less Credit and Loan, each
-with what people owe you or you owe them."""
+with what contacts owe you or you owe them."""
 
 from tests.books import category, leg
 from tests.svc import report
@@ -46,10 +46,10 @@ def test_every_account_counts_at_what_was_paid(client):
     assert view["net_worth"] == found["net_worth"] and view["net_worth_lines"] == found["lines"]
     kinds = {k["type"]: k for k in view["kinds"]}
     cash = kinds["assets.cash"]
-    assert (float(cash["total"]), float(cash["people"])) == (10000, 1500), "what Alice owes counts in the Cash total"
+    assert (float(cash["total"]), float(cash["contacts"])) == (10000, 1500), "what Alice owes counts in the Cash total"
     assert [c["name"] for c in cash["cards"]] == ["HDFC"], "and is one figure, not an account in the list"
     assert float(view["in_accounts"]) == 10000 and float(view["in_budget"]) == 9600
-    assert float(kinds["assets.investment"]["people"]) == 0
+    assert float(kinds["assets.investment"]["contacts"]) == 0
 
 
 def test_on_a_day_and_when_empty(client):

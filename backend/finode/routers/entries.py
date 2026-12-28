@@ -1,5 +1,5 @@
 """JSON API for the Add screen's save (`/api/entries`): an entry as the person chose it (rows naming accounts, categories
-or people, or a bill or an income shared with people). The server decides what it records (services/entries/entry.py): an ordinary entry, money to or from a person, a gift, or a shared bill or income. `/api/transactions` stays the ledger's own, line by line."""
+or contacts, or a bill or an income shared with contacts). The server decides what it records (services/entries/entry.py): an ordinary entry, money to or from a contact, a gift, or a shared bill or income. `/api/transactions` stays the ledger's own, line by line."""
 
 from uuid import UUID
 
@@ -17,8 +17,8 @@ router = APIRouter(prefix="/entries", tags=["entries"], dependencies=[Depends(re
 @router.post("", status_code=201, response_model=EntrySaved)
 def create_entry(form: EntryForm, entries: Entries, idempotency_key: IdempotencyKey = None):
     """Record what the Add screen says. A category on a row posts on Expenses or Income with it; a person on a transfer is
-    a loan or a borrowing (paying back what is owed first); `payee_contact` names a person as a gift; `share` with `total`
-    records a bill or an income shared with people (the Split), the server working out each share and what is owed.
+    a loan or a borrowing (paying back what is owed first); `payee_contact` names a contact as a gift; `share` with `total`
+    records a bill or an income shared with contacts (the Split), the server working out each share and what is owed.
     The phone apps send an `Idempotency-Key` with each entry they saved offline: the same key again answers with the
     entry it already recorded, so a retry never records it twice."""
     try:

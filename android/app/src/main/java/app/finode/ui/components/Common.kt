@@ -469,7 +469,7 @@ fun KindToggle(options: List<Pair<String, String>>, selected: String, modifier: 
 fun LoadError(message: String, onRetry: () -> Unit) =
     EmptyPage("cloud-off", "Couldn’t load this", message, EmptyAction("Try again", quiet = true, onRetry))
 
-/** A page about one thing (an account, a person: [what]) that is no longer there: trying again would not bring it back. */
+/** A page about one thing (an account, a contact: [what]) that is no longer there: trying again would not bring it back. */
 @Composable
 fun GoneError(what: String, onBack: () -> Unit) =
     EmptyPage("search", "This $what is gone", "It was deleted, or the link to it is wrong.", EmptyAction("Go back", quiet = true, onBack))

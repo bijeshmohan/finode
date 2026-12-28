@@ -18,7 +18,7 @@ finode is a personal finance app built on double-entry bookkeeping, with envelop
 3. [Transactions](guide/transactions.md): adding, splitting, upcoming
 4. [Budgeting](guide/budgeting.md): envelopes, Unallocated, cards
 5. [Settings and your data](guide/settings-and-data.md)
-6. [People: lending, sharing a bill and settling up](guide/people.md)
+6. [Contacts: lending, sharing a bill and settling up](guide/contacts.md)
 7. [Using finode from an AI assistant](guide/mcp.md)
 
 ## Architecture
@@ -37,7 +37,7 @@ Read in this order:
 
 - [Code map](developer/code-map.md): where everything lives and where to start reading
 - [The JSON API](developer/api.md): every route, and what is left out on purpose
-- Reference, area by area (the detail behind `AGENTS.md`): [ledger](developer/reference/ledger.md), [budget](developer/reference/budget.md), [UI look](developer/reference/ui-look.md), [UI pages](developer/reference/ui-pages.md), [data and operations](developer/reference/data-and-ops.md), [observability](developer/reference/observability.md), [assistants](developer/reference/assistants.md), [people](developer/reference/people.md), [sync with the phones](developer/reference/sync.md), [staying ready for the app stores](developer/reference/stores.md), [removed on purpose](developer/reference/removed.md)
+- Reference, area by area (the detail behind `AGENTS.md`): [ledger](developer/reference/ledger.md), [budget](developer/reference/budget.md), [UI look](developer/reference/ui-look.md), [UI pages](developer/reference/ui-pages.md), [data and operations](developer/reference/data-and-ops.md), [observability](developer/reference/observability.md), [assistants](developer/reference/assistants.md), [contacts](developer/reference/contacts.md), [sync with the phones](developer/reference/sync.md), [staying ready for the app stores](developer/reference/stores.md), [removed on purpose](developer/reference/removed.md)
 - [Conventions and how-tos](developer/conventions.md): the rules, adding a page, a tool, a migration, a setting
 - [Why it is built this way](developer/decisions.md): the decisions that look odd until you know the reason
 

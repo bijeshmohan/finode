@@ -17,7 +17,7 @@ final class WorkedChangesTests: XCTestCase {
     private func after(_ rows: Rows, _ action: Action) -> [String: Any] {
         if case .move(let id, _) = action { return ["move": rows.moves.first { $0.id == id }.map { said(rows, $0) } as Any? ?? NSNull()] }
         if case .books(let action) = action { return after(rows, action) }
-        if case .people(let action) = action {
+        if case .contacts(let action) = action {
             switch action {
             case .add, .change, .archive, .restore, .remove: return [:]
             case .open, .changeOpening, .settle, .forgive: break
@@ -81,7 +81,7 @@ final class WorkedChangesTests: XCTestCase {
     }
 
     /// Everyone, by id: who they are, their accounts, what is owed and what it came from.
-    private func people(_ rows: Rows) throws -> [String: String] {
+    private func contacts(_ rows: Rows) throws -> [String: String] {
         let evened = Set(rows.dealings.filter { $0.purpose == "netoff" }.map(\.transactionId))
         let dates = Dictionary(uniqueKeysWithValues: rows.entries.map { ($0.id, $0.date) })
         func entry(_ id: String) -> String { evened.contains(id) ? "evened" : id }
@@ -103,7 +103,7 @@ final class WorkedChangesTests: XCTestCase {
 
     /// A phone leaves out what the person did not change, so it clears a detail with an empty text, not with null.
     private func asAPhone(_ action: [String: Any]) -> [String: Any] {
-        guard ["change_person", "change_opening"].contains(action["do"] as! String), let change = action["change"] as? [String: Any] else { return action }
+        guard ["change_contact", "change_opening"].contains(action["do"] as! String), let change = action["change"] as? [String: Any] else { return action }
         return action.merging(["change": change.mapValues { $0 is NSNull ? "" : $0 }]) { $1 }
     }
 
@@ -117,7 +117,7 @@ final class WorkedChangesTests: XCTestCase {
         var now = Date(timeIntervalSince1970: 1_789_020_000)
         let steps = example["steps"] as! [[String: Any]]
         XCTAssertGreaterThan(steps.count, 150)
-        var known = try people(rows)
+        var known = try contacts(rows)
         for step in steps {
             let about = step["about"] as! String
             var asked = asAPhone(step["action"] as! [String: Any])
@@ -131,11 +131,11 @@ final class WorkedChangesTests: XCTestCase {
             do { rows = try rows.with(action, now: now, today: example["today"] as! String) } catch let refusal as Refused { refused = refusal.message }
             XCTAssertEqual(step["refused"] as? String, refused, about)
             var expected = step["after"] as! [String: Any]
-            let changed = try (expected.removeValue(forKey: "people") as? [String: Any] ?? [:]).mapValues { $0 is NSNull ? "gone" : try text($0) }
+            let changed = try (expected.removeValue(forKey: "contacts") as? [String: Any] ?? [:]).mapValues { $0 is NSNull ? "gone" : try text($0) }
             XCTAssertEqual(try text(expected), try text(after(rows, action)), about)
-            let now = try people(rows)
+            let now = try contacts(rows)
             let others = Set(now.keys).union(known.keys).filter { now[$0] != known[$0] }
-            XCTAssertEqual(changed, Dictionary(uniqueKeysWithValues: others.map { ($0, now[$0] ?? "gone") }), "\(about): people")
+            XCTAssertEqual(changed, Dictionary(uniqueKeysWithValues: others.map { ($0, now[$0] ?? "gone") }), "\(about): contacts")
             known = now
             XCTAssertTrue(grouped(rows.legs, by: \.moveId).allSatisfy { $0.items.map { amountValue($0.amount) }.total() == 0 }, about)
         }

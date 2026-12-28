@@ -1,4 +1,4 @@
-"""JSON API for people (`/api/contacts`): contacts, what is owed, transfers, settlements, activity."""
+"""JSON API for contacts (`/api/contacts`): who they are, what is owed, transfers, settlements, activity."""
 
 from typing import Literal
 from uuid import UUID
@@ -36,7 +36,7 @@ from ..schemas.contact import (
 )
 from ..services.entries.validation import validation_message
 from ..services.ledger.account import SystemAccountError
-from ..services.pages.people_view import add_person, reverse
+from ..services.pages.contacts_view import add_contact, reverse
 from .contact_utils import IdempotencyKey, refused
 
 router = APIRouter(prefix="/contacts", tags=["contacts"], dependencies=[Depends(require_authenticated_user)])
@@ -64,7 +64,7 @@ def create_contact(data: ContactCreate, contacts: Contacts, transfers: Transfers
     With `opening` (`direction`, `amount`, `date`, `description`, as `/opening-balance` takes it) what they already owed
     is recorded with them: both or neither."""
     try:
-        return add_person(contacts, transfers, data)
+        return add_contact(contacts, transfers, data)
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=validation_message(e)) from None
     except ValueError as e:

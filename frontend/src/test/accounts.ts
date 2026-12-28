@@ -44,7 +44,7 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
         in_budget: true,
         total: "5000.00",
         owed: false,
-        people: "0.00",
+        contacts: "0.00",
         all_closed: false,
         cards: [card(), card({ id: ids.old, name: "Old Savings", balance: "0.00", closed: true })],
       },
@@ -55,7 +55,7 @@ export function accounts(over: Partial<AccountsView> = {}): AccountsView {
         in_budget: true,
         total: "300.00",
         owed: true,
-        people: "0.00",
+        contacts: "0.00",
         all_closed: false,
         cards: [
           card({

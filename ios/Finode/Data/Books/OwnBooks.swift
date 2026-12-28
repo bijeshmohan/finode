@@ -54,7 +54,7 @@ extension Rows {
 
     var likeness: Likeness {
         func said(_ parts: String?...) -> String { parts.map { $0 ?? "" }.joined(separator: "\u{1F}") }
-        let names = Dictionary(accounts.map { ($0.id, said($0.type, $0.contactId == nil ? "" : "person", $0.name)) }, uniquingKeysWith: { a, _ in a })
+        let names = Dictionary(accounts.map { ($0.id, said($0.type, $0.contactId == nil ? "" : "contact", $0.name)) }, uniquingKeysWith: { a, _ in a })
         let lines = Dictionary(grouping: lines, by: \.transactionId)
             .mapValues { $0.map { said(names[$0.accountId], $0.side, "\(amountValue($0.amount))") as String }.sorted().joined(separator: "\u{1E}") }
         let held = Dictionary(grouping: legs, by: \.envelopeId).mapValues { $0.map { amountValue($0.amount) }.total() }

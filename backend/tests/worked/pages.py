@@ -53,7 +53,7 @@ def pages(client, today: str) -> Iterator[tuple[str, Any]]:
             yield read(f"views/envelope/{e['id']}")
             for month in months[-3:]:
                 yield read(f"views/envelope/{e['id']}", month=month)
-    yield from _people(read)
+    yield from _contacts(read)
     for t in _in_order(everything)[:40]:
         yield read(f"views/transactions/{t['id']}")
         yield read(f"transactions/{t['id']}/categories")
@@ -146,16 +146,16 @@ def _more(read, base: str, answer: Any, **asked: Any) -> Iterator[tuple[str, Any
         yield where, answer
 
 
-def _people(read) -> Iterator[tuple[str, Any]]:
+def _contacts(read) -> Iterator[tuple[str, Any]]:
     for show in ("all", "owed", "owe", "archived"):
-        yield read("views/people", show=show)
-    for person in _in_order(read("contacts/", include_archived=True)[1]):
-        where, answer = read(f"views/people/{person['id']}")
+        yield read("views/contacts", show=show)
+    for contact in _in_order(read("contacts/", include_archived=True)[1]):
+        where, answer = read(f"views/contacts/{contact['id']}")
         yield where, answer
         for done in answer["activity"]:
-            yield read(f"views/people/{person['id']}/entries/{done['transaction_id']}")
+            yield read(f"views/contacts/{contact['id']}/entries/{done['transaction_id']}")
             if done["title"] == "Opening balance":
-                yield read("views/opening-form", contact_id=person["id"], transaction_id=done["transaction_id"])
-        yield read("views/opening-form", contact_id=person["id"])
+                yield read("views/opening-form", contact_id=contact["id"], transaction_id=done["transaction_id"])
+        yield read("views/opening-form", contact_id=contact["id"])
         for outside in (False, True):
-            yield read(f"views/people/{person['id']}/forgive", outside=str(outside).lower())
+            yield read(f"views/contacts/{contact['id']}/forgive", outside=str(outside).lower())

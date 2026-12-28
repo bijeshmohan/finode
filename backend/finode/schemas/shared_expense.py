@@ -107,7 +107,7 @@ class ExpensePreview(BaseModel):
     others_owe: Decimal
 
 
-class SharedPersonRead(BaseModel):
+class SharedContactRead(BaseModel):
     """A contact a bill was shared with, and how it stands between you now."""
 
     contact_id: UUID
@@ -127,7 +127,7 @@ class SharedWithRead(BaseModel):
     your_share: Decimal
     # What they still owe you for it, together.
     still_owed: Decimal
-    people: list[SharedPersonRead]
+    contacts: list[SharedContactRead]
 
 
 class SharedExpenseRead(ExpensePreview):

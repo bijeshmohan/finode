@@ -54,7 +54,7 @@ final class JoiningTests: XCTestCase {
 
     func testAnAccountWithNoBooksTakesThePhones() async throws {
         try await addAxis()
-        let account = Account(try Server("new-person"))
+        let account = Account(try Server("new-contact"))
         account.after = try await opened()
         let both = try await joining(account).begin()
         XCTAssertNil(both)
@@ -74,7 +74,7 @@ final class JoiningTests: XCTestCase {
         XCTAssertTrue(names.contains("HDFC"))
     }
 
-    func testBooksInBothPlacesWaitForThePersonsChoice() async throws {
+    func testBooksInBothPlacesWaitForTheContactsChoice() async throws {
         try await addAxis()
         let account = Account(try Server())
         let join = joining(account)

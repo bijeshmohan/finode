@@ -19,12 +19,12 @@ struct SortingPages {
     }
 
     /// What waits for a category on each entry: its lines on Expenses or Income themselves. An entry that is part of what
-    /// was done with a person waits for nothing, but for the owner's own share of a bill.
+    /// was done with a contact waits for nothing, but for the owner's own share of a bill.
     private func uncategorised() -> [String: (kind: String, amount: Decimal)] {
         var found: [String: (kind: String, amount: Decimal)] = [:]
         for entry in ledger.entries {
             let lines = ledger.lines(of: entry.id).filter(ledger.isUnsorted)
-            if lines.isEmpty || ledger.ownedByPeople(entry.id, but: SortingPages.sharedBill) { continue }
+            if lines.isEmpty || ledger.ownedByContacts(entry.id, but: SortingPages.sharedBill) { continue }
             let expenses = lines.filter { kind($0) == "expense" }, incomes = lines.filter { kind($0) == "income" }
             let spent = signed(expenses, "expense")
             found[entry.id] = spent != 0 || incomes.isEmpty ? ("expense", spent) : ("income", signed(incomes, "income"))
@@ -100,8 +100,8 @@ struct SortingPages {
         var reason: String?
         if kinds.count > 1 || lines.contains(where: { $0.debit != (main == "expense") }) {
             reason = "This entry mixes money in and out: change its categories on Edit."
-        } else if ledger.ownedByPeople(entryId, but: SortingPages.sharedBill) {
-            reason = "This is part of what you did with a person: change it from their page."
+        } else if ledger.ownedByContacts(entryId, but: SortingPages.sharedBill) {
+            reason = "This is part of what you did with a contact: change it from their page."
         }
         let of = lines.filter { kind($0) == main }
         let total = signed(of, main)
