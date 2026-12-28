@@ -29,6 +29,7 @@ private func regionCurrency(_ api: Api) -> String {
 struct OpenBooks: View {
     let api: Api
     @Environment(\.synced) private var synced
+    @Environment(\.scenePhase) private var phase
     @State private var load: Load<(Books, Who)> = .loading
     @State private var attempt = 0
 
@@ -66,6 +67,18 @@ struct OpenBooks: View {
                 load = .failed(error.localizedDescription)
             }
         }
+        // finode can stay open for days: "Today" and "Yesterday" move on when it comes back in front, and at midnight
+        // while it is there.
+        .task(id: phase == .active) {
+            guard phase == .active else { return }
+            await moveDay()
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged).map({ _ in () }) { await moveDay() }
+        }
+    }
+
+    private func moveDay() async {
+        let day = await api.today()
+        if case .loaded(let (books, who)) = load, let now = books.on(day) { load = .loaded((now, who)) }
     }
 }
 
@@ -250,6 +263,7 @@ struct Tabs: View {
         .onChange(of: online.connected) { _, up in
             if up, synced { changes += 1 } // back online: read the books again
         }
+        .onChange(of: books.today) { changes += 1 } // another day: what was ahead may have come
         .onChange(of: synced) { changes += 1 } // sync was turned on or off: the pages show the books there are now
         // Online (at the start, back online, or back in front): bring the books on the phone up to date, what was
         // done here first.
