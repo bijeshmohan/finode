@@ -172,7 +172,7 @@ it is down, failing, slow, short of disk or without a backup. Off until you set 
 ### Backups
 
 The `backup` service dumps the database (the `public` schema: everyone's books,
-settings and tokens) at 02:00 UTC every night into `./backups` as
+settings and tokens) every night at 03:00 (`BACKUP_TIME`, in `FINODE_TIMEZONE`, UTC when that is empty) into `./backups` as
 `finode-<time>.sql.gz` and keeps 14 days. Each file is checked before it is
 kept; a failed run is logged (`docker compose logs backup`) and leaves the
 older files alone. Set `BACKUP_UID`/`BACKUP_GID` to your own (`id -u`, `id -g`)
