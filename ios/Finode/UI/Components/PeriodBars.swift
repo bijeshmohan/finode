@@ -94,10 +94,11 @@ struct PeriodBars: View {
         let top = max(seen.map { height(bars[$0]) }.max() ?? 0, 0.01)
         // The room for the years never comes or goes under a finger, which would move the chart (it then loses its place).
         let years = bars.contains { $0.year != thisYear }
+        let names = line * (years ? 2 : 1) + 6
         Chart {
             ForEach(Array(bars.enumerated()), id: \.element.id) { i, bar in
                 if window.startsYear(i) {
-                    RuleMark(x: .value("Year", Double(i)))
+                    RuleMark(x: .value("Year", Double(i)), yStart: .value("Foot", 0), yEnd: .value("Top", top * 1.28))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                         .foregroundStyle(Tokens.muted.opacity(0.5))
                         .accessibilityHidden(true)
@@ -111,28 +112,23 @@ struct PeriodBars: View {
                             Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text)
                         }
                     }
+                    // The names go with the bars: as the chart's axis they were gone while the bars moved.
+                    .annotation(position: .bottom, spacing: 4, overflowResolution: .init(x: .disabled, y: .disabled)) {
+                        VStack(spacing: 1) {
+                            Text(bar.name)
+                                .font(.caption.weight(bar.id == selected ? .semibold : .regular))
+                            if years { Text(window.year(under: i, seen: seen, thisYear: thisYear) ?? " ").font(.caption2) }
+                        }
+                        .foregroundStyle(bar.id == selected ? Tokens.text : Tokens.muted)
+                    }
                     .accessibilityLabel(bar.name == "Now" ? "This cycle" : "\(monthName(bar.id)) \(bar.year)")
                     .accessibilityValue(withCurrency(formatMoney(bar.amount, books.grouping), books.currency))
             }
         }
         .chartXScale(domain: window.domain)
-        .chartYScale(domain: 0...(top * 1.28))
+        .chartYScale(domain: (-top * 1.28 * names / plot)...(top * 1.28))
         .chartYAxis(.hidden)
-        .chartXAxis {
-            AxisMarks(preset: .aligned, values: bars.indices.map { Double($0) + 0.5 }) { mark in
-                AxisValueLabel(centered: false, anchor: .top, collisionResolution: .disabled) {
-                    if let at = mark.as(Double.self), bars.indices.contains(Int(at)) {
-                        let i = Int(at)
-                        VStack(spacing: 1) {
-                            Text(bars[i].name)
-                                .font(.caption.weight(bars[i].id == selected ? .semibold : .regular))
-                            if years { Text(window.year(under: i, seen: seen, thisYear: thisYear) ?? " ").font(.caption2) }
-                        }
-                        .foregroundStyle(bars[i].id == selected ? Tokens.text : Tokens.muted)
-                    }
-                }
-            }
-        }
+        .chartXAxis(.hidden)
         .chartScrollableAxes(.horizontal)
         .chartXVisibleDomain(length: Double(BarWindow.shown))
         .chartScrollTargetBehavior(.valueAligned(unit: 1))
@@ -152,7 +148,7 @@ struct PeriodBars: View {
         .onAppear { start = window.start(selected, from: start) }
         .onChange(of: selected) { _, id in start = window.start(id, from: start) }
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: top)
-        .frame(height: plot + line * (years ? 2 : 1) + 6)
+        .frame(height: plot + names)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Months")

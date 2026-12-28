@@ -36,6 +36,10 @@ final class BarsProbe: XCTestCase {
             shot(app, "\(kind)-tapped")
             for n in 0..<4 {
                 at(0.25).press(forDuration: 0.02, thenDragTo: at(0.8), withVelocity: .fast, thenHoldForDuration: 0)
+                if n == 0 {
+                    shot(app, "\(kind)-moving")
+                    for t in 0..<8 { print("PROBE \(kind) moving \(t)", app.staticTexts["window"].firstMatch.label); usleep(500_000) }
+                }
                 sleep(1)
                 print("PROBE \(kind) swipe \(n) still there:", shown.exists, shown.exists ? shown.label : "-", app.staticTexts["window"].firstMatch.label)
                 if !shown.exists { break }
@@ -44,7 +48,7 @@ final class BarsProbe: XCTestCase {
             if shown.exists {
                 shot(app, "\(kind)-oldest")
                 at(0.42, 0.6).tap(); usleep(500_000); print("PROBE \(kind) tap the third after swiping", shown.label, app.staticTexts["window"].firstMatch.label)
-                at(0.5).press(forDuration: 0.4, thenDragTo: at(0.3)); sleep(1); print("PROBE \(kind) slow drag", shown.label, app.staticTexts["window"].firstMatch.label)
+                at(0.5).press(forDuration: 0.4, thenDragTo: at(0.3), withVelocity: .slow, thenHoldForDuration: 0.3); sleep(3); shot(app, "\(kind)-dragged"); print("PROBE \(kind) slow drag", shown.label, app.staticTexts["window"].firstMatch.label)
                 app.buttons["far"].firstMatch.tap(); sleep(1); print("PROBE \(kind) far", shown.label, app.staticTexts["window"].firstMatch.label)
                 shot(app, "\(kind)-far")
                 at(0.5, 0.5).press(forDuration: 0.02, thenDragTo: at(0.5, -1.2)); sleep(1); print("PROBE \(kind) page scrolls up from the bars", shown.exists ? "\(shown.frame)" : "gone")
