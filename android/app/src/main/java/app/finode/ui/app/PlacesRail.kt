@@ -43,18 +43,19 @@ internal enum class Tab(val label: String, val icon: String?, val inBar: Boolean
 }
 
 /** A tab's icon: finode's own, but Envelopes, Accounts and Tags take Material Symbols' own: the envelope ("mail"), the
- * layers ("stacks", for every kind of account; the owner's choice, 2026-12-28) and the # ("tag"). */
+ * layers ("stacks", for every kind of account; the owner's choice, 2026-12-28) and the # ("tag"). [says] names it to
+ * TalkBack where no word stands beside it. */
 @Composable
-internal fun TabIcon(tab: Tab, tint: Color) {
+internal fun TabIcon(tab: Tab, tint: Color, says: String? = null) {
     if (tab.icon == null) {
         val symbol = when (tab) {
             Tab.BUDGETS -> R.drawable.ic_tab_envelopes
             Tab.ACCOUNTS -> R.drawable.ic_tab_accounts
             else -> R.drawable.ic_tab_tags
         }
-        Icon(painterResource(symbol), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(painterResource(symbol), contentDescription = says, tint = tint, modifier = Modifier.size(24.dp))
     } else {
-        FinIcon(tab.icon, tint = tint)
+        FinIcon(tab.icon, tint = tint, label = says)
     }
 }
 

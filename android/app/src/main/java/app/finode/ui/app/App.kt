@@ -12,7 +12,6 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -296,8 +295,9 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
                             stack = ""
                             tab = item
                         },
-                        icon = { TabIcon(item, if (on) t.onInk else t.muted) },
-                        label = { Text(item.label) },
+                        icon = { TabIcon(item, if (on) t.onInk else t.muted, says = item.label) },
+                        // Icons alone (the owner's choice, 2026-12-28): the side panel names every place.
+                        label = null,
                         colors = ShortNavigationBarItemDefaults.colors().copy(selectedIndicatorColor = t.text),
                     )
                 }

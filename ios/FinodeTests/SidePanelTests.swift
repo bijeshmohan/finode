@@ -53,7 +53,16 @@ final class SidePanelTests: XCTestCase {
 
     func testTheBarHasTheFourTabsAndAdd() async throws {
         let bar = try await tabBar(menu: false)
-        XCTAssertEqual(bar.items?.compactMap(\.title), ["Envelopes", "Accounts", "Transactions", "Categories", "Add"])
+        let items = try XCTUnwrap(bar.items)
+        XCTAssertEqual(items.map(name), ["Envelopes", "Accounts", "Transactions", "Categories", "Add"], "VoiceOver has no name for a tab")
+        XCTAssertEqual(items.prefix(4).map { $0.title ?? "" }, ["", "", "", ""], "A name shows in the bar")
+        for (i, item) in items.enumerated() { print("TMP item \(i) title=\(item.title ?? "nil") label=\(item.accessibilityLabel ?? "nil") image=\(String(describing: item.image?.size))") }
+        dump(bar, 0)
+        shoot("light")
+        window?.overrideUserInterfaceStyle = .dark
+        try await Task.sleep(for: .milliseconds(1000))
+        shoot("dark")
+        window?.overrideUserInterfaceStyle = .light
         XCTAssertEqual(try left(of: bar), 0, accuracy: 1)
     }
 
@@ -70,7 +79,7 @@ final class SidePanelTests: XCTestCase {
         let bar = try await tabBar(menu: true, quick: quick)
         quick.pending = "transactions"
         try await Task.sleep(for: .milliseconds(1500))
-        XCTAssertEqual(bar.selectedItem?.title, "Transactions")
+        XCTAssertEqual(bar.selectedItem.map(name), "Transactions")
         // The page springs back a little past its place before it rests, for longer on a busy Mac.
         for _ in 0..<20 {
             if abs(try left(of: bar)) <= 1 { break }
@@ -83,7 +92,7 @@ final class SidePanelTests: XCTestCase {
     /// Picked from the panel, Contacts is a main page: no Back, and the ≡ in its place.
     func testContactsFromThePanelHasTheMenuNotBack() async throws {
         let bar = try await tabBar(at: Whereabouts(tab: .accounts, paths: [.accounts: [.mainContacts]]))
-        XCTAssertEqual(bar.selectedItem?.title, "Accounts")
+        XCTAssertEqual(bar.selectedItem.map(name), "Accounts")
         let tops = views(UINavigationBar.self, in: try XCTUnwrap(window)).compactMap(\.topItem)
         let contacts = try XCTUnwrap(tops.first { $0.title == "Contacts" }, "\(tops.map(\.title))")
         XCTAssertTrue(contacts.hidesBackButton)
@@ -149,6 +158,26 @@ final class SidePanelTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(2000))
         return try XCTUnwrap(views(UITabBar.self, in: window).first)
     }
+
+    private func dump(_ view: UIView, _ depth: Int) {
+        guard let window else { return }
+        print("TMP " + String(repeating: " ", count: depth) + "\(type(of: view)) \(view.convert(view.bounds, to: window)) label=\(view.accessibilityLabel ?? "nil")")
+        for v in view.subviews { dump(v, depth + 1) }
+    }
+
+    private func shoot(_ name: String) {
+        guard let window else { return }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let data = UIGraphicsImageRenderer(bounds: window.bounds, format: format).jpegData(withCompressionQuality: 0.8) { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let text = Array(data.base64EncodedString())
+        for i in stride(from: 0, to: text.count, by: 800) { print("PIC \(name) " + String(text[i..<min(i + 800, text.count)])) }
+    }
+
+    /// What VoiceOver calls a tab.
+    private func name(_ item: UITabBarItem) -> String { item.accessibilityLabel ?? item.title ?? "" }
 
     private func left(of bar: UITabBar) throws -> CGFloat {
         bar.convert(bar.bounds, to: try XCTUnwrap(window)).minX
