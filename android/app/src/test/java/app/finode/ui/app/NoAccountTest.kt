@@ -104,7 +104,7 @@ class NoAccountTest {
         assertFalse(first.signedIn.value)
         open(api())
         shows("Make your first envelope")
-        compose.onNodeWithText("Accounts").performClick()
+        compose.onNodeWithContentDescription("Accounts").performClick()
         shows("Axis")
     }
 
@@ -114,7 +114,9 @@ class NoAccountTest {
         open(api())
         shows("Add your first account")
         fun places(name: String) = compose.onAllNodesWithText(name).fetchSemanticsNodes().size
-        compose.onNodeWithText("Transactions").performClick()
+        // The bar has icons alone (2026-12-28); TalkBack still has their names.
+        for (tab in listOf("Accounts", "Transactions", "Categories")) assertEquals("$tab is written in the bar", 0, places(tab))
+        compose.onNodeWithContentDescription("Transactions").performClick()
         shows("No transactions yet")
         assertEquals("Contacts is not in the bar", 0, places("Contacts"))
         compose.onNodeWithContentDescription("Menu").performClick()
@@ -128,6 +130,6 @@ class NoAccountTest {
         compose.waitUntilDoesNotExist(hasText("More"), 10_000)
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
         compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
-        for (tab in listOf("Envelopes", "Accounts", "Transactions", "Categories")) compose.onNodeWithText(tab).assertIsNotSelected()
+        for (tab in listOf("Envelopes", "Accounts", "Transactions", "Categories")) compose.onNodeWithContentDescription(tab).assertIsNotSelected()
     }
 }

@@ -53,7 +53,9 @@ final class SidePanelTests: XCTestCase {
 
     func testTheBarHasTheFourTabsAndAdd() async throws {
         let bar = try await tabBar(menu: false)
-        XCTAssertEqual(bar.items?.compactMap(\.title), ["Envelopes", "Accounts", "Transactions", "Categories", "Add"])
+        // Icons alone (2026-12-28). A unit test can't hear the names VoiceOver reads; a UI test found them all there.
+        XCTAssertEqual(try XCTUnwrap(bar.items).map { $0.title ?? "" }, ["", "", "", "", "Add"], "A name shows in the bar")
+        XCTAssertTrue(try XCTUnwrap(bar.items).allSatisfy { $0.image != nil }, "A tab has no icon")
         XCTAssertEqual(try left(of: bar), 0, accuracy: 1)
     }
 
@@ -70,7 +72,7 @@ final class SidePanelTests: XCTestCase {
         let bar = try await tabBar(menu: true, quick: quick)
         quick.pending = "transactions"
         try await Task.sleep(for: .milliseconds(1500))
-        XCTAssertEqual(bar.selectedItem?.title, "Transactions")
+        XCTAssertEqual(lit(bar), 2, "Transactions is not lit")
         // The page springs back a little past its place before it rests, for longer on a busy Mac.
         for _ in 0..<20 {
             if abs(try left(of: bar)) <= 1 { break }
@@ -83,7 +85,7 @@ final class SidePanelTests: XCTestCase {
     /// Picked from the panel, Contacts is a main page: no Back, and the ≡ in its place.
     func testContactsFromThePanelHasTheMenuNotBack() async throws {
         let bar = try await tabBar(at: Whereabouts(tab: .accounts, paths: [.accounts: [.mainContacts]]))
-        XCTAssertEqual(bar.selectedItem?.title, "Accounts")
+        XCTAssertEqual(lit(bar), 1, "Accounts is not lit")
         let tops = views(UINavigationBar.self, in: try XCTUnwrap(window)).compactMap(\.topItem)
         let contacts = try XCTUnwrap(tops.first { $0.title == "Contacts" }, "\(tops.map(\.title))")
         XCTAssertTrue(contacts.hidesBackButton)
@@ -148,6 +150,11 @@ final class SidePanelTests: XCTestCase {
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(2000))
         return try XCTUnwrap(views(UITabBar.self, in: window).first)
+    }
+
+    /// The place of the tab that is lit, among Envelopes, Accounts, Transactions and Categories.
+    private func lit(_ bar: UITabBar) -> Int? {
+        bar.selectedItem.flatMap { bar.items?.firstIndex(of: $0) }
     }
 
     private func left(of bar: UITabBar) throws -> CGFloat {

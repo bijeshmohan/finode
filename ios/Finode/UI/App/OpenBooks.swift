@@ -284,22 +284,22 @@ struct Tabs: View {
 
     private var tabs: some View {
         TabView(selection: $at.tab) {
-            Tab(AppTab.budgets.name, systemImage: AppTab.budgets.symbol, value: AppTab.budgets) {
+            place(.budgets) {
                 stack(.budgets) { open in
                     EnvelopesScreen(api: api, books: books, changes: changes, changed: { changes += 1 }, open: open)
                 }
             }
-            Tab(AppTab.accounts.name, systemImage: AppTab.accounts.symbol, value: AppTab.accounts) {
+            place(.accounts) {
                 stack(.accounts) { _ in
                     AccountsScreen(api: api, books: books, changes: changes, changed: { changes += 1 })
                 }
             }
-            Tab(AppTab.transactions.name, systemImage: AppTab.transactions.symbol, value: AppTab.transactions) {
+            place(.transactions) {
                 stack(.transactions) { _ in
                     TransactionsScreen(api: api, books: books, changes: changes)
                 }
             }
-            Tab(AppTab.categories.name, systemImage: AppTab.categories.symbol, value: AppTab.categories) {
+            place(.categories) {
                 stack(.categories) { _ in
                     CategoriesScreen(api: api, changes: changes, changed: { changes += 1 })
                 }
@@ -316,6 +316,13 @@ struct Tabs: View {
             askingKind = true
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+    }
+
+    /// A place in the bar: its icon alone (the owner's choice, 2026-12-28), since four names ran into the selection beside
+    /// them. The side panel names every place, and so does VoiceOver here.
+    private func place<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some TabContent<AppTab> {
+        Tab(value: tab, content: content) { Image(systemName: tab.symbol) }
+            .accessibilityLabel(Text(tab.name))
     }
 
     private func stack<Root: View>(_ tab: AppTab, @ViewBuilder root: @escaping (_ open: @escaping (Page) -> Void) -> Root) -> some View {
