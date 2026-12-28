@@ -45,6 +45,15 @@ sql -c "create table transactions (id int primary key, payee text);
 said=$(backup -e RESTIC_REPOSITORY=) || fail "the dump alone: $said"
 [[ $said == *'"backup ok"'* && $said != *"copied"* ]] || fail "the dump alone said: $said"
 
+# Left running, it waits for BACKUP_TIME where finode's people live (here 3 AM in India, five and a half hours ahead).
+said=$(in_backup --init -e BACKUP_ONCE= -e FINODE_TIMEZONE=Asia/Kolkata -- timeout 3 /bin/sh /backup.sh 2>&1) || true
+now=$(date +%s)
+next=$(((now + 19800 - 10800) / 86400 * 86400 + 86400 + 10800 - 19800))
+[[ $said == *'"next backup"'*"T03:00:00+0530"* ]] || fail "waiting said: $said"
+at=$(sed -n 's/.*"at":"\([^"]*\)".*/\1/p' <<<"$said")
+[ "$(python3 -c 'import datetime, sys; print(int(datetime.datetime.fromisoformat(sys.argv[1]).timestamp()))' "$at")" = "$next" ] ||
+  fail "it waits until $at"
+
 # The first copy makes the store, the next one uses it.
 for n in 1 2; do
   said=$(backup) || fail "copy $n: $said"

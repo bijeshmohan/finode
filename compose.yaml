@@ -9,7 +9,7 @@
 #   WEB_CONCURRENCY      uvicorn workers (default: 2)
 #   BACKUP_PATH          host folder for nightly database dumps (default: ./backups)
 #   BACKUP_UID, BACKUP_GID  owner of the dump files (default 1000:1000; use `id -u`)
-#   BACKUP_KEEP_DAYS, BACKUP_HOUR   how long to keep dumps (14) and when (02 UTC)
+#   BACKUP_KEEP_DAYS, BACKUP_TIME   how long to keep dumps (14) and when (03:00, in FINODE_TIMEZONE)
 
 name: finode
 

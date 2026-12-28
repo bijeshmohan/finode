@@ -5,7 +5,7 @@
 #
 #   BACKUP_DIR        where files go (default /backups)
 #   BACKUP_KEEP_DAYS  how long to keep them (default 14)
-#   BACKUP_HOUR       hour (UTC, 0-23) of the nightly run (default 2)
+#   BACKUP_TIME       when to run each night, HH:MM (default 03:00), in FINODE_TIMEZONE (UTC when that is empty)
 #   BACKUP_ONCE=1     dump once and exit (used to test)
 #   RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 #                     where the copy goes, what it is encrypted with and what lets us in there, in restic's own
@@ -18,7 +18,8 @@ set -o pipefail
 
 dir="${BACKUP_DIR:-/backups}"
 keep="${BACKUP_KEEP_DAYS:-14}"
-hour="${BACKUP_HOUR:-2}"
+at="${BACKUP_TIME:-03:00}"
+export TZ="${FINODE_TIMEZONE:-UTC}"
 
 # FINODE_DATABASE_URL is a SQLAlchemy URL (postgresql+psycopg://...); pg_dump wants postgresql://.
 url=$(printf '%s' "${FINODE_DATABASE_URL:?FINODE_DATABASE_URL is not set}" | sed -E 's#^([a-z]+)\+[a-z0-9]+://#\1://#')
@@ -77,11 +78,10 @@ mkdir -p "$dir"
 if [ "${BACKUP_ONCE:-}" = 1 ]; then dump; exit; fi
 
 while true; do
-    # Seconds until the next HH:00 UTC.
-    now=$(date -u +%s)
-    today=$(date -u -d "today 00:00" +%s 2>/dev/null || echo $((now - now % 86400)))
-    next=$((today + hour * 3600))
-    [ "$next" -le "$now" ] && next=$((next + 86400))
+    now=$(date +%s)
+    next=$(date -d "$(date +%F) $at" +%s)
+    [ "$next" -gt "$now" ] || next=$(date -d "$(date -d "@$((now + 86400))" +%F) $at" +%s)
+    say INFO "next backup" ",\"at\":\"$(date -d "@$next" +%Y-%m-%dT%H:%M:%S%z)\""
     sleep $((next - now))
     dump || true
 done
