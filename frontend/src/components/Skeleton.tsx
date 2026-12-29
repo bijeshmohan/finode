@@ -7,14 +7,23 @@ import { OfflineState } from "./OfflineState";
 import look from "./Page.module.css";
 import styles from "./Skeleton.module.css";
 
-export function Skeleton({ hero = true, rows = 6 }: { hero?: boolean; rows?: number }) {
+export function Skeleton({
+  hero = true,
+  card = true,
+  rows = 6,
+}: {
+  hero?: boolean;
+  /** Whether the page's figure comes on a card, or straight on the page (an account's, an envelope's). */
+  card?: boolean;
+  rows?: number;
+}) {
   const online = useOnline();
   if (!online) return <OfflineState />;
   return (
     <div className={styles.skeleton} aria-busy="true" data-testid="skeleton">
       <span className="sr-only">Loading</span>
       {hero && (
-        <div className={`${look.hero} ${styles.hero}`} aria-hidden="true">
+        <div className={card ? `${look.hero} ${styles.hero}` : styles.plain} aria-hidden="true">
           <i className={styles.label} />
           <i className={styles.figure} />
           <i className={styles.line} />
