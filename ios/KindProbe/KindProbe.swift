@@ -16,6 +16,7 @@ final class KindProbe: XCTestCase {
         for (name, look) in [("light", XCUIDevice.Appearance.light), ("dark", .dark)] {
             XCUIDevice.shared.appearance = look
             let app = XCUIApplication()
+            app.launchArguments = ["-appearance", name]
             app.launch()
             sleep(4)
             let add = app.buttons["Add"].firstMatch

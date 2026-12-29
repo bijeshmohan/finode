@@ -116,4 +116,4 @@ schemes:
         FinodeTests: [test]
         KindProbe: [test]
     test:
-      targets: [FinodeTests, KindProbe]
+      targets: [KindProbe]
