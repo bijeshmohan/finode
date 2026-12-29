@@ -36,21 +36,15 @@ private func plainMoney(_ value: String, _ books: Books) -> String {
     withCurrency(formatMoney(value, books.grouping).replacingOccurrences(of: minus, with: ""), books.currency)
 }
 
-/// An envelope's row (2026-12-23): its name over a short bar of what is left of the last fill, and what is in it at the
-/// right, red only when short. The bar has one length, so the envelopes compare. No icon: those are a category's (the
-/// owner's rule, 2026-12-23).
+/// An envelope's row (2026-12-23): its name, and what is in it at the right, red only when short. No bar: an envelope only
+/// holds a balance (the owner's choice, 2026-12-29). No icon: those are a category's (the owner's rule, 2026-12-23).
 struct EnvelopeRowView: View {
     let row: EnvelopeRowRead
     let books: Books
 
     var body: some View {
         RowStack {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
-                if !row.short, let percent = row.percent {
-                    BudgetBar(percent: max(percent, 2)).frame(maxWidth: 132)
-                }
-            }
+            Text(row.name).foregroundStyle(Tokens.text).lineLimit(1)
             Spacer(minLength: 8)
             EnvelopeFigure(text: balanceText(rowFigure(row), books), short: row.short)
         }

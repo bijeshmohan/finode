@@ -985,8 +985,7 @@ struct RestoreSummary: Decodable {
 // MARK: - Envelopes
 
 /// One envelope (classic envelopes, docs/developer/reference/budget.md): a part of the budget seen as an account
-/// outside the ledger. What is in it now, its last fill or spend for the second line, and how far its bar runs (what is left of
-/// the last fill, 0 to 100; none when never filled).
+/// outside the ledger. What is in it now, and its last fill or spend.
 struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
     let envelopeId: String
     let name: String
@@ -999,7 +998,6 @@ struct EnvelopeRowRead: Decodable, Identifiable, Equatable {
     var lastKind: String? = nil
     var lastAmount: String? = nil
     var lastDate: String? = nil
-    var percent: Int? = nil
     var id: String { envelopeId }
 }
 

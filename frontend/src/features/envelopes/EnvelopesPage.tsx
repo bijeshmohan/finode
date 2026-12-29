@@ -1,7 +1,7 @@
 // The Envelopes page (classic envelopes; "Just the envelopes", the owner's choice, 2026-12-23): no hero. One card at the
 // top holds only what needs the person (money in no envelope with Fill, short envelopes with Cover, entries to sort) and
-// is not there when nothing does; then every other envelope, its name, a bar of what is left of the last fill and what
-// is in it; then Credit Dues (finode's own) while it holds anything. A row opens the envelope's own page.
+// is not there when nothing does; then every other envelope, its name and what is in it (no
+// bar: an envelope only holds a balance, the owner's choice, 2026-12-29); then Credit Dues (finode's own) while it holds anything. A row opens the envelope's own page.
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -35,17 +35,12 @@ export function Money({ value, plain = false }: { value: string; plain?: boolean
   );
 }
 
-/** What opens an envelope's page: its name, the bar of what is left of its last fill, and what is in it. */
+/** What opens an envelope's page: its name and what is in it. */
 function EnvelopeLink({ row }: { row: EnvelopeRow }) {
   return (
     <Link className={styles.open} to={`/envelopes/${row.envelope_id}`}>
       <span className={styles.main}>
         <span className={styles.name}>{row.name}</span>
-        {!row.short && row.percent !== null && row.percent !== undefined && (
-          <span className={`${styles.bar} ${styles.level}`} aria-hidden="true">
-            <i style={{ width: `${String(Math.max(row.percent, 2))}%` }} />
-          </span>
-        )}
       </span>
       <Money value={rowFigure(row)} plain={!row.short} />
     </Link>

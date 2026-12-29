@@ -235,9 +235,9 @@ def test_the_envelopes_page_and_an_envelopes_page(client, books):
     move(client, books["bank"], books["rent"], "40")
     view = client.get("/api/views/envelopes").json()
     assert not view["show_intro"]
-    assert [r["name"] for r in view["short"]] == ["Rent"] and view["short"][0]["percent"] is None
+    assert [r["name"] for r in view["short"]] == ["Rent"]
     food = view["rows"][0]
-    assert (food["name"], food["balance"], food["percent"], food["last_kind"]) == ("Food", "180.00", 60, "spend")
+    assert (food["name"], food["balance"], food["last_kind"]) == ("Food", "180.00", "spend")
     page = client.get(f"/api/views/envelope/{books['food']['id']}").json()
     assert page["month"] == {
         "month": f"{TODAY:%Y-%m}",

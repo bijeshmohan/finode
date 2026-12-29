@@ -61,7 +61,6 @@ import app.finode.ui.accounts.NewAccountSheet
 import app.finode.ui.components.ActionButton
 import app.finode.ui.components.ActionSheet
 import app.finode.ui.components.Books
-import app.finode.ui.components.BudgetBar
 import app.finode.ui.components.CardBars
 import app.finode.ui.components.Done
 import app.finode.ui.components.EmptyAction
@@ -149,22 +148,19 @@ private fun EnvelopeHeading(text: String, total: String, first: Boolean) {
     }
 }
 
-/** A line on the Envelopes page: a name over an optional [bar], the figure at the right, red only when [short], and the
+/** A line on the Envelopes page: a name, the figure at the right, red only when [short], and the
  * line's one action ([trailing]). */
 @Composable
 private fun EnvelopeLineRow(
     name: String,
     figure: String?,
     short: Boolean = false,
-    bar: Int? = null,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalTokens.current
     ListCell(
         onClick = onClick,
-        // One length for every envelope, so the bars compare whatever the figure beside them.
-        supporting = bar?.let { left -> { Box(Modifier.widthIn(max = 132.dp).padding(top = 2.dp)) { BudgetBar(maxOf(left, 2)) } } },
         trailing = if (figure == null && trailing == null) null else ({
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (figure != null) {
@@ -184,15 +180,14 @@ private fun EnvelopeLineRow(
     ) { Text(name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
-/** An envelope's row (2026-12-23): its name over a short bar of what is left of the last fill, and what is in it. No
- * icon: those are a category's (the owner's rule, 2026-12-23). [trailing] is Cover, on a short one. */
+/** An envelope's row (2026-12-23): its name and what is in it. No bar: an envelope only holds a balance (the owner's
+ * choice, 2026-12-29). No icon: those are a category's (the owner's rule, 2026-12-23). [trailing] is Cover, on a short one. */
 @Composable
 fun EnvelopeRowView(row: EnvelopeRowRead, books: Books, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     EnvelopeLineRow(
         row.name,
         balanceText(rowFigure(row), books),
         short = row.short,
-        bar = if (row.short) null else row.percent,
         onClick = onClick,
         trailing = trailing,
     )

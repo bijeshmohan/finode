@@ -22,7 +22,7 @@ The tokens are CSS variables in `frontend/src/styles/tokens.css`, loaded first b
 | Action | `--accent`, `--accent-hover`, `--accent-soft`, `--on-accent` |
 | Meaning | `--positive`, `--negative`, `--danger`, `--danger-soft`, `--warn`, `--warn-soft` |
 | Marks | `--tint-*` (category tiles, the budget's blue and grey), `--auto` (violet: tags), `--expense-dot`, `--income-dot`, `--transfer-dot` (the kinds) |
-| Shape and size | `--radius` (14px, cards and sheets), `--radius-sm` and `--radius-button` (10px, fields and buttons), `--tap` (44px), `--topbar-h`, `--tabbar-h`, `--sidebar-w`, `--bar-h` (3px, every progress bar) |
+| Shape and size | `--radius` (14px, cards and sheets), `--radius-sm` and `--radius-button` (10px, fields and buttons), `--tap` (44px), `--topbar-h`, `--tabbar-h`, `--sidebar-w` |
 | Type, space, motion | `--text-*` (one type scale), `--space-*` (one spacing scale), `--motion-*` and `--ease-out` |
 
 **Dark mode.** There are three blocks: the light tokens on `:root`, an automatic `prefers-color-scheme: dark` block, and a manual `[data-theme="dark"]` block. The two dark blocks must define the same tokens (a test compares them). The choice is per browser (`lib/theme.ts`, in `localStorage`), applied by `index.html` before the first paint. `favicon.svg` is the app icon, light or dark with the browser; `apple-touch-icon.png` is the light one (`scripts/app-icon.py` draws them all).
@@ -46,14 +46,13 @@ Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags,
 | Part | What it is |
 |---|---|
 | **Tile** | A soft rounded white slip (a hairline border in dark only) with a hairline between rows. One tile per day in transaction lists, per type on Accounts, per section in Settings. |
-| **Row** (`Row`) | A name, at most one quiet second line, the figure at the right. An entry leads with its category's bare icon, a category with its tile; an envelope's row has a bar and no icon; an account's is its name and balance only. Rows open a screen or a sheet; destructive actions live there, not on rows. |
+| **Row** (`Row`) | A name, at most one quiet second line, the figure at the right. An entry leads with its category's bare icon, a category with its tile; an envelope's and an account's are the name and balance only. Rows open a screen or a sheet; destructive actions live there, not on rows. |
 | **Months as bars** (`PeriodBars`) | Six months at a time, each as tall as what it came to; a tap goes to one, scrolling only looks. A card's bills are drawn the same way. |
 | **Months as bars** (`PeriodBars`) | A page's last six months under its title or at the foot of its card, older ones a swipe away; a tap goes to one. |
 | **Bottom sheet** (`Sheet`) | A `<dialog>` that slides up (a transaction's details, filling and moving envelopes, the Filter, the pickers), above the soft keyboard while a field in it has focus. A press that starts inside never closes it. On a wide screen with a mouse a transaction's details are a panel beside the list. |
 | **Toast** | A short message after saving or deleting. |
 | **Empty state** (`EmptyState`) | A symbol, a title, a sentence and at most one button, without a box. |
 | **Form** | Boxed fields in one card and **one full-width primary button, no Cancel** (the back link is the cancel; sheets keep theirs). |
-| **Progress bar** | 3 px (`--bar-h`): on an envelope's row, what is left of its last fill. |
 | **How it is worked out** (`CalcInfo`) | A small caret beside Net worth opens, in place, the sum behind the figure with the person's own numbers. |
 
 ## The Add screen

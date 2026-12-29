@@ -9,15 +9,13 @@ final class EnvelopesTests: XCTestCase {
         {"unallocated": "-120.50", "cash": "5000.00", "in_envelopes": "5120.50", "short_total": "2403.00",
          "show_intro": false, "has_budget_accounts": true,
          "short": [{"envelope_id": "a1", "name": "Toys", "balance": "-2403.00",
-                    "short": true, "last_kind": "spend", "last_amount": "2403.00", "last_date": "2026-12-12",
-                    "percent": null}],
+                    "short": true, "last_kind": "spend", "last_amount": "2403.00", "last_date": "2026-12-12"}],
          "rows": [{"envelope_id": "b2", "name": "Food", "balance": "2758.40", "short": false,
-                   "last_kind": "fill", "last_amount": "5000.00", "last_date": "2026-12-01", "percent": 55}],
+                   "last_kind": "fill", "last_amount": "5000.00", "last_date": "2026-12-01"}],
          "to_sort": 3, "to_file_total": "700.00"}
         """#
         let v = try Api.decoder.decode(EnvelopesView.self, from: Data(json.utf8))
         XCTAssertEqual(v.short.first?.name, "Toys")
-        XCTAssertEqual(v.rows.first?.percent, 55)
         XCTAssertEqual(v.rows.first?.id, "b2")
         XCTAssertEqual(v.toSort, 3)
         XCTAssertEqual(EnvelopeNeed.all(v), [.unallocated("-120.50"), .short(v.short[0]), .sort(count: 3, total: "700.00")])

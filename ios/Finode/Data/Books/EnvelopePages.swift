@@ -104,17 +104,8 @@ struct EnvelopePages {
         }
         let row = EnvelopeRowRead(
             envelopeId: envelope.id, name: envelope.name, balance: amountText(balance), short: balance < 0,
-            toCover: amountText(max(-balance, 0)), lastKind: last?.0, lastAmount: last.map { amountText($0.1) }, lastDate: last?.2,
-            percent: fill.map { EnvelopePages.percent(balance, of: $0.amount) })
+            toCover: amountText(max(-balance, 0)), lastKind: last?.0, lastAmount: last.map { amountText($0.1) }, lastDate: last?.2)
         return Read(name: envelope.name, balance: balance, closed: envelope.closedOn != nil, row: row)
-    }
-
-    /// How much of its last fill an envelope still holds.
-    private static func percent(_ balance: Decimal, of fill: Decimal) -> Int {
-        guard balance > 0 else { return 0 }
-        var share = balance / fill * 100, whole = Decimal()
-        NSDecimalRound(&whole, &share, 0, .bankers)
-        return NSDecimalNumber(decimal: min(whole, 100)).intValue
     }
 
     /// The open envelopes and the closed ones with something in them: short first (most short first), then fullest first.

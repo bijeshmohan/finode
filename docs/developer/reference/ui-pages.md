@@ -68,8 +68,8 @@ and "Same as last fill"), or in red with **Take back** when more is in envelopes
 fullest envelope to Unallocated); each **short** envelope, its shortfall in red, with **Cover** (the move sheet, the
 shortfall typed in, from Unallocated, or from the fullest envelope when nothing is unallocated); and **N entries to
 sort** with **Sort**. Fill and Take back are ink, the rest quiet. Then **In envelopes** and their total: each envelope's
-name over a short bar of what is left of its last fill (one length for all, so they compare) and its balance, fullest
-first; the last fill or spend is on the envelope's own page only. **One envelope** (`/envelopes/{envelope_id}`, `/api/views/envelope/{envelope_id}`): its name, and under it
+name and its balance, fullest first, with **no bar** (the owner's choice, 2026-12-29: an envelope only holds a balance,
+and no day, month or year limits it); the last fill or spend is on the envelope's own page only. **One envelope** (`/envelopes/{envelope_id}`, `/api/views/envelope/{envelope_id}`): its name, and under it
 its month as on an account's page (2026-12-25: "December · 8 entries" and its bars; `?month=`). The card: "In this envelope", what
 was in it at the month's end (today for this month; red below zero), "Today · started at ₹X", **Filled**, **Spent** and,
 when there is some, **Moved out** (Credit Dues: Kept, Repaid), then **Fill** and **Move** (the move sheet, From/To pickers

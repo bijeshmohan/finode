@@ -999,9 +999,6 @@ def opening_form_view(
 
 
 def _envelope_row(e: EnvelopeRead) -> EnvelopeRowRead:
-    percent = None
-    if e.last_fill:
-        percent = 0 if e.balance <= 0 else min(100, int(round(e.balance / e.last_fill * 100, 0)))
     return EnvelopeRowRead(
         envelope_id=e.envelope_id,
         name=e.name,
@@ -1012,7 +1009,6 @@ def _envelope_row(e: EnvelopeRead) -> EnvelopeRowRead:
         last_kind=e.last.kind if e.last else None,
         last_amount=e.last.amount if e.last else None,
         last_date=e.last.date if e.last else None,
-        percent=percent,
     )
 
 

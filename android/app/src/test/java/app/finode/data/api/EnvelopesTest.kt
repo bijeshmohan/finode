@@ -29,12 +29,11 @@ class EnvelopesTest {
              "short": [{"envelope_id": "a1", "name": "Toys", "icon": "puzzle", "tint": null, "balance": "-2403.00",
                         "short": true, "last_kind": "spend", "last_amount": "2403.00", "last_date": "2026-12-12"}],
              "rows": [{"envelope_id": "b2", "name": "Food", "icon": "utensils", "balance": "2758.40", "short": false,
-                       "last_kind": "fill", "last_amount": "5000.00", "last_date": "2026-12-17", "percent": 55}],
+                       "last_kind": "fill", "last_amount": "5000.00", "last_date": "2026-12-17"}],
              "to_sort": 2, "to_file_total": "300.00"}
             """,
         )
         assertEquals("Toys", v.short.first().name)
-        assertEquals(55, v.rows.first().percent)
         assertEquals("b2", v.rows.first().envelopeId)
         assertEquals(2, v.toSort)
         assertEquals(

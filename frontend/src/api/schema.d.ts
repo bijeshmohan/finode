@@ -4355,8 +4355,7 @@ export interface components {
         };
         /**
          * EnvelopeRowRead
-         * @description One envelope on the Envelopes page (services/budget/envelope.py): what is in it, its last fill or spend for the second
-         *     line, and how far its bar runs (what is left of the last fill).
+         * @description One envelope on the Envelopes page (services/budget/envelope.py): what is in it, and its last fill or spend.
          */
         EnvelopeRowRead: {
             /** Balance */
@@ -4376,8 +4375,6 @@ export interface components {
             name: string;
             /** Owed */
             owed?: string | null;
-            /** Percent */
-            percent?: number | null;
             /** Short */
             short: boolean;
             /**
