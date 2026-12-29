@@ -59,11 +59,11 @@ fun formatMoney(value: String, grouping: Grouping): String {
     return (if (negative) MINUS else "") + groupDigits(digits, grouping) + decimals
 }
 
-/** The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after. */
+/** The currency beside an amount: its symbol in front where it has one (₹1,200, − ₹5), else its code after (−5 USD). */
 fun withCurrency(text: String, code: String?): String {
     if (code == null) return text
     val symbol = SYMBOLS[code] ?: return "$text $code"
-    return symbol + text
+    return if (text.startsWith(MINUS)) MINUS + SIGN_GAP + symbol + text.removePrefix(MINUS) else symbol + text
 }
 
 /** An amount in the little room over a bar (`PeriodBars`): "₹186.50", "₹7,250", and from a lakh (100,000) up its first

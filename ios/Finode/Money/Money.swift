@@ -80,10 +80,11 @@ func formatMoney(_ value: String, _ grouping: Grouping) -> String {
     return (negative ? minus : "") + groupDigits(whole, grouping) + "." + decimals
 }
 
-/// The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after.
+/// The currency beside an amount: its symbol in front where it has one (₹1,200, − ₹5), else its code after (−5 USD).
 func withCurrency(_ text: String, _ code: String?) -> String {
     guard let code else { return text }
     guard let symbol = symbols[code] else { return "\(text) \(code)" }
+    if text.hasPrefix(minus) { return minus + signGap + symbol + text.dropFirst(minus.count) }
     return symbol + text
 }
 

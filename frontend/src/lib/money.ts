@@ -36,11 +36,12 @@ export function symbolOf(code: string | null): string | undefined {
   return code ? SYMBOLS[code] : undefined;
 }
 
-/** The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after. */
+/** The currency beside an amount: its symbol in front where it has one (₹1,200, − ₹5), else its code after (−5 USD). */
 export function withCurrency(text: string, code: string | null): string {
   if (!code) return text;
   const symbol = SYMBOLS[code];
-  return symbol === undefined ? `${text} ${code}` : `${symbol}${text}`;
+  if (symbol === undefined) return `${text} ${code}`;
+  return text.startsWith("−") ? `−${SIGN_GAP}${symbol}${text.slice(1)}` : `${symbol}${text}`;
 }
 
 /** What stands between a sign and the ₹: a narrow space that never breaks a line. The ₹ has two bars of its own, and a sign
