@@ -3,7 +3,7 @@ import SwiftUI
 struct BarsProbeHost: View {
     var body: some View {
         NavigationStack {
-            List { ForEach(["plain", "card", "few"], id: \.self) { k in NavigationLink("open \(k)") { BarsProbePage(kind: k) } } }
+            List { ForEach(["plain", "still", "settle", "card", "few"], id: \.self) { k in NavigationLink("open \(k)") { BarsProbePage(kind: k) } } }
         }
     }
 }
@@ -35,11 +35,12 @@ struct BarsProbePage: View {
             }
             Section {
                 Text(month).accessibilityIdentifier("shown")
-                Text("from \(from ?? -99)").accessibilityIdentifier("window")
+                TimelineView(.periodic(from: .now, by: 0.2)) { _ in Text("from \(PeriodBars.probeLeft)").accessibilityIdentifier("window") }
                 Button("far") { month = "2025-10" }
                 ForEach(0..<20) { Text("Row \($0)") }
             }
         }
+        .onAppear { (PeriodBars.probeStill, PeriodBars.probeSettles) = (kind == "still", kind == "settle") }
         .pageList()
         .id(month)
         .navigationTitle("Groceries")

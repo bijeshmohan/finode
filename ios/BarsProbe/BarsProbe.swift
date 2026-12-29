@@ -17,7 +17,7 @@ final class BarsProbe: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["BARS_PROBE"] = "1"
         app.launch()
-        for kind in ["plain", "card", "few"] {
+        for kind in ["plain", "still", "settle", "card", "few"] {
             app.buttons["open \(kind)"].firstMatch.tap()
             let shown = app.staticTexts["shown"].firstMatch
             print("PROBE \(kind) start", shown.waitForExistence(timeout: 5), shown.label)
@@ -26,7 +26,6 @@ final class BarsProbe: XCTestCase {
             let chart = app.descendants(matching: .any)["Months"].firstMatch
             let found = chart.waitForExistence(timeout: 3)
             print("PROBE \(kind) chart", found, found ? "\(chart.elementType.rawValue) \(chart.frame)" : "-", app.windows.firstMatch.frame, shown.frame)
-            if kind != "few" { for l in app.debugDescription.split(separator: "\n").prefix(90) { print("PROBE tree", l) } }
             let f = found ? chart.frame : CGRect(x: 16, y: shown.frame.midY - (kind == "card" ? 190 : 167), width: 370, height: 110)
             func at(_ x: CGFloat, _ y: CGFloat = 0.5) -> XCUICoordinate {
                 app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + f.width * x, dy: f.minY + f.height * y))
@@ -38,7 +37,7 @@ final class BarsProbe: XCTestCase {
                 at(0.25).press(forDuration: 0.02, thenDragTo: at(0.8), withVelocity: .fast, thenHoldForDuration: 0)
                 if n == 0 {
                     shot(app, "\(kind)-moving")
-                    for t in 0..<8 { print("PROBE \(kind) moving \(t)", app.staticTexts["window"].firstMatch.label); usleep(500_000) }
+                    for t in 0..<5 { print("PROBE \(kind) moving \(t)", app.staticTexts["window"].firstMatch.label); usleep(500_000) }
                 }
                 sleep(1)
                 print("PROBE \(kind) swipe \(n) still there:", shown.exists, shown.exists ? shown.label : "-", app.staticTexts["window"].firstMatch.label)

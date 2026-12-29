@@ -74,24 +74,39 @@ struct PeriodBars: View {
     /// The bar of the month or the cycle the page shows.
     let selected: String
     let books: Books
-    /// The left edge, kept by the page: its list is made anew for every month.
+    /// The left edge when a bar was last tapped, kept by the page: its list is made anew for every month.
     @Binding var start: Double?
     /// Balances of what is owed (a loan), which are below zero: a bar stands by how much it is.
     var owed = false
     let onPick: (String) -> Void
+    /// The left edge now. The chart's own: written through to the page it would never come to rest on a whole month.
+    @State private var left: Double
     @ScaledMetric(relativeTo: .caption) private var plot: CGFloat = 72
     @ScaledMetric(relativeTo: .caption) private var line: CGFloat = 16
     @State private var tapped: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    init(bars: [PeriodBar], selected: String, books: Books, start: Binding<Double?>, owed: Bool = false, onPick: @escaping (String) -> Void) {
+        self.bars = bars
+        self.selected = selected
+        self.books = books
+        _start = start
+        self.owed = owed
+        self.onPick = onPick
+        _left = State(initialValue: BarWindow(bars: bars).start(selected, from: start.wrappedValue))
+    }
+
     private var thisYear: String { String(books.today.prefix(4)) }
+    // Temporary, for the try on the simulator.
+    nonisolated(unsafe) static var probeLeft = -99.0
+    nonisolated(unsafe) static var probeSettles = false
+    nonisolated(unsafe) static var probeStill = false
 
     var body: some View {
         let window = BarWindow(bars: bars)
-        let left = start ?? window.start(selected, from: nil)
         let seen = window.seen(left)
         // As tall as the tallest in view, with room over it for the figure.
-        let top = max(seen.map { height(bars[$0]) }.max() ?? 0, 0.01)
+        let top = max((Self.probeStill ? bars.indices : seen).map { height(bars[$0]) }.max() ?? 0, 0.01)
         // The room for the years never comes or goes under a finger, which would move the chart (it then loses its place).
         let years = bars.contains { $0.year != thisYear }
         let names = line * (years ? 2 : 1) + 6
@@ -132,7 +147,13 @@ struct PeriodBars: View {
         .chartScrollableAxes(.horizontal)
         .chartXVisibleDomain(length: Double(BarWindow.shown))
         .chartScrollTargetBehavior(.valueAligned(unit: 1))
-        .chartScrollPosition(x: Binding(get: { left }, set: { start = $0 }))
+        .chartScrollPosition(x: $left)
+        .task(id: left) {
+            Self.probeLeft = left
+            guard Self.probeSettles, left != left.rounded() else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            if !Task.isCancelled { withAnimation(.snappy) { left = left.rounded() } }
+        }
         // A tap picks; the chart's own selection would also follow a finger held on it, a page for every bar passed.
         .chartXSelection(value: $tapped)
         .chartGesture { chart in
@@ -142,11 +163,13 @@ struct PeriodBars: View {
             guard let at else { return }
             tapped = nil
             let i = Int(at.rounded(.down))
-            if bars.indices.contains(i), bars[i].id != selected { onPick(bars[i].id) }
+            if bars.indices.contains(i), bars[i].id != selected {
+                start = left.rounded()
+                onPick(bars[i].id)
+            }
         }
         // A month gone to another way (an empty month's button) brings its bar into view.
-        .onAppear { start = window.start(selected, from: start) }
-        .onChange(of: selected) { _, id in start = window.start(id, from: start) }
+        .onChange(of: selected) { _, id in left = window.start(id, from: left) }
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: top)
         .frame(height: plot + names)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
