@@ -1,0 +1,61 @@
+/* An account's and an envelope's figure, on the page itself: no card. */
+.hero {
+  margin: var(--title-gap) 0 0;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-1);
+}
+/* A long amount keeps its line: the buttons go under it when both don't fit. */
+.figure {
+  flex: 1 0 auto;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--font-figure);
+  font-size: var(--text-figure);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.figure small {
+  margin-left: var(--space-1-5);
+  font-size: var(--text-md);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.below,
+.over {
+  color: var(--negative);
+}
+.warn {
+  color: var(--warn);
+}
+.buttons {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+/* A little narrower than elsewhere, so that both stay beside a five-figure amount on a phone. */
+.buttons > button {
+  padding-inline: var(--space-4);
+  gap: var(--space-1-5);
+}
+.facts {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--muted);
+}
+.facts b {
+  font-family: var(--font-figure);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.facts .came {
+  color: var(--positive);
+}

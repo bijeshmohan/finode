@@ -1,5 +1,6 @@
 """Look A (the owner's choice, 2026-11-24): a page's hero, its figure and what explains it, is the page's one card; the
-lists under it are plain, on the page itself. A page with no hero has no card at all."""
+lists under it are plain, on the page itself. A page with no hero has no card at all, and neither has an account's or an
+envelope's page, whose figure stands on the page itself (2026-12-29)."""
 
 from calendar import monthrange
 from datetime import date, timedelta
@@ -74,7 +75,6 @@ def hero_pages(filled: dict) -> list[str]:
     return [
         *coming_up,
         "/accounts",
-        f"/accounts/{filled['checking']['id']}",
         "/contacts",
         f"/contacts/{filled['alice']['id']}",
     ]
@@ -97,6 +97,17 @@ def test_a_page_with_no_hero_has_no_card(signed_in_page: Page, filled, path: str
     expect(page.locator("h1").first).to_be_attached()
     page.wait_for_load_state("networkidle")
     assert page.evaluate(CARDS) == [], path
+
+
+def test_an_accounts_and_an_envelopes_figure_stand_on_the_page_itself(signed_in_page: Page, api: Api, filled):
+    """The owner's choice (2026-12-29): no card around the balance, its line and the bars."""
+    page = signed_in_page
+    food = api.post("/envelopes/", name="Eating")
+    api.post("/envelopes/moves", to_envelope_id=food["id"], amount="300", date=local_today().isoformat())
+    for path in (f"/accounts/{filled['checking']['id']}", f"/envelopes/{food['id']}"):
+        page.goto(path)
+        expect(page.get_by_role("region", name="Balance")).to_be_visible()
+        assert page.evaluate(CARDS) == [], path
 
 
 def test_a_categorys_page_has_no_card(signed_in_page: Page, filled):

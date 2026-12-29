@@ -10,12 +10,6 @@
 .bars::-webkit-scrollbar {
   display: none;
 }
-/* At the foot of a page's card, under a hairline. */
-.inCard {
-  margin: var(--space-4) 0 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-}
 .bar {
   flex: 0 0 calc(100% / 6);
   display: flex;

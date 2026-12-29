@@ -77,17 +77,6 @@ final class TitleGapTests: XCTestCase {
         }
         try await measure("Category", words: true, CategoryScreen(api: api, books: books, id: categoryId, changes: 0, changed: go))
         try await measure("Envelope", words: true, EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
-        let plainEnvelope = String(try XCTUnwrap(answers.first { $0.key.hasPrefix("/api/views/envelope/") && !$0.key.contains("?") && (($0.value as? [String: Any])?["system"] as? Bool) != true }).key.dropFirst("/api/views/envelope/".count))
-        let visaPath = "/api/views/accounts/" + (try id("/api/views/accounts/", "Visa"))
-        var visa = try XCTUnwrap(answers[visaPath] as? [String: Any])
-        visa["bill"] = ["bill": "9520.00", "due_date": "2026-09-25", "days_to_due": 15, "statement_date": "2026-08-22", "owed_total": "12840.00", "paid_since": "0.00", "rounded_by": "0.00"]
-        try save(visaPath, visa)
-        snap("Visa-bill", try await show(AccountScreen(api: api, books: books, id: String(visaPath.dropFirst("/api/views/accounts/".count)), changes: 0, changed: go)))
-        snap("Plain-envelope", try await show(EnvelopeScreen(api: api, books: books, id: plainEnvelope, changes: 0, changed: go)))
-        for (n, page) in [("Envelope-dark", AnyView(EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))),
-                          ("Account-dark-Visa", AnyView(AccountScreen(api: api, books: books, id: try id("/api/views/accounts/", "Visa"), changes: 0, changed: go)))] {
-            snap(n, try await show(page, .dark))
-        }
         try await measure("Entry", EntryScreen(api: api, books: books, id: entry, changes: 0, changed: go))
         try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changes: 0, changed: go))
         try await measure("Sync", SyncScreen(api: api, who: who).environment(\.synced, true))
@@ -232,22 +221,8 @@ final class TitleGapTests: XCTestCase {
         let bar = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window) } ?? .zero
         let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let gap = try start(picture, under: bar.maxY)
-        if name.hasPrefix("Account") || name.hasPrefix("Envelope,") == false && name.hasPrefix("Envelope") { snap(name, window) }
         XCTAssertGreaterThan(gap, titleGap - 1, name)
         XCTAssertLessThan(gap, titleGap + (words ? 15 : 1), name)
-    }
-
-    private func snap(_ name: String, _ window: UIWindow) {
-        let format = UIGraphicsImageRendererFormat(); format.scale = 2
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        let text = image.jpegData(compressionQuality: 0.6)!.base64EncodedString()
-        let tag = name.replacingOccurrences(of: " ", with: "-")
-        var i = text.startIndex, n = 0
-        while i < text.endIndex {
-            let j = text.index(i, offsetBy: 900, limitedBy: text.endIndex) ?? text.endIndex
-            print("SNAP|\(tag)|\(n)|\(text[i..<j])|")
-            i = j; n += 1
-        }
     }
 
     /// How far under `top` the first thing is drawn, in points.

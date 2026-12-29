@@ -105,13 +105,13 @@ const hero = () => screen.getByRole("region", { name: "Balance and bill" });
 describe("a card's page, one billing cycle at a time", () => {
   it("opens on this cycle: what was spent in it, what is on it in all, and the last bill to pay", async () => {
     open();
-    expect(await screen.findByText("Spent")).toBeInTheDocument();
+    expect(await screen.findByText(/Spent so far/)).toBeInTheDocument();
     expect(hero()).toHaveTextContent("1,250");
-    expect(hero()).toHaveTextContent("Statement on 1 Dec · 1,750 in all");
+    expect(hero()).toHaveTextContent(/Spent so far · 1,750\sin all/);
     // This cycle ends today on the picker: its statement day is still to come (the owner's choice, 2026-11-29).
     expect(screen.getByText("2 Nov – Today")).toBeInTheDocument();
     expect(screen.queryByText(/– 1 Dec/)).not.toBeInTheDocument();
-    expect(within(hero()).getByText("Last bill")).toBeInTheDocument();
+    expect(hero()).toHaveTextContent(/500\sbill due 20 Nov/);
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toHaveAttribute(
       "href",
       `/transactions/new?pay=${ids.visa}&amount=500.00&back=/accounts/${ids.visa}`,
@@ -123,24 +123,24 @@ describe("a card's page, one billing cycle at a time", () => {
     const { router } = open();
     expect(await screen.findByRole("button", { name: /^This cycle, .*1,250/ })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: /^November 2026, .*700/ }));
-    expect(await screen.findByText("Statement")).toBeInTheDocument();
+    expect(await screen.findByText(/^Statement · /)).toBeInTheDocument();
     expect(router.state.location.search).toBe("?cycle=2026-11-01");
     expect(screen.getByText("2 Oct – 1 Nov")).toBeInTheDocument();
     expect(hero()).toHaveTextContent("700");
-    expect(hero()).toHaveTextContent("Statement of 1 Nov · 900 spent, 400 paid");
-    expect(hero()).toHaveTextContent(/Left to pay\s*500/);
-    expect(within(hero()).getByText("Due 20 Nov")).toBeInTheDocument();
+    expect(hero()).toHaveTextContent(/Statement · 900\sspent · 400\spaid/);
+    expect(hero()).toHaveTextContent(/200\spaid since/);
+    expect(hero()).toHaveTextContent(/500\sleft to pay, due 20 Nov/);
     expect(within(hero()).getByRole("link", { name: "Pay bill" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Croma/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^This cycle, / }));
     // This cycle: the address drops the cycle.
-    expect(await screen.findByText("Spent")).toBeInTheDocument();
+    expect(await screen.findByText(/Spent so far/)).toBeInTheDocument();
     expect(router.state.location.search).toBe("");
   });
 
   it("an older statement says when it was due, with nothing to pay", async () => {
     open(`/accounts/${ids.visa}?cycle=2026-10-01`);
-    expect(await screen.findByText(/Statement of 1 Oct/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Statement · /)).toBeInTheDocument();
     expect(hero()).toHaveTextContent("Was due 20 Oct");
     expect(within(hero()).queryByRole("link", { name: "Pay bill" })).not.toBeInTheDocument();
   });

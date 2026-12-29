@@ -20,13 +20,13 @@ def test_an_envelopes_month_goes_back_and_only_this_month_fills(signed_in_page: 
     page.goto(f"/envelopes/{food['id']}")
     card = page.get_by_role("region", name="Balance")
     expect(page.get_by_test_id("envelope-figure")).to_have_text("₹350")
-    expect(card).to_contain_text("Today · started at ₹300")
+    expect(card).to_contain_text("₹50\u00a0filled")
     expect(page.get_by_test_id("summary")).to_have_text(f"{today:%B} · 1 entry")
     expect(card.get_by_role("button", name="Fill")).to_be_visible()
 
     page.get_by_role("button", name=re.compile(f"^{last:%B %Y}, ")).click()
     page.wait_for_url(re.compile(rf"\?month={last:%Y-%m}$"))
     expect(page.get_by_test_id("envelope-figure")).to_have_text("₹300")
-    expect(card).to_contain_text("At the month's end · started at ₹0")
+    expect(card).to_contain_text(f"On {last.day} {last:%b} · ₹300\u00a0filled")
     for name in ("Fill", "Move"):
         expect(card.get_by_role("button", name=name, exact=True)).to_have_count(0)

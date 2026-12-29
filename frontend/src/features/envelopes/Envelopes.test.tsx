@@ -237,8 +237,8 @@ describe("Credit Dues", () => {
       ],
     });
     const card = await screen.findByRole("region", { name: "Balance" });
-    expect(card).toHaveTextContent("Kept₹2,000Repaid₹800");
-    expect(card).not.toHaveTextContent("Moved out");
+    expect(card).toHaveTextContent(/₹2,000\skept · ₹800\srepaid/);
+    expect(card).not.toHaveTextContent("moved out");
     expect(screen.getByTestId("summary")).toHaveTextContent("2 entries");
     expect(screen.getByText("Swiggy")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Fill" })).toBeInTheDocument();
@@ -325,7 +325,7 @@ describe("one envelope's page", () => {
     });
     expect(await screen.findByText(figureText("₹2,758.40"))).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Balance" })).toHaveTextContent(
-      "Today · started at ₹0Filled₹5,000Spent₹1,741.60Moved out₹500",
+      /₹5,000\sfilled · ₹1,741.60\sspent · ₹500\smoved out/,
     );
     expect(screen.getByText("Swiggy")).toBeInTheDocument();
     expect(screen.getByText("₹2,758.40 left")).toBeInTheDocument();
@@ -380,12 +380,12 @@ describe("one envelope's page", () => {
     expect(await screen.findByText("Filled from Unallocated")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?month=2026-10");
     expect(screen.getByTestId("envelope-figure")).toHaveTextContent("− ₹20");
-    expect(screen.getByRole("region", { name: "Balance" })).toHaveTextContent("At the month's end · started at − ₹520");
+    expect(screen.getByRole("region", { name: "Balance" })).toHaveTextContent(/On 31 Oct · ₹500\sfilled/);
     expect(screen.queryByRole("button", { name: "Fill" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Move" })).not.toBeInTheDocument();
   });
 
-  it("an envelope never filled offers to fill it, with no card and no month", async () => {
+  it("an envelope never filled offers to fill it, with no balance and no month", async () => {
     renderApp(`/envelopes/${FOOD}`, {
       ...SIGNED_IN,
       ...INR,
