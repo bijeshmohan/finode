@@ -61,6 +61,24 @@
   border-radius: 6px;
   transition: height var(--motion) var(--ease-out);
 }
+/* A page just opened: the bars rise together from the foot while the screen settles, and the figure fades in on its own. */
+.bars[data-grow] .fill {
+  animation: grow var(--motion-page) var(--ease-out) var(--motion-fast) backwards;
+}
+.bars[data-grow] .amount {
+  animation: appear var(--motion-page) var(--ease-out) var(--motion-fast) backwards;
+}
+@keyframes grow {
+  from {
+    height: 0;
+    min-height: 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
 .bar[aria-pressed="true"] .fill {
   background: var(--text);
 }
