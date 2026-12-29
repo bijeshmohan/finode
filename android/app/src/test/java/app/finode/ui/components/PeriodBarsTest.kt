@@ -4,11 +4,14 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import app.finode.data.api.CycleChoice
 import app.finode.data.api.MonthBar
 import app.finode.money.Grouping
@@ -116,6 +120,32 @@ class PeriodBarsTest {
         shown = true
         repeat(2) { compose.mainClock.advanceTimeByFrame() }
         assertEquals(tall, ink())
+    }
+
+    /** The amount over a bar is often wider than the bar, and the bar's own shape and the row's ends cut it (2026-12-29). */
+    @Test
+    fun `a long amount is drawn whole wherever its bar stands`() {
+        val long = (1..8).map { PeriodBar("2026-%02d".format(it), "Now", "2026", "-88888.00") }
+        var width by mutableStateOf(400.dp)
+        var month by mutableStateOf("2026-05")
+        compose.setContent {
+            FinodeTheme {
+                Box(Modifier.width(width)) { PeriodBars(long, month, Books("2026-08-13", "INR", Grouping.INDIAN), rememberLazyListState()) {} }
+            }
+        }
+        // Only the line of the amount, over the bars.
+        fun words(): Int {
+            compose.waitForIdle()
+            val px = compose.onNodeWithTag("months").captureToImage().toPixelMap()
+            return (0 until px.width).sumOf { x -> (0 until with(compose.density) { 16.dp.roundToPx() }).count { y -> px[x, y].luminance() < 0.1f } }
+        }
+        val whole = words()
+        assertTrue("$whole", whole > 100)
+        width = 270.dp
+        for (id in listOf("2026-03", "2026-05", "2026-08")) {
+            month = id
+            assertEquals(id, whole, words())
+        }
     }
 
     @Test

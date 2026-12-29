@@ -115,3 +115,59 @@ final class GrowingBarsTests: XCTestCase {
         return px.count { $0 < 60 }
     }
 }
+
+/// The amount over a bar is often wider than the bar, and the chart cuts what sticks out of it (2026-12-29).
+@MainActor
+final class LongAmountTests: XCTestCase {
+    private var window: UIWindow?
+
+    override func tearDown() {
+        window?.isHidden = true
+        window = nil
+        super.tearDown()
+    }
+
+    func testALongAmountIsDrawnWholeAtEitherEnd() async throws {
+        // Larger text, and all bars alike, so that only the amount's place differs.
+        let bars = (1...8).map { PeriodBar(id: String(format: "2026-%02d", $0), name: "Now", year: "2026", amount: "-88888.00") }
+        func words(_ i: Int) async throws -> Int {
+            try await ink(PeriodBars(bars: bars, selected: bars[i].id, books: Books(today: "2026-08-13", currency: "INR"), start: .constant(2)) { _ in }
+                .padding().dynamicTypeSize(.accessibility1))
+        }
+        let whole = Double(try await words(4))
+        XCTAssertGreaterThan(whole, 1000)
+        for i in [2, 7] {
+            let end = Double(try await words(i))
+            XCTAssertEqual(end, whole, accuracy: whole * 0.02, "bar \(i)")
+        }
+    }
+
+    /// How many pixels are in ink once two pictures in a row are the same.
+    private func ink(_ view: some View) async throws -> Int {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        self.window?.isHidden = true
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .light
+        self.window = window
+        window.rootViewController = UIHostingController(rootView: view)
+        window.makeKeyAndVisible()
+        var last = 0
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(500))
+            let now = try dark(in: window)
+            if now > 0, now == last { break }
+            last = now
+        }
+        return last
+    }
+
+    private func dark(in window: UIWindow) throws -> Int {
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let image = try XCTUnwrap(picture.cgImage)
+        var px = [UInt8](repeating: 255, count: image.width * image.height)
+        let context = try XCTUnwrap(CGContext(data: &px, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return px.count { $0 < 60 }
+    }
+}

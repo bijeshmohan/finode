@@ -49,6 +49,13 @@ export function yearUnder(bars: PeriodBar[], i: number, first: number, thisYear:
   return i === first || (before && yearOf(before) !== yearOf(bar)) ? yearOf(bar) : "";
 }
 
+/** An amount wider than its bar goes over the bars beside it, but not out of the row, which would cut it. */
+function edge(count: number, i: number, first: number): string {
+  if (i === count - 1 || i === first + SHOWN - 1) return styles.last;
+  // Fewer than six stand at the right, with room before the first.
+  return i === first && count >= SHOWN ? styles.first : "";
+}
+
 export function PeriodBars({
   bars,
   selected,
@@ -127,7 +134,11 @@ export function PeriodBars({
             }}
           >
             <span className={styles.plot}>
-              {on && <span className={styles.amount}>{shortAmount(bar.amount, code)}</span>}
+              {on && (
+                <span className={`${styles.amount} ${edge(bars.length, i, first)}`}>
+                  {shortAmount(bar.amount, code)}
+                </span>
+              )}
               <span className={styles.fill} style={{ "--share": `${String(shares[i] ?? 0)}%` } as CSSProperties} />
             </span>
             <span className={styles.name}>{bar.name}</span>

@@ -124,7 +124,44 @@ final class TitleGapTests: XCTestCase {
         XCTAssertLessThan(try unevenEnds(in: window), 0.01)
     }
 
+    /// The amount over the newest bar is drawn whole (2026-12-29): in a row at the top of the list, iOS cut the corner off
+    /// its last digit to the shape of a card.
+    func testTheAmountOverTheLastBarKeepsItsCorner() async throws {
+        let months = ["2026-07", "2026-08", "2026-09"].map { ["month": $0, "amount": $0 == "2026-09" ? "88888.00" : "40000.00"] }
+        let bars = PeriodBar.months(months.map { MonthBar(month: $0["month"]!, amount: $0["amount"]!) }, shown: "2026-09")
+        let alone = VStack { PeriodBars(bars: bars, selected: "2026-09", books: books, start: .constant(-3)) { _ in }; Spacer() }.padding(.horizontal, 16)
+        // Twice: the first chart of all takes seconds to be drawn at all.
+        _ = try await firstWords(alone)
+        let whole = Double(try await firstWords(alone))
+        XCTAssertGreaterThan(whole, 200)
+
+        let category = try XCTUnwrap(answers.first { $0.key.hasPrefix("/api/views/categories/") && $0.key.hasSuffix("month=2026-09") && ($0.value as? [String: Any])?["name"] as? String == "Groceries" })
+        let id = String(category.key.dropFirst("/api/views/categories/".count).prefix(36))
+        var page = try XCTUnwrap(category.value as? [String: Any])
+        page["months"] = months
+        try save("/api/views/categories/\(id)", page)
+        var month = try XCTUnwrap(answers["/api/views/transactions?month=2026-09&offset=0&limit=20"] as? [String: Any])
+        month["months"] = months
+        try saveMonth(month)
+
+        let onCategory = Double(try await firstWords(CategoryScreen(api: api(), books: books, id: id, changes: 0, changed: {})))
+        XCTAssertEqual(onCategory, whole, accuracy: whole * 0.04, "Category")
+        let onTransactions = Double(try await firstWords(TransactionsScreen(api: api(), books: books, changes: 0)))
+        XCTAssertEqual(onTransactions, whole, accuracy: whole * 0.04, "Transactions")
+    }
+
     // MARK: - Parts
+
+    /// How many pixels are in ink in the first 8 points of what a page starts with, as tall as the digits over a bar.
+    private func firstWords(_ page: some View) async throws -> Int {
+        let window = try await show(page)
+        try await Task.sleep(for: .milliseconds(2000))
+        let top = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window).maxY } ?? 0
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let (px, width) = try greys(picture, CGRect(x: 0, y: top, width: window.bounds.width, height: 200))
+        let first = try XCTUnwrap(px.firstIndex { $0 < 60 }) / width
+        return px[(first * width)..<((first + Int(8 * picture.scale)) * width)].count { $0 < 60 }
+    }
 
     /// How tall an entry's card is with this many categories.
     private func slipHeight(categories: Int, _ size: DynamicTypeSize) -> CGFloat {

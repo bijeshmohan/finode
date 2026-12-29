@@ -86,6 +86,8 @@ struct PeriodBars: View {
     @ScaledMetric(relativeTo: .caption) private var plot: CGFloat = 72
     @ScaledMetric(relativeTo: .caption) private var line: CGFloat = 16
     @State private var tapped: Double?
+    /// How wide one month is.
+    @State private var month: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(bars: [PeriodBar], selected: String, books: Books, start: Binding<Double?>, owed: Bool = false, onPick: @escaping (String) -> Void) {
@@ -121,9 +123,14 @@ struct PeriodBars: View {
                 BarMark(x: .value("Month", Double(i) + 0.5), y: .value("Amount", grown ? max(height(bar), top * 0.05) : top * 0.001), width: .fixed(34))
                     .cornerRadius(6)
                     .foregroundStyle(bar.id == selected ? Tokens.text : Tokens.text.opacity(0.17))
-                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
+                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .disabled, y: .disabled)) {
                         if bar.id == selected {
+                            // In the middle of its month while it fits; wider than that, it goes over the months beside it,
+                            // but at either end of the chart only inwards, or the chart would cut it (2026-12-29).
                             Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0)
+                                .fixedSize()
+                                .frame(minWidth: month)
+                                .frame(width: month, alignment: i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center)
                         }
                     }
                     // The names go with the bars: as the chart's axis they were gone while the bars moved.
@@ -178,6 +185,7 @@ struct PeriodBars: View {
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.35).delay(0.12)) { grown = true }
         }
         .frame(height: plot + names)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width / CGFloat(BarWindow.shown) } action: { month = $0 }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Months")
@@ -185,6 +193,27 @@ struct PeriodBars: View {
 
     /// Only for drawing: what is written is the amount itself.
     private func height(_ bar: PeriodBar) -> Double { max((Double(bar.amount) ?? 0) * (owed ? -1 : 1), 0) }
+}
+
+/// The bars at the top of a list with no figure (Transactions, a category, a tag).
+struct PageBars: View {
+    let bars: [PeriodBar]
+    let selected: String
+    let books: Books
+    @Binding var start: Double?
+    let onPick: (String) -> Void
+
+    var body: some View {
+        if !bars.isEmpty {
+            // The section's header, not a row, as in PageHero: iOS cuts a section's rows to the shape of a card, which took
+            // the corner off the last month's amount (2026-12-29).
+            Section {} header: {
+                PeriodBars(bars: bars, selected: selected, books: books, start: $start, onPick: onPick)
+                    .textCase(nil)
+                    .listRowInsets(EdgeInsets())
+            }
+        }
+    }
 }
 
 /// The bars under a page's figure and its line.

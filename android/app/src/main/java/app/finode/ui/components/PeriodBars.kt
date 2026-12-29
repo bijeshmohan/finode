@@ -131,20 +131,12 @@ fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: Laz
                 MaterialTheme.motionScheme.defaultSpatialSpec(),
                 label = "bar",
             )
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
+            Box(
+                Modifier
                     .fillParentMaxWidth(1f / BARS_SHOWN)
-                    .then(if (startsYear(bars, i)) Modifier.yearLine(t.muted.copy(alpha = 0.5f)) else Modifier)
-                    .clip(MaterialTheme.shapes.medium)
-                    .selectable(selected = on, role = Role.Tab) { if (!on) onPick(bar.id) }
-                    .semantics {
-                        contentDescription = (if (bar.name == "Now") "This cycle" else "${monthName(bar.id)} ${bar.year}") +
-                            ", " + withCurrency(formatMoney(bar.amount, books.grouping), books.currency)
-                    }
-                    .padding(bottom = 4.dp),
+                    .then(if (startsYear(bars, i)) Modifier.yearLine(t.muted.copy(alpha = 0.5f)) else Modifier),
             ) {
-                Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().clearAndSetSemantics {}.padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         if (on) shortAmount(bar.amount, books.currency) else "",
                         color = t.text,
@@ -152,7 +144,7 @@ fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: Laz
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.wrapContentWidth(unbounded = true).graphicsLayer { alpha = figure },
+                        modifier = Modifier.wrapContentWidth(inwards(first = i == seen.first && bars.size >= BARS_SHOWN, last = i == seen.last), unbounded = true).graphicsLayer { alpha = figure },
                     )
                     Box(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 9.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(
@@ -172,12 +164,29 @@ fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: Laz
                         Text(yearUnder(bars, i, seen, thisYear).orEmpty(), color = if (on) t.text else t.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                 }
+                // Over the bar, not around it: its rounded shape is for the ripple, and would cut a long amount's corners (2026-12-29).
+                Box(
+                    Modifier.matchParentSize()
+                        .clip(MaterialTheme.shapes.medium)
+                        .selectable(selected = on, role = Role.Tab) { if (!on) onPick(bar.id) }
+                        .semantics {
+                            contentDescription = (if (bar.name == "Now") "This cycle" else "${monthName(bar.id)} ${bar.year}") +
+                                ", " + withCurrency(formatMoney(bar.amount, books.grouping), books.currency)
+                        },
+                )
             }
         }
     }
 }
 
 private const val STUB = 0.05f
+
+/** Where an amount stands over its bar: in the middle, going over the bars beside it when it is wider; but only inwards from
+ * the first and the last in view, or the row would cut it. */
+private fun inwards(first: Boolean, last: Boolean) = Alignment.Horizontal { size, space, _ ->
+    val room = space - size
+    if (room >= 0) room / 2 else if (first) 0 else if (last) room else room / 2
+}
 
 /** Between a December and the January after it. */
 private fun Modifier.yearLine(color: Color) = drawBehind {

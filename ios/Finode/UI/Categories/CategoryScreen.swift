@@ -26,10 +26,7 @@ struct CategoryScreen: View {
             let earning = v.kind == "income"
             let bars = PeriodBar.months(v.months, shown: v.month)
             List {
-                if !bars.isEmpty {
-                    PeriodBars(bars: bars, selected: v.month, books: books, start: $barsFrom) { month = $0 == thisMonth ? nil : $0 }
-                        .onPaper()
-                }
+                PageBars(bars: bars, selected: v.month, books: books, start: $barsFrom) { month = $0 == thisMonth ? nil : $0 }
                 if let closedOn = v.closedOn {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")

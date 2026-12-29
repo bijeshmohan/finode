@@ -52,6 +52,18 @@
   color: var(--text);
   white-space: nowrap;
 }
+/* The first and the last in view: in the middle of its bar while it fits, and only inwards when it is wider. */
+.first,
+.last {
+  min-width: 100%;
+  text-align: center;
+}
+.first {
+  align-self: flex-start;
+}
+.last {
+  align-self: flex-end;
+}
 .fill {
   flex: none;
   width: 72%;
