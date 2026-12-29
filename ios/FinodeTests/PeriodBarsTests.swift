@@ -64,7 +64,6 @@ final class GrowingBarsTests: XCTestCase {
     }
 
     private var window: UIWindow?
-    private var shots = 0
 
     override func tearDown() {
         window?.isHidden = true
@@ -81,7 +80,6 @@ final class GrowingBarsTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(again.min()), full * 9 / 10, "\(again)")
 
         let opened = try await inks(start: nil, for: 8)
-        print("TRY again \(again) opened \(opened)") // Temporary
         XCTAssertTrue(opened.contains { $0 < full / 4 }, "\(opened)")
         XCTAssertTrue(opened.contains { $0 > full / 4 && $0 < full * 9 / 10 }, "\(opened)")
         XCTAssertEqual(Double(try XCTUnwrap(opened.last)), Double(full), accuracy: Double(full) / 10)
@@ -109,8 +107,6 @@ final class GrowingBarsTests: XCTestCase {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let picture = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
-        shots += 1 // Temporary
-        print("SHOT-BEGIN grow\(shots)\nSHOT:\(UIImage(cgImage: picture.cgImage!.cropping(to: CGRect(x: 0, y: window.bounds.midY - 90, width: window.bounds.width, height: 180))!).jpegData(compressionQuality: 0.5)!.base64EncodedString())\nSHOT-END")
         let image = try XCTUnwrap(picture.cgImage)
         var px = [UInt8](repeating: 255, count: image.width * image.height)
         let context = try XCTUnwrap(CGContext(data: &px, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
