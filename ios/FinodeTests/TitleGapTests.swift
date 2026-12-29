@@ -29,10 +29,7 @@ final class TitleGapTests: XCTestCase {
     func testEveryPageStartsTheSameDistanceUnderItsTitle() async throws {
         let api = self.api()
         for (path, answer) in answers { try save(path, answer) }
-        // The whole month as the app asks for it: the examples have it in two parts.
-        let parts = try [0, 20].map { try XCTUnwrap(answers["/api/views/transactions?month=2026-09&offset=\($0)&limit=20"] as? [String: Any]) }
-        var month = parts[0]
-        month["rows"] = parts.flatMap { $0["rows"] as? [Any] ?? [] }
+        let month = try wholeMonth()
         try saveMonth(month)
         try save("/api/profile/", ["default_currency": "INR", "first_name": "Asha", "last_name": "Rao", "account_type_order": []])
 
@@ -140,7 +137,7 @@ final class TitleGapTests: XCTestCase {
         var page = try XCTUnwrap(category.value as? [String: Any])
         page["months"] = months
         try save("/api/views/categories/\(id)", page)
-        var month = try XCTUnwrap(answers["/api/views/transactions?month=2026-09&offset=0&limit=20"] as? [String: Any])
+        var month = try wholeMonth()
         month["months"] = months
         try saveMonth(month)
 
@@ -225,6 +222,14 @@ final class TitleGapTests: XCTestCase {
 
     private func save(_ path: String, _ answer: Any) throws {
         ViewCache().write(base + path, try JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed))
+    }
+
+    /// The whole month as the app asks for it: the examples have it in two parts.
+    private func wholeMonth() throws -> [String: Any] {
+        let parts = try [0, 20].map { try XCTUnwrap(answers["/api/views/transactions?month=2026-09&offset=\($0)&limit=20"] as? [String: Any]) }
+        var month = parts[0]
+        month["rows"] = parts.flatMap { $0["rows"] as? [Any] ?? [] }
+        return month
     }
 
     private func saveMonth(_ answer: Any) throws {

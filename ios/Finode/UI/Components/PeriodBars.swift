@@ -109,6 +109,8 @@ struct PeriodBars: View {
         // The room for the years never comes or goes under a finger, which would move the chart (it then loses its place).
         let years = bars.contains { $0.year != thisYear }
         let names = line * (years ? 2 : 1) + 6
+        // Read here: read only in a mark's annotation, its change would not draw the chart again.
+        let month = month
         Chart {
             ForEach(Array(bars.enumerated()), id: \.element.id) { i, bar in
                 if window.startsYear(i) {
