@@ -58,6 +58,8 @@ final class GrowingBarsTests: XCTestCase {
             PeriodBars(bars: PeriodBar.months((1...11).map { MonthBar(month: String(format: "2026-%02d", $0), amount: "\($0)50.00") }, shown: "2026-11"),
                        selected: "2026-11", books: Books(today: "2026-11-13", currency: "INR"), start: $start) { _ in }
                 .padding()
+                // Ten times slower, so that a slow Mac sees it on the way too.
+                .transaction { $0.animation = $0.animation?.speed(0.1) }
         }
     }
 
@@ -72,18 +74,21 @@ final class GrowingBarsTests: XCTestCase {
 
     func testTheBarsGrowOnceWhenTheirPageIsOpened() async throws {
         try XCTSkipIf(UIAccessibility.isReduceMotionEnabled, "Nothing moves then")
-        let opened = try await inks(start: nil)
-        let full = try XCTUnwrap(opened.last)
+        // First the bars that grew before: the first chart of all takes seconds to be drawn at all.
+        let again = try await inks(start: 5, for: 6).filter { $0 > 0 }
+        let full = try XCTUnwrap(again.last)
         XCTAssertGreaterThan(full, 1000)
+        XCTAssertGreaterThan(try XCTUnwrap(again.min()), full * 9 / 10, "\(again)")
+
+        let opened = try await inks(start: nil, for: 8)
+        print("TRY again \(again) opened \(opened)") // Temporary
         XCTAssertTrue(opened.contains { $0 < full / 4 }, "\(opened)")
         XCTAssertTrue(opened.contains { $0 > full / 4 && $0 < full * 9 / 10 }, "\(opened)")
-
-        let again = try await inks(start: 5).filter { $0 > 0 }
-        XCTAssertGreaterThan(try XCTUnwrap(again.min()), full * 9 / 10, "\(again)")
+        XCTAssertEqual(Double(try XCTUnwrap(opened.last)), Double(full), accuracy: Double(full) / 10)
     }
 
-    /// How many points are in ink (the bar of the month shown) from when the bars come until they stand still.
-    private func inks(start: Double?) async throws -> [Int] {
+    /// How many points are in ink (the bar of the month shown) every now and then, from when the bars come.
+    private func inks(start: Double?, for seconds: TimeInterval) async throws -> [Int] {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         self.window?.isHidden = true
         let window = UIWindow(windowScene: scene)
@@ -93,9 +98,9 @@ final class GrowingBarsTests: XCTestCase {
         window.makeKeyAndVisible()
         var found: [Int] = []
         let began = Date()
-        while Date().timeIntervalSince(began) < 1.5 {
+        while Date().timeIntervalSince(began) < seconds {
             found.append(try ink(in: window))
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(200))
         }
         return found
     }
