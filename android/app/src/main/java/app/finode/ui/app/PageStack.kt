@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -24,6 +27,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.finode.ui.components.LocalBarsGrown
 import app.finode.ui.components.LocalTokens
 
 /** How far a page slides as it comes and goes: Material's shared axis. */
@@ -66,7 +70,11 @@ internal fun PageStack(
             // The tabs stand side by side: one fades into the other.
             val motion = if (place in tabs) NavDisplay.transitionSpec { fade() } + NavDisplay.popTransitionSpec { fade() } else emptyMap()
             // Each page on its own paper, so that the one under it does not show through.
-            NavEntry(place, contentKey = place, metadata = motion) { Box(Modifier.fillMaxSize().background(paper)) { draw(it) } }
+            NavEntry(place, contentKey = place, metadata = motion) {
+                CompositionLocalProvider(LocalBarsGrown provides rememberSaveable { mutableStateOf(false) }) {
+                    Box(Modifier.fillMaxSize().background(paper)) { draw(it) }
+                }
+            }
         }
     }
     val stacks = tabs.associateWith { each ->

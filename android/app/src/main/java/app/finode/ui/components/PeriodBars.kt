@@ -20,9 +20,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +34,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -72,6 +77,10 @@ fun yearUnder(bars: List<PeriodBar>, i: Int, seen: IntRange, thisYear: String): 
     else -> null
 }
 
+/** Whether the bars of the page on screen have grown: they do once, when it is opened, and not when another month is chosen
+ * or on the way back to it. Kept with the page's place (PageStack). */
+val LocalBarsGrown = compositionLocalOf { mutableStateOf(false) }
+
 private fun startsYear(bars: List<PeriodBar>, i: Int) = i > 0 && bars[i].year != bars[i - 1].year
 
 /** [state] is kept by the page, whose list is made anew for every month. It counts from the newest, which stands at the
@@ -101,6 +110,12 @@ fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: Laz
             state.animateScrollToItem((at - BARS_SHOWN / 2).coerceAtLeast(0))
         }
     }
+    var grown by LocalBarsGrown.current
+    LaunchedEffect(Unit) {
+        withFrameNanos {} // drawn flat first
+        grown = true
+    }
+    val figure by animateFloatAsState(if (grown) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "figure")
     LazyRow(
         state = state,
         reverseLayout = true,
@@ -112,7 +127,7 @@ fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: Laz
             val on = bar.id == selected
             // Nothing, or less than nothing, is a stub: the month is still there to tap.
             val tall by animateFloatAsState(
-                if (top > 0f) (heights[i] / top).coerceIn(STUB, 1f) else STUB,
+                if (!grown) 0f else if (top > 0f) (heights[i] / top).coerceIn(STUB, 1f) else STUB,
                 MaterialTheme.motionScheme.defaultSpatialSpec(),
                 label = "bar",
             )
@@ -137,7 +152,7 @@ fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: Laz
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.wrapContentWidth(unbounded = true),
+                        modifier = Modifier.wrapContentWidth(unbounded = true).graphicsLayer { alpha = figure },
                     )
                     Box(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 9.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(
