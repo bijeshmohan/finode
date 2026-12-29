@@ -84,8 +84,9 @@ struct PeriodBars: View {
     @ScaledMetric(relativeTo: .caption) private var plot: CGFloat = 72
     @ScaledMetric(relativeTo: .caption) private var line: CGFloat = 16
     @State private var tapped: Double?
-    /// How wide one month is.
-    @State private var month: CGFloat?
+    /// How wide one month is, and the amount over the month shown.
+    @State private var month: CGFloat = 0
+    @State private var amount: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(bars: [PeriodBar], selected: String, books: Books, start: Binding<Double?>, owed: Bool = false, onPick: @escaping (String) -> Void) {
@@ -109,8 +110,10 @@ struct PeriodBars: View {
         // The room for the years never comes or goes under a finger, which would move the chart (it then loses its place).
         let years = bars.contains { $0.year != thisYear }
         let names = line * (years ? 2 : 1) + 6
-        // Read here: read only in a mark's annotation, its change would not draw the chart again.
-        let slot = month
+        // The amount goes over the months beside it when it is wider than its own, but at either end of the chart only
+        // inwards, or the chart would cut it (2026-12-29). Only the annotation's own alignment does that: the chart draws
+        // what is in it in the middle, whatever its frame says, and `fit` heeds the end of all months, not of those in view.
+        let wide = amount > month
         Chart {
             ForEach(Array(bars.enumerated()), id: \.element.id) { i, bar in
                 if window.startsYear(i) {
@@ -123,11 +126,10 @@ struct PeriodBars: View {
                 BarMark(x: .value("Month", Double(i) + 0.5), y: .value("Amount", grown ? max(height(bar), top * 0.05) : top * 0.001), width: .fixed(34))
                     .cornerRadius(6)
                     .foregroundStyle(bar.id == selected ? Tokens.text : Tokens.text.opacity(0.17))
-                    .annotation(position: .top, alignment: Self.probe == "F" ? (i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center) : .center, spacing: 2,
-                                overflowResolution: .init(x: Self.probe == "D" ? .fit(to: .chart) : Self.probe == "E" ? .fit(to: .plot) : .disabled, y: .disabled)) {
+                    .annotation(position: .top, alignment: !wide ? .center : i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center,
+                                spacing: 2, overflowResolution: .init(x: .disabled, y: .disabled)) {
                         if bar.id == selected {
-                            probed(Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0),
-                                   Self.probe == "B" ? 61 : slot, i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center)
+                            figure(bar).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0)
                         }
                     }
                     // The names go with the bars: as the chart's axis they were gone while the bars moved.
@@ -183,21 +185,18 @@ struct PeriodBars: View {
         }
         .frame(height: plot + names)
         .onGeometryChange(for: CGFloat.self) { $0.size.width / CGFloat(BarWindow.shown) } action: { month = $0 }
+        .background {
+            if let bar = bars.first(where: { $0.id == selected }) {
+                figure(bar).hidden().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { amount = $0 }
+            }
+        }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Months")
     }
 
-    static var probe = "A"
-    @ViewBuilder private func probed(_ text: some View, _ slot: CGFloat?, _ at: Alignment) -> some View {
-        let _ = print("PROBE", Self.probe, slot ?? -1, at == .leading ? "first" : at == .trailing ? "last" : "middle", left)
-        switch Self.probe {
-        case "A", "B": text.fixedSize().frame(minWidth: slot).frame(width: slot, alignment: at)
-        case "C": text.fixedSize().offset(x: at == .leading ? 14 : at == .trailing ? -14 : 0)
-        case "G": text.fixedSize().padding(at == .leading ? .leading : .trailing, at == .center ? 0 : 28)
-        case "H": text.lineLimit(1).minimumScaleFactor(0.5).frame(width: slot)
-        default: text.fixedSize()
-        }
+    private func figure(_ bar: PeriodBar) -> some View {
+        Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).fixedSize()
     }
 
     /// Only for drawing: what is written is the amount itself.
