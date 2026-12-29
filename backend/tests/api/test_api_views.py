@@ -9,6 +9,7 @@ import pytest
 
 from finode.clock import local_today
 from finode.services.pages.home import greeting
+from finode.services.pages.month_bars import month_bars
 from finode.services.pages.transaction_rows import AccountIndex, to_row
 from tests.api.test_api_parity import books  # noqa: F401  (the fixture)
 from tests.books import fill, leg, new_envelope, post_account, split
@@ -657,6 +658,15 @@ def test_a_list_says_what_each_month_spent(client, books):
         assert view(client)["months"] == []
 
 
+def test_there_are_at_least_six_months_once_there_is_an_entry():
+    today = date(2027, 2, 13)
+    bars = month_bars([(date(2027, 1, 5), Decimal(40)), (date(2027, 2, 20), Decimal(5))], today, running=True)
+    assert [b.month for b in bars] == ["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"]
+    assert [b.amount for b in bars] == [0, 0, 0, 0, 40, 40]
+    assert len(month_bars([(date(2026, 7, 5), Decimal(40))], today)) == 8
+    assert month_bars([], today) == []
+
+
 def test_income_and_transfers_are_not_spending_but_count_when_asked_for(client, books):
     lines = [leg(books["bank"], "debit", "500"), leg(books["salary"], "credit", "500")]
     made = client.post("/api/transactions/", json={"date": "2020-11-05", "payee": "Acme", "postings": lines})
@@ -671,7 +681,8 @@ def test_income_and_transfers_are_not_spending_but_count_when_asked_for(client, 
 def test_a_filter_that_matches_only_this_month_says_so_from_another(client, books):
     spend(client, books, on=TODAY, amount="5", tags=["goa-trip"])
     spend(client, books, on=TODAY + timedelta(days=40), tags=["ahead"])
-    assert view(client, tag="goa-trip", month="2020-11")["months"] == [{"month": MONTH, "amount": "5.00"}]
+    months = view(client, tag="goa-trip", month="2020-11")["months"]
+    assert len(months) == 6 and months[-1] == {"month": MONTH, "amount": "5.00"}
     assert view(client, tag="ahead")["months"] == [], "nothing up to today"
 
 

@@ -1,5 +1,6 @@
 """The bars a page's months are drawn as (the owner's choice, 2026-12-28; reference/ui-look.md, "Months as bars"): one
-figure a month, from the first month with an entry to this one, so that a tap goes to any of them."""
+figure a month, from the first month with an entry to this one, and always at least six (2026-12-29), so that the row is
+full; a tap goes to any of them."""
 
 from __future__ import annotations
 
@@ -9,6 +10,8 @@ from datetime import date
 from decimal import Decimal
 
 ZERO = Decimal("0.00")
+# How many the apps show at a time, and the fewest there are once there is an entry (a card's bills too).
+LEAST_BARS = 6
 
 
 @dataclass
@@ -29,7 +32,8 @@ def month_bars(figures: Iterable[tuple[date, Decimal]], today: date, running: bo
     bars: list[MonthBar] = []
     if not totals:
         return bars
-    (year, month), held = min(totals), ZERO
+    oldest = today.year * 12 + today.month - LEAST_BARS
+    (year, month), held = min(*totals, (oldest // 12, oldest % 12 + 1)), ZERO
     while (year, month) <= (today.year, today.month):
         came = totals.get((year, month), ZERO)
         held += came

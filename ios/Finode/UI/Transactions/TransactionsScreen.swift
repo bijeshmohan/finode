@@ -144,7 +144,7 @@ struct TransactionsScreen: View {
         let alone = rows.isEmpty && view.upcoming.isEmpty && view.applied.isEmpty
         let early = rows.count < view.total ? LoadsMore.early(rows) : nil
         let more = { shown = rows.count + ListPages.page }
-        let bars = PeriodBar.months(view.months, shown: view.month)
+        let bars = PeriodBar.months(view.months)
         List {
             PageBars(bars: bars, selected: view.month, books: books, start: $barsFrom) { (month, shown) = ($0 == thisMonth ? "" : $0, 0) }
             ForEach(view.applied) { a in

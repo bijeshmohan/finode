@@ -80,7 +80,7 @@ fun CategoryScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
         val unused = v.entries.isEmpty() && v.nearest == null
         val earning = v.kind == "income"
-        val bars = monthBarsOf(v.months, v.month)
+        val bars = monthBarsOf(v.months)
         val sub = if (unused) (if (v.closedOn != null) "closed" else null) else periodLine(
             monthLabel(v.month, thisMonth), v.entries.size, "transaction", "transactions",
             if (v.entries.isEmpty()) null else "${withCurrency(formatMoney(v.total, books.grouping), books.currency)} ${if (earning) "earned" else "spent"}",

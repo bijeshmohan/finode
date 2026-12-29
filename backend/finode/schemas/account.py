@@ -198,7 +198,7 @@ class CardCycle(BaseModel):
     # The cycles either side, by their statement dates: null before the card's first line and after the current one.
     previous: Date | None
     next: Date | None
-    # Every cycle from the current one back to the card's first line, newest first, for the picker.
+    # Every cycle from the current one back to the card's first line, and at least six once it has one, newest first: its bars.
     cycles: list[CycleChoice]
 
 

@@ -24,7 +24,7 @@ struct CategoryScreen: View {
             // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
             let unused = v.entries.isEmpty && v.nearest == nil
             let earning = v.kind == "income"
-            let bars = PeriodBar.months(v.months, shown: v.month)
+            let bars = PeriodBar.months(v.months)
             List {
                 PageBars(bars: bars, selected: v.month, books: books, start: $barsFrom) { month = $0 == thisMonth ? nil : $0 }
                 if let closedOn = v.closedOn {

@@ -62,7 +62,7 @@ export function PeriodBars({
   onPick,
   owed = false,
 }: {
-  /** Oldest first; not drawn when the only one is the one shown: there is nowhere to go. */
+  /** Oldest first. */
   bars: PeriodBar[];
   selected: string;
   onPick: (id: string) => void;
@@ -96,7 +96,7 @@ export function PeriodBars({
     }
   }, [at, newest]);
 
-  if (bars.length === 0 || (bars.length === 1 && at === 0)) return null;
+  if (bars.length === 0) return null;
   // As tall as the tallest in view.
   const seen = bars.slice(first, first + SHOWN).map((b) => b.amount);
   const shares = barShares(

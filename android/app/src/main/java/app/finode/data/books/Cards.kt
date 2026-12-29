@@ -104,13 +104,13 @@ object Cards {
         )
     }
 
-    /** Every cycle from the open one back to the card's first line, newest first. */
+    /** Every cycle from the open one back to the card's first line, and at least six once it has one, newest first. */
     private fun choices(statementDay: Int, lines: List<Line>, current: LocalDate, first: LocalDate?): List<CycleChoice> {
         val byCycle = lines.groupBy { cycleEnd(statementDay, LocalDate.parse(it.posted)) }
         val ends = mutableListOf(current)
         while (first != null && ends.size < MOST_CYCLES) {
             val start = cycleStart(statementDay, ends.last())
-            if (first >= start) break
+            if (first >= start && ends.size >= LEAST_BARS) break
             ends += start.minusDays(1)
         }
         var owed = byCycle.filterKeys { it < ends.last() }.values.fold(ZERO) { sum, on -> sum + moved(on) }

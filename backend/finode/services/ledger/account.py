@@ -53,8 +53,10 @@ from .simple import label_simple
 # How many entries an account's page reads at a time, the next ones as it scrolls (a day is never split, so a chunk can
 # run a little over).
 REGISTER_PAGE = 30
-# How many billing cycles a card's cycle picker lists (ten years of monthly statements).
+# How many billing cycles a card's bars go back (ten years of monthly statements), and the fewest once it has a line: as
+# many as the apps show at a time (2026-12-29).
 MAX_CYCLE_CHOICES = 120
+LEAST_CYCLE_CHOICES = 6
 ROOT_ACCOUNT_NAMES = ("Assets", "Expenses", "Equity", "Income", "Liabilities")
 DEBIT_ROOT_NAMES = frozenset({"Assets", "Expenses"})
 # Spending and income post to the Expenses and Income roots themselves (the line carries the category).
@@ -933,8 +935,8 @@ class AccountService:
     def _cycle_choices(
         statement_day: int, facts: Sequence[Any], day: date, current: date, first: date | None
     ) -> builtins.list[CycleChoice]:
-        """Every billing cycle from the current one back to the one holding the card's first line (at most
-        `MAX_CYCLE_CHOICES`), newest first, with what was spent in each and what each statement billed."""
+        """Every billing cycle from the current one back to the one holding the card's first line (at least
+        `LEAST_CYCLE_CHOICES` once it has one, at most `MAX_CYCLE_CHOICES`), newest first, with what was spent in each and what each statement billed."""
         spent: dict[date, Decimal] = {}
         moved: dict[date, Decimal] = {}
         for fact in facts:
@@ -949,7 +951,7 @@ class AccountService:
         ends = [current]
         while first is not None and len(ends) < MAX_CYCLE_CHOICES:
             start = cards.cycle_start(statement_day, ends[-1])
-            if first >= start:
+            if first >= start and len(ends) >= LEAST_CYCLE_CHOICES:
                 break
             ends.append(start - timedelta(days=1))
         # What was owed at each statement: everything up to it, the cycles older than the list's last included.

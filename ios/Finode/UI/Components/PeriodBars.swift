@@ -14,10 +14,8 @@ struct PeriodBar: Equatable, Identifiable {
     let year: String
     let amount: String
 
-    /// None when the only month is the one `shown`: there is nowhere to go.
-    static func months(_ months: [MonthBar]?, shown: String) -> [PeriodBar] {
-        guard let months, months.count > 1 || months.first?.month != shown else { return [] }
-        return months.map { bar in
+    static func months(_ months: [MonthBar]?) -> [PeriodBar] {
+        (months ?? []).map { bar in
             PeriodBar(id: bar.month, name: String(monthName(bar.month).prefix(3)), year: String(bar.month.prefix(4)), amount: bar.amount)
         }
     }
@@ -35,7 +33,7 @@ struct PeriodBar: Equatable, Identifiable {
 
 /// Where the bars stand: which six are looked at. Bar `i` fills the chart from `i` to `i + 1`.
 struct BarWindow {
-    static let shown = 6
+    static let shown = leastBars
     let bars: [PeriodBar]
 
     /// Fewer than six stand at the right, where the newest always is.

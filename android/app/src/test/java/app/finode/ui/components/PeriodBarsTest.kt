@@ -26,7 +26,10 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import app.finode.data.api.CycleChoice
 import app.finode.data.api.MonthBar
+import app.finode.data.books.monthBars
 import app.finode.money.Grouping
+import java.math.BigDecimal
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -61,7 +64,7 @@ class PeriodBarsTest {
     @get:Rule(order = 1)
     val compose = createComposeRule()
 
-    private val bars = monthBarsOf((listOf("2025-11", "2025-12") + (1..11).map { "2026-%02d".format(it) }).map { MonthBar(it, "250.00") }, "2026-11")
+    private val bars = monthBarsOf((listOf("2025-11", "2025-12") + (1..11).map { "2026-%02d".format(it) }).map { MonthBar(it, "250.00") })
 
     @Test
     fun `a tap goes to a month and a swipe only looks`() {
@@ -157,10 +160,13 @@ class PeriodBarsTest {
     }
 
     @Test
-    fun `the only month has no bars unless another is shown`() {
-        val one = listOf(MonthBar("2026-11", "5.00"))
-        assertEquals(emptyList<PeriodBar>(), monthBarsOf(one, "2026-11"))
-        assertEquals(1, monthBarsOf(one, "2026-02").size)
+    fun `there are at least six once there is an entry`() {
+        val today = LocalDate.parse("2027-02-13")
+        val bars = monthBars(listOf("2027-01-05" to BigDecimal("40.00"), "2027-02-20" to BigDecimal("5.00")), today)
+        assertEquals(listOf("2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"), bars.map { it.month })
+        assertEquals(listOf("0.00", "0.00", "0.00", "0.00", "40.00", "0.00"), bars.map { it.amount })
+        assertEquals(8, monthBars(listOf("2026-07-05" to BigDecimal("40.00")), today).size)
+        assertEquals(emptyList<MonthBar>(), monthBars(emptyList(), today))
     }
 
     @Test

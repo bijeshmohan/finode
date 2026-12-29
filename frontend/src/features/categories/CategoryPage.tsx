@@ -190,7 +190,11 @@ export function CategoryPage() {
             more={`${formatMoney(view.total, grouping)} ${earning ? "earned" : "spent"}`}
           />
         )}
-        <PeriodBars bars={monthBars(view.months)} selected={view.month} onPick={pick} />
+        {!unused && (
+          <div className={look.underTitle}>
+            <PeriodBars bars={monthBars(view.months)} selected={view.month} onPick={pick} />
+          </div>
+        )}
         {view.closed_on && (
           <p className={look.muted}>
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you restore it.

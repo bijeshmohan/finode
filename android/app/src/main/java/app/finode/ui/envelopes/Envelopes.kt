@@ -449,7 +449,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                             if (signOf(shown.movedOut) != Sign.NONE) Fact(plainMoney(shown.movedOut, books), "moved out") else null,
                         ),
                     )
-                    HeroBars(monthBarsOf(v.months, shown.month), shown.month, books, bars) { month = it.takeIf { picked -> picked != thisMonth } }
+                    HeroBars(monthBarsOf(v.months), shown.month, books, bars) { month = it.takeIf { picked -> picked != thisMonth } }
                 }
             }
             if (v.lines.isEmpty()) {

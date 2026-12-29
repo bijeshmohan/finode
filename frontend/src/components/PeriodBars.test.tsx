@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -24,21 +24,6 @@ describe("PeriodBars", () => {
     expect(onPick).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: /^December 2025, .*250/ }));
     expect(onPick).toHaveBeenCalledWith("2025-12");
-  });
-
-  it("is there with a single month only when another is shown", async () => {
-    const one = monthBars([{ month: "2026-11", amount: "5.00" }]);
-    renderInApp(<PeriodBars bars={one} selected="2026-02" onPick={vi.fn()} />);
-    expect(await screen.findByRole("button", { name: /^November 2026, / })).toHaveAttribute("aria-pressed", "false");
-    cleanup();
-    renderInApp(
-      <>
-        <PeriodBars bars={one} selected="2026-11" onPick={vi.fn()} />
-        <p>Drawn</p>
-      </>,
-    );
-    expect(await screen.findByText("Drawn")).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Months" })).not.toBeInTheDocument();
   });
 
   it("says the year under the first in view and where another starts, never for this year alone", () => {

@@ -128,7 +128,7 @@ final class TitleGapTests: XCTestCase {
     /// its last digit to the shape of a card.
     func testTheAmountOverTheLastBarKeepsItsCorner() async throws {
         let months = ["2026-07", "2026-08", "2026-09"].map { ["month": $0, "amount": $0 == "2026-09" ? "88888.00" : "40000.00"] }
-        let bars = PeriodBar.months(months.map { MonthBar(month: $0["month"]!, amount: $0["amount"]!) }, shown: "2026-09")
+        let bars = PeriodBar.months(months.map { MonthBar(month: $0["month"]!, amount: $0["amount"]!) })
         let alone = VStack { PeriodBars(bars: bars, selected: "2026-09", books: books, start: .constant(-3)) { _ in }; Spacer() }.padding(.horizontal, 16)
         // Twice: the first chart of all takes seconds to be drawn at all.
         _ = try await firstWords(alone)

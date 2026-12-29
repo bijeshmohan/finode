@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.finode.data.api.CycleChoice
 import app.finode.data.api.MonthBar
+import app.finode.data.books.LEAST_BARS
 import app.finode.money.formatMoney
 import app.finode.money.monthName
 import app.finode.money.shortAmount
@@ -55,14 +56,13 @@ import app.finode.money.withCurrency
 // scrolls and snaps, one of whose items is selected, in the theme's shapes, type and motion.
 
 /** How many are seen at a time. */
-const val BARS_SHOWN = 6
+const val BARS_SHOWN = LEAST_BARS
 
 /** One bar: a month, or a card's bill. [id]: the month ("2026-12"), or the statement date of a card's cycle. */
 data class PeriodBar(val id: String, val name: String, val year: String, val amount: String)
 
-/** None when the only month is the one [shown]: there is nowhere to go. */
-fun monthBarsOf(months: List<MonthBar>, shown: String): List<PeriodBar> =
-    months.takeUnless { it.size == 1 && it[0].month == shown }.orEmpty().map { PeriodBar(it.month, monthName(it.month).take(3), it.month.take(4), it.amount) }
+fun monthBarsOf(months: List<MonthBar>): List<PeriodBar> =
+    months.map { PeriodBar(it.month, monthName(it.month).take(3), it.month.take(4), it.amount) }
 
 /** Each bill by its statement's month; for the cycle still open ("Now"), what was spent so far. */
 fun billBarsOf(cycles: List<CycleChoice>): List<PeriodBar> = if (cycles.size < 2) emptyList() else cycles.reversed().map {

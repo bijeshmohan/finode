@@ -5,7 +5,7 @@ import XCTest
 
 /// The months as bars (2026-12-28): which six are seen, and where the year is said.
 final class PeriodBarsTests: XCTestCase {
-    private let bars = PeriodBar.months((["2025-11", "2025-12"] + (1...11).map { String(format: "2026-%02d", $0) }).map { MonthBar(month: $0, amount: "250.00") }, shown: "2026-11")
+    private let bars = PeriodBar.months((["2025-11", "2025-12"] + (1...11).map { String(format: "2026-%02d", $0) }).map { MonthBar(month: $0, amount: "250.00") })
 
     func testTheYearIsSaidUnderTheFirstInViewAndWhereAnotherStarts() {
         let window = BarWindow(bars: bars)
@@ -34,10 +34,13 @@ final class PeriodBarsTests: XCTestCase {
         XCTAssertEqual(few.seen(-4), 0..<2)
     }
 
-    func testTheOnlyMonthHasNoBarsUnlessAnotherIsShown() {
-        let one = [MonthBar(month: "2026-11", amount: "5.00")]
-        XCTAssertEqual(PeriodBar.months(one, shown: "2026-11"), [])
-        XCTAssertEqual(PeriodBar.months(one, shown: "2026-02").count, 1)
+    func testThereAreAtLeastSixOnceThereIsAnEntry() {
+        let today = CalendarDay("2027-02-13")!
+        let bars = monthBars([("2027-01-05", 40), ("2027-02-20", 5)], today: today)
+        XCTAssertEqual(bars.map(\.month), ["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"])
+        XCTAssertEqual(bars.map(\.amount), ["0.00", "0.00", "0.00", "0.00", "40.00", "0.00"])
+        XCTAssertEqual(monthBars([("2026-07-05", 40)], today: today).count, 8)
+        XCTAssertEqual(monthBars([], today: today), [])
     }
 
     func testACardsBillsAreNamedByTheirStatementsMonth() {
@@ -55,7 +58,7 @@ final class GrowingBarsTests: XCTestCase {
     private struct Page: View {
         @State var start: Double?
         var body: some View {
-            PeriodBars(bars: PeriodBar.months((1...11).map { MonthBar(month: String(format: "2026-%02d", $0), amount: "\($0)50.00") }, shown: "2026-11"),
+            PeriodBars(bars: PeriodBar.months((1...11).map { MonthBar(month: String(format: "2026-%02d", $0), amount: "\($0)50.00") }),
                        selected: "2026-11", books: Books(today: "2026-11-13", currency: "INR"), start: $start) { _ in }
                 .padding()
                 // Ten times slower, so that a slow Mac sees it on the way too.
