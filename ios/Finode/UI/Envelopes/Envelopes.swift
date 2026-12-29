@@ -29,7 +29,7 @@ func rowFigure(_ row: EnvelopeRowRead) -> String {
 
 /// A balance with its sign before the currency; no + for money in an envelope (as on the web).
 private func balanceText(_ value: String, _ books: Books) -> String {
-    signedMoney(value, books.grouping, books.currency, sign(of: value) == .outgoing ? .outgoing : .none)
+    signedMoney(value, books.grouping, books.currency, balanceSign(value))
 }
 
 private func plainMoney(_ value: String, _ books: Books) -> String {
@@ -482,10 +482,13 @@ struct EnvelopeScreen: View {
         return facts
     }
 
-    /// A register line: what happened and what was left after it; spending stays plain ink, as in every list.
+    /// A register line: what happened and what was left after it: green with a + when money went in, plain when it left, as
+    /// in an account's list.
     @ViewBuilder private func line(_ l: EnvelopeLine) -> some View {
+        let into: Sign = sign(of: l.amount) == .incoming ? .incoming : .none
         let row = ListRow(icon: nil, title: l.title, line: "\(balanceText(l.balance, books)) left",
-                          figure: balanceText(l.amount, books))
+                          figure: signedMoney(l.amount, books.grouping, books.currency, into),
+                          figureColor: into == .incoming ? Tokens.positive : Tokens.text)
         if let entry = l.transactionId {
             NavigationLink(value: Page.entry(entry)) { row }
         } else {

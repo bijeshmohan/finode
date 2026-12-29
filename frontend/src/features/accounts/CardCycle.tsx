@@ -1,5 +1,5 @@
 // A card's hero, one billing cycle at a time (the owner's choice, 2026-11-29: option B of
-// https://claude.ai/artifact/VKbdjzT6et5mrf7xavV4Nt). It follows the cycle chosen on the line under the name: this cycle is what was spent in it, with what is owed in all and the last
+// https://claude.ai/artifact/VKbdjzT6et5mrf7xavV4Nt). It follows the cycle chosen on the line under the name: this cycle is what was spent in it, with what is in all and the last
 // bill to pay; a closed cycle is its statement, and the latest one what is left to pay of it. The figures are the
 // server's (`AccountView.cycle`, `AccountView.bill`).
 import type { ReactNode } from "react";
@@ -57,7 +57,7 @@ export function CardCycle({
         <>
           <p className={styles.cycleNote}>
             Statement on {day(cycle.end)}
-            {positive(view.balance) && ` · ${withCurrency(money(view.balance), code)} owed in all`}
+            {positive(view.balance) && ` · ${withCurrency(money(view.balance), code)} in all`}
           </p>
           {bill && positive(bill.bill) && (
             <div className={`${styles.bill} ${styles.billTop}`}>

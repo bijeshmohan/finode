@@ -100,6 +100,7 @@ import app.finode.data.api.TransactionRow
 import app.finode.money.Grouping
 import app.finode.money.formatMoney
 import app.finode.money.friendlyDate
+import app.finode.money.MINUS
 import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
@@ -127,11 +128,12 @@ fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
 /** A big figure in the hero. */
 @Composable
 fun HeroFigure(text: String, color: Color = LocalTokens.current.text, style: TextStyle = MaterialTheme.typography.displayMedium) {
-    // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
+    // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads; a minus is rare and
+    // matters, so it keeps the figure's colour.
     val lead = text.takeWhile { !it.isDigit() }
     val muted = LocalTokens.current.muted
     val figure = buildAnnotatedString {
-        if (lead.isNotEmpty()) withStyle(SpanStyle(fontSize = style.fontSize * 0.61f, fontWeight = FontWeight.Medium, color = muted)) { append(lead) }
+        if (lead.isNotEmpty()) withStyle(SpanStyle(fontSize = style.fontSize * 0.61f, fontWeight = FontWeight.Medium, color = if (lead.startsWith(MINUS)) color else muted)) { append(lead) }
         append(text.drop(lead.length))
     }
     // A new amount slides up into place as the old one leaves (2026-12-12). Android's "Remove animations" setting
@@ -221,17 +223,24 @@ fun ListRow(
     ) { Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
-/** An entry as a row: money in is green with a +, money out has a −, a transfer has no sign. In a day card ([bare]) it
+/** An amount's colour by its entry's kind: income green, a move between one's own accounts grey, spending plain ink. */
+@Composable
+fun figureColorOf(kind: String): Color = when (kind) {
+    "income" -> LocalTokens.current.positive
+    "transfer" -> LocalTokens.current.muted
+    else -> LocalTokens.current.text
+}
+
+/** An entry as a row: money in is green with a +, spending is a plain amount, a transfer a grey one. In a day card ([bare]) it
  * leads with the bare icon and says a second line only when the server has one (2026-12-13). */
 @Composable
 fun EntryRowView(row: TransactionRow, books: Books, below: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
-    val t = LocalTokens.current
     ListRow(
         icon = row.icon.ifEmpty { null },
         title = row.title,
         line = lineText(row.line),
         figure = signedMoney(row.amount, books.grouping, books.currency, signOfKind(row.kind)),
-        figureColor = if (row.kind == "income") t.positive else t.text,
+        figureColor = figureColorOf(row.kind),
         onClick = onClick,
         tint = row.tint,
         bare = true,

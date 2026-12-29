@@ -96,10 +96,11 @@ struct HeroFigure: View {
     @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads.
+        // Whatever stands before the digits (a sign, the ₹) is smaller and quieter, so the number leads; a minus is rare
+        // and matters, so it keeps the figure's colour.
         let lead = String(text.prefix { !$0.isNumber })
         let digits = String(text.dropFirst(lead.count))
-        Text("\(Text(lead).font(.bigFigure(size * scale * 0.61)).foregroundStyle(Tokens.muted))\(Text(digits))")
+        Text("\(Text(lead).font(.bigFigure(size * scale * 0.61)).foregroundStyle(lead.hasPrefix(minus) ? color : Tokens.muted))\(Text(digits))")
             .font(.bigFigure(size * scale, weight: .semibold))
             .tracking(-1)
             .foregroundStyle(color)
@@ -180,7 +181,16 @@ struct RowStack<Content: View>: View {
     }
 }
 
-/// An entry as a row: money in is green with a +, money out has a −, a transfer has no sign. In a day card it leads
+/// An amount's colour by its entry's kind: income green, a move between one's own accounts grey, spending plain ink.
+func figureColor(ofKind kind: String) -> Color {
+    switch kind {
+    case "income": return Tokens.positive
+    case "transfer": return Tokens.muted
+    default: return Tokens.text
+    }
+}
+
+/// An entry as a row: money in is green with a +, spending is a plain amount, a transfer a grey one. In a day card it leads
 /// with the bare icon and says a second line only when the server has one (2026-12-13).
 struct EntryRowView: View {
     let row: TransactionRow
@@ -192,7 +202,7 @@ struct EntryRowView: View {
             title: row.title,
             line: row.line.map { $0.joint + $0.text }.joined(),
             figure: signedMoney(row.amount, books.grouping, books.currency, sign(ofKind: row.kind)),
-            figureColor: row.kind == "income" ? Tokens.positive : Tokens.text,
+            figureColor: figureColor(ofKind: row.kind),
             tint: row.tint,
             bare: bare)
     }

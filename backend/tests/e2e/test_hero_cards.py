@@ -116,7 +116,7 @@ def test_the_accounts_hero_is_net_worth_with_the_budget_and_savings_and_loans_un
     hero = page.get_by_test_id("accounts-hero")
     expect(hero).to_contain_text("Net worth")
     # Checking: 5,000 less the market's 40 and the 500 lent to Alice, who owes it (Cash too), less the 300 owed on Amex
-    expect(page.get_by_test_id("accounts-key")).to_contain_text("Budget +₹4,660")
+    expect(page.get_by_test_id("accounts-key")).to_contain_text("Budget ₹4,660")
     expect(page.get_by_test_id("accounts-key")).to_contain_text("Savings and loans")
     worth = api.get("/views/accounts")["net_worth"]
     expect(page.get_by_test_id("net-worth")).to_contain_text(f"{float(worth):,.2f}".removesuffix(".00"))

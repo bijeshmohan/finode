@@ -43,19 +43,26 @@ export function withCurrency(text: string, code: string | null): string {
   return symbol === undefined ? `${text} ${code}` : `${symbol}${text}`;
 }
 
-/** Which way an amount goes: "+" in, "−" out, none for a move that is neither (or a zero). */
+/** What stands between a sign and the ₹: a narrow space that never breaks a line. The ₹ has two bars of its own, and a sign
+ * against them reads as a third (the owner's choice, 2026-12-29). */
+export const SIGN_GAP = "\u202f";
+
+/** The sign an amount shows: "+" for money that came in, "−" below zero, none for the rest. */
 export type Sign = "+" | "−" | "";
 
-/** The sign a balance shows by its own value: "+" above zero, "−" below, none at zero. */
-export function signOf(value: string): Sign {
+/** The sign a balance shows: none, held or owed, since its page or heading says which; "−" once an account is below zero,
+ * "+" once more was paid on a card or a loan than was `owed` (the owner's choice, 2026-12-29). */
+export function balanceSign(value: string, owed = false): Sign {
   const text = formatMoney(value, "western");
-  if (!/[1-9]/.test(text)) return "";
-  return text.startsWith(MINUS) ? MINUS : "+";
+  if (!text.startsWith(MINUS) || !/[1-9]/.test(text)) return "";
+  return owed ? "+" : MINUS;
 }
 
-/** An amount with its sign in front of the currency (+₹1,200.00, −₹500.00, ₹0.00; +5.00 USD): the digits are the
- * amount's size, the sign says which way it went (the owner's choice, 2026-12-07). */
+/** An amount with its sign, if any, in front of the currency (+ ₹1,200, − ₹500, ₹0; +5 USD): the digits are the amount's
+ * size. */
 export function signedMoney(value: string, grouping: Grouping, code: string | null, sign: Sign): string {
   const text = formatMoney(value, grouping);
-  return sign + withCurrency(text.startsWith(MINUS) ? text.slice(MINUS.length) : text, code);
+  const size = withCurrency(text.startsWith(MINUS) ? text.slice(MINUS.length) : text, code);
+  if (sign === "") return size;
+  return sign + (symbolOf(code) === undefined ? "" : SIGN_GAP) + size;
 }

@@ -9,16 +9,12 @@ import app.finode.money.signedMoney
 /** Where a row leads: a page pushed over the tab, by its route ("account/<id>", "entry/<id>"…). */
 typealias Open = (String) -> Unit
 
-/** An account's or a category's entry: in green with a + when money came in, − when it went out; in a day card, led by
+/** An account's or a category's entry: in green with a + when money came in, plain when it went out; in a day card, led by
  * the bare icon (2026-12-13). */
 @Composable
 internal fun RegisterRowView(row: RegisterRow, books: Books, open: Open, showBalance: Boolean) {
     val t = LocalTokens.current
-    val sign = when {
-        row.inflow -> Sign.IN
-        row.outflow -> Sign.OUT
-        else -> Sign.NONE
-    }
+    val sign = if (row.inflow) Sign.IN else Sign.NONE
     ListRow(
         icon = row.icon,
         title = row.title,

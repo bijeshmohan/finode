@@ -98,6 +98,7 @@ struct AccountScreen: View {
                                 ListRow(icon: u.icon.isEmpty ? nil : u.icon, title: u.title,
                                         line: shortDate(u.date, today: books.today) + " · " + u.line.map { $0.joint + $0.text }.joined(),
                                         figure: signedMoney(u.amount, books.grouping, books.currency, sign(ofKind: u.kind)),
+                                        figureColor: figureColor(ofKind: u.kind),
                                         tint: u.tint, bare: true)
                             }
                         }
@@ -194,14 +195,14 @@ struct AccountScreen: View {
     private func figure(_ v: AccountView) -> (text: String, says: String) {
         if let c = v.cycle { return c.current ? (money(c.spent), "Spent so far") : (money(c.statementBalance ?? "0"), "Statement") }
         if let m = v.month { return (standing(m.closing, owed: m.owed), "Balance") }
-        return (signedMoney(v.balance, books.grouping, books.currency, sign(of: v.balance)), "Balance today")
+        return (signedMoney(v.balance, books.grouping, books.currency, balanceSign(v.balance)), "Balance today")
     }
 
     /// What explains it: a line or two, the bill with Pay, and the bars.
     @ViewBuilder private func hero(_ v: AccountView) -> some View {
         if let c = v.cycle {
             if c.current {
-                FactLine([Fact("Spent so far")] + (v.bill.map { [Fact(money($0.owedTotal), "owed in all")] } ?? []))
+                FactLine([Fact("Spent so far")] + (v.bill.map { [Fact(money($0.owedTotal), "in all")] } ?? []))
                 if let bill = v.bill, sign(of: bill.bill) != .none { lastBill(bill, soon: v.billSoon) }
             } else {
                 FactLine([Fact("Statement"), Fact(money(c.spent), "spent"), Fact(money(c.paid), "paid")])
@@ -240,10 +241,10 @@ struct AccountScreen: View {
 
     /// What went in and out of it in the month.
     private func facts(_ m: AccountMonth) -> [Fact] {
-        // Green and "+" only for money that came in.
+        // Green only for money that came in; the word beside it says so, with no "+".
         let came = !m.owed && sign(of: m.moneyIn) != .none
         var facts = asOf(m.month, current: m.current, today: books.today)
-        facts.append(Fact((came ? "+" : "") + money(m.moneyIn), m.owed ? "added" : "in", ink: came ? Tokens.positive : Tokens.text))
+        facts.append(Fact(money(m.moneyIn), m.owed ? "added" : "in", ink: came ? Tokens.positive : Tokens.text))
         facts.append(Fact(money(m.moneyOut), m.owed ? "repaid" : "out"))
         return facts
     }
@@ -273,9 +274,9 @@ struct AccountScreen: View {
         .padding(.top, 6)
     }
 
-    /// A balance signed as it stands for the person: what is held "+", what is owed "−".
+    /// A balance with its sign, if it has one (`balanceSign`).
     private func standing(_ balance: String, owed: Bool) -> String {
-        signedMoney(balance, books.grouping, books.currency, owedSign(balance, owed: owed))
+        signedMoney(balance, books.grouping, books.currency, balanceSign(balance, owed: owed))
     }
 
     private func money(_ value: String) -> String { withCurrency(formatMoney(value, books.grouping), books.currency) }

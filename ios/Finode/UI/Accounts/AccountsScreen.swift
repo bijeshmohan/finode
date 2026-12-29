@@ -64,21 +64,13 @@ struct AccountsScreen: View {
                             .accessibilityLabel("How net worth is worked out")
                     }
                 }
-                // The sign is small and grey with the currency (the owner's choice, 2026-12-07).
-                HStack(alignment: .lastTextBaseline, spacing: 0) {
-                    let symbol = withCurrency("", books.currency)
-                    Text(sign(of: v.netWorth).rawValue + (symbol.hasPrefix(" ") ? "" : symbol))
-                        .font(.bigFigure(28 * scale)).foregroundStyle(Tokens.muted)
-                    Text(formatMoney(v.netWorth, books.grouping).replacingOccurrences(of: minus, with: ""))
-                        .font(.bigFigure(46 * scale, weight: .semibold)).tracking(-1).foregroundStyle(Tokens.text)
-                        .lineLimit(1).minimumScaleFactor(0.55)
-                }
+                HeroFigure(text: signedMoney(v.netWorth, books.grouping, books.currency, balanceSign(v.netWorth)))
                 if let inBudget = v.inBudget, let outside = v.outsideBudget {
                     // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for Reserve
                     // and Loan; the type symbols below take the same colours.
                     VStack(alignment: .leading, spacing: 2) {
-                        KeyLine(color: BudgetColour.of(true), text: "Budget " + signedMoney(inBudget, books.grouping, books.currency, sign(of: inBudget)))
-                        KeyLine(color: BudgetColour.of(false), text: "Savings and loans " + signedMoney(outside, books.grouping, books.currency, sign(of: outside)))
+                        KeyLine(color: BudgetColour.of(true), text: "Budget " + signedMoney(inBudget, books.grouping, books.currency, balanceSign(inBudget)))
+                        KeyLine(color: BudgetColour.of(false), text: "Savings and loans " + signedMoney(outside, books.grouping, books.currency, balanceSign(outside)))
                     }
                 } else {
                     Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
@@ -96,14 +88,14 @@ struct AccountsScreen: View {
                     if let contacts {
                         NavigationLink(value: Page.contacts) {
                             ListRow(icon: nil, title: "Contacts", line: nil,
-                                    figure: signedMoney(contacts, books.grouping, books.currency, owedSign(contacts, owed: kind.owed)))
+                                    figure: signedMoney(contacts, books.grouping, books.currency, balanceSign(contacts, owed: kind.owed)))
                         }
                     }
                 } header: {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         TypeSymbol(icon: kind.icon, inBudget: kind.inBudget ?? true)
                         TotalHeader(text: kind.name,
-                                    total: signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, owed: kind.owed)))
+                                    total: signedMoney(kind.total, books.grouping, books.currency, balanceSign(kind.total, owed: kind.owed)))
                     }
                 }
                 .headerProminence(.increased)
@@ -122,14 +114,14 @@ struct AccountsScreen: View {
     private func accountRow(_ card: AccountCard) -> some View {
         NavigationLink(value: Page.account(card.id)) {
             ListRow(icon: nil, title: card.name + (card.closed ? " · closed" : ""), line: nil,
-                    figure: signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, owed: card.owed)))
+                    figure: signedMoney(card.balance, books.grouping, books.currency, balanceSign(card.balance, owed: card.owed)))
         }
     }
 
     private func summary(_ v: AccountsView) -> String {
-        var s = signedMoney(v.inAccounts, books.grouping, books.currency, sign(of: v.inAccounts)) + " in your accounts"
+        var s = signedMoney(v.inAccounts, books.grouping, books.currency, balanceSign(v.inAccounts)) + " in your accounts"
         if sign(of: v.owedOnCards) != .none {
-            s += " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, owedSign(v.owedOnCards, owed: true)) + " on cards"
+            s += " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, balanceSign(v.owedOnCards, owed: true)) + " on cards"
         }
         return s
     }
@@ -177,12 +169,12 @@ private struct NetWorthSheet: View {
                 Section {
                     ForEach(v.netWorthLines) { line in
                         LabeledContent((line.owed ? "less " : "") + line.name,
-                                       value: signedMoney(line.amount, books.grouping, books.currency, line.owed ? .outgoing : sign(of: line.amount)))
+                                       value: signedMoney(line.amount, books.grouping, books.currency, balanceSign(line.amount, owed: line.owed)))
                     }
                 } footer: {
                     Text("Every account at what was paid, Reserve, Loan and contacts included.")
                 }
-                LabeledContent("Net worth", value: signedMoney(v.netWorth, books.grouping, books.currency, sign(of: v.netWorth)))
+                LabeledContent("Net worth", value: signedMoney(v.netWorth, books.grouping, books.currency, balanceSign(v.netWorth)))
                     .fontWeight(.semibold)
             }
             .navigationTitle("Net worth")

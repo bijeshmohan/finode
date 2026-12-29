@@ -53,7 +53,7 @@ export function UpcomingCard({ items, total, open, onOpen }: CardProps) {
                     <RowLine line={it.line} />
                   </span>
                 </span>
-                <span className={it.income ? styles.income : undefined}>
+                <span className={it.income ? styles.income : it.kind === "transfer" ? styles.quiet : undefined}>
                   <SignedAmount value={it.amount} sign={KIND_SIGN[it.kind]} />
                 </span>
               </button>

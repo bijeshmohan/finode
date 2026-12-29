@@ -18,11 +18,12 @@ import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { monthBars, PeriodBars } from "../../components/PeriodBars";
 import { PeriodLine } from "../../components/PeriodLine";
+import { SignedAmount } from "../../components/SignedAmount";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu } from "../../components/Menu";
 import { InBar, InBarActions } from "../../components/TopBar";
 import { friendlyDate, monthLabel } from "../../lib/dates";
-import { formatMoney, signedMoney, withCurrency } from "../../lib/money";
+import { balanceSign, formatMoney, signedMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { Money } from "./EnvelopesPage";
 import styles from "./Envelopes.module.css";
@@ -32,6 +33,16 @@ import { creditLine } from "./credit";
 import { MergeSheet } from "./MergeSheet";
 import { MoveSheet, type Pot } from "./MoveSheet";
 import { type EnvelopeLine, type EnvelopeView, useEnvelope } from "./queries";
+
+/** What a line did to the envelope: green with a + when money went in, plain when it left, as in an account's list. */
+function Moved({ value }: { value: string }) {
+  const out = value.startsWith("-");
+  return (
+    <span className={out ? styles.figure : `${styles.figure} ${styles.into}`}>
+      <SignedAmount value={value} sign={out ? "" : "+"} />
+    </span>
+  );
+}
 
 function title(line: EnvelopeLine): string {
   const other = line.other_name ?? "Unallocated";
@@ -116,7 +127,7 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
           </p>
           <p className={styles.started}>
             {month.current ? "Today" : "At the month's end"} · started at{" "}
-            {signedMoney(month.opening, grouping, code, month.opening.startsWith("-") ? "−" : "")}
+            {signedMoney(month.opening, grouping, code, balanceSign(month.opening))}
           </p>
           <dl className={styles.facts}>
             {facts.map(([label, amount]) => (
@@ -205,7 +216,7 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
                     <span className={styles.name}>{title(line)}</span>
                     <span className={styles.sub}>{money(line.balance)} left</span>
                   </span>
-                  <Money value={line.amount} plain />
+                  <Moved value={line.amount} />
                 </>
               );
               const entry = line.transaction_id;

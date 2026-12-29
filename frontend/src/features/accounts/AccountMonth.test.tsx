@@ -80,8 +80,8 @@ describe("a bank account's page, one month at a time", () => {
     expect(await screen.findByText("November")).toBeInTheDocument();
     expect(screen.getByTestId("summary")).toHaveTextContent(/^November · 1 transaction$/);
     expect(hero()).toHaveTextContent("920");
-    expect(hero()).toHaveTextContent("Today · started at +1,270");
-    expect(hero()).toHaveTextContent(/Money in\s*\+50/);
+    expect(hero()).toHaveTextContent("Today · started at 1,270");
+    expect(hero()).toHaveTextContent(/Money in\s*50/);
     expect(hero()).toHaveTextContent(/Money out\s*400/);
     expect(screen.getByRole("button", { name: /Rent/ })).toBeInTheDocument();
   });
@@ -118,8 +118,8 @@ describe("a bank account's page, one month at a time", () => {
     expect(router.state.location.search).toBe("?month=2026-10");
     expect(screen.getByTestId("summary")).toHaveTextContent("October · 2 transactions");
     expect(hero()).toHaveTextContent("1,270");
-    expect(hero()).toHaveTextContent("At the month's end · started at +1,000");
-    expect(hero()).toHaveTextContent(/Money in\s*\+500/);
+    expect(hero()).toHaveTextContent("At the month's end · started at 1,000");
+    expect(hero()).toHaveTextContent(/Money in\s*500/);
     expect(screen.getByRole("button", { name: /Groceries/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^November 2026, / }));
     // This month: the address drops the month.
@@ -127,14 +127,14 @@ describe("a bank account's page, one month at a time", () => {
     expect(router.state.location.search).toBe("");
   });
 
-  it("a loan says what was added and repaid, and owes with a minus", async () => {
+  it("a loan says what was added and repaid, and has no minus", async () => {
     renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,
       [PAGE]: [200, account({ name: "Car loan", sub: "Loan", month: { ...NOV, owed: true }, nearest: "2026-10-04" })],
     });
     expect(await screen.findByText("Repaid")).toBeInTheDocument();
-    expect(hero()).toHaveTextContent("−920");
-    expect(hero()).toHaveTextContent("started at −1,270");
+    expect(hero()).toHaveTextContent("920");
+    expect(hero()).toHaveTextContent("started at 1,270");
     expect(hero()).toHaveTextContent(/Added\s*50Repaid\s*400/);
     expect(screen.getByTestId("summary")).toHaveTextContent(/^November$/);
   });

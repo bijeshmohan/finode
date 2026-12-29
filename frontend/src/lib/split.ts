@@ -5,7 +5,7 @@
 import Big from "big.js";
 
 import { type Grouping, groupingFor } from "./amount";
-import { formatMoney, symbolOf } from "./money";
+import { formatMoney, SIGN_GAP, symbolOf } from "./money";
 
 /** An amount as typed ("1,234.50", "−5") as a number, or null when it is empty or not a number. */
 function read(text: string): Big | null {
@@ -155,7 +155,8 @@ export function shortAmount(value: string, code: string | null): string {
   if (exact === null) return value;
   const grouping = groupingFor(code);
   // The sign stands before the currency, as on an account's card.
-  const symbol = (exact.lt(0) ? "−" : "") + (symbolOf(code) ?? "");
+  const own = symbolOf(code);
+  const symbol = (exact.lt(0) ? "−" + (own === undefined ? "" : SIGN_GAP) : "") + (own ?? "");
   const size = exact.abs();
   if (size.lt(1000)) return symbol + formatMoney(size.toFixed(), grouping);
   if (size.lt(100_000)) return symbol + formatMoney(size.toFixed(0), grouping);

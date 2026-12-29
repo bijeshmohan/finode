@@ -19,8 +19,10 @@ interface ListProps {
   onOpen: (id: string) => void;
 }
 
-/** Spending goes out ("−"), earning comes in ("+"); a move between one's own accounts is neither. */
-export const KIND_SIGN: Readonly<Record<Row["kind"], Sign>> = { expense: "−", income: "+", transfer: "" };
+/** Only income has a sign: most entries are spending, so a minus on each says nothing (the owner's choice, 2026-12-29). A move
+ * between one's own accounts is grey. */
+export const KIND_SIGN: Readonly<Record<Row["kind"], Sign>> = { expense: "", income: "+", transfer: "" };
+export const KIND_TONE = { expense: "plain", income: "in", transfer: "quiet" } as const;
 
 function Entry({ row, today, onOpen }: { row: Row; today: string; onOpen: (id: string) => void }) {
   return (
@@ -37,7 +39,7 @@ function Entry({ row, today, onOpen }: { row: Row; today: string; onOpen: (id: s
         }
         detail={row.line.length > 0 ? <RowLine line={row.line} /> : undefined}
         figure={<SignedAmount value={row.amount} sign={KIND_SIGN[row.kind]} />}
-        figureTone={row.kind === "income" ? "in" : "plain"}
+        figureTone={KIND_TONE[row.kind]}
         onClick={() => {
           onOpen(row.id);
         }}

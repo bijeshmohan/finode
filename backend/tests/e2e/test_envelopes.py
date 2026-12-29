@@ -26,7 +26,7 @@ def test_fill_spend_and_cover(signed_in_page: Page, api: Api, books):
     )
     page.reload()
     needs = page.get_by_test_id("needs-you")
-    expect(needs.get_by_role("link", name=re.compile("^Rent"))).to_contain_text("−₹300")
+    expect(needs.get_by_role("link", name=re.compile("^Rent"))).to_contain_text("−\u202f₹300")
     page.get_by_role("button", name="Cover Rent").click()
     cover = page.get_by_role("dialog", name="Cover Rent")
     cover.get_by_role("button", name="Move money").click()
@@ -52,7 +52,7 @@ def test_the_page_starts_with_the_envelopes_when_nothing_needs_you(signed_in_pag
     api.post("/envelopes/moves", to_envelope_id=shop, amount="700")
     page.set_viewport_size({"width": 320, "height": 700})
     page.reload()
-    expect(page.get_by_test_id("unallocated-figure")).to_have_text("−₹700")
+    expect(page.get_by_test_id("unallocated-figure")).to_have_text("−\u202f₹700")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scrolling"
     page.get_by_role("button", name="Take back").click()
     page.get_by_role("dialog", name="Take back").get_by_role("button", name="Move money").click()
@@ -142,7 +142,7 @@ def test_card_spending_is_kept_in_credit_dues_until_the_bill_is_paid(signed_in_p
     expect(sheet).to_be_hidden()
     page.goto("/envelopes")
     expect(page.get_by_test_id("needs-you").get_by_role("link", name=re.compile("^Credit Dues"))).to_contain_text(
-        "−₹100"
+        "−\u202f₹100"
     )
     page.get_by_role("button", name="Cover Credit Dues").click()
     cover = page.get_by_role("dialog", name="Cover Credit Dues")

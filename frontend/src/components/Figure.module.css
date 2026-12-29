@@ -7,3 +7,6 @@
   color: var(--muted);
   vertical-align: 0.3em;
 }
+.below {
+  color: inherit;
+}

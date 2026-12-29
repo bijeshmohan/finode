@@ -66,6 +66,7 @@ import app.finode.ui.components.SheetData
 import app.finode.ui.components.byDay
 import app.finode.ui.components.earlyRow
 import app.finode.ui.components.emptyPage
+import app.finode.ui.components.figureColorOf
 import app.finode.ui.components.lineText
 import app.finode.ui.components.loadsMore
 import app.finode.ui.components.monthBarsOf
@@ -197,6 +198,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                                     title = u.title,
                                     line = shortDate(u.date, books.today) + " · " + lineText(u.line),
                                     figure = signedMoney(u.amount, books.grouping, books.currency, signOfKind(u.kind)),
+                                    figureColor = figureColorOf(u.kind),
                                     onClick = { open("entry/${u.id}") },
                                     tint = u.tint,
                                     bare = true,

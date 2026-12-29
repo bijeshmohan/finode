@@ -81,7 +81,7 @@ describe("the Envelopes page", () => {
     const card = await screen.findByTestId("needs-you");
     expect(within(card).getByText("₹1,06,007.81")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Fill envelopes" })).toBeInTheDocument();
-    expect(within(card).getByText("−₹2,403")).toBeInTheDocument();
+    expect(within(card).getByText("− ₹2,403")).toBeInTheDocument();
     const sort = within(card).getByRole("link", { name: /4 entries to sort/ });
     expect(sort).toHaveAttribute("href", "/envelopes/to-sort");
     expect(sort).toHaveTextContent("₹2,340");
@@ -110,7 +110,7 @@ describe("the Envelopes page", () => {
         { id: "m", date: "2026-11-02", from_envelope_id: FOOD, to_envelope_id: null, amount: "2000.00" },
       ],
     });
-    expect(await screen.findByText("−₹2,000")).toBeInTheDocument();
+    expect(await screen.findByText("− ₹2,000")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Fill envelopes" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Take back" }));
     const dialog = await screen.findByRole("dialog", { name: "Take back" });
@@ -197,7 +197,7 @@ describe("Credit Dues", () => {
     });
     const link = await screen.findByRole("link", { name: /Credit Dues/ });
     expect(screen.getByTestId("needs-you")).toContainElement(link);
-    expect(within(link).getByText("−₹100")).toBeInTheDocument();
+    expect(within(link).getByText("− ₹100")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Credit Dues/ })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Cover Credit Dues" }));
     const dialog = await screen.findByRole("dialog");
@@ -379,8 +379,8 @@ describe("one envelope's page", () => {
     await userEvent.click(screen.getByRole("button", { name: /^October 2026, / }));
     expect(await screen.findByText("Filled from Unallocated")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?month=2026-10");
-    expect(screen.getByTestId("envelope-figure")).toHaveTextContent("₹−20");
-    expect(screen.getByRole("region", { name: "Balance" })).toHaveTextContent("At the month's end · started at −₹520");
+    expect(screen.getByTestId("envelope-figure")).toHaveTextContent("− ₹20");
+    expect(screen.getByRole("region", { name: "Balance" })).toHaveTextContent("At the month's end · started at − ₹520");
     expect(screen.queryByRole("button", { name: "Fill" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Move" })).not.toBeInTheDocument();
   });
