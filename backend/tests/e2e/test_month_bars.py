@@ -5,7 +5,7 @@ import re
 from datetime import date
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 
 from finode.clock import local_today
 
@@ -83,3 +83,36 @@ def test_a_tap_goes_to_a_month_and_scrolling_only_looks(signed_in_page: Page, ye
         page.goto(path)
         expect(row.locator("[aria-pressed=true]")).to_have_accessible_name(re.compile(f"^{names[0]}, "))
         assert names[0] in row.evaluate(SEEN), path
+
+
+def test_the_bars_grow_when_a_page_is_opened_and_only_then(browser: Browser, signed_in_page: Page, server: str, year):
+    # The other tests ask for less motion, which stops this too.
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844}, base_url=server, storage_state=signed_in_page.context.storage_state()
+    )
+    try:
+        page = context.new_page()
+        page.set_default_timeout(8000)
+        page.add_init_script(
+            "window.grew = 0; addEventListener('animationstart', e => { if (e.target.matches('[aria-label=Months] *')) grew++ })"
+        )
+        page.goto("/accounts")
+        page.get_by_role("link", name=re.compile("^Checking")).click()
+        row = page.get_by_role("group", name="Months", exact=True)
+        expect(row).to_be_visible()
+        page.wait_for_function("grew > 0")
+        expect(row).not_to_have_attribute("data-grow", "yes")
+
+        # Another month, and the way back from a page opened over this one, leave them standing.
+        page.evaluate("grew = 0")
+        row.get_by_role("button", name=re.compile(f"^{back(2):%B %Y}, ")).click()
+        page.wait_for_url(re.compile("month="))
+        page.get_by_label("More actions").click()
+        page.get_by_role("link", name="Edit", exact=True).click()
+        expect(row).not_to_be_visible()
+        page.go_back()
+        expect(row.locator("[aria-pressed=true]")).to_have_accessible_name(re.compile(f"^{back(2):%B %Y}, "))
+        page.wait_for_timeout(300)
+        assert page.evaluate("grew") == 0
+    finally:
+        context.close()

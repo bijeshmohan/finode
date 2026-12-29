@@ -74,13 +74,15 @@ struct PeriodBars: View {
     /// The bar of the month or the cycle the page shows.
     let selected: String
     let books: Books
-    /// The left edge when a bar was last tapped, kept by the page: its list is made anew for every month.
+    /// The left edge when the bars came or one was last tapped, kept by the page: its list is made anew for every month.
     @Binding var start: Double?
     /// Balances of what is owed (a loan), which are below zero: a bar stands by how much it is.
     var owed = false
     let onPick: (String) -> Void
     /// The left edge now.
     @State private var left: Double
+    /// The bars grow from the foot once, when their page is opened: nil in `start` says that they were not here yet.
+    @State private var grown: Bool
     @ScaledMetric(relativeTo: .caption) private var plot: CGFloat = 72
     @ScaledMetric(relativeTo: .caption) private var line: CGFloat = 16
     @State private var tapped: Double?
@@ -94,6 +96,7 @@ struct PeriodBars: View {
         self.owed = owed
         self.onPick = onPick
         _left = State(initialValue: BarWindow(bars: bars).start(selected, from: start.wrappedValue))
+        _grown = State(initialValue: start.wrappedValue != nil)
     }
 
     private var thisYear: String { String(books.today.prefix(4)) }
@@ -115,12 +118,12 @@ struct PeriodBars: View {
                         .accessibilityHidden(true)
                 }
                 // Nothing, or less than nothing, is a stub: the month is still there to tap.
-                BarMark(x: .value("Month", Double(i) + 0.5), y: .value("Amount", max(height(bar), top * 0.05)), width: .fixed(34))
+                BarMark(x: .value("Month", Double(i) + 0.5), y: .value("Amount", grown ? max(height(bar), top * 0.05) : top * 0.001), width: .fixed(34))
                     .cornerRadius(6)
                     .foregroundStyle(bar.id == selected ? Tokens.text : Tokens.text.opacity(0.17))
                     .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
                         if bar.id == selected {
-                            Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text)
+                            Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0)
                         }
                     }
                     // The names go with the bars: as the chart's axis they were gone while the bars moved.
@@ -168,6 +171,12 @@ struct PeriodBars: View {
         // A month gone to another way (an empty month's button) brings its bar into view.
         .onChange(of: selected) { _, id in left = window.start(id, from: left) }
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: top)
+        .onAppear {
+            guard !grown else { return }
+            start = left
+            // A moment late, so that it is seen while the page comes in from the right.
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.35).delay(0.12)) { grown = true }
+        }
         .frame(height: plot + names)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)

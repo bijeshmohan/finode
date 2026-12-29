@@ -83,6 +83,13 @@ export function PeriodBars({
     box.dataset.placed = "yes";
     box.scrollLeft = next * width;
     setFirst(next);
+    // The bars grow once, when their page is opened: not when another month is chosen, nor on the way back to it
+    // (`data-motion`, how the screen arrived: Layout).
+    const screen = box.closest<HTMLElement>("[data-motion]");
+    if (screen && !screen.dataset.barsGrown) {
+      screen.dataset.barsGrown = "yes";
+      if (screen.dataset.motion !== "back") box.dataset.grow = "yes";
+    }
   }, [at, newest]);
 
   if (bars.length === 0 || (bars.length === 1 && at === 0)) return null;
@@ -101,6 +108,7 @@ export function PeriodBars({
       className={inCard ? `${styles.bars} ${styles.inCard}` : styles.bars}
       role="group"
       aria-label="Months"
+      onAnimationEnd={(e) => delete e.currentTarget.dataset.grow}
       onScroll={(e) => {
         const box = e.currentTarget;
         const next = Math.round((box.scrollLeft * SHOWN) / (box.clientWidth || 1));

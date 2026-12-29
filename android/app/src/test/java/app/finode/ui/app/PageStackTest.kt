@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import app.finode.ui.components.FinodeTheme
+import app.finode.ui.components.LocalBarsGrown
 import app.finode.ui.components.Page
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -60,6 +62,7 @@ class PageStackTest {
 
     private var tab by mutableStateOf("Envelopes")
     private var pages by mutableStateOf(emptyList<String>())
+    private val grown = mutableMapOf<String, MutableState<Boolean>>()
 
     /** Every page is a long list named for its place; a row opens an entry over it. */
     @Before
@@ -72,6 +75,7 @@ class PageStackTest {
                     pages = pages,
                     onBack = { if (pages.isEmpty()) tab = "Envelopes" else pages = pages.dropLast(1) },
                 ) { place ->
+                    grown[place] = LocalBarsGrown.current
                     Column(Modifier.testTag(place)) {
                         Text("Page $place")
                         LazyColumn {
@@ -158,6 +162,20 @@ class PageStackTest {
         go("Tags")
         go("Accounts")
         compose.onNodeWithText("Accounts row 50").assertIsDisplayed()
+    }
+
+    @Test
+    fun `bars that grew stay grown on the way back, and grow again on a page opened anew`() {
+        go("Accounts", "account")
+        assertEquals(false, grown.getValue("Accounts|account").value)
+        compose.runOnUiThread { grown.getValue("Accounts|account").value = true }
+        go("Accounts", "account", "entry")
+        assertEquals(false, grown.getValue("Accounts|account|entry").value)
+        letGo()
+        assertEquals(true, grown.getValue("Accounts|account").value)
+        letGo()
+        go("Accounts", "account")
+        assertEquals(false, grown.getValue("Accounts|account").value)
     }
 
     @Test

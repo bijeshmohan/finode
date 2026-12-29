@@ -1,3 +1,5 @@
+import SwiftUI
+import UIKit
 import XCTest
 @testable import Finode
 
@@ -44,5 +46,71 @@ final class PeriodBarsTests: XCTestCase {
         XCTAssertEqual(PeriodBar.bills([open, last]).map(\.name), ["Oct", "Now"])
         XCTAssertEqual(PeriodBar.bills([open, last]).map(\.amount), ["120.00", "90.00"])
         XCTAssertEqual(PeriodBar.bills([open]), [])
+    }
+}
+
+/// The bars grow from their foot when a page is opened (2026-12-29), and stand at once when they did so before.
+@MainActor
+final class GrowingBarsTests: XCTestCase {
+    private struct Page: View {
+        @State var start: Double?
+        var body: some View {
+            PeriodBars(bars: PeriodBar.months((1...11).map { MonthBar(month: String(format: "2026-%02d", $0), amount: "\($0)50.00") }, shown: "2026-11"),
+                       selected: "2026-11", books: Books(today: "2026-11-13", currency: "INR"), start: $start) { _ in }
+                .padding()
+        }
+    }
+
+    private var window: UIWindow?
+    private var shots = 0
+
+    override func tearDown() {
+        window?.isHidden = true
+        window = nil
+        super.tearDown()
+    }
+
+    func testTheBarsGrowOnceWhenTheirPageIsOpened() async throws {
+        try XCTSkipIf(UIAccessibility.isReduceMotionEnabled, "Nothing moves then")
+        let opened = try await inks(start: nil)
+        let full = try XCTUnwrap(opened.last)
+        XCTAssertGreaterThan(full, 1000)
+        XCTAssertTrue(opened.contains { $0 < full / 4 }, "\(opened)")
+        XCTAssertTrue(opened.contains { $0 > full / 4 && $0 < full * 9 / 10 }, "\(opened)")
+
+        let again = try await inks(start: 5).filter { $0 > 0 }
+        XCTAssertGreaterThan(try XCTUnwrap(again.min()), full * 9 / 10, "\(again)")
+    }
+
+    /// How many points are in ink (the bar of the month shown) from when the bars come until they stand still.
+    private func inks(start: Double?) async throws -> [Int] {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        self.window?.isHidden = true
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .light
+        self.window = window
+        window.rootViewController = UIHostingController(rootView: Page(start: start))
+        window.makeKeyAndVisible()
+        var found: [Int] = []
+        let began = Date()
+        while Date().timeIntervalSince(began) < 1.5 {
+            found.append(try ink(in: window))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return found
+    }
+
+    private func ink(in window: UIWindow) throws -> Int {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+        shots += 1 // Temporary
+        print("SHOT-BEGIN grow\(shots)\nSHOT:\(UIImage(cgImage: picture.cgImage!.cropping(to: CGRect(x: 0, y: window.bounds.midY - 90, width: window.bounds.width, height: 180))!).jpegData(compressionQuality: 0.5)!.base64EncodedString())\nSHOT-END")
+        let image = try XCTUnwrap(picture.cgImage)
+        var px = [UInt8](repeating: 255, count: image.width * image.height)
+        let context = try XCTUnwrap(CGContext(data: &px, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return px.count { $0 < 60 }
     }
 }

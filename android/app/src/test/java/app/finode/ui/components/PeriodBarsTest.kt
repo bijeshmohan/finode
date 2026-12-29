@@ -5,11 +5,15 @@ import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,6 +24,7 @@ import app.finode.data.api.CycleChoice
 import app.finode.data.api.MonthBar
 import app.finode.money.Grouping
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -79,6 +84,38 @@ class PeriodBarsTest {
         month = "2026-11"
         compose.waitForIdle()
         compose.onNodeWithContentDescription("November 2026, ₹250").assertIsSelected().assertIsDisplayed()
+    }
+
+    /** How many points of the bars are drawn in ink: the month shown, as far as it has grown. */
+    private fun ink(): Int {
+        val px = compose.onNodeWithTag("months").captureToImage().toPixelMap()
+        return (0 until px.width).sumOf { x -> (0 until px.height).count { y -> px[x, y].luminance() < 0.1f } }
+    }
+
+    @Test
+    fun `the bars grow when their page is opened, and stand at once when they grew before`() {
+        val grown = mutableStateOf(false)
+        var shown by mutableStateOf(true)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            FinodeTheme {
+                CompositionLocalProvider(LocalBarsGrown provides grown) {
+                    if (shown) PeriodBars(bars, "2026-11", Books("2026-11-13", "INR", Grouping.INDIAN), rememberLazyListState()) {}
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val flat = ink()
+        compose.mainClock.advanceTimeBy(2000)
+        val tall = ink()
+        assertTrue("$flat, then $tall", tall > 3 * flat)
+        assertTrue(grown.value)
+
+        shown = false
+        compose.mainClock.advanceTimeByFrame()
+        shown = true
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        assertEquals(tall, ink())
     }
 
     @Test
