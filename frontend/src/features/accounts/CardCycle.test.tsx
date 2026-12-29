@@ -103,11 +103,11 @@ function open(path = `/accounts/${ids.visa}`) {
 const hero = () => screen.getByRole("region", { name: "Balance and bill" });
 
 describe("a card's page, one billing cycle at a time", () => {
-  it("opens on this cycle: what was spent in it, what is owed in all, and the last bill to pay", async () => {
+  it("opens on this cycle: what was spent in it, what is on it in all, and the last bill to pay", async () => {
     open();
     expect(await screen.findByText(/Spent so far/)).toBeInTheDocument();
     expect(hero()).toHaveTextContent("1,250");
-    expect(hero()).toHaveTextContent(/Spent so far · 1,750\sowed in all/);
+    expect(hero()).toHaveTextContent(/Spent so far · 1,750\sin all/);
     // This cycle ends today on the picker: its statement day is still to come (the owner's choice, 2026-11-29).
     expect(screen.getByText("2 Nov – Today")).toBeInTheDocument();
     expect(screen.queryByText(/– 1 Dec/)).not.toBeInTheDocument();

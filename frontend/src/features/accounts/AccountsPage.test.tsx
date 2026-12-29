@@ -43,12 +43,12 @@ describe("the Accounts page", () => {
     const banks = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Cash", "Credit"]);
     expect(within(banks).queryByText(/\d accounts?$/)).not.toBeInTheDocument(); // the list shows how many
-    expect(within(banks).getAllByText("+5,000")).toHaveLength(2); // the total, and HDFC's row, signed
+    expect(within(banks).getAllByText("5,000")).toHaveLength(2); // the total, and HDFC's row, with no sign
     expect(within(banks).queryByRole("link", { name: "Cash" })).not.toBeInTheDocument(); // no type pages
     expect(within(banks).getByRole("link", { name: /HDFC/ })).toHaveAttribute("href", `/accounts/${ids.hdfc}`);
     expect(within(banks).queryByRole("link", { name: /^Add/ })).not.toBeInTheDocument();
     const cards = sectionOf(screen.getByRole("heading", { name: "Credit" }));
-    expect(within(cards).getAllByText("−300")).toHaveLength(2); // what is owed carries a minus
+    expect(within(cards).getAllByText("300")).toHaveLength(2); // what is owed has none either: the heading says it
     expect(within(cards).queryByText(/Bill/)).not.toBeInTheDocument(); // the bill is on the card's own page
   });
 
@@ -56,7 +56,7 @@ describe("the Accounts page", () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     const banks = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
     const hdfc = within(banks).getByRole("link", { name: /HDFC/ });
-    expect(hdfc).toHaveTextContent("HDFC+5,000");
+    expect(hdfc).toHaveTextContent("HDFC5,000");
   });
 
   it("counts what contacts owe in a type's total, as one last row that opens Contacts", async () => {
@@ -66,7 +66,7 @@ describe("the Accounts page", () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, { ...view, kinds }] });
     const section = sectionOf(await screen.findByRole("heading", { name: "Cash" }));
     const row = within(section).getAllByRole("link").at(-1);
-    expect(row).toHaveTextContent("Contacts+1,500");
+    expect(row).toHaveTextContent("Contacts1,500");
     expect(row).toHaveAttribute("href", "/contacts");
     expect(within(section).getAllByRole("link", { name: /^Contacts/ })).toHaveLength(1);
   });
@@ -117,8 +117,8 @@ describe("the Accounts page", () => {
     renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, accounts()] });
     const hero = await screen.findByTestId("accounts-hero");
     expect(hero).toHaveTextContent("Net worth");
-    expect(screen.getByTestId("net-worth")).toHaveTextContent(/^\+54,700$/);
-    expect(screen.getByTestId("accounts-key")).toHaveTextContent("Budget +4,700Savings and loans +50,000");
+    expect(screen.getByTestId("net-worth")).toHaveTextContent(/^54,700$/);
+    expect(screen.getByTestId("accounts-key")).toHaveTextContent("Budget 4,700Savings and loans 50,000");
   });
 
   it("draws each type's icon once, on its heading, blue for the budget's types; the rows under it have none", async () => {

@@ -30,8 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.finode.data.api.ApiError
 import app.finode.data.api.savedCopy
-import app.finode.money.Sign
-import app.finode.money.signOf
 
 /** Reads a view (again whenever [keys] change) and shows it. The copy the phone kept of it shows at once, and the
  * server's answer replaces it when it comes (2026-12-13: pages open instantly); placeholder shapes only when the phone
@@ -115,11 +113,4 @@ fun PageList(
             item { Spacer(Modifier.height(96.dp)) }
         }
     }
-}
-
-/** A balance signed as it stands for the person: "+" held, "−" owed (and the other way once past zero). */
-fun owedSign(balance: String, owed: Boolean): Sign {
-    val sign = signOf(balance)
-    if (!owed || sign == Sign.NONE) return sign
-    return if (sign == Sign.IN) Sign.OUT else Sign.IN
 }

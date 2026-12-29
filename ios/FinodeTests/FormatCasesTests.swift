@@ -45,11 +45,22 @@ final class FormatCasesTests: XCTestCase {
     }
 
     func testSignedMoney() {
-        XCTAssertEqual(signedMoney("1200", .indian, "INR", .incoming), "+₹1,200")
-        XCTAssertEqual(signedMoney("-1234567.5", .indian, "INR", .outgoing), "−₹12,34,567.50")
+        XCTAssertEqual(signedMoney("1200", .indian, "INR", .incoming), "+\u{202F}₹1,200")
+        XCTAssertEqual(signedMoney("-1234567.5", .indian, "INR", .outgoing), "−\u{202F}₹12,34,567.50")
         XCTAssertEqual(signedMoney("500", .indian, "INR", .none), "₹500")
         XCTAssertEqual(signedMoney("5", .western, "USD", .incoming), "+5 USD")
         XCTAssertEqual(sign(ofKind: "transfer"), Sign.none)
+        XCTAssertEqual(sign(ofKind: "expense"), Sign.none)
+        XCTAssertEqual(sign(ofKind: "income"), Sign.incoming)
+    }
+
+    /// Held or owed, a balance is plain; only below zero, or past what was owed, it has a sign.
+    func testABalanceHasASignOnlyPastZero() {
+        XCTAssertEqual(balanceSign("1200"), Sign.none)
+        XCTAssertEqual(balanceSign("0"), Sign.none)
+        XCTAssertEqual(balanceSign("-640"), Sign.outgoing)
+        XCTAssertEqual(balanceSign("12840", owed: true), Sign.none)
+        XCTAssertEqual(balanceSign("-500", owed: true), Sign.incoming)
     }
 
     func testTyping() {

@@ -12,7 +12,7 @@ import look from "../../components/Page.module.css";
 import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Skeleton } from "../../components/Skeleton";
 import { InBar } from "../../components/TopBar";
-import { formatMoney, withCurrency } from "../../lib/money";
+import { balanceSign, formatMoney, signedMoney, withCurrency } from "../../lib/money";
 import { positive } from "../../lib/split";
 import styles from "./Envelopes.module.css";
 import { FillSheet } from "./FillSheet";
@@ -21,16 +21,14 @@ import { rowFigure } from "./credit";
 import { type EnvelopesView, useEnvelopes } from "../../api/envelopes";
 import type { EnvelopeRow } from "./queries";
 
-/** An amount with its sign before the currency. Red only for a real negative (a short envelope's balance); money
- * spent from an envelope stays plain ink, as in every list (pass `plain`). */
+/** What an envelope holds: a minus only below zero, and red unless `plain`. */
 export function Money({ value, plain = false }: { value: string; plain?: boolean }) {
   const grouping = useGrouping();
   const code = useCurrency();
   const negative = value.startsWith("-");
-  const text = withCurrency(formatMoney(negative ? value.slice(1) : value, grouping), code);
   return (
     <span className={negative && !plain ? `${styles.figure} ${styles.negative}` : styles.figure}>
-      {negative ? `−${text}` : text}
+      {signedMoney(value, grouping, code, balanceSign(value))}
     </span>
   );
 }

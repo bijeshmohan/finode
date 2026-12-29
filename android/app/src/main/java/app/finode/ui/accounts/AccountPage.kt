@@ -37,6 +37,7 @@ import app.finode.data.api.CardBill
 import app.finode.data.api.SavedFirst
 import app.finode.data.books.AccountPages
 import app.finode.money.Sign
+import app.finode.money.balanceSign
 import app.finode.money.formatMoney
 import app.finode.money.monthLabel
 import app.finode.money.shortDate
@@ -69,10 +70,10 @@ import app.finode.ui.components.cycleOf
 import app.finode.ui.components.earlyRow
 import app.finode.ui.components.emptyPage
 import app.finode.ui.components.emptyPeriod
+import app.finode.ui.components.figureColorOf
 import app.finode.ui.components.lineText
 import app.finode.ui.components.loadsMore
 import app.finode.ui.components.monthBarsOf
-import app.finode.ui.components.owedSign
 import app.finode.ui.components.periodLine
 import app.finode.ui.components.quietCycle
 import app.finode.ui.components.quietMonth
@@ -160,8 +161,8 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                 val pay = { amount: String -> open("add/pay=${v.id}&amount=$amount") }
                 val (figure, says) = when {
                     c != null -> if (c.current) money(c.spent) to "Spent so far" else money(c.statementBalance ?: "0") to "Statement"
-                    m != null -> signedMoney(m.closing, books.grouping, books.currency, owedSign(m.closing, m.owed)) to "Balance"
-                    else -> signedMoney(v.balance, books.grouping, books.currency, signOf(v.balance)) to "Balance today"
+                    m != null -> signedMoney(m.closing, books.grouping, books.currency, balanceSign(m.closing, m.owed)) to "Balance"
+                    else -> signedMoney(v.balance, books.grouping, books.currency, balanceSign(v.balance)) to "Balance today"
                 }
                 PageHero(figure, says) {
                     val bill = v.bill
@@ -183,7 +184,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                     } else {
                         FactLine(
                             when {
-                                c != null -> listOfNotNull(Fact(null, "Spent so far"), bill?.let { Fact(money(it.owedTotal), "owed in all") })
+                                c != null -> listOfNotNull(Fact(null, "Spent so far"), bill?.let { Fact(money(it.owedTotal), "in all") })
                                 m != null -> monthFacts(m, books, t.positive)
                                 else -> listOf(Fact(null, "Balance today"))
                             },
@@ -217,6 +218,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                             title = u.title,
                             line = shortDate(u.date, books.today) + " · " + lineText(u.line),
                             figure = signedMoney(u.amount, books.grouping, books.currency, signOfKind(u.kind)),
+                            figureColor = figureColorOf(u.kind),
                             onClick = { open("entry/${u.id}") },
                             tint = u.tint,
                             bare = true,
@@ -275,10 +277,10 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
 /** What went in and out of it in the month. */
 private fun monthFacts(m: AccountMonth, books: Books, green: Color): List<Fact> {
     fun money(value: String) = withCurrency(formatMoney(value, books.grouping), books.currency)
-    // Green and "+" only for money that came in.
+    // Green only for money that came in; the word beside it says so, with no "+".
     val came = !m.owed && signOf(m.moneyIn) != Sign.NONE
     return asOf(m.month, m.current, books.today) + listOf(
-        Fact((if (came) "+" else "") + money(m.moneyIn), if (m.owed) "added" else "in", ink = if (came) green else null),
+        Fact(money(m.moneyIn), if (m.owed) "added" else "in", ink = if (came) green else null),
         Fact(money(m.moneyOut), if (m.owed) "repaid" else "out"),
     )
 }

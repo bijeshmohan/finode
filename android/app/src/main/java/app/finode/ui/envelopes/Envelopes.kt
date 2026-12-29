@@ -51,6 +51,7 @@ import app.finode.data.api.PickGroup
 import app.finode.data.api.PickOption
 import app.finode.money.MINUS
 import app.finode.money.Sign
+import app.finode.money.balanceSign
 import app.finode.money.formatMoney
 import app.finode.money.monthLabel
 import app.finode.money.signOf
@@ -117,7 +118,7 @@ fun rowFigure(row: EnvelopeRowRead): String = if (row.owed != null && row.short)
 
 /** A balance with its sign before the currency; no + for money in an envelope (as on the web). */
 private fun balanceText(value: String, books: Books): String =
-    signedMoney(value, books.grouping, books.currency, if (signOf(value) == Sign.OUT) Sign.OUT else Sign.NONE)
+    signedMoney(value, books.grouping, books.currency, balanceSign(value))
 
 private fun plainMoney(value: String, books: Books): String =
     withCurrency(formatMoney(value, books.grouping).removePrefix(MINUS), books.currency)
@@ -482,15 +483,18 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
     }
 }
 
-/** A register line: what happened and what was left after it; spending stays plain ink, as in every list. */
+/** A register line: what happened and what was left after it: green with a + when money went in, plain when it left, as in
+ * an account's list. */
 @Composable
 private fun LineRow(line: EnvelopeLine, books: Books, open: Open) {
     val entry = line.transactionId
+    val into = signOf(line.amount) == Sign.IN
     ListRow(
         icon = null,
         title = line.title,
         line = "${balanceText(line.balance, books)} left",
-        figure = balanceText(line.amount, books),
+        figure = signedMoney(line.amount, books.grouping, books.currency, if (into) Sign.IN else Sign.NONE),
+        figureColor = if (into) LocalTokens.current.positive else LocalTokens.current.text,
         onClick = entry?.let { tid -> { open("entry/$tid") } },
     )
 }

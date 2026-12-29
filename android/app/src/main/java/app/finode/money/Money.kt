@@ -59,11 +59,11 @@ fun formatMoney(value: String, grouping: Grouping): String {
     return (if (negative) MINUS else "") + groupDigits(digits, grouping) + decimals
 }
 
-/** The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after. */
+/** The currency beside an amount: its symbol in front where it has one (₹1,200, − ₹5), else its code after (−5 USD). */
 fun withCurrency(text: String, code: String?): String {
     if (code == null) return text
     val symbol = SYMBOLS[code] ?: return "$text $code"
-    return symbol + text
+    return if (text.startsWith(MINUS)) MINUS + SIGN_GAP + symbol + text.removePrefix(MINUS) else symbol + text
 }
 
 /** An amount in the little room over a bar (`PeriodBars`): "₹186.50", "₹7,250", and from a lakh (100,000) up its first
@@ -84,31 +84,42 @@ fun shortAmount(value: String, code: String?): String {
         }
     }
     // The sign stands before the currency, as on an account's card.
-    return (if (exact.signum() < 0) MINUS else "") + (SYMBOLS[code] ?: "") + text
+    val symbol = SYMBOLS[code]
+    return (if (exact.signum() < 0) MINUS + (if (symbol == null) "" else SIGN_GAP) else "") + (symbol ?: "") + text
 }
 
-/** Which way an amount goes: "+" in, "−" out, none for a move that is neither. */
+/** What stands between a sign and the ₹: a narrow space that never breaks a line. The ₹ has two bars of its own, and a sign
+ * against them reads as a third (the owner's choice, 2026-12-29). */
+const val SIGN_GAP = "\u202F"
+
+/** The sign an amount shows: "+" for money that came in, "−" below zero, none for the rest. */
 enum class Sign(val text: String) { IN("+"), OUT(MINUS), NONE("") }
 
-/** The sign of an entry by its kind: spending goes out, income comes in, a transfer is neither (the owner's choice,
- * 2026-12-07: the sign stands before the currency). */
-fun signOfKind(kind: String): Sign = when (kind) {
-    "expense" -> Sign.OUT
-    "income" -> Sign.IN
-    else -> Sign.NONE
-}
+/** The sign of an entry by its kind: only income has one (the owner's choice, 2026-12-29: most entries are spending, so a
+ * minus on each says nothing). */
+fun signOfKind(kind: String): Sign = if (kind == "income") Sign.IN else Sign.NONE
 
-/** The sign a balance shows by its own value: "+" above zero, "−" below, none at zero. */
+/** Which side of zero a value is on: "+" above, "−" below, none at zero. What a balance shows is [balanceSign]. */
 fun signOf(value: String): Sign {
     val text = formatMoney(value, Grouping.WESTERN)
     if (!text.any { it in '1'..'9' }) return Sign.NONE
     return if (text.startsWith(MINUS)) Sign.OUT else Sign.IN
 }
 
-/** An amount with its sign in front of the currency (+₹1,200.00, −₹500.00, ₹0.00; +5.00 USD). */
+/** The sign a balance shows: none, held or owed, since its page or heading says which; "−" once an account is below zero,
+ * "+" once more was paid on a card or a loan than was [owed] (the owner's choice, 2026-12-29). */
+fun balanceSign(balance: String, owed: Boolean = false): Sign = when {
+    signOf(balance) != Sign.OUT -> Sign.NONE
+    owed -> Sign.IN
+    else -> Sign.OUT
+}
+
+/** An amount with its sign, if any, in front of the currency (+ ₹1,200, − ₹500, ₹0; +5 USD). */
 fun signedMoney(value: String, grouping: Grouping, code: String?, sign: Sign): String {
     val text = formatMoney(value, grouping).removePrefix(MINUS)
-    return sign.text + withCurrency(text, code)
+    val shown = withCurrency(text, code)
+    if (sign == Sign.NONE) return shown
+    return sign.text + (if (shown.first().isDigit()) "" else SIGN_GAP) + shown
 }
 
 /** Only what makes an amount as it is typed: digits and one decimal point, no more decimals than [places], no zeros in

@@ -1,13 +1,13 @@
 // The shared list row: a name, a quiet second line, a figure at the right.
-// Green only for money in; red only for a real negative; everything else is plain ink. The figure comes signed
-// (+₹1,200, −₹500.50: lib/money.signedMoney).
+// Green only for money in; red only for a real negative; grey for a move between one's own accounts; everything else is
+// plain ink. The figure comes with its sign, if it has one (SignedAmount).
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { CategoryGlyph, CategoryIconTile } from "./CategoryIcon";
 import styles from "./Row.module.css";
 
-type FigureTone = "in" | "out" | "plain";
+type FigureTone = "in" | "out" | "plain" | "quiet";
 
 interface RowProps {
   title: ReactNode;

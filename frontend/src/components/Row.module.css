@@ -56,3 +56,6 @@ button.row:active {
 .out {
   color: var(--negative);
 }
+.quiet {
+  color: var(--muted);
+}

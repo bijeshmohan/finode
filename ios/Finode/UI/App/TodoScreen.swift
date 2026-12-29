@@ -37,7 +37,7 @@ struct TodoScreen: View {
                             ListRow(icon: r.icon.isEmpty ? nil : r.icon, title: r.title,
                                     line: r.line.map { $0.joint + $0.text }.joined(),
                                     figure: signedMoney(r.amount, books.grouping, books.currency, sign(ofKind: r.kind)),
-                                    figureColor: r.kind == "income" ? Tokens.positive : Tokens.text,
+                                    figureColor: figureColor(ofKind: r.kind),
                                     tint: r.tint, bare: true)
                         }
                     } header: {

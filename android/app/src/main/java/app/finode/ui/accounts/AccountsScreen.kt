@@ -30,6 +30,7 @@ import app.finode.data.api.AccountCard
 import app.finode.data.api.AccountsView
 import app.finode.data.api.Api
 import app.finode.money.Sign
+import app.finode.money.balanceSign
 import app.finode.money.signOf
 import app.finode.money.signedMoney
 import app.finode.ui.components.ActionButton
@@ -49,7 +50,6 @@ import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.SectionHeading
-import app.finode.ui.components.owedSign
 
 /** What each type holds, said before the first account. */
 private val TYPE_SAYS = mapOf(
@@ -109,20 +109,20 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                             Text("Net worth", color = t.muted, style = MaterialTheme.typography.bodyLarge)
                             if (v.netWorthLines.isNotEmpty()) CaretButton("How net worth is worked out") { explaining = true }
                         }
-                        HeroFigure(signedMoney(v.netWorth, books.grouping, books.currency, signOf(v.netWorth)))
+                        HeroFigure(signedMoney(v.netWorth, books.grouping, books.currency, balanceSign(v.netWorth)))
                         val inBudget = v.inBudget
                         val outside = v.outsideBudget
                         if (inBudget != null && outside != null) {
                             // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for
                             // Reserve and Loan; the type icons below take the same colours.
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                KeyLine(budgetColour(true), "Budget " + signedMoney(inBudget, books.grouping, books.currency, signOf(inBudget)))
-                                KeyLine(budgetColour(false), "Savings and loans " + signedMoney(outside, books.grouping, books.currency, signOf(outside)))
+                                KeyLine(budgetColour(true), "Budget " + signedMoney(inBudget, books.grouping, books.currency, balanceSign(inBudget)))
+                                KeyLine(budgetColour(false), "Savings and loans " + signedMoney(outside, books.grouping, books.currency, balanceSign(outside)))
                             }
                         } else {
-                            val held = signedMoney(v.inAccounts, books.grouping, books.currency, signOf(v.inAccounts)) + " in your accounts"
+                            val held = signedMoney(v.inAccounts, books.grouping, books.currency, balanceSign(v.inAccounts)) + " in your accounts"
                             val cards = if (signOf(v.owedOnCards) == Sign.NONE) "" else
-                                " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, owedSign(v.owedOnCards, true)) + " on cards"
+                                " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, balanceSign(v.owedOnCards, true)) + " on cards"
                             Text(held + cards, color = t.muted, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -134,7 +134,7 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                     // rest (the owner's choice, 2026-12-14); the accounts under it are just names and balances.
                     SectionHeading(kind.name, Modifier.padding(horizontal = 16.dp), leading = { TypeIcon(kind.icon, kind.inBudget ?: true) }) {
                         Text(
-                            signedMoney(kind.total, books.grouping, books.currency, owedSign(kind.total, kind.owed)),
+                            signedMoney(kind.total, books.grouping, books.currency, balanceSign(kind.total, kind.owed)),
                             color = t.muted,
                             fontFamily = FigureFont,
                             style = MaterialTheme.typography.bodyMedium,
@@ -156,7 +156,7 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                                 icon = null,
                                 title = "Contacts",
                                 line = null,
-                                figure = signedMoney(contacts, books.grouping, books.currency, owedSign(contacts, kind.owed)),
+                                figure = signedMoney(contacts, books.grouping, books.currency, balanceSign(contacts, kind.owed)),
                                 onClick = { open("contacts") },
                             )
                         }
@@ -184,13 +184,13 @@ private fun NetWorthSheet(v: AccountsView, books: Books, onDismiss: () -> Unit) 
         v.netWorthLines.forEach { line ->
             Row(Modifier.fillMaxWidth()) {
                 Text((if (line.owed) "less " else "") + line.name, color = t.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Text(signedMoney(line.amount, books.grouping, books.currency, if (line.owed) Sign.OUT else signOf(line.amount)), color = t.text, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
+                Text(signedMoney(line.amount, books.grouping, books.currency, balanceSign(line.amount, line.owed)), color = t.text, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
             }
         }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth()) {
             Text("Net worth", color = t.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(signedMoney(v.netWorth, books.grouping, books.currency, signOf(v.netWorth)), color = t.text, fontFamily = FigureFont, fontWeight = FontWeight.SemiBold)
+            Text(signedMoney(v.netWorth, books.grouping, books.currency, balanceSign(v.netWorth)), color = t.text, fontFamily = FigureFont, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -201,7 +201,7 @@ private fun AccountRow(card: AccountCard, books: Books, onClick: () -> Unit) {
         icon = null,
         title = card.name + if (card.closed) " · closed" else "",
         line = null, // name and balance only: a card's bill is on its own page (the owner's choice, 2026-12-15)
-        figure = signedMoney(card.balance, books.grouping, books.currency, owedSign(card.balance, card.owed)),
+        figure = signedMoney(card.balance, books.grouping, books.currency, balanceSign(card.balance, card.owed)),
         onClick = onClick,
     )
 }

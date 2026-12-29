@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// An account's or a category's entry: green with a + when money came in, − when it went out. It sits in a day card
+/// An account's or a category's entry: green with a + when money came in, plain when it went out. It sits in a day card
 /// (a section of the list, at the call), led by the bare icon (2026-12-13).
 struct RegisterRowView: View {
     let row: RegisterRow
@@ -8,7 +8,7 @@ struct RegisterRowView: View {
     var showBalance = false
 
     var body: some View {
-        let s: Sign = row.inflow ? .incoming : (row.outflow ? .outgoing : .none)
+        let s: Sign = row.inflow ? .incoming : .none
         NavigationLink(value: Page.entry(row.id)) {
             ListRow(icon: row.icon.flatMap { $0.isEmpty ? nil : $0 }, title: row.title,
                     line: row.sub.isEmpty ? nil : row.sub,

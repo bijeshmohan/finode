@@ -51,7 +51,7 @@ def test_tapping_a_row_opens_the_details_sheet(signed_in_page: Page, books, api:
     row(page, "Swiggy").click()
     expect(sheet(page)).to_be_visible()
     expect(sheet(page)).to_contain_text("597")
-    expect(sheet(page)).to_contain_text("−₹597")
+    expect(sheet(page)).to_contain_text("₹597")
     expect(sheet(page).get_by_role("region", name="From")).to_contain_text("Visa")
 
 

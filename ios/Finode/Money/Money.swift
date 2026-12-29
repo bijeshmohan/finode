@@ -80,10 +80,11 @@ func formatMoney(_ value: String, _ grouping: Grouping) -> String {
     return (negative ? minus : "") + groupDigits(whole, grouping) + "." + decimals
 }
 
-/// The currency beside an amount: its sign in front where it has one (₹1,200.00, ₹−5.00), else its code after.
+/// The currency beside an amount: its symbol in front where it has one (₹1,200, − ₹5), else its code after (−5 USD).
 func withCurrency(_ text: String, _ code: String?) -> String {
     guard let code else { return text }
     guard let symbol = symbols[code] else { return "\(text) \(code)" }
+    if text.hasPrefix(minus) { return minus + signGap + symbol + text.dropFirst(minus.count) }
     return symbol + text
 }
 
@@ -108,45 +109,46 @@ func shortAmount(_ value: String, _ code: String?) -> String {
         text += letter
     }
     // The sign stands before the currency, as on an account's card.
-    return (exact < 0 ? "\u{2212}" : "") + (code.flatMap { symbols[$0] } ?? "") + text
+    let symbol = code.flatMap { symbols[$0] }
+    return (exact < 0 ? minus + (symbol == nil ? "" : signGap) : "") + (symbol ?? "") + text
 }
 
-/// Which way an amount goes: "+" in, "−" out, none for a move that is neither.
+/// What stands between a sign and the ₹: a narrow space that never breaks a line. The ₹ has two bars of its own, and a
+/// sign against them reads as a third (the owner's choice, 2026-12-29).
+let signGap = "\u{202F}"
+
+/// The sign an amount shows: "+" for money that came in, "−" below zero, none for the rest.
 enum Sign: String {
     case incoming = "+"
     case outgoing = "\u{2212}"
     case none = ""
 }
 
-/// The sign of an entry by its kind: spending goes out, income comes in, a transfer is neither (the owner's choice,
-/// 2026-12-07: the sign stands before the currency).
-func sign(ofKind kind: String) -> Sign {
-    switch kind {
-    case "expense": return .outgoing
-    case "income": return .incoming
-    default: return .none
-    }
-}
+/// The sign of an entry by its kind: only income has one (the owner's choice, 2026-12-29: most entries are spending, so
+/// a minus on each says nothing).
+func sign(ofKind kind: String) -> Sign { kind == "income" ? .incoming : .none }
 
-/// The sign a balance shows by its own value: "+" above zero, "−" below, none at zero.
+/// Which side of zero a value is on: "+" above, "−" below, none at zero. What a balance shows is `balanceSign`.
 func sign(of value: String) -> Sign {
     let text = formatMoney(value, .western)
     if !text.contains(where: { "123456789".contains($0) }) { return .none }
     return text.hasPrefix(minus) ? .outgoing : .incoming
 }
 
-/// A balance signed as it stands for the person: "+" held, "−" owed (and the other way once past zero).
-func owedSign(_ balance: String, owed: Bool) -> Sign {
-    let s = sign(of: balance)
-    if !owed || s == .none { return s }
-    return s == .incoming ? .outgoing : .incoming
+/// The sign a balance shows: none, held or owed, since its page or heading says which; "−" once an account is below
+/// zero, "+" once more was paid on a card or a loan than was `owed` (the owner's choice, 2026-12-29).
+func balanceSign(_ balance: String, owed: Bool = false) -> Sign {
+    guard sign(of: balance) == .outgoing else { return .none }
+    return owed ? .incoming : .outgoing
 }
 
-/// An amount with its sign in front of the currency (+₹1,200.00, −₹500.00, ₹0.00; +5.00 USD).
+/// An amount with its sign, if any, in front of the currency (+ ₹1,200, − ₹500, ₹0; +5 USD).
 func signedMoney(_ value: String, _ grouping: Grouping, _ code: String?, _ sign: Sign) -> String {
     var text = formatMoney(value, grouping)
     if text.hasPrefix(minus) { text.removeFirst() }
-    return sign.rawValue + withCurrency(text, code)
+    let shown = withCurrency(text, code)
+    if sign == .none { return shown }
+    return sign.rawValue + (shown.first?.isNumber == false ? signGap : "") + shown
 }
 
 /// Only what makes an amount as it is typed: digits and one decimal point, no more decimals than `places`, no zeros

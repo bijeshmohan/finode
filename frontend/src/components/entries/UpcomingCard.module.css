@@ -94,3 +94,6 @@
 .income {
   color: var(--positive);
 }
+.quiet {
+  color: var(--muted);
+}

@@ -167,6 +167,7 @@ struct TransactionsScreen: View {
                                 ListRow(icon: u.icon.isEmpty ? nil : u.icon, title: u.title,
                                         line: shortDate(u.date, today: books.today) + " · " + u.line.map { $0.joint + $0.text }.joined(),
                                         figure: signedMoney(u.amount, books.grouping, books.currency, sign(ofKind: u.kind)),
+                                        figureColor: figureColor(ofKind: u.kind),
                                         tint: u.tint, bare: true)
                             }
                         }

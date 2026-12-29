@@ -69,6 +69,10 @@
 .negative {
   color: var(--negative);
 }
+/* Money into the envelope, green as in every list. */
+.into {
+  color: var(--positive);
+}
 /* A line's one action. The lead (Fill, Take back) is ink, the rest quiet. */
 .pill {
   flex: none;

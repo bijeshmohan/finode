@@ -107,8 +107,8 @@ describe("Coming up", () => {
     const later = screen.getByText("Fri, 20 Nov").closest("section");
     if (!later) throw new Error("no day");
     const pay = within(later).getByRole("link", { name: /Work/ });
-    expect(pay).toHaveTextContent("+₹500");
-    expect(rent).toHaveTextContent("−₹1,500");
+    expect(pay).toHaveTextContent("+ ₹500");
+    expect(rent).toHaveTextContent("₹1,500");
     expect(pay).toHaveTextContent("Bank · Salary");
   });
 

@@ -1,4 +1,4 @@
-// The Accounts page (every amount signed, +₹ held and −₹ owed: the owner's choice, 2026-12-07): net worth as its figure (every account at what was paid, contacts' included; the "i" shows the
+// The Accounts page (balances have no sign unless below zero: the owner's choice, 2026-12-29): net worth as its figure (every account at what was paid, contacts' included; the "i" shows the
 // sum) with a key under it (Budget by a blue dot, Savings and loans by a grey one), then a list
 // per type (Cash, Credit, Reserve, Loan, in the person's order), each under its heading, led by the type's icon
 // in blue or grey, with its total (the owner's choice, 2026-12-14); what contacts owe you or you owe them counts in it, as one
@@ -18,9 +18,9 @@ import { InBar } from "../../components/TopBar";
 import { Row } from "../../components/Row";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
-import { signOf } from "../../lib/money";
+import { balanceSign } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
-import { AccountRows, budgetTint, owedSign } from "./AccountRows";
+import { AccountRows, budgetTint } from "./AccountRows";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import { type AccountsView, useAccounts } from "./queries";
@@ -100,18 +100,18 @@ export function AccountsPage() {
               </div>
             </div>
             <span className={look.figure} data-testid="net-worth">
-              <Figure value={page.net_worth} sign={signOf(page.net_worth)} />
+              <Figure value={page.net_worth} />
             </span>
             {/* The key (the owner's choice, 2026-12-14): what the budget's accounts come to, by a blue dot, and what
                 Reserve and Loan come to, by a grey one; the type icons below take the same colours. */}
             <span className={styles.key} data-testid="accounts-key">
               <span>
                 <i className={styles.inBudget} aria-hidden="true" />
-                Budget {money(page.in_budget, signOf(page.in_budget))}
+                Budget {money(page.in_budget, balanceSign(page.in_budget))}
               </span>
               <span>
                 <i className={styles.offBudget} aria-hidden="true" />
-                Savings and loans {money(page.outside_budget, signOf(page.outside_budget))}
+                Savings and loans {money(page.outside_budget, balanceSign(page.outside_budget))}
               </span>
             </span>
             {explaining && (
@@ -144,7 +144,7 @@ export function AccountsPage() {
                   <h2>{k.name}</h2>
                   <p className={styles.kindTotal}>
                     <span>
-                      <SignedAmount value={k.total} sign={owedSign(k.total, k.owed)} />
+                      <SignedAmount value={k.total} sign={balanceSign(k.total, k.owed)} />
                     </span>
                   </p>
                 </div>

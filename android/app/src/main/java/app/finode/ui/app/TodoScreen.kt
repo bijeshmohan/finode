@@ -29,6 +29,7 @@ import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.SectionHeading
 import app.finode.ui.components.emptyPage
+import app.finode.ui.components.figureColorOf
 import app.finode.ui.components.lineText
 
 /** What comes next when no bill is due. */
@@ -81,7 +82,7 @@ fun TodoScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: O
                             title = r.title,
                             line = lineText(r.line),
                             figure = signedMoney(r.amount, books.grouping, books.currency, signOfKind(r.kind)),
-                            figureColor = if (r.kind == "income") t.positive else t.text,
+                            figureColor = figureColorOf(r.kind),
                             onClick = r.transactionId?.let { tid -> { open("entry/$tid") } },
                             tint = r.tint,
                             bare = true,

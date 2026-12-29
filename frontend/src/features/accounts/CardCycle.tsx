@@ -1,5 +1,5 @@
 // The top of a card's page, one billing cycle at a time (the owner's choice, 2026-11-29; without a card since 2026-12-29).
-// It follows the cycle chosen on the bars: this cycle is what was spent in it, with what is owed in all and the last bill
+// It follows the cycle chosen on the bars: this cycle is what was spent in it, with what is in all and the last bill
 // to pay; a closed cycle is its statement, and the latest one what is left to pay of it. The figures are the server's
 // (`AccountView.cycle`, `AccountView.bill`).
 import type { ReactNode } from "react";
@@ -33,7 +33,7 @@ export function CardCycle({
   const { bill } = view;
   const latest = cycle.latest_statement && bill;
   const facts: Fact[] = cycle.current
-    ? [{ words: "Spent so far" }, ...(bill ? [{ figure: money(bill.owed_total), words: "owed in all" }] : [])]
+    ? [{ words: "Spent so far" }, ...(bill ? [{ figure: money(bill.owed_total), words: "in all" }] : [])]
     : [
         { words: "Statement" },
         { figure: money(cycle.spent), words: "spent" },

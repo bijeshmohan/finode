@@ -68,7 +68,7 @@ The Add screen (`features/entry`, described in full in `reference/ui-pages.md`) 
 ## Amounts
 
 - **Typed amounts are cleaned as they are typed** (`lib/amount.ts`): digits, commas, one decimal point; leading zeros dropped; decimals stop at what the currency keeps. They are grouped as typed (`1,24,500` for rupees) with the cursor staying after the same digits; the app sends them without commas and the server checks again.
-- **Shown amounts**: in lists and net worth the sign comes before the currency (`−₹1,200` spent, `+₹1,200` in and green, a transfer plain), drawn small with the `₹` so the digits lead (`SignedAmount`, `Figure`). A minus for spending is plain ink; only a real negative is red. Decimals show only when the amount has them (`₹1,200`, `₹1,870.50`). On an account's own page green and `+` mean what raises an asset or pays into a liability. For INR the whole part is grouped as lakhs and crores and large figures carry `₹` in front; other currencies are grouped in thousands with the code after.
+- **Shown amounts**: money coming in is green with a plus (`+ ₹1,200`), spending is plain (`₹1,200`), a transfer is plain and grey, and a balance has a minus only below zero (`− ₹640`). A narrow space parts the sign from the `₹` (`SignedAmount`, `Figure`). Only a real negative is red. Decimals show only when the amount has them (`₹1,200`, `₹1,870.50`). On an account's own page green and `+` mean what raises an asset or pays into a liability. For INR the whole part is grouped as lakhs and crores and large figures carry `₹` in front; other currencies are grouped in thousands with the code after.
 - Amounts that touch the system's Opening Balances are muted and name only the other account.
 
 ## Motion

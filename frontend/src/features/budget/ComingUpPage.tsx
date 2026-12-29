@@ -17,7 +17,7 @@ import { RowLine } from "../../components/RowLine";
 import { SignedAmount } from "../../components/SignedAmount";
 import { friendlyDate } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
-import { KIND_SIGN } from "../../components/entries/TransactionList";
+import { KIND_SIGN, KIND_TONE } from "../../components/entries/TransactionList";
 import list from "../../components/entries/TransactionList.module.css";
 import { useComingDays } from "./queries";
 
@@ -76,7 +76,7 @@ export function ComingUpPage() {
                           title={r.title}
                           detail={r.line.length > 0 ? <RowLine line={r.line} /> : undefined}
                           figure={<SignedAmount value={r.amount} sign={KIND_SIGN[r.kind]} />}
-                          figureTone={r.income ? "in" : "plain"}
+                          figureTone={KIND_TONE[r.kind]}
                           to={`/transactions/${r.transaction_id}/edit?back=/budget/coming-up`}
                         />
                       </li>

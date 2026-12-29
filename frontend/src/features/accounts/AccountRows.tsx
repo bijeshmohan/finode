@@ -3,18 +3,10 @@
 
 import { Row } from "../../components/Row";
 import { SignedAmount } from "../../components/SignedAmount";
-import { signOf } from "../../lib/money";
+import { balanceSign } from "../../lib/money";
 import look from "../../components/Page.module.css";
 import styles from "./Accounts.module.css";
 import type { AccountCardData } from "./queries";
-
-/** A balance signed as it stands for the person: what an account holds is "+", what a card or a loan owes is "−" (and
- * either the other way when it has gone past zero). */
-export function owedSign(balance: string, owed: boolean) {
-  const sign = signOf(balance);
-  if (!owed || sign === "") return sign;
-  return sign === "+" ? "−" : "+";
-}
 
 /** The budget's colour and the rest's (the owner's choice, 2026-12-14): a type's icon is drawn in the blue tile ink when
  * it is part of the budget (Cash, Credit), in the slate (grey) one when it is not (Reserve, Loan). */
@@ -38,7 +30,7 @@ function AccountRow({ card }: { card: AccountCardData }) {
           )}
         </>
       }
-      figure={<SignedAmount value={card.balance} sign={owedSign(card.balance, card.owed)} />}
+      figure={<SignedAmount value={card.balance} sign={balanceSign(card.balance, card.owed)} />}
     />
   );
 }
@@ -67,7 +59,7 @@ export function AccountRows({
             to="/contacts"
             bare
             title="Contacts"
-            figure={<SignedAmount value={contacts.amount} sign={owedSign(contacts.amount, contacts.owed)} />}
+            figure={<SignedAmount value={contacts.amount} sign={balanceSign(contacts.amount, contacts.owed)} />}
           />
         </li>
       )}

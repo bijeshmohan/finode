@@ -24,7 +24,7 @@ import styles from "./Slip.module.css";
 type Line = Details["from_lines"][number];
 type Contact = components["schemas"]["SharedWithRead"]["contacts"][number];
 
-const SIGNS: Record<string, Sign> = { expense: "−", income: "+" };
+const SIGNS: Record<string, Sign> = { income: "+" };
 /** The icon of the system account behind opening balances: it has no page of its own to open. */
 const OPENING = "flag";
 /** From this many rows the slip draws them closer together, so a long entry still fits a phone. */

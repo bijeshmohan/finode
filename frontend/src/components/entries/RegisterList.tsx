@@ -1,5 +1,5 @@
 // The entries on an account's or a category's own page, by day, newest first. How each row reads is the server's (services/pages/transaction_rows.RegisterRow): green and "+" for
-// money coming in, "−" for money going out, the running balance small beneath on an account.
+// money coming in, plain for money going out, the running balance small beneath on an account.
 import { useGrouping } from "../../hooks/currency";
 import { useToday } from "../../hooks/session";
 import type { components } from "../../api/schema";
@@ -48,7 +48,7 @@ export function RegisterList({ rows, onOpen }: RegisterProps) {
                   figure={
                     <span className={styles.amount}>
                       <span>
-                        <SignedAmount value={row.amount} sign={row.inflow ? "+" : row.outflow ? "−" : ""} />
+                        <SignedAmount value={row.amount} sign={row.inflow ? "+" : ""} />
                       </span>
                       {row.balance !== null && <small>{formatMoney(row.balance, grouping)}</small>}
                     </span>
