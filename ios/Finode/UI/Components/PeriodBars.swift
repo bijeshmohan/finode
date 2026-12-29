@@ -110,7 +110,7 @@ struct PeriodBars: View {
         let years = bars.contains { $0.year != thisYear }
         let names = line * (years ? 2 : 1) + 6
         // Read here: read only in a mark's annotation, its change would not draw the chart again.
-        let month = month
+        let slot = month
         Chart {
             ForEach(Array(bars.enumerated()), id: \.element.id) { i, bar in
                 if window.startsYear(i) {
@@ -129,8 +129,8 @@ struct PeriodBars: View {
                             // but at either end of the chart only inwards, or the chart would cut it (2026-12-29).
                             Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0)
                                 .fixedSize()
-                                .frame(minWidth: month)
-                                .frame(width: month, alignment: i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center)
+                                .frame(minWidth: slot)
+                                .frame(width: slot, alignment: i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center)
                         }
                     }
                     // The names go with the bars: as the chart's axis they were gone while the bars moved.
