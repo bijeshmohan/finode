@@ -311,9 +311,8 @@ struct EnvelopesScreen: View {
 
 // MARK: - One envelope
 
-/// One envelope's page, one month at a time (the owner's choice, 2026-12-25), chosen in the top bar and said under the
-/// title as on a tag's list: what was in it at the month's end (today for this month), what the month started with, its
-/// fills, spending and moves out, Fill and Move (this month only: they move money now), then that month's register by
+/// One envelope's page, one month at a time (the owner's choice, 2026-12-25), chosen on the months' bars and said under
+/// the title as on a tag's list: what was in it at the month's end (today for this month), the month's fills, spending and moves out, Fill and Move (this month only: they move money now), then that month's register by
 /// day, each line with what was left in the envelope after it. The money carries over: a month only chooses what is
 /// looked at. A spend opens its entry.
 struct EnvelopeScreen: View {
@@ -354,7 +353,14 @@ struct EnvelopeScreen: View {
                             Button {
                                 moving = Moving(title: "\(fill) \(me.name)", from: unallocated, to: me.envelopeId,
                                                 amount: me.short ? startAmount(me.toCover ?? me.balance) : "")
-                            } label: { Label(fill, systemImage: "plus") }
+                            } label: {
+                                // Not a Label: in a list it takes the list's own shape, which lost its word here.
+                                HStack(spacing: 5) {
+                                    Image(systemName: "plus").accessibilityHidden(true)
+                                    Text(fill)
+                                }
+                                .lineLimit(1)
+                            }
                                 .buttonStyle(.inkProminent)
                             Button("Move") {
                                 moving = Moving(title: "Move from \(me.name)", from: me.envelopeId, to: v.others.first?.envelopeId)

@@ -81,9 +81,8 @@ import app.finode.ui.components.rememberSaving
 import kotlinx.coroutines.currentCoroutineContext
 
 /**
- * An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
- * and Pay bill), any other account one month at a time (balance, money in and out), chosen in the top bar and said under
- * the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the entries with the
+ * An account's page: a credit card shows one billing cycle at a time (what was spent, the statement, the bill and Pay),
+ * any other account one month at a time (balance, money in and out), chosen on the months' bars and said under the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the entries with the
  * running balance. Edit, Close or Reopen and Delete are in the bar.
  */
 @Composable
