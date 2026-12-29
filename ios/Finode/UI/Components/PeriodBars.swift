@@ -79,7 +79,7 @@ struct PeriodBars: View {
     /// Balances of what is owed (a loan), which are below zero: a bar stands by how much it is.
     var owed = false
     let onPick: (String) -> Void
-    /// The left edge now. The chart's own: written through to the page it would never come to rest on a whole month.
+    /// The left edge now.
     @State private var left: Double
     @ScaledMetric(relativeTo: .caption) private var plot: CGFloat = 72
     @ScaledMetric(relativeTo: .caption) private var line: CGFloat = 16
@@ -97,16 +97,12 @@ struct PeriodBars: View {
     }
 
     private var thisYear: String { String(books.today.prefix(4)) }
-    // Temporary, for the try on the simulator.
-    nonisolated(unsafe) static var probeLeft = -99.0
-    nonisolated(unsafe) static var probeSettles = false
-    nonisolated(unsafe) static var probeStill = false
 
     var body: some View {
         let window = BarWindow(bars: bars)
         let seen = window.seen(left)
         // As tall as the tallest in view, with room over it for the figure.
-        let top = max((Self.probeStill ? bars.indices : seen).map { height(bars[$0]) }.max() ?? 0, 0.01)
+        let top = max(seen.map { height(bars[$0]) }.max() ?? 0, 0.01)
         // The room for the years never comes or goes under a finger, which would move the chart (it then loses its place).
         let years = bars.contains { $0.year != thisYear }
         let names = line * (years ? 2 : 1) + 6
@@ -148,11 +144,12 @@ struct PeriodBars: View {
         .chartXVisibleDomain(length: Double(BarWindow.shown))
         .chartScrollTargetBehavior(.valueAligned(unit: 1))
         .chartScrollPosition(x: $left)
+        // The chart's own alignment stops a little beside a month (tried on the simulator, 2026-12-29), so once the bars
+        // stand still they are put on the nearest one.
         .task(id: left) {
-            Self.probeLeft = left
-            guard Self.probeSettles, left != left.rounded() else { return }
+            guard left != left.rounded() else { return }
             try? await Task.sleep(for: .milliseconds(150))
-            if !Task.isCancelled { withAnimation(.snappy) { left = left.rounded() } }
+            if !Task.isCancelled { withAnimation(reduceMotion ? nil : .snappy) { left = left.rounded() } }
         }
         // A tap picks; the chart's own selection would also follow a finger held on it, a page for every bar passed.
         .chartXSelection(value: $tapped)
