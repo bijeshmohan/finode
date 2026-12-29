@@ -316,7 +316,7 @@ private struct EntryEditor: View {
         Menu {
             ForEach([Kind.income, .transfer, .expense]) { k in
                 Button { turn(k) } label: {
-                    Label { Text(k.label) } icon: { Image(uiImage: k.menuMark(scheme)) }
+                    Label { Text(k.label) } icon: { Image(uiImage: k.menuMark(scheme)).renderingMode(.original) }
                 }
             }
         } label: {

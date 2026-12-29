@@ -473,11 +473,14 @@ extension Kind {
     }
 
     /// The round mark for the system's menu, which takes a picture and no view: the symbol's own circle, in the mark's
-    /// colours. A menu paints its icons in the text's colour unless the picture says that it keeps its own.
+    /// colours. Drawn into a plain picture first: a menu paints a symbol in the text's colour, whatever colours it was
+    /// given (seen on the simulator, 2026-12-29).
     func menuMark(_ scheme: ColorScheme) -> UIImage {
         let (dot, ink) = colours(scheme)
-        let look = UIImage.SymbolConfiguration(paletteColors: [UIColor(ink), UIColor(dot)])
-        return (UIImage(systemName: symbol + ".circle.fill", withConfiguration: look) ?? UIImage()).withRenderingMode(.alwaysOriginal)
+        let look = UIImage.SymbolConfiguration(textStyle: .body, scale: .large)
+            .applying(UIImage.SymbolConfiguration(paletteColors: [UIColor(ink), UIColor(dot)]))
+        guard let mark = UIImage(systemName: symbol + ".circle.fill", withConfiguration: look) else { return UIImage() }
+        return UIGraphicsImageRenderer(size: mark.size).image { _ in mark.draw(at: .zero) }.withRenderingMode(.alwaysOriginal)
     }
 
     /// The kind sheet's glyph and its line.

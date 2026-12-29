@@ -31,7 +31,9 @@ final class IconTests: XCTestCase {
         for kind in Kind.allCases {
             XCTAssertNotNil(UIImage(systemName: kind.symbol + ".circle.fill"), "\(kind) has no round symbol")
             for scheme in [ColorScheme.light, .dark] {
-                XCTAssertEqual(kind.menuMark(scheme).renderingMode, .alwaysOriginal, "The menu would paint \(kind) in the text's colour")
+                let mark = kind.menuMark(scheme)
+                XCTAssertFalse(mark.isSymbolImage, "The menu would paint \(kind) in the text's colour")
+                XCTAssertEqual(mark.renderingMode, .alwaysOriginal, "The menu would paint \(kind) in the text's colour")
             }
         }
     }
