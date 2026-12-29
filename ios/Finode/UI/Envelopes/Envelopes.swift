@@ -347,33 +347,25 @@ struct EnvelopeScreen: View {
             let unused = v.lines.isEmpty && v.nearest == nil && sign(of: me.balance) == .none
             List {
                 if !unused {
-                    HeroCard {
-                        Text(own && m.current ? creditLine(me, money: { plainMoney($0, books) }) : "In this envelope")
-                            .font(.subheadline).foregroundStyle(Tokens.muted)
-                        HeroFigure(text: balanceText(m.closing, books), color: below ? Tokens.negative : Tokens.text)
-                        Text((m.current ? "Today" : "At the month's end") + " · started at " + balanceText(m.opening, books))
-                            .font(.footnote).foregroundStyle(Tokens.muted)
-                        fact(own ? "Kept" : "Filled", m.filled)
-                        fact(own ? "Repaid" : "Spent", m.spent)
-                        if sign(of: m.movedOut) != .none { fact("Moved out", m.movedOut) }
+                    PageHero(figure: balanceText(m.closing, books), says: "In this envelope", color: below ? Tokens.negative : Tokens.text) {
                         // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
                         if !v.closed && m.current {
                             let fill = own && me.short ? "Cover" : "Fill"
-                            HStack(spacing: 10) {
-                                Button {
-                                    moving = Moving(title: "\(fill) \(me.name)", from: unallocated, to: me.envelopeId,
-                                                    amount: me.short ? startAmount(me.toCover ?? me.balance) : "")
-                                } label: { Label(fill, systemImage: "plus").frame(maxWidth: .infinity) }
-                                    .buttonStyle(.inkProminent)
-                                Button {
-                                    moving = Moving(title: "Move from \(me.name)", from: me.envelopeId, to: v.others.first?.envelopeId)
-                                } label: { Label("Move", systemImage: "arrow.right").frame(maxWidth: .infinity) }
-                                    .buttonStyle(.glass)
+                            Button {
+                                moving = Moving(title: "\(fill) \(me.name)", from: unallocated, to: me.envelopeId,
+                                                amount: me.short ? startAmount(me.toCover ?? me.balance) : "")
+                            } label: { Label(fill, systemImage: "plus") }
+                                .buttonStyle(.inkProminent)
+                            Button("Move") {
+                                moving = Moving(title: "Move from \(me.name)", from: me.envelopeId, to: v.others.first?.envelopeId)
                             }
-                            .controlSize(.large)
-                            .padding(.top, 6)
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
                         }
-                        CardBars(bars: PeriodBar.months(v.months, shown: m.month), selected: m.month, books: books, start: $barsFrom) {
+                    } content: {
+                        if own && m.current { FactLine([Fact(creditLine(me, money: { plainMoney($0, books) }))]) }
+                        FactLine(facts(m, own: own))
+                        HeroBars(bars: PeriodBar.months(v.months, shown: m.month), selected: m.month, books: books, start: $barsFrom) {
                             month = $0 == thisMonth ? nil : $0
                         }
                     }
@@ -481,12 +473,13 @@ struct EnvelopeScreen: View {
     }
 
     /// What went in or out of it in the month.
-    private func fact(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).font(.subheadline).foregroundStyle(Tokens.muted)
-            Spacer()
-            Text(plainMoney(value, books)).font(.figure(.callout)).foregroundStyle(Tokens.text)
-        }
+    /// What went in and out of it in the month.
+    private func facts(_ m: EnvelopeMonth, own: Bool) -> [Fact] {
+        var facts = asOf(m.month, current: m.current, today: books.today)
+        facts.append(Fact(plainMoney(m.filled, books), own ? "kept" : "filled"))
+        facts.append(Fact(plainMoney(m.spent, books), own ? "repaid" : "spent"))
+        if sign(of: m.movedOut) != .none { facts.append(Fact(plainMoney(m.movedOut, books), "moved out")) }
+        return facts
     }
 
     /// A register line: what happened and what was left after it; spending stays plain ink, as in every list.

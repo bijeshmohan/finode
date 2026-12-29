@@ -67,16 +67,16 @@ final class TitleGapTests: XCTestCase {
         for name in ["Alice", "Bob"] {
             try await measure("Contact \(name)", ContactScreen(api: api, books: books, id: try id("/api/views/contacts/", name), changes: 0, changed: go))
         }
-        // Old Savings never had an entry, and such a page has no card (2026-12-27): it is drawn as in a quiet month.
+        // Old Savings never had an entry, and such a page has no figure (2026-12-27): it is drawn as in a quiet month.
         let quiet = "/api/views/accounts/" + (try id("/api/views/accounts/", "Old Savings"))
         var old = try XCTUnwrap(answers[quiet] as? [String: Any])
         old["nearest"] = "2026-03-04"
         try save(quiet, old)
         for name in ["HDFC", "Visa", "Old Savings"] {
-            try await measure("Account \(name)", AccountScreen(api: api, books: books, id: try id("/api/views/accounts/", name), changes: 0, changed: go))
+            try await measure("Account \(name)", words: true, AccountScreen(api: api, books: books, id: try id("/api/views/accounts/", name), changes: 0, changed: go))
         }
         try await measure("Category", words: true, CategoryScreen(api: api, books: books, id: categoryId, changes: 0, changed: go))
-        try await measure("Envelope", EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
+        try await measure("Envelope", words: true, EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
         try await measure("Entry", EntryScreen(api: api, books: books, id: entry, changes: 0, changed: go))
         try await measure("Settings", SettingsScreen(api: api, books: books, who: who, changes: 0, changed: go))
         try await measure("Sync", SyncScreen(api: api, who: who).environment(\.synced, true))
@@ -214,7 +214,8 @@ final class TitleGapTests: XCTestCase {
     }
 
     /// Draws a page and holds its start to `titleGap` under the bar, which holds the big title. `words`: it starts with
-    /// a section's heading, which keeps the space the system's grouped list gives it.
+    /// a section's heading, which keeps the space the system's grouped list gives it, or with a figure, whose digits
+    /// stand a little under the top of their line.
     private func measure(_ name: String, words: Bool = false, _ page: some View) async throws {
         let window = try await show(page)
         let bar = views(UINavigationBar.self, in: window).first.map { $0.convert($0.bounds, to: window) } ?? .zero
