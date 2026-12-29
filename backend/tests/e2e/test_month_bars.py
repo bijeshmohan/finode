@@ -116,3 +116,34 @@ def test_the_bars_grow_when_a_page_is_opened_and_only_then(browser: Browser, sig
         assert page.evaluate("grew") == 0
     finally:
         context.close()
+
+
+def test_a_long_amount_is_not_cut_at_either_edge(signed_in_page: Page, api: Api, books):
+    """The amount over a bar is often wider than the bar, and the row cuts what sticks out of it (2026-12-29)."""
+    page = signed_in_page
+    api.patch("/profile/", currency="INR")
+    for n in range(8):
+        api.post(
+            "/transactions/",
+            date=back(n).isoformat(),
+            payee="Shop",
+            postings=[
+                leg(books["food"], "debit", "88888" if n else "708888"),
+                leg(books["checking"], "credit", "88888" if n else "708888"),
+            ],
+        )
+    row = page.get_by_role("group", name="Months", exact=True)
+    for width in (320, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        for path in (f"/categories/{books['food']['id']}", f"/accounts/{books['checking']['id']}"):
+            page.goto(path)
+            for n in (0, 5):
+                row.get_by_role("button", name=re.compile(f"^{back(n):%B %Y}, ")).click()
+                expect(row.locator("[aria-pressed=true]")).to_have_accessible_name(re.compile(f"^{back(n):%B %Y}, "))
+                room = row.evaluate("""row => {
+                  const words = document.createRange();
+                  words.selectNodeContents(row.querySelector('[aria-pressed=true] span span'));
+                  const [a, box] = [words.getBoundingClientRect(), row.getBoundingClientRect()];
+                  return [words.toString(), a.left - box.left, box.right - a.right];
+                }""")
+                assert min(room[1:]) > -0.5, (width, path, room)

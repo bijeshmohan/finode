@@ -129,7 +129,7 @@ def test_the_add_line_follows_the_list_as_on_accounts(signed_in_page: Page, api:
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
-def test_from_a_month_with_nothing_the_only_other_month_is_a_bar(signed_in_page: Page, api: Api, books):
+def test_there_are_six_bars_from_the_first_entry_on(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     api.post(
         "/transactions/",
@@ -139,9 +139,11 @@ def test_from_a_month_with_nothing_the_only_other_month_is_a_bar(signed_in_page:
     page.goto(f"/categories/{books['salary']['id']}")
     expect(page.get_by_test_id("summary")).to_contain_text("1 transaction")
     bars = page.get_by_role("group", name="Months")
-    expect(bars).to_have_count(0)  # the only month is the one shown: nowhere to go
-    page.goto(f"/categories/{books['salary']['id']}?month=2020-02")
-    expect(page.get_by_role("heading", name="Nothing in February 2020")).to_be_visible()
+    # The months before the first entry are there too, with nothing in them (the owner's choice, 2026-12-29).
+    expect(bars.get_by_role("button")).to_have_count(6)
+    bars.get_by_role("button").first.click()
+    expect(page.get_by_role("heading", name=re.compile("^Nothing in "))).to_be_visible()
     expect(page.get_by_role("link", name=re.compile("^Go to "))).to_be_visible()
-    bars.get_by_role("button").click()
+    expect(bars.get_by_role("button")).to_have_count(6)
+    bars.get_by_role("button").last.click()
     expect(page.get_by_test_id("summary")).to_contain_text("1 transaction")

@@ -24,12 +24,9 @@ struct CategoryScreen: View {
             // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
             let unused = v.entries.isEmpty && v.nearest == nil
             let earning = v.kind == "income"
-            let bars = PeriodBar.months(v.months, shown: v.month)
+            let bars = PeriodBar.months(v.months)
             List {
-                if !bars.isEmpty {
-                    PeriodBars(bars: bars, selected: v.month, books: books, start: $barsFrom) { month = $0 == thisMonth ? nil : $0 }
-                        .onPaper()
-                }
+                PageBars(bars: bars, selected: v.month, books: books, start: $barsFrom) { month = $0 == thisMonth ? nil : $0 }
                 if let closedOn = v.closedOn {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")

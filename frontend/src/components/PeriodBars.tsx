@@ -49,13 +49,20 @@ export function yearUnder(bars: PeriodBar[], i: number, first: number, thisYear:
   return i === first || (before && yearOf(before) !== yearOf(bar)) ? yearOf(bar) : "";
 }
 
+/** An amount wider than its bar goes over the bars beside it, but not out of the row, which would cut it. */
+function edge(count: number, i: number, first: number): string {
+  if (i === count - 1 || i === first + SHOWN - 1) return styles.last;
+  // Fewer than six stand at the right, with room before the first.
+  return i === first && count >= SHOWN ? styles.first : "";
+}
+
 export function PeriodBars({
   bars,
   selected,
   onPick,
   owed = false,
 }: {
-  /** Oldest first; not drawn when the only one is the one shown: there is nowhere to go. */
+  /** Oldest first. */
   bars: PeriodBar[];
   selected: string;
   onPick: (id: string) => void;
@@ -89,7 +96,7 @@ export function PeriodBars({
     }
   }, [at, newest]);
 
-  if (bars.length === 0 || (bars.length === 1 && at === 0)) return null;
+  if (bars.length === 0) return null;
   // As tall as the tallest in view.
   const seen = bars.slice(first, first + SHOWN).map((b) => b.amount);
   const shares = barShares(
@@ -127,7 +134,11 @@ export function PeriodBars({
             }}
           >
             <span className={styles.plot}>
-              {on && <span className={styles.amount}>{shortAmount(bar.amount, code)}</span>}
+              {on && (
+                <span className={`${styles.amount} ${edge(bars.length, i, first)}`}>
+                  {shortAmount(bar.amount, code)}
+                </span>
+              )}
               <span className={styles.fill} style={{ "--share": `${String(shares[i] ?? 0)}%` } as CSSProperties} />
             </span>
             <span className={styles.name}>{bar.name}</span>

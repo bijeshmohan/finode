@@ -14,10 +14,8 @@ struct PeriodBar: Equatable, Identifiable {
     let year: String
     let amount: String
 
-    /// None when the only month is the one `shown`: there is nowhere to go.
-    static func months(_ months: [MonthBar]?, shown: String) -> [PeriodBar] {
-        guard let months, months.count > 1 || months.first?.month != shown else { return [] }
-        return months.map { bar in
+    static func months(_ months: [MonthBar]?) -> [PeriodBar] {
+        (months ?? []).map { bar in
             PeriodBar(id: bar.month, name: String(monthName(bar.month).prefix(3)), year: String(bar.month.prefix(4)), amount: bar.amount)
         }
     }
@@ -35,7 +33,7 @@ struct PeriodBar: Equatable, Identifiable {
 
 /// Where the bars stand: which six are looked at. Bar `i` fills the chart from `i` to `i + 1`.
 struct BarWindow {
-    static let shown = 6
+    static let shown = leastBars
     let bars: [PeriodBar]
 
     /// Fewer than six stand at the right, where the newest always is.
@@ -86,6 +84,9 @@ struct PeriodBars: View {
     @ScaledMetric(relativeTo: .caption) private var plot: CGFloat = 72
     @ScaledMetric(relativeTo: .caption) private var line: CGFloat = 16
     @State private var tapped: Double?
+    /// How wide one month is, and the amount over the month shown.
+    @State private var month: CGFloat = 0
+    @State private var amount: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(bars: [PeriodBar], selected: String, books: Books, start: Binding<Double?>, owed: Bool = false, onPick: @escaping (String) -> Void) {
@@ -109,6 +110,10 @@ struct PeriodBars: View {
         // The room for the years never comes or goes under a finger, which would move the chart (it then loses its place).
         let years = bars.contains { $0.year != thisYear }
         let names = line * (years ? 2 : 1) + 6
+        // The amount goes over the months beside it when it is wider than its own, but at either end of the chart only
+        // inwards, or the chart would cut it (2026-12-29). Only the annotation's own alignment does that: the chart draws
+        // what is in it in the middle, whatever its frame says, and `fit` heeds the end of all months, not of those in view.
+        let wide = amount > month
         Chart {
             ForEach(Array(bars.enumerated()), id: \.element.id) { i, bar in
                 if window.startsYear(i) {
@@ -121,9 +126,10 @@ struct PeriodBars: View {
                 BarMark(x: .value("Month", Double(i) + 0.5), y: .value("Amount", grown ? max(height(bar), top * 0.05) : top * 0.001), width: .fixed(34))
                     .cornerRadius(6)
                     .foregroundStyle(bar.id == selected ? Tokens.text : Tokens.text.opacity(0.17))
-                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
+                    .annotation(position: .top, alignment: !wide ? .center : i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center,
+                                spacing: 2, overflowResolution: .init(x: .disabled, y: .disabled)) {
                         if bar.id == selected {
-                            Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0)
+                            figure(bar).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0)
                         }
                     }
                     // The names go with the bars: as the chart's axis they were gone while the bars moved.
@@ -178,13 +184,44 @@ struct PeriodBars: View {
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.35).delay(0.12)) { grown = true }
         }
         .frame(height: plot + names)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width / CGFloat(BarWindow.shown) } action: { month = $0 }
+        .background {
+            if let bar = bars.first(where: { $0.id == selected }) {
+                figure(bar).hidden().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { amount = $0 }
+            }
+        }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Months")
     }
 
+    private func figure(_ bar: PeriodBar) -> some View {
+        Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).fixedSize()
+    }
+
     /// Only for drawing: what is written is the amount itself.
     private func height(_ bar: PeriodBar) -> Double { max((Double(bar.amount) ?? 0) * (owed ? -1 : 1), 0) }
+}
+
+/// The bars at the top of a list with no figure (Transactions, a category, a tag).
+struct PageBars: View {
+    let bars: [PeriodBar]
+    let selected: String
+    let books: Books
+    @Binding var start: Double?
+    let onPick: (String) -> Void
+
+    var body: some View {
+        if !bars.isEmpty {
+            // The section's header, not a row, as in PageHero: iOS cuts a section's rows to the shape of a card, which took
+            // the corner off the last month's amount (2026-12-29).
+            Section {} header: {
+                PeriodBars(bars: bars, selected: selected, books: books, start: $start, onPick: onPick)
+                    .textCase(nil)
+                    .listRowInsets(EdgeInsets())
+            }
+        }
+    }
 }
 
 /// The bars under a page's figure and its line.

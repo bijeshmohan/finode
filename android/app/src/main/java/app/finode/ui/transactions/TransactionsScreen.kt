@@ -135,7 +135,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     val place = rememberLazyListState()
     val start = remember { LazyListState() }
     // The bars stay while another month's rows are read; which of them are seen is the page's.
-    val bars = monthBarsOf(view?.months.orEmpty(), month)
+    val bars = monthBarsOf(view?.months.orEmpty())
     val barsAt = rememberLazyListState()
     val upcoming = view?.upcoming.orEmpty()
     val applied = view?.applied.orEmpty()

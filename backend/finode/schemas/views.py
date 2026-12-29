@@ -112,7 +112,7 @@ class TransactionsView(BaseModel):
     # latest before the month or else the first after it. Null then means that nothing is recorded at all.
     nearest: Date | None = None
     # What was spent each month (with a `kind`, what that kind came to), of what the filters match: every month from the
-    # first entry to this one, oldest first. Empty on later pages.
+    # first entry to this one, and at least six, oldest first. Empty on later pages, and with no entry.
     months: list[MonthBarRead] = []
 
 
@@ -508,7 +508,7 @@ class AccountView(BaseModel):
     # card posts it), the latest before it or else the earliest after; null with entries, or when it never had one.
     nearest: Date | None = None
     # With a month: the balance at every month's end (what is owed, for a loan or a card), from the first entry's to this
-    # one, oldest first. Empty on later pages. A card's bars are its `cycle.cycles`.
+    # one, and at least six, oldest first. Empty on later pages, and with no entry. A card's bars are its `cycle.cycles`.
     months: list[MonthBarRead] = []
 
 
@@ -564,7 +564,8 @@ class CategoryView(BaseModel):
     # For a month with nothing in it: the nearest day, up to today, that has an entry, the latest before the month or
     # else the earliest after; null with entries, or when the category never had one.
     nearest: Date | None = None
-    # What was spent (or earned) each month, from the first entry's to this one, oldest first; empty with only one.
+    # What was spent (or earned) each month, from the first entry's to this one, and at least six, oldest first;
+    # empty with no entry.
     months: list[MonthBarRead] = []
     # Always none since the monthly budget went (2026-12-19); kept so older apps still read the page.
     budget: CategoryBudgetRead | None
@@ -873,8 +874,8 @@ class EnvelopeView(BaseModel):
     # For a month with nothing in it: the nearest day, up to today, the envelope has a line on, the latest before the
     # month or else the earliest after; null with lines, or when nothing ever went in or out.
     nearest: Date | None = None
-    # What was spent from it each month (repaid, for Credit Dues), from the first line's to this one, oldest first; empty
-    # with only one.
+    # What was spent from it each month (repaid, for Credit Dues), from the first line's to this one, and at least six,
+    # oldest first; empty with none.
     months: list[MonthBarRead] = []
     # Every other open envelope, for the Move sheet (with what is in each).
     others: list[EnvelopeRowRead]

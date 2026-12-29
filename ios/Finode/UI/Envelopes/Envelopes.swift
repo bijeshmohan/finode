@@ -371,7 +371,7 @@ struct EnvelopeScreen: View {
                     } content: {
                         if own && m.current { FactLine([Fact(creditLine(me, money: { plainMoney($0, books) }))]) }
                         FactLine(facts(m, own: own))
-                        HeroBars(bars: PeriodBar.months(v.months, shown: m.month), selected: m.month, books: books, start: $barsFrom) {
+                        HeroBars(bars: PeriodBar.months(v.months), selected: m.month, books: books, start: $barsFrom) {
                             month = $0 == thisMonth ? nil : $0
                         }
                     }

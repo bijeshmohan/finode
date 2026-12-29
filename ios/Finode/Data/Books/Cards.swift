@@ -77,12 +77,12 @@ enum Cards {
             cycles: choices(statementDay, counted, current, first))
     }
 
-    /// Every cycle from the open one back to the card's first line, newest first.
+    /// Every cycle from the open one back to the card's first line, and at least six once it has one, newest first.
     private static func choices(_ statementDay: Int, _ lines: [Line], _ current: CalendarDay, _ first: CalendarDay?) -> [CycleChoice] {
         var ends = [current]
         while let first, ends.count < mostCycles {
             let start = cycleStart(statementDay, ends.last!)
-            if first >= start { break }
+            if first >= start, ends.count >= leastBars { break }
             ends.append(start.days(-1))
         }
         var left = lines.sorted { $0.posted < $1.posted }[...]

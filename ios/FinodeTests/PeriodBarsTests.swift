@@ -5,7 +5,7 @@ import XCTest
 
 /// The months as bars (2026-12-28): which six are seen, and where the year is said.
 final class PeriodBarsTests: XCTestCase {
-    private let bars = PeriodBar.months((["2025-11", "2025-12"] + (1...11).map { String(format: "2026-%02d", $0) }).map { MonthBar(month: $0, amount: "250.00") }, shown: "2026-11")
+    private let bars = PeriodBar.months((["2025-11", "2025-12"] + (1...11).map { String(format: "2026-%02d", $0) }).map { MonthBar(month: $0, amount: "250.00") })
 
     func testTheYearIsSaidUnderTheFirstInViewAndWhereAnotherStarts() {
         let window = BarWindow(bars: bars)
@@ -34,10 +34,13 @@ final class PeriodBarsTests: XCTestCase {
         XCTAssertEqual(few.seen(-4), 0..<2)
     }
 
-    func testTheOnlyMonthHasNoBarsUnlessAnotherIsShown() {
-        let one = [MonthBar(month: "2026-11", amount: "5.00")]
-        XCTAssertEqual(PeriodBar.months(one, shown: "2026-11"), [])
-        XCTAssertEqual(PeriodBar.months(one, shown: "2026-02").count, 1)
+    func testThereAreAtLeastSixOnceThereIsAnEntry() {
+        let today = CalendarDay("2027-02-13")!
+        let bars = monthBars([("2027-01-05", 40), ("2027-02-20", 5)], today: today)
+        XCTAssertEqual(bars.map(\.month), ["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"])
+        XCTAssertEqual(bars.map(\.amount), ["0.00", "0.00", "0.00", "0.00", "40.00", "0.00"])
+        XCTAssertEqual(monthBars([("2026-07-05", 40)], today: today).count, 8)
+        XCTAssertEqual(monthBars([], today: today), [])
     }
 
     func testACardsBillsAreNamedByTheirStatementsMonth() {
@@ -55,7 +58,7 @@ final class GrowingBarsTests: XCTestCase {
     private struct Page: View {
         @State var start: Double?
         var body: some View {
-            PeriodBars(bars: PeriodBar.months((1...11).map { MonthBar(month: String(format: "2026-%02d", $0), amount: "\($0)50.00") }, shown: "2026-11"),
+            PeriodBars(bars: PeriodBar.months((1...11).map { MonthBar(month: String(format: "2026-%02d", $0), amount: "\($0)50.00") }),
                        selected: "2026-11", books: Books(today: "2026-11-13", currency: "INR"), start: $start) { _ in }
                 .padding()
                 // Ten times slower, so that a slow Mac sees it on the way too.
@@ -107,6 +110,62 @@ final class GrowingBarsTests: XCTestCase {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let picture = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+        let image = try XCTUnwrap(picture.cgImage)
+        var px = [UInt8](repeating: 255, count: image.width * image.height)
+        let context = try XCTUnwrap(CGContext(data: &px, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return px.count { $0 < 60 }
+    }
+}
+
+/// The amount over a bar is often wider than the bar, and the chart cuts what sticks out of it (2026-12-29).
+@MainActor
+final class LongAmountTests: XCTestCase {
+    private var window: UIWindow?
+
+    override func tearDown() {
+        window?.isHidden = true
+        window = nil
+        super.tearDown()
+    }
+
+    func testALongAmountIsDrawnWholeAtEitherEnd() async throws {
+        // Larger text, and all bars alike, so that only the amount's place differs.
+        let bars = (1...8).map { PeriodBar(id: String(format: "2026-%02d", $0), name: "Now", year: "2026", amount: "-88888.00") }
+        func words(_ i: Int) async throws -> Int {
+            try await ink(PeriodBars(bars: bars, selected: bars[i].id, books: Books(today: "2026-08-13", currency: "INR"), start: .constant(2)) { _ in }
+                .padding().dynamicTypeSize(.accessibility1))
+        }
+        let whole = Double(try await words(4))
+        XCTAssertGreaterThan(whole, 1000)
+        for i in [2, 7] {
+            let end = Double(try await words(i))
+            XCTAssertEqual(end, whole, accuracy: whole * 0.02, "bar \(i)")
+        }
+    }
+
+    /// How many pixels are in ink once two pictures in a row are the same.
+    private func ink(_ view: some View) async throws -> Int {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        self.window?.isHidden = true
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .light
+        self.window = window
+        window.rootViewController = UIHostingController(rootView: view)
+        window.makeKeyAndVisible()
+        var last = 0
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(500))
+            let now = try dark(in: window)
+            if now > 0, now == last { break }
+            last = now
+        }
+        return last
+    }
+
+    private func dark(in window: UIWindow) throws -> Int {
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let image = try XCTUnwrap(picture.cgImage)
         var px = [UInt8](repeating: 255, count: image.width * image.height)
         let context = try XCTUnwrap(CGContext(data: &px, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,

@@ -4,11 +4,14 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,9 +23,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import app.finode.data.api.CycleChoice
 import app.finode.data.api.MonthBar
+import app.finode.data.books.monthBars
 import app.finode.money.Grouping
+import java.math.BigDecimal
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -57,7 +64,7 @@ class PeriodBarsTest {
     @get:Rule(order = 1)
     val compose = createComposeRule()
 
-    private val bars = monthBarsOf((listOf("2025-11", "2025-12") + (1..11).map { "2026-%02d".format(it) }).map { MonthBar(it, "250.00") }, "2026-11")
+    private val bars = monthBarsOf((listOf("2025-11", "2025-12") + (1..11).map { "2026-%02d".format(it) }).map { MonthBar(it, "250.00") })
 
     @Test
     fun `a tap goes to a month and a swipe only looks`() {
@@ -118,6 +125,32 @@ class PeriodBarsTest {
         assertEquals(tall, ink())
     }
 
+    /** The amount over a bar is often wider than the bar, and the bar's own shape and the row's ends cut it (2026-12-29). */
+    @Test
+    fun `a long amount is drawn whole wherever its bar stands`() {
+        val long = (1..8).map { PeriodBar("2026-%02d".format(it), "Now", "2026", "-88888.00") }
+        var width by mutableStateOf(400.dp)
+        var month by mutableStateOf("2026-05")
+        compose.setContent {
+            FinodeTheme {
+                Box(Modifier.width(width)) { PeriodBars(long, month, Books("2026-08-13", "INR", Grouping.INDIAN), rememberLazyListState()) {} }
+            }
+        }
+        // Only the line of the amount, over the bars.
+        fun words(): Int {
+            compose.waitForIdle()
+            val px = compose.onNodeWithTag("months").captureToImage().toPixelMap()
+            return (0 until px.width).sumOf { x -> (0 until with(compose.density) { 16.dp.roundToPx() }).count { y -> px[x, y].luminance() < 0.1f } }
+        }
+        val whole = words()
+        assertTrue("$whole", whole > 100)
+        width = 270.dp
+        for (id in listOf("2026-03", "2026-05", "2026-08")) {
+            month = id
+            assertEquals(id, whole, words())
+        }
+    }
+
     @Test
     fun `the year is said under the first in view and where another starts`() {
         fun under(seen: IntRange) = seen.map { yearUnder(bars, it, seen, "2026") }
@@ -127,10 +160,13 @@ class PeriodBarsTest {
     }
 
     @Test
-    fun `the only month has no bars unless another is shown`() {
-        val one = listOf(MonthBar("2026-11", "5.00"))
-        assertEquals(emptyList<PeriodBar>(), monthBarsOf(one, "2026-11"))
-        assertEquals(1, monthBarsOf(one, "2026-02").size)
+    fun `there are at least six once there is an entry`() {
+        val today = LocalDate.parse("2027-02-13")
+        val bars = monthBars(listOf("2027-01-05" to BigDecimal("40.00"), "2027-02-20" to BigDecimal("5.00")), today)
+        assertEquals(listOf("2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"), bars.map { it.month })
+        assertEquals(listOf("0.00", "0.00", "0.00", "0.00", "40.00", "0.00"), bars.map { it.amount })
+        assertEquals(8, monthBars(listOf("2026-07-05" to BigDecimal("40.00")), today).size)
+        assertEquals(emptyList<MonthBar>(), monthBars(emptyList(), today))
     }
 
     @Test
