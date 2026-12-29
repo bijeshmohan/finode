@@ -1,6 +1,5 @@
 // One envelope's page, one month at a time (the owner's choice, 2026-12-25): its name, the month on the line under it,
-// what was in it at the month's end (today for this month), what the month started with, its fills, spending and moves
-// out, Fill and Move (this month only: they move money now), and that month's register by day, each line with what was
+// what was in it at the month's end (today for this month), its fills, spending and moves out in one line, Fill and Move (this month only: they move money now), and that month's register by day, each line with what was
 // left in the envelope after it. The money carries over: a month only chooses what is looked at. Credit Dues has Fill and Move
 // too (2026-12-23), but no menu: it is never renamed, merged or deleted.
 import { useState } from "react";
@@ -17,12 +16,13 @@ import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
 import look from "../../components/Page.module.css";
 import { monthBars, PeriodBars } from "../../components/PeriodBars";
+import { type Fact, FactLine, PageHero } from "../../components/PageHero";
 import { PeriodLine } from "../../components/PeriodLine";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu } from "../../components/Menu";
 import { InBar, InBarActions } from "../../components/TopBar";
-import { friendlyDate, monthLabel } from "../../lib/dates";
-import { formatMoney, signedMoney, withCurrency } from "../../lib/money";
+import { asOf, friendlyDate, monthLabel } from "../../lib/dates";
+import { formatMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { Money } from "./EnvelopesPage";
 import styles from "./Envelopes.module.css";
@@ -80,12 +80,13 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
   }
   const { month } = view;
   const thisMonth = today.slice(0, 7);
-  const facts: [string, string][] = [
-    [view.system ? "Kept" : "Filled", month.filled],
-    [view.system ? "Repaid" : "Spent", month.spent],
-    ...(sameAmount(month.moved_out, "0") ? [] : [["Moved out", month.moved_out] as [string, string]]),
+  const facts: Fact[] = [
+    ...(month.current ? [] : [{ words: asOf(month.month, today) }]),
+    { figure: money(month.filled), words: view.system ? "kept" : "filled" },
+    { figure: money(month.spent), words: view.system ? "repaid" : "spent" },
+    ...(sameAmount(month.moved_out, "0") ? [] : [{ figure: money(month.moved_out), words: "moved out" }]),
   ];
-  // Nothing ever went in or out: no month to choose and no ₹0 card, only the first step (2026-12-27).
+  // Nothing ever went in or out: no month to choose and no ₹0, only the first step (2026-12-27).
   const unused = days.length === 0 && view.nearest == null && sameAmount(me.balance, "0");
   const pick = (chosen: string) => {
     onMonth(chosen === thisMonth ? null : chosen);
@@ -104,57 +105,42 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
         />
       )}
       {!unused && (
-        <section className={`${look.heroCard} ${styles.month}`} aria-label="Balance">
-          <div className={look.heroTop}>
-            <span>{view.system && month.current ? creditLine(me, money) : "In this envelope"}</span>
-          </div>
-          <p
-            className={`${look.heroBalance} ${month.closing.startsWith("-") ? styles.below : ""}`.trim()}
-            data-testid="envelope-figure"
-          >
-            <Figure value={month.closing} />
-          </p>
-          <p className={styles.started}>
-            {month.current ? "Today" : "At the month's end"} · started at{" "}
-            {signedMoney(month.opening, grouping, code, month.opening.startsWith("-") ? "−" : "")}
-          </p>
-          <dl className={styles.facts}>
-            {facts.map(([label, amount]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{money(amount)}</dd>
-              </div>
-            ))}
-          </dl>
-          {view.system && me.short && month.current && (
-            <span className={look.heroNote}>
-              <Money value={`-${me.to_cover}`} /> to cover
-            </span>
-          )}
-          {!view.closed && month.current && (
-            <div className={styles.actions}>
-              <button
-                type="button"
-                className={form.primary}
-                onClick={() => {
-                  setMoving("fill");
-                }}
-              >
-                <Icon name="plus" /> {view.system && me.short ? "Cover" : "Fill"}
-              </button>
-              <button
-                type="button"
-                className={look.secondary}
-                onClick={() => {
-                  setMoving("move");
-                }}
-              >
-                Move
-              </button>
-            </div>
-          )}
-          <PeriodBars bars={monthBars(view.months)} selected={month.month} onPick={pick} inCard />
-        </section>
+        <PageHero
+          label="Balance"
+          testId="envelope-figure"
+          figure={<Figure value={month.closing} />}
+          // A short Credit Dues is not below zero: it holds less than is owed.
+          below={month.closing.startsWith("-") || (month.current && me.short)}
+          buttons={
+            !view.closed &&
+            month.current && (
+              <>
+                <button
+                  type="button"
+                  className={form.primary}
+                  onClick={() => {
+                    setMoving("fill");
+                  }}
+                >
+                  <Icon name="plus" /> {view.system && me.short ? "Cover" : "Fill"}
+                </button>
+                <button
+                  type="button"
+                  className={look.secondary}
+                  onClick={() => {
+                    setMoving("move");
+                  }}
+                >
+                  Move
+                </button>
+              </>
+            )
+          }
+        >
+          {view.system && month.current && <FactLine facts={[{ words: creditLine(me, money) }]} />}
+          <FactLine facts={facts} />
+          <PeriodBars bars={monthBars(view.months)} selected={month.month} onPick={pick} />
+        </PageHero>
       )}
       {days.length === 0 && view.nearest != null && (
         <EmptyMonth
@@ -195,9 +181,9 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
           </EmptyState>
         ))}
       {days.map(({ day, lines }) => (
-        <section key={day}>
+        <section key={day} className={styles.day}>
           <h2 className={styles.section}>{friendlyDate(day, today)}</h2>
-          <div className={styles.list}>
+          <div className={styles.list} data-list-card>
             {lines.map((line, n) => {
               const inner = (
                 <>
@@ -309,7 +295,7 @@ export function EnvelopePage() {
           gone={{ what: "envelope", to: "/envelopes", list: "Envelopes" }}
         />
       )}
-      {!query.data && !query.isError && <Skeleton />}
+      {!query.data && !query.isError && <Skeleton card={false} />}
       {query.data && (
         <Body
           key={envelopeId}

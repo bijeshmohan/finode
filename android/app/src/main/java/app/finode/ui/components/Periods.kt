@@ -1,6 +1,7 @@
 package app.finode.ui.components
 
 import app.finode.money.shortDate
+import java.time.YearMonth
 
 // How a page says the month or the card's billing cycle it shows. They are chosen on the months' bars (PeriodBars).
 
@@ -12,3 +13,7 @@ fun periodLine(period: String, count: Int, one: String, many: String, vararg mor
 /** "2 Nov – 1 Dec", and "16 Nov – Today" for the cycle still open. */
 fun cycleLabel(start: String, end: String, current: Boolean, today: String): String =
     "${shortDate(start, today)} – " + if (current) "Today" else shortDate(end, today)
+
+/** "On 30 Nov", before what a month that is over came to: its figure is that day's. Nothing for this month's, which is today's. */
+fun asOf(month: String, current: Boolean, today: String): List<Fact> =
+    if (current) emptyList() else listOf(Fact(null, "On ${shortDate(YearMonth.parse(month).atEndOfMonth().toString(), today)}"))

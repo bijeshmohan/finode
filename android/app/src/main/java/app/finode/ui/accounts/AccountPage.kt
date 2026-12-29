@@ -2,13 +2,13 @@ package app.finode.ui.accounts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +24,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.finode.data.api.AccountMonth
 import app.finode.data.api.AccountUpdate
 import app.finode.data.api.AccountView
 import app.finode.data.api.Api
@@ -41,24 +45,23 @@ import app.finode.money.signOfKind
 import app.finode.money.signedMoney
 import app.finode.money.withCurrency
 import app.finode.ui.components.ActionButton
-import app.finode.ui.components.ActionButtons
 import app.finode.ui.components.Books
-import app.finode.ui.components.CardBars
 import app.finode.ui.components.Done
 import app.finode.ui.components.EmptyAction
 import app.finode.ui.components.EmptyPage
-import app.finode.ui.components.FigureFont
-import app.finode.ui.components.GroupButton
-import app.finode.ui.components.HeroCard
-import app.finode.ui.components.HeroFigure
+import app.finode.ui.components.Fact
+import app.finode.ui.components.FactLine
+import app.finode.ui.components.HeroBars
 import app.finode.ui.components.ListPiece
 import app.finode.ui.components.ListRow
 import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.Open
+import app.finode.ui.components.PageHero
 import app.finode.ui.components.PageList
 import app.finode.ui.components.RegisterRowView
 import app.finode.ui.components.SectionHeading
+import app.finode.ui.components.asOf
 import app.finode.ui.components.billBarsOf
 import app.finode.ui.components.byDay
 import app.finode.ui.components.cycleLabel
@@ -77,9 +80,8 @@ import app.finode.ui.components.rememberSaving
 import kotlinx.coroutines.currentCoroutineContext
 
 /**
- * An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
- * and Pay bill), any other account one month at a time (balance, money in and out), chosen in the top bar and said under
- * the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the entries with the
+ * An account's page: a credit card shows one billing cycle at a time (what was spent, the statement, the bill and Pay),
+ * any other account one month at a time (balance, money in and out), chosen on the months' bars and said under the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the entries with the
  * running balance. Edit, Close or Reopen and Delete are in the bar.
  */
 @Composable
@@ -153,82 +155,54 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
         ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             if (!unused) item {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        val c = v.cycle
-                        val m = v.month
-                        when {
-                            c != null -> {
-                                if (c.current) {
-                                    Text("Spent", color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                                    HeroFigure(money(c.spent))
-                                    val owed = v.bill?.owedTotal
-                                    Text(
-                                        "Statement on ${shortDate(c.end, books.today)}" + (owed?.let { " · ${money(it)} owed in all" } ?: ""),
-                                        color = t.muted,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    v.bill?.let { bill -> if (signOf(bill.bill) != Sign.NONE) LastBill(bill, books, v.billSoon) { open("add/pay=${v.id}&amount=${bill.bill}") } }
-                                } else {
-                                    Text("Statement", color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                                    HeroFigure(money(c.statementBalance ?: "0"))
-                                    Text(
-                                        "Statement of ${shortDate(c.end, books.today)} · spent ${money(c.spent)}, paid ${money(c.paid)}",
-                                        color = t.muted,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    val bill = v.bill
-                                    if (c.latestStatement && bill != null) {
-                                        Line("Paid since", money(bill.paidSince))
-                                        if (signOf(bill.roundedBy) != Sign.NONE) Line("Rounded", money(bill.roundedBy))
-                                        Line("Left to pay", money(bill.bill))
-                                        if (signOf(bill.bill) != Sign.NONE) {
-                                            Text("Due ${shortDate(bill.dueDate, books.today)}", color = if (bill.daysToDue < 0) t.negative else t.muted, style = MaterialTheme.typography.bodyMedium)
-                                            ActionButtons(listOf(GroupButton("Pay bill", primary = true) { open("add/pay=${v.id}&amount=${bill.bill}") }))
-                                        }
-                                    } else {
-                                        c.dueDate?.let { Text("Was due ${shortDate(it, books.today)}", color = t.muted, style = MaterialTheme.typography.bodyMedium) }
-                                    }
-                                }
-                            }
-                            m != null -> {
-                                Text("Balance", color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                                HeroFigure(signedMoney(m.closing, books.grouping, books.currency, owedSign(m.closing, m.owed)))
-                                Text(
-                                    (if (m.current) "Today" else "At the month's end") + " · started at " +
-                                        signedMoney(m.opening, books.grouping, books.currency, owedSign(m.opening, m.owed)),
-                                    color = t.muted,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                if (m.owed) {
-                                    Line("Added", money(m.moneyIn))
-                                    Line("Repaid", money(m.moneyOut))
-                                } else {
-                                    // Green and "+" only for money that came in.
-                                    val came = signOf(m.moneyIn) != Sign.NONE
-                                    Line("Money in", (if (came) "+" else "") + money(m.moneyIn), if (came) t.positive else t.text)
-                                    Line("Money out", money(m.moneyOut))
-                                }
-                                if (m.current) v.bill?.let { bill -> if (signOf(bill.bill) != Sign.NONE) LastBill(bill, books, v.billSoon) { open("add/pay=${v.id}&amount=${bill.bill}") } }
-                            }
-                            else -> {
-                                Text("Balance today", color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                                HeroFigure(signedMoney(v.balance, books.grouping, books.currency, signOf(v.balance)))
-                                v.bill?.let { bill -> if (signOf(bill.bill) != Sign.NONE) LastBill(bill, books, v.billSoon) { open("add/pay=${v.id}&amount=${bill.bill}") } }
-                            }
+                val c = v.cycle
+                val m = v.month
+                val pay = { amount: String -> open("add/pay=${v.id}&amount=$amount") }
+                val (figure, says) = when {
+                    c != null -> if (c.current) money(c.spent) to "Spent so far" else money(c.statementBalance ?: "0") to "Statement"
+                    m != null -> signedMoney(m.closing, books.grouping, books.currency, owedSign(m.closing, m.owed)) to "Balance"
+                    else -> signedMoney(v.balance, books.grouping, books.currency, signOf(v.balance)) to "Balance today"
+                }
+                PageHero(figure, says) {
+                    val bill = v.bill
+                    val unpaid = bill?.takeIf { signOf(it.bill) != Sign.NONE }
+                    if (c != null && !c.current) {
+                        FactLine(listOf(Fact(null, "Statement"), Fact(money(c.spent), "spent"), Fact(money(c.paid), "paid")))
+                        if (c.latestStatement && bill != null) {
+                            FactLine(
+                                listOfNotNull(
+                                    Fact(money(bill.paidSince), "paid since"),
+                                    if (signOf(bill.roundedBy) != Sign.NONE) Fact(money(bill.roundedBy), "rounded") else null,
+                                    if (unpaid == null) Fact(null, "nothing left to pay") else null,
+                                ),
+                            )
+                            unpaid?.let { PayLine(it, books, "left to pay,", if (it.daysToDue < 0) t.negative else t.muted, pay) }
+                        } else {
+                            c.dueDate?.let { FactLine(listOf(Fact(null, "Was due ${shortDate(it, books.today)}"))) }
                         }
-                        if (v.canSetDays) {
-                            TextButton(onClick = { editing = true }) { Text("Add the bill days") }
+                    } else {
+                        FactLine(
+                            when {
+                                c != null -> listOfNotNull(Fact(null, "Spent so far"), bill?.let { Fact(money(it.owedTotal), "owed in all") })
+                                m != null -> monthFacts(m, books, t.positive)
+                                else -> listOf(Fact(null, "Balance today"))
+                            },
+                        )
+                        if (m == null || m.current) {
+                            unpaid?.let { PayLine(it, books, "bill", if (it.daysToDue < 0) t.negative else if (v.billSoon) t.danger else t.muted, pay) }
                         }
-                        if (c != null) {
-                            CardBars(billBarsOf(c.cycles), c.end, books, bars) { end -> cycle = end.takeIf { c.cycles.none { it.current && it.end == end } } }
-                        } else if (m != null) {
-                            CardBars(monthBarsOf(v.months, m.month), m.month, books, bars, owed = m.owed) { month = it.takeIf { picked -> picked != thisMonth } }
-                        }
+                    }
+                    if (v.canSetDays) {
+                        TextButton(onClick = { editing = true }) { Text("Add the bill days") }
+                    }
+                    if (c != null) {
+                        HeroBars(billBarsOf(c.cycles), c.end, books, bars) { end -> cycle = end.takeIf { c.cycles.none { it.current && it.end == end } } }
+                    } else if (m != null) {
+                        HeroBars(monthBarsOf(v.months, m.month), m.month, books, bars, owed = m.owed) { month = it.takeIf { picked -> picked != thisMonth } }
                     }
                 }
             }
-            // Under the card, so that the card starts right under the title on every page.
+            // Under the bars, so that the balance starts right under the title on every page.
             v.details?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
             if (v.upcoming.isNotEmpty()) {
                 item {
@@ -298,26 +272,30 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
     if (editing) AccountSheet(api, { editing = false }, done, accountId = id)
 }
 
-/** The latest bill while some of it is left to pay: what, when, and Pay bill. */
-@Composable
-private fun LastBill(bill: CardBill, books: Books, soon: Boolean, pay: () -> Unit) {
-    val t = LocalTokens.current
-    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Line("Last bill", withCurrency(formatMoney(bill.bill, books.grouping), books.currency))
-        Text(
-            if (bill.daysToDue < 0) "Overdue since ${shortDate(bill.dueDate, books.today)}" else "Due ${shortDate(bill.dueDate, books.today)}",
-            color = if (bill.daysToDue < 0) t.negative else if (soon) t.danger else t.muted,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        ActionButtons(listOf(GroupButton("Pay bill", primary = true, onClick = pay)))
-    }
+/** What went in and out of it in the month. */
+private fun monthFacts(m: AccountMonth, books: Books, green: Color): List<Fact> {
+    fun money(value: String) = withCurrency(formatMoney(value, books.grouping), books.currency)
+    // Green and "+" only for money that came in.
+    val came = !m.owed && signOf(m.moneyIn) != Sign.NONE
+    return asOf(m.month, m.current, books.today) + listOf(
+        Fact((if (came) "+" else "") + money(m.moneyIn), if (m.owed) "added" else "in", ink = if (came) green else null),
+        Fact(money(m.moneyOut), if (m.owed) "repaid" else "out"),
+    )
 }
 
+/** What is left of a bill and when it is due, with Pay beside it. */
 @Composable
-private fun Line(label: String, value: String, color: androidx.compose.ui.graphics.Color = LocalTokens.current.text) {
-    val t = LocalTokens.current
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(value, color = color, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
+private fun PayLine(bill: CardBill, books: Books, words: String, quiet: Color, pay: (String) -> Unit) {
+    val due = (if (bill.daysToDue < 0) "overdue since " else "due ") + shortDate(bill.dueDate, books.today)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FactLine(
+            listOf(Fact(withCurrency(formatMoney(bill.bill, books.grouping), books.currency), "$words $due", quiet = quiet)),
+            Modifier.weight(1f),
+        )
+        Button(onClick = { pay(bill.bill) }, modifier = Modifier.semantics { contentDescription = "Pay bill" }) { Text("Pay", maxLines = 1) }
     }
 }

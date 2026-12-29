@@ -56,7 +56,7 @@ def pages(api: Api, filled) -> dict[str, str]:
         tags=["goa"],
         postings=[leg({"id": filled["roots"]["Expenses"]}, "debit", "5"), leg(filled["checking"], "credit", "5")],
     )
-    # A card and an envelope never used have no card on their page (2026-12-27).
+    # A card and an envelope never used have no figure on their page (2026-12-27).
     spent = [leg(filled["food"], "debit", "7"), leg(filled["card"], "credit", "7")]
     api.post("/transactions/", date=local_today().isoformat(), payee="Lunch", postings=spent)
     api.post("/envelopes/moves", to_envelope_id=filled["groceries_envelope"]["id"], amount="20")
@@ -80,8 +80,9 @@ def pages(api: Api, filled) -> dict[str, str]:
     }
 
 
-# What stands between the title and the first card on purpose: a switch, a list's own controls, a section's heading.
-NOT_A_CARD_FIRST = {"categories", "transactions", "assistants", "category"}
+# What stands between the title and the first card on purpose: a switch, a list's own controls, a section's heading, or
+# the figure of a page without a hero card (2026-12-29).
+NOT_A_CARD_FIRST = {"categories", "transactions", "assistants", "category", "account", "card", "envelope"}
 
 
 @pytest.mark.parametrize("width", [390, 1280])

@@ -54,7 +54,6 @@ export function PeriodBars({
   selected,
   onPick,
   owed = false,
-  inCard = false,
 }: {
   /** Oldest first; not drawn when the only one is the one shown: there is nowhere to go. */
   bars: PeriodBar[];
@@ -62,8 +61,6 @@ export function PeriodBars({
   onPick: (id: string) => void;
   /** Balances of what is owed (a loan), which are below zero. */
   owed?: boolean;
-  /** At the foot of a page's card, under a hairline. */
-  inCard?: boolean;
 }) {
   const thisYear = useToday().slice(0, 4);
   const grouping = useGrouping();
@@ -105,7 +102,7 @@ export function PeriodBars({
   return (
     <div
       ref={row}
-      className={inCard ? `${styles.bars} ${styles.inCard}` : styles.bars}
+      className={styles.bars}
       role="group"
       aria-label="Months"
       onAnimationEnd={(e) => delete e.currentTarget.dataset.grow}

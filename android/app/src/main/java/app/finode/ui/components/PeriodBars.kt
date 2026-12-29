@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -184,12 +183,4 @@ private const val STUB = 0.05f
 private fun Modifier.yearLine(color: Color) = drawBehind {
     val dash = 3.dp.toPx()
     drawLine(color, Offset.Zero, Offset(0f, size.height), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)))
-}
-
-/** The bars at the foot of a page's card, under a hairline. */
-@Composable
-fun CardBars(bars: List<PeriodBar>, selected: String, books: Books, state: LazyListState, owed: Boolean = false, onPick: (String) -> Unit) {
-    if (bars.isEmpty()) return
-    HorizontalDivider(Modifier.padding(top = 4.dp), color = LocalTokens.current.border)
-    PeriodBars(bars, selected, books, state, owed = owed, onPick = onPick)
 }

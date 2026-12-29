@@ -54,7 +54,7 @@ describe("an account's page", () => {
         }),
       ],
     });
-    expect(await screen.findByText("Due 20 Nov")).toBeInTheDocument();
+    expect(await screen.findByText(/bill due 20 Nov/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pay bill" })).toHaveAttribute(
       "href",
       `/transactions/new?pay=${ids.visa}&amount=700&back=/accounts/${ids.visa}`,

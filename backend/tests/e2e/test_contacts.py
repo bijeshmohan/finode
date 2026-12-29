@@ -212,8 +212,8 @@ def test_what_two_contacts_owe_each_other_evens_out_by_itself(signed_in_page: Pa
     expect(page.locator("main")).to_contain_text("Evened out")
 
 
-def test_the_rows_and_the_head_match_the_other_pages(signed_in_page: Page, api: Api, books):
-    """The Contacts rows are the Categories rows; a contact's head is an account's."""
+def test_the_rows_match_the_other_pages(signed_in_page: Page, api: Api, books):
+    """The Contacts rows are the Categories rows."""
     page = signed_in_page
     who = alice_of(api)
     lend(api, books, who)
@@ -237,13 +237,6 @@ def test_the_rows_and_the_head_match_the_other_pages(signed_in_page: Page, api: 
     page.goto("/categories")
     category_row = page.locator("main").get_by_role("link", name=re.compile("^Freelance")).bounding_box()
     assert contact_row and category_row and abs(contact_row["height"] - category_row["height"]) <= 2
-    page.goto(f"/contacts/{who['id']}")
-    size = figure(page).evaluate("e => getComputedStyle(e).fontSize")
-    look = figure(page).get_attribute("class")
-    page.goto(f"/accounts/{books['checking']['id']}")
-    balance = page.locator(f"main p.{look}")
-    expect(balance).to_have_count(1)
-    assert balance.evaluate("e => getComputedStyle(e).fontSize") == size
 
 
 def test_add_a_contact_from_the_empty_list(signed_in_page: Page, books):
