@@ -26,4 +26,15 @@ final class IconTests: XCTestCase {
     func testAnAccountTypeHasItsIcon() {
         XCTAssertFalse(IconBook.path("assets.cash").boundingRect.isEmpty)
     }
+
+    func testEachKindHasItsColouredMarkInTheMenu() {
+        for kind in Kind.allCases {
+            XCTAssertNotNil(UIImage(systemName: kind.symbol + ".circle.fill"), "\(kind) has no round symbol")
+            for scheme in [ColorScheme.light, .dark] {
+                let mark = kind.menuMark(scheme)
+                XCTAssertFalse(mark.isSymbolImage, "The menu would paint \(kind) in the text's colour")
+                XCTAssertEqual(mark.renderingMode, .alwaysOriginal, "The menu would paint \(kind) in the text's colour")
+            }
+        }
+    }
 }

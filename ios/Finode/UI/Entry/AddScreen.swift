@@ -126,6 +126,7 @@ private struct EntryEditor: View {
         _othersReceived = State(initialValue: !income.received.isEmpty)
     }
 
+    @Environment(\.colorScheme) private var scheme
     @State private var card: EntryCard
     @State private var date: Date
     @State private var payee: String
@@ -314,7 +315,9 @@ private struct EntryEditor: View {
     private var kindMenu: some View {
         Menu {
             ForEach([Kind.income, .transfer, .expense]) { k in
-                Button { turn(k) } label: { Label(k.label, systemImage: k.symbol) }
+                Button { turn(k) } label: {
+                    Label { Text(k.label) } icon: { Image(uiImage: k.menuMark(scheme)).renderingMode(.original) }
+                }
             }
         } label: {
             HStack(spacing: 7) {

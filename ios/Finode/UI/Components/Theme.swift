@@ -452,7 +452,7 @@ private func hex(_ value: UInt32) -> Color {
 }
 
 /// The round mark of each kind (2026-12-25, the owner's choice): Expense red, Income green, Transfer yellow, as the web's
-/// tokens.css draws them: on the record page and at the top of an entry's page (2026-12-26). It is the only place a kind's
+/// tokens.css draws them: on the record page, in its kind menu (2026-12-29) and at the top of an entry's page (2026-12-26). It is the only place a kind's
 /// colour shows: both pages keep the app's own colours.
 struct KindDot: View {
     let kind: Kind
@@ -460,7 +460,7 @@ struct KindDot: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let (dot, ink) = colours
+        let (dot, ink) = kind.colours(scheme)
         Image(systemName: kind.symbol)
             .font(.system(size: size * 0.45, weight: .bold))
             .foregroundStyle(ink)
@@ -468,9 +468,12 @@ struct KindDot: View {
             .background(dot, in: Circle())
             .accessibilityHidden(true)
     }
+}
 
-    private var colours: (Color, Color) {
-        switch (kind, scheme == .dark) {
+extension Kind {
+    /// The round mark's two colours: the circle and the arrow on it.
+    func colours(_ scheme: ColorScheme) -> (dot: Color, ink: Color) {
+        switch (self, scheme == .dark) {
         case (.expense, false): (hex(0xD6342A), .white)
         case (.expense, true): (hex(0xFF7A6B), hex(0x3A0703))
         case (.income, false): (hex(0x0C8446), .white)
@@ -478,9 +481,18 @@ struct KindDot: View {
         case (.transfer, _): (hex(0xFFC928), hex(0x241C00))
         }
     }
-}
 
-extension Kind {
+    /// The round mark for the system's menu, which takes a picture and no view: the symbol's own circle, in the mark's
+    /// colours. Drawn into a plain picture first: a menu paints a symbol in the text's colour, whatever colours it was
+    /// given (seen on the simulator, 2026-12-29).
+    func menuMark(_ scheme: ColorScheme) -> UIImage {
+        let (dot, ink) = colours(scheme)
+        let look = UIImage.SymbolConfiguration(textStyle: .body, scale: .large)
+            .applying(UIImage.SymbolConfiguration(paletteColors: [UIColor(ink), UIColor(dot)]))
+        guard let mark = UIImage(systemName: symbol + ".circle.fill", withConfiguration: look) else { return UIImage() }
+        return UIGraphicsImageRenderer(size: mark.size).image { _ in mark.draw(at: .zero) }.withRenderingMode(.alwaysOriginal)
+    }
+
     /// The kind sheet's glyph and its line.
     var symbol: String {
         switch self {
