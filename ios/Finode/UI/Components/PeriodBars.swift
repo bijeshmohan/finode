@@ -123,14 +123,11 @@ struct PeriodBars: View {
                 BarMark(x: .value("Month", Double(i) + 0.5), y: .value("Amount", grown ? max(height(bar), top * 0.05) : top * 0.001), width: .fixed(34))
                     .cornerRadius(6)
                     .foregroundStyle(bar.id == selected ? Tokens.text : Tokens.text.opacity(0.17))
-                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .disabled, y: .disabled)) {
+                    .annotation(position: .top, alignment: Self.probe == "F" ? (i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center) : .center, spacing: 2,
+                                overflowResolution: .init(x: Self.probe == "D" ? .fit(to: .chart) : Self.probe == "E" ? .fit(to: .plot) : .disabled, y: .disabled)) {
                         if bar.id == selected {
-                            // In the middle of its month while it fits; wider than that, it goes over the months beside it,
-                            // but at either end of the chart only inwards, or the chart would cut it (2026-12-29).
-                            Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0)
-                                .fixedSize()
-                                .frame(minWidth: slot)
-                                .frame(width: slot, alignment: i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center)
+                            probed(Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).foregroundStyle(Tokens.text).opacity(grown ? 1 : 0),
+                                   Self.probe == "B" ? 61 : slot, i == Int(left.rounded()) ? .leading : i == seen.last ? .trailing : .center)
                         }
                     }
                     // The names go with the bars: as the chart's axis they were gone while the bars moved.
@@ -189,6 +186,18 @@ struct PeriodBars: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Months")
+    }
+
+    static var probe = "A"
+    @ViewBuilder private func probed(_ text: some View, _ slot: CGFloat?, _ at: Alignment) -> some View {
+        let _ = print("PROBE", Self.probe, slot ?? -1, at == .leading ? "first" : at == .trailing ? "last" : "middle", left)
+        switch Self.probe {
+        case "A", "B": text.fixedSize().frame(minWidth: slot).frame(width: slot, alignment: at)
+        case "C": text.fixedSize().offset(x: at == .leading ? 14 : at == .trailing ? -14 : 0)
+        case "G": text.fixedSize().padding(at == .leading ? .leading : .trailing, at == .center ? 0 : 28)
+        case "H": text.lineLimit(1).minimumScaleFactor(0.5).frame(width: slot)
+        default: text.fixedSize()
+        }
     }
 
     /// Only for drawing: what is written is the amount itself.

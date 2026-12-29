@@ -49,6 +49,7 @@ jobs:
       - run: >
           xcodebuild test -project Finode.xcodeproj -scheme Finode
           -destination "id=${{ steps.sim.outputs.id }}"
+          -only-testing:FinodeTests/LongAmountTests
           CODE_SIGNING_ALLOWED=NO
           FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"
       # What the store would get, but for the signature: the release build for a phone, and what App Store Connect

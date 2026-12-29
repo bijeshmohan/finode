@@ -137,12 +137,32 @@ final class LongAmountTests: XCTestCase {
             try await ink(PeriodBars(bars: bars, selected: bars[i].id, books: Books(today: "2026-08-13", currency: "INR"), start: .constant(2)) { _ in }
                 .padding().dynamicTypeSize(.accessibility1))
         }
+        for probe in ["A", "A", "B", "C", "D", "E", "F", "G", "H"] {
+            PeriodBars.probe = probe
+            for i in [2, 4, 7] {
+                print("INK", probe, i, try await words(i))
+                shot("\(probe)\(i)")
+            }
+        }
+        PeriodBars.probe = "A"
         let whole = Double(try await words(4))
         XCTAssertGreaterThan(whole, 1000)
         for i in [2, 7] {
             let end = Double(try await words(i))
             XCTAssertEqual(end, whole, accuracy: whole * 0.02, "bar \(i)")
         }
+    }
+
+    private func shot(_ name: String) {
+        guard let window else { return }
+        let all = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let k = all.scale
+        guard let part = all.cgImage?.cropping(to: CGRect(x: 0, y: window.bounds.midY * k - 90 * k, width: window.bounds.width * k, height: 200 * k)),
+              let data = UIImage(cgImage: part).jpegData(compressionQuality: 0.5) else { return }
+        print("SHOT-BEGIN \(name)")
+        var text = data.base64EncodedString()[...]
+        while !text.isEmpty { print("SHOT:" + text.prefix(900)); text = text.dropFirst(900) }
+        print("SHOT-END")
     }
 
     /// How many pixels are in ink once two pictures in a row are the same.
