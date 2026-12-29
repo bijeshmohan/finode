@@ -97,11 +97,23 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).FinodeTests
         GENERATE_INFOPLIST_FILE: true
+  KindProbe:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [KindProbe]
+    dependencies:
+      - target: Finode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).KindProbe
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: Finode
 schemes:
   Finode:
     build:
       targets:
         Finode: all
         FinodeTests: [test]
+        KindProbe: [test]
     test:
-      targets: [FinodeTests]
+      targets: [FinodeTests, KindProbe]
