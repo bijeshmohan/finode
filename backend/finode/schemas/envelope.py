@@ -37,7 +37,7 @@ class EnvelopeRead(BaseModel):
     to_cover: Decimal = Field(default=Decimal("0.00"))
     # Credit Dues only: what is owed on Credit accounts, which it should hold.
     owed: Decimal | None = None
-    # The last fill (for the row's bar: what is left of it) and the last fill or spend (for its second line).
+    # The last fill, and the last thing that happened: a fill or a spend.
     last_fill: Decimal | None = None
     last: EnvelopeLast | None = None
     closed: bool = False

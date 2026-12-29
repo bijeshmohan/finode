@@ -1,5 +1,5 @@
 /* The Envelopes pages: what needs the person on one card, each line with its pill; the envelopes in a card (every list
-   whose rows open something, 2026-12-13), a short bar under each name; the Fill sheet's rows. */
+   whose rows open something, 2026-12-13); the Fill sheet's rows. */
 .list {
   display: block;
   padding: 0 var(--space-4);
@@ -68,25 +68,6 @@
 }
 .negative {
   color: var(--negative);
-}
-.bar {
-  display: block;
-  height: var(--bar-h);
-  margin-top: var(--space-1-5);
-  overflow: hidden;
-  background: var(--border);
-  border-radius: var(--bar-h);
-}
-/* One length for every envelope, so the bars compare whatever the figure beside them. */
-.level {
-  width: 8.25rem;
-  max-width: 100%;
-}
-.bar i {
-  display: block;
-  height: 100%;
-  background: var(--text);
-  border-radius: var(--bar-h);
 }
 /* A line's one action. The lead (Fill, Take back) is ink, the rest quiet. */
 .pill {

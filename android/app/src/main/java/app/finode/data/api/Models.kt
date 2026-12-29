@@ -970,8 +970,7 @@ data class PayeeSuggestions(val names: List<String> = emptyList(), val contacts:
 // ---------------------------------------------------------------- Envelopes
 
 /** One envelope (classic envelopes, docs/developer/reference/budget.md): a part of the budget seen as an account
- * outside the ledger. What is in it now, its last fill or spend for the second line, and how far its bar runs (what is left of the
- * last fill, 0 to 100; null when never filled). */
+ * outside the ledger. What is in it now, and its last fill or spend. */
 @Serializable
 data class EnvelopeRowRead(
     @SerialName("envelope_id") val envelopeId: String,
@@ -985,7 +984,6 @@ data class EnvelopeRowRead(
     @SerialName("last_kind") val lastKind: String? = null,
     @SerialName("last_amount") val lastAmount: String? = null,
     @SerialName("last_date") val lastDate: String? = null,
-    val percent: Int? = null,
 )
 
 /** The Envelopes page: Unallocated, the short envelopes (each with Cover), then the others, fullest first. */

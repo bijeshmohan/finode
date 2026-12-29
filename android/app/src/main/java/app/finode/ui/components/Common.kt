@@ -55,7 +55,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -369,30 +368,6 @@ fun ActionButton(icon: String, label: String, onClick: () -> Unit) {
 @Composable
 fun CaretButton(label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { FinIcon("caret", label = label, tint = LocalTokens.current.muted, size = 18.dp) }
-}
-
-/**
- * A budget bar as Material 3 Expressive draws progress: a wavy line over a flat track.
- */
-@Composable
-fun BudgetBar(percent: Int) {
-    val t = LocalTokens.current
-    // The bar grows from empty when it first shows and springs to a new amount (2026-12-12).
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val progress by animateFloatAsState(
-        if (shown) percent.coerceIn(0, 100) / 100f else 0f,
-        spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
-        label = "budget bar",
-    )
-    Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
-        LinearWavyProgressIndicator(
-            progress = { progress },
-            color = t.text,
-            trackColor = t.containerHigh,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
 }
 
 /** One button in a group. */

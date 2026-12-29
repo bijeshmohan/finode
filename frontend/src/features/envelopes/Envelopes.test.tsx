@@ -17,7 +17,6 @@ const row = (over: Record<string, unknown>) => ({
   last_kind: "spend",
   last_amount: "412.00",
   last_date: "2026-11-02",
-  percent: 55,
   ...over,
 });
 
@@ -28,9 +27,7 @@ const VIEW = {
   short_total: "2403.00",
   show_intro: false,
   has_budget_accounts: true,
-  short: [
-    row({ envelope_id: TOYS, name: "Toys", balance: "-2403.00", short: true, to_cover: "2403.00", percent: null }),
-  ],
+  short: [row({ envelope_id: TOYS, name: "Toys", balance: "-2403.00", short: true, to_cover: "2403.00" })],
   rows: [row({})],
   to_categorise: { count: 0, spent: "0.00", earned: "0.00" },
   to_file: 0,
@@ -167,7 +164,6 @@ describe("Credit Dues", () => {
     last_kind: null,
     last_amount: null,
     last_date: null,
-    percent: null,
   });
 
   it("is on the Envelopes page, apart from the envelopes that can be filled", async () => {

@@ -47,12 +47,6 @@ function ratio(a: string | undefined, b: string | undefined): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-function rule(sheet: string, selector: string): string {
-  const start = sheet.indexOf(`\n${selector} {`);
-  if (start < 0) throw new Error(`${selector} not found`);
-  return sheet.slice(start, sheet.indexOf("}", start));
-}
-
 describe("tokens.css", () => {
   it("holds the light block and both dark blocks", () => {
     expect(tokensCss).toContain("@media (prefers-color-scheme: dark)");
@@ -123,12 +117,6 @@ describe("tokens.css", () => {
 });
 
 describe("the style sheets", () => {
-  it("take every progress bar's thickness from one token", () => {
-    expect(light.get("bar-h")).toBe("3px");
-    const envelopes = readFileSync("src/features/envelopes/Envelopes.module.css", "utf8");
-    expect(rule(envelopes, ".bar")).toContain("height: var(--bar-h)");
-  });
-
   it("have no share bars and no chart colours", () => {
     for (const [path, sheet] of otherSheets) {
       for (const banned of ["--chart-", ".sharebar", ".cdot"]) expect(sheet, path).not.toContain(banned);

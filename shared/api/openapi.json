@@ -5193,7 +5193,7 @@
         "type": "object"
       },
       "EnvelopeRowRead": {
-        "description": "One envelope on the Envelopes page (services/budget/envelope.py): what is in it, its last fill or spend for the second\nline, and how far its bar runs (what is left of the last fill).",
+        "description": "One envelope on the Envelopes page (services/budget/envelope.py): what is in it, and its last fill or spend.",
         "properties": {
           "balance": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -5255,17 +5255,6 @@
               }
             ],
             "title": "Owed"
-          },
-          "percent": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Percent"
           },
           "short": {
             "title": "Short",

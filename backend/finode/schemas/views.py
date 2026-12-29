@@ -784,8 +784,7 @@ class OpeningFormView(BaseModel):
 
 
 class EnvelopeRowRead(BaseModel):
-    """One envelope on the Envelopes page (services/budget/envelope.py): what is in it, its last fill or spend for the second
-    line, and how far its bar runs (what is left of the last fill)."""
+    """One envelope on the Envelopes page (services/budget/envelope.py): what is in it, and its last fill or spend."""
 
     envelope_id: UUID
     name: str
@@ -799,8 +798,6 @@ class EnvelopeRowRead(BaseModel):
     last_kind: str | None = None
     last_amount: Decimal | None = None
     last_date: Date | None = None
-    # What is left of the last fill, 0 to 100 (none: never filled).
-    percent: int | None = None
 
 
 class EnvelopesView(BaseModel):

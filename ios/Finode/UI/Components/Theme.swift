@@ -198,17 +198,6 @@ struct EntryRowView: View {
     }
 }
 
-/// A budget bar: iOS's own progress bar, in ink.
-struct BudgetBar: View {
-    let percent: Int
-    var body: some View {
-        ProgressView(value: Double(min(max(percent, 0), 100)), total: 100)
-            .tint(Tokens.text)
-            .animation(.default, value: percent)
-            .accessibilityLabel("\(percent)% used")
-    }
-}
-
 extension View {
     /// Every page's list: iOS's own inset grouped one (the owner's rule, 2026-12-24: the platform's parts, not our own),
     /// so its cards, margins, separators and headings are the system's. Only the paper behind it is ours.

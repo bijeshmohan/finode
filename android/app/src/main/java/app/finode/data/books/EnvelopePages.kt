@@ -121,19 +121,9 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
             lastKind = if (spentLast) "spend" else if (fill != null) "fill" else null,
             lastAmount = (if (spentLast) spend?.amount else fill?.amount)?.toPlainString(),
             lastDate = if (spentLast) spend?.date else fill?.move?.date,
-            percent = fill?.let { percent(balance, it.amount) },
         )
         return Read(envelope.id, envelope.name, balance, envelope.closedOn != null, row)
     }
-
-    /** How much of its last fill an envelope still holds. */
-    private fun percent(balance: BigDecimal, fill: BigDecimal): Int =
-        if (balance.signum() <= 0) {
-            0
-        } else {
-            balance.divide(fill, MathContext(28, RoundingMode.HALF_EVEN)).multiply(BigDecimal(100))
-                .setScale(0, RoundingMode.HALF_EVEN).min(BigDecimal(100)).toInt()
-        }
 
     /** The open envelopes and the closed ones with something in them: short first (most short first), then fullest first. */
     private val rows: List<Read> by lazy {
