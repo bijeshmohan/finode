@@ -8,13 +8,15 @@ struct PageHero<Buttons: View, Content: View>: View {
     /// What the figure is, for VoiceOver: on the page the title and the line under it say so.
     let says: String
     var color: Color = Tokens.text
-    /// Under the bars, as the section's footer (an account's description).
+    /// Under the bars (an account's description).
     var notes: [String] = []
     @ViewBuilder let buttons: Buttons
     @ViewBuilder let content: Content
 
     var body: some View {
-        Section {
+        // The section's header, not a row: iOS cuts a section's rows to the shape of a card, which took the corner off the
+        // first letter of the last line.
+        Section {} header: {
             VStack(alignment: .leading, spacing: 2) {
                 RowStack(spacing: 8) {
                     HeroFigure(text: figure, color: color, size: 36)
@@ -23,13 +25,12 @@ struct PageHero<Buttons: View, Content: View>: View {
                     HStack(spacing: 8) { buttons }.fixedSize()
                 }
                 content
+                ForEach(notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(Tokens.muted).padding(.top, 8) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .onPaper()
-        } footer: {
-            if !notes.isEmpty {
-                VStack(alignment: .leading, spacing: 4) { ForEach(notes, id: \.self) { Text($0) } }
-            }
+            .font(.body)
+            .textCase(nil)
+            .listRowInsets(EdgeInsets())
         }
     }
 }

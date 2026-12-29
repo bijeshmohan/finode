@@ -77,6 +77,13 @@ final class TitleGapTests: XCTestCase {
         }
         try await measure("Category", words: true, CategoryScreen(api: api, books: books, id: categoryId, changes: 0, changed: go))
         try await measure("Envelope", words: true, EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))
+        let plainEnvelope = String(try XCTUnwrap(answers.first { $0.key.hasPrefix("/api/views/envelope/") && !$0.key.contains("?") && (($0.value as? [String: Any])?["system"] as? Bool) != true }).key.dropFirst("/api/views/envelope/".count))
+        let visaPath = "/api/views/accounts/" + (try id("/api/views/accounts/", "Visa"))
+        var visa = try XCTUnwrap(answers[visaPath] as? [String: Any])
+        visa["bill"] = ["bill": "9520.00", "due_date": "2026-09-25", "days_to_due": 15, "statement_date": "2026-08-22", "owed_total": "12840.00", "paid_since": "0.00", "rounded_by": "0.00"]
+        try save(visaPath, visa)
+        snap("Visa-bill", try await show(AccountScreen(api: api, books: books, id: String(visaPath.dropFirst("/api/views/accounts/".count)), changes: 0, changed: go)))
+        snap("Plain-envelope", try await show(EnvelopeScreen(api: api, books: books, id: plainEnvelope, changes: 0, changed: go)))
         for (n, page) in [("Envelope-dark", AnyView(EnvelopeScreen(api: api, books: books, id: envelope, changes: 0, changed: go))),
                           ("Account-dark-Visa", AnyView(AccountScreen(api: api, books: books, id: try id("/api/views/accounts/", "Visa"), changes: 0, changed: go)))] {
             snap(n, try await show(page, .dark))

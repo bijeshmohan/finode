@@ -353,7 +353,14 @@ struct EnvelopeScreen: View {
                             Button {
                                 moving = Moving(title: "\(fill) \(me.name)", from: unallocated, to: me.envelopeId,
                                                 amount: me.short ? startAmount(me.toCover ?? me.balance) : "")
-                            } label: { Label(fill, systemImage: "plus") }
+                            } label: {
+                                // Not a Label: in a list it takes the list's own shape, which lost its word here.
+                                HStack(spacing: 5) {
+                                    Image(systemName: "plus").accessibilityHidden(true)
+                                    Text(fill)
+                                }
+                                .lineLimit(1)
+                            }
                                 .buttonStyle(.inkProminent)
                             Button("Move") {
                                 moving = Moving(title: "Move from \(me.name)", from: me.envelopeId, to: v.others.first?.envelopeId)
