@@ -33,11 +33,6 @@ jobs:
         env:
           # A repository variable pointing at the server, so the APK works on a phone; else the emulator's localhost.
           ORG_GRADLE_PROJECT_finodeApiUrl: ${{ vars.FINODE_API_URL || 'http://10.0.2.2:8000' }}
-      - if: always()
-        run: |
-          for f in Account-HDFC Account-Visa Account-Home-Loan Envelope; do
-            echo "SNAP|$f|0|$(base64 -w0 app/build/reports/title-gap/$f.png)|"
-          done
       # What Google Play would get, but for the signature: shrunk by R8, and checked by lint as a release.
       - run: ./gradlew --no-daemon bundleRelease assembleRelease lintRelease
         env:
