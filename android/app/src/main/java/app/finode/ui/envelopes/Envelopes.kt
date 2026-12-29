@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -61,6 +62,7 @@ import app.finode.ui.components.ActionButton
 import app.finode.ui.components.ActionSheet
 import app.finode.ui.components.Books
 import app.finode.ui.components.BudgetBar
+import app.finode.ui.components.CardBars
 import app.finode.ui.components.Done
 import app.finode.ui.components.EmptyAction
 import app.finode.ui.components.EmptyPage
@@ -74,7 +76,6 @@ import app.finode.ui.components.ListRow
 import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.MoneyField
-import app.finode.ui.components.MonthChip
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.PickField
@@ -83,6 +84,7 @@ import app.finode.ui.components.SheetData
 import app.finode.ui.components.byDay
 import app.finode.ui.components.emptyPage
 import app.finode.ui.components.emptyPeriod
+import app.finode.ui.components.monthBarsOf
 import app.finode.ui.components.periodLine
 import app.finode.ui.components.quietMonth
 import app.finode.ui.components.rememberSaving
@@ -357,6 +359,8 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
     var merging by rememberSaveable { mutableStateOf(false) }
     val saving = rememberSaving()
     if (editing) EnvelopeFormSheet(api, { editing = false }, done, envelopeId = id)
+    // Which months the bars show.
+    val bars = rememberLazyListState()
     // The month chosen; null: this one.
     var month by rememberSaveable(id) { mutableStateOf<String?>(null) }
     Loaded(id, changes, month, load = { api.envelope(id, month) }, modifier = modifier, gone = "envelope" to onBack) { v: EnvelopeView ->
@@ -404,7 +408,6 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
             else periodLine(monthLabel(shown.month, thisMonth), v.lines.size, "entry", "entries", if (v.closed) "closed" else null),
             onBack = onBack,
             actions = {
-                if (!unused) MonthChip(shown.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } }
                 if (!v.system) Box {
                     ActionButton("more", "More") { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -449,6 +452,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                                 ) { Text("Move", style = MaterialTheme.typography.bodyLarge, color = t.text) }
                             }
                         }
+                        CardBars(monthBarsOf(v.months, shown.month), shown.month, books, bars) { month = it.takeIf { picked -> picked != thisMonth } }
                     }
                 }
             }

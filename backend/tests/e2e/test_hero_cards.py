@@ -103,7 +103,7 @@ def test_a_categorys_page_has_no_card(signed_in_page: Page, filled):
     """Its name, the month and what it came to on the line under it, then its entries, as a tag's list (2026-12-25)."""
     page = signed_in_page
     page.goto(f"/categories/{filled['food']['id']}")
-    expect(page.get_by_test_id("summary")).to_have_text("1 transaction · 40 spent")
+    expect(page.get_by_test_id("summary")).to_have_text(f"{local_today():%B} · 1 transaction · 40 spent")
     assert page.evaluate(CARDS) == []
 
 

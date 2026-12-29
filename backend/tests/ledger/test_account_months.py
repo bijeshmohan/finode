@@ -1,5 +1,5 @@
 """An account's page, one month at a time (the owner's choice, 2026-11-29, and for every account that shows no billing
-cycle since 2026-12-25). The hero's month picker chooses the month; the hero shows
+cycle since 2026-12-25). The months' bars choose the month; the hero shows
 the balance at its end (today for this month), what it started at, and the money that came in and went out; the list
 shows only that month's entries, by their own date."""
 

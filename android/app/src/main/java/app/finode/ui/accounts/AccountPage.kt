@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -42,7 +43,7 @@ import app.finode.money.withCurrency
 import app.finode.ui.components.ActionButton
 import app.finode.ui.components.ActionButtons
 import app.finode.ui.components.Books
-import app.finode.ui.components.CycleChip
+import app.finode.ui.components.CardBars
 import app.finode.ui.components.Done
 import app.finode.ui.components.EmptyAction
 import app.finode.ui.components.EmptyPage
@@ -54,11 +55,11 @@ import app.finode.ui.components.ListPiece
 import app.finode.ui.components.ListRow
 import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.MonthChip
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import app.finode.ui.components.RegisterRowView
 import app.finode.ui.components.SectionHeading
+import app.finode.ui.components.billBarsOf
 import app.finode.ui.components.byDay
 import app.finode.ui.components.cycleLabel
 import app.finode.ui.components.cycleOf
@@ -67,6 +68,7 @@ import app.finode.ui.components.emptyPage
 import app.finode.ui.components.emptyPeriod
 import app.finode.ui.components.lineText
 import app.finode.ui.components.loadsMore
+import app.finode.ui.components.monthBarsOf
 import app.finode.ui.components.owedSign
 import app.finode.ui.components.periodLine
 import app.finode.ui.components.quietCycle
@@ -87,6 +89,8 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
     // How many entries scrolling has come to. The whole list is read again with every change to the books, never added
     // to: a part kept from before would list deleted entries, and others twice (2026-12-24).
     var shown by rememberSaveable(id, cycle, month) { mutableIntStateOf(0) }
+    // Which months the bars show.
+    val bars = rememberLazyListState()
     var moreFailed by remember(id, cycle, month) { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
@@ -125,8 +129,6 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             sub = sub.ifEmpty { null },
             onBack = onBack,
             actions = {
-                if (!unused) v.cycle?.let { c -> CycleChip(c, books.today, ::money) { cycle = it } }
-                if (!unused) v.month?.let { m -> MonthChip(m.month, thisMonth, max = thisMonth) { month = it.takeIf { picked -> picked != thisMonth } } }
                 // One "…" (the owner's choice, 2026-12-10), as on the web and iOS.
                 if (v.canEdit) {
                     Box {
@@ -217,6 +219,11 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                         }
                         if (v.canSetDays) {
                             TextButton(onClick = { editing = true }) { Text("Add the bill days") }
+                        }
+                        if (c != null) {
+                            CardBars(billBarsOf(c.cycles), c.end, books, bars) { end -> cycle = end.takeIf { c.cycles.none { it.current && it.end == end } } }
+                        } else if (m != null) {
+                            CardBars(monthBarsOf(v.months, m.month), m.month, books, bars, owed = m.owed) { month = it.takeIf { picked -> picked != thisMonth } }
                         }
                     }
                 }

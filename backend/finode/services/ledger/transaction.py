@@ -664,6 +664,34 @@ class TransactionService:
     def nearest_day(self, first: date, last: date, today: date, tag: str | None = None) -> date | None:
         return self.tr.nearest_day(first, last, today, tag)
 
+    def month_totals(
+        self,
+        through: date,
+        account: UUID | None = None,
+        text: str | None = None,
+        kind: str | None = None,
+        also: UUID | None = None,
+        payee: str | None = None,
+        tag: str | None = None,
+    ) -> builtins.list[tuple[date, Decimal]]:
+        """What the matching entries spent (or, with a `kind`, came to) in each month that has one, up to `through`: the
+        month's first day and the amounts as their rows say them."""
+        account_ids, _, also_ids = self._args(account, None, also)
+        roots = self.ar.root_ids()
+        expense_ids, income_ids = (
+            self._account_subtree(roots[name]) if name in roots else [] for name in ("Expenses", "Income")
+        )
+        return self.tr.month_totals(
+            through,
+            kind or None,
+            (expense_ids, income_ids),
+            account_ids=account_ids,
+            text=(text or "").strip() or None,
+            also_ids=also_ids,
+            payee=(payee or "").strip() or None,
+            tag=tag,
+        )
+
     def page(
         self,
         offset: int,

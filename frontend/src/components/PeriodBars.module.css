@@ -1,0 +1,98 @@
+/* A page's months as bars: six fill the width, older ones are scrolled to, a whole month at a time. */
+.bars {
+  display: flex;
+  margin: 0 0 var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.bars::-webkit-scrollbar {
+  display: none;
+}
+/* At the foot of a page's card, under a hairline. */
+.inCard {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.bar {
+  flex: 0 0 calc(100% / 6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 0 0 var(--space-1);
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+/* However few there are, the newest stands at the right. */
+.bar:first-child {
+  margin-left: auto;
+}
+/* Between a December and the January after it. */
+.newYear {
+  background: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 6px) left / 1px 100% no-repeat;
+}
+.bar:focus-visible {
+  outline-offset: -2px;
+}
+.plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: 5.75rem;
+}
+.amount {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+.fill {
+  flex: none;
+  width: 72%;
+  height: calc(var(--share) * 0.78);
+  min-height: 4px;
+  background: color-mix(in srgb, var(--text) 17%, transparent);
+  border-radius: 6px;
+  transition: height var(--motion) var(--ease-out);
+}
+.bar[aria-pressed="true"] .fill {
+  background: var(--text);
+}
+@media (hover: hover) {
+  .bar[aria-pressed="false"]:hover .fill {
+    background: color-mix(in srgb, var(--text) 30%, transparent);
+  }
+}
+.name {
+  margin-top: var(--space-1-5);
+  line-height: 1rem;
+}
+.year {
+  min-height: 1rem;
+  font-size: var(--text-2xs);
+  line-height: 1rem;
+}
+.bar[aria-pressed="true"] .name {
+  font-weight: 700;
+}
+.bar[aria-pressed="true"] .name,
+.bar[aria-pressed="true"] .year {
+  color: var(--text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}

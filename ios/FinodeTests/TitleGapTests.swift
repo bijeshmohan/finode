@@ -56,7 +56,7 @@ final class TitleGapTests: XCTestCase {
         try await measure("Accounts", AccountsScreen(api: api, books: books, changes: 0, changed: go))
         try await measure("Categories", CategoriesScreen(api: api, changes: 0, changed: go))
         try await measure("Tags", TagsScreen(api: api, changes: 0, changed: go))
-        try await measure("Transactions, upcoming", TransactionsScreen(api: api, books: books, changes: 0))
+        try await measure("Transactions, upcoming", words: true, TransactionsScreen(api: api, books: books, changes: 0))
         var plain = month
         plain["upcoming"] = [Any]()
         try saveMonth(plain)

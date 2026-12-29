@@ -775,6 +775,14 @@
               }
             ]
           },
+          "months": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MonthBarRead"
+            },
+            "title": "Months",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -2520,6 +2528,14 @@
           "month": {
             "title": "Month",
             "type": "string"
+          },
+          "months": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MonthBarRead"
+            },
+            "title": "Months",
+            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -5405,6 +5421,14 @@
           "month": {
             "$ref": "#/components/schemas/EnvelopeMonth"
           },
+          "months": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MonthBarRead"
+            },
+            "title": "Months",
+            "type": "array"
+          },
           "nearest": {
             "anyOf": [
               {
@@ -6870,6 +6894,26 @@
           "entries_moved"
         ],
         "title": "MergeResult",
+        "type": "object"
+      },
+      "MonthBarRead": {
+        "description": "One bar of a page's months: the month and its figure.",
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "amount"
+        ],
+        "title": "MonthBarRead",
         "type": "object"
       },
       "MoveMoney": {
@@ -10788,6 +10832,14 @@
           "month": {
             "title": "Month",
             "type": "string"
+          },
+          "months": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MonthBarRead"
+            },
+            "title": "Months",
+            "type": "array"
           },
           "nearest": {
             "anyOf": [

@@ -26,6 +26,7 @@ from ..ledger.account_tree import build_tree, contact_labels, without_contacts
 from ..ledger.account_types import in_budget, type_icon
 from ..ledger.row_icon import IconLine, row_icon, row_tint
 from ..ledger.transaction import TransactionService
+from .month_bars import MonthBar, month_bars
 
 PAGE_SIZE = 25
 
@@ -422,6 +423,8 @@ class MonthList:
     applied: list[Applied]
     # For a month with nothing in it: the nearest day that has an entry, before it if there is one.
     nearest: Date | None = None
+    # What was spent each month, of what the filters match (the first page only).
+    months: list[MonthBar] = field(default_factory=list)
 
     @property
     def upcoming_total(self) -> Decimal | None:
@@ -503,6 +506,7 @@ def month_list(
         None,
         applied,
         transactions.nearest_day(when, last, today, tag) if total == 0 and filters.whole_list else None,
+        month_bars(transactions.month_totals(today, account, q, kind, also, who, tag), today) if offset == 0 else [],
     )
 
 

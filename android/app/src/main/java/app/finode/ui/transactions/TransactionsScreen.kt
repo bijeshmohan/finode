@@ -57,9 +57,9 @@ import app.finode.ui.components.KindToggle
 import app.finode.ui.components.ListRow
 import app.finode.ui.components.LoadError
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.MonthChip
 import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
+import app.finode.ui.components.PeriodBars
 import app.finode.ui.components.PieceColumn
 import app.finode.ui.components.Placeholder
 import app.finode.ui.components.SheetData
@@ -68,6 +68,7 @@ import app.finode.ui.components.earlyRow
 import app.finode.ui.components.emptyPage
 import app.finode.ui.components.lineText
 import app.finode.ui.components.loadsMore
+import app.finode.ui.components.monthBarsOf
 import app.finode.ui.components.pieceColors
 import app.finode.ui.components.pieceShapes
 import app.finode.ui.components.quietMonth
@@ -132,10 +133,13 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     // of its own stands in: one with nothing in it would lose the place.
     val place = rememberLazyListState()
     val start = remember { LazyListState() }
+    // The bars stay while another month's rows are read; which of them are seen is the page's.
+    val bars = monthBarsOf(view?.months.orEmpty(), month)
+    val barsAt = rememberLazyListState()
     val upcoming = view?.upcoming.orEmpty()
     val applied = view?.applied.orEmpty()
     // Nothing stands between the title and the days.
-    val daysFirst = applied.isEmpty() && upcoming.isEmpty() && !rows.isNullOrEmpty()
+    val daysFirst = bars.isEmpty() && applied.isEmpty() && upcoming.isEmpty() && !rows.isNullOrEmpty()
     val year = if (month.substring(0, 4) != thisMonth.substring(0, 4)) " ${month.substring(0, 4)}" else ""
     val found = view?.summary
     val count = found?.count ?: total
@@ -147,8 +151,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
         onBack = onBack,
         actions = {
             if (called == null) ActionButton("filter", if (filter.count > 0) "Filter · ${filter.count}" else "Filter") { filtering = true }
-            MonthChip(month, thisMonth, max = thisMonth) { month = it }
-            // A tag's bar is an account's, a category's and an envelope's: the month, then what can be done.
+            // A tag's bar is an account's, a category's and an envelope's: what can be done.
             if (called != null) Box {
                 ActionButton("more", "More") { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -162,6 +165,11 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     ) {
         // A rename says what went wrong in its sheet.
         if (!renaming) saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
+        if (bars.isNotEmpty()) {
+            item(key = "months") {
+                PeriodBars(bars, month, books, barsAt, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { month = it }
+            }
+        }
         if (applied.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -205,7 +213,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
                 val message = error
                 if (message != null) emptyPage { LoadError(message) { attempt++ } } else item { Placeholder(hero = false, rows = 8) }
             }
-            list.isEmpty() -> emptyPage(alone = applied.isEmpty() && upcoming.isEmpty()) {
+            list.isEmpty() -> emptyPage(alone = bars.isEmpty() && applied.isEmpty() && upcoming.isEmpty()) {
                 val empty = emptyMonth(view!!, books.today, called)
                 EmptyPage(
                     empty.icon,
@@ -283,8 +291,11 @@ fun emptyMonth(view: TransactionsView, today: String, tag: String? = null): Empt
             return EmptyMonth("calendar", says.title, says.text, EmptyWay.Month(used.substring(0, 7)))
         }
         val title = if (many) "Nothing matches in $name" else "No ${only.name} in $name"
-        if (!many && only.key == "tag" && only.name == tag) return EmptyMonth("search", title, "Try another month.", null)
-        return EmptyMonth("search", title, "Try another month, or take the ${if (many) "filters" else "filter"} off.", EmptyWay.Clear(many))
+        if (!many && only.key == "tag" && only.name == tag) return EmptyMonth("search", title, "Nothing up to today has it.", null)
+        val off = "take the ${if (many) "filters" else "filter"} off"
+        // With no months at all, nothing matches in any of them.
+        val says = if (view.months.isNotEmpty()) "Choose another month, or $off." else "Nothing matches in any month: $off to see the rest."
+        return EmptyMonth("search", title, says, EmptyWay.Clear(many))
     }
     val nearest = view.nearest
         ?: return EmptyMonth("list", "No transactions yet", "What you spend, earn and move between accounts shows here.", EmptyWay.Record)

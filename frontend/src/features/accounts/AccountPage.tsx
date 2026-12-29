@@ -20,6 +20,7 @@ import { LoadError } from "../../components/LoadError";
 import { LoadsMore } from "../../components/LoadsMore";
 import { Skeleton } from "../../components/Skeleton";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
+import { cycleLabel, monthLabel } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { RegisterList } from "../../components/entries/RegisterList";
@@ -35,8 +36,7 @@ import { type AccountView, useAccount, useAccountAction } from "./queries";
 import { useTabTitle } from "../../hooks/title";
 import { useGoBack } from "../../hooks/trail";
 import { useToday } from "../../hooks/session";
-import { cycleLabel, CyclePill } from "../../components/CyclePill";
-import { MonthPill } from "../../components/MonthPill";
+import { billBars, monthBars, PeriodBars } from "../../components/PeriodBars";
 import { PeriodLine } from "../../components/PeriodLine";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -169,10 +169,18 @@ export function AccountPage() {
   const thisMonth = today.slice(0, 7);
   const { month, cycle } = view;
   const byPeriod = month !== null || cycle !== null;
+  const period = month ? monthLabel(month.month, thisMonth) : cycle && cycleLabel(cycle, today);
   // Never had an entry: no month to choose and no ₹0 card, only what will show here (2026-12-27).
   const unused = byPeriod && entries.length === 0 && view.nearest == null && view.upcoming.length === 0;
   const near = view.nearest ?? null;
   const cycleThere = near === null ? undefined : cycle?.cycles.find((c) => c.start <= near && near <= c.end);
+  const pickMonth = (chosen: string) => {
+    // This month's address drops the month.
+    setParams(chosen === thisMonth ? {} : { month: chosen });
+  };
+  const pickCycle = (picked: { end: string; current: boolean }) => {
+    setParams(picked.current ? {} : { cycle: picked.end });
+  };
   const toggle = (which: "menu" | "info") => (open: boolean) => {
     setHeroOpen(open ? which : null);
   };
@@ -211,39 +219,35 @@ export function AccountPage() {
             {!byPeriod && <p className={look.sub}>{view.sub}</p>}
           </div>
         </div>
-        {month && !unused && (
-          <PeriodLine count={view.total} noun="transaction">
-            <MonthPill
-              month={month.month}
-              max={thisMonth}
-              onChange={(chosen) => {
-                // This month's address drops the month.
-                setParams(chosen === thisMonth ? {} : { month: chosen });
-              }}
-            />
-          </PeriodLine>
-        )}
-        {cycle && !unused && (
-          <PeriodLine count={view.total} noun="transaction">
-            <CyclePill
-              end={cycle.end}
-              label={cycleLabel(cycle, today)}
-              cycles={cycle.cycles}
-              onPick={(picked) => {
-                setParams(picked.current ? {} : { cycle: picked.end });
-              }}
-            />
-          </PeriodLine>
-        )}
+        {period && !unused && <PeriodLine period={period} count={view.total} noun="transaction" />}
         {view.closed_on && (
           <p className={look.muted}>
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you reopen it.
           </p>
         )}
         {unused ? null : month ? (
-          <AccountMonth month={month}>{month.current && <CardBill view={view} />}</AccountMonth>
+          <AccountMonth month={month}>
+            {month.current && <CardBill view={view} />}
+            <PeriodBars
+              bars={monthBars(view.months)}
+              selected={month.month}
+              onPick={pickMonth}
+              owed={month.owed}
+              inCard
+            />
+          </AccountMonth>
         ) : cycle ? (
-          <CardCycle view={view} cycle={cycle} />
+          <CardCycle view={view} cycle={cycle}>
+            <PeriodBars
+              bars={billBars(cycle.cycles)}
+              selected={cycle.end}
+              onPick={(end) => {
+                const picked = cycle.cycles.find((c) => c.end === end);
+                if (picked) pickCycle(picked);
+              }}
+              inCard
+            />
+          </CardCycle>
         ) : (
           <div className={look.heroCard}>
             <p className={look.heroBalance}>

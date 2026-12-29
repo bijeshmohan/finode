@@ -34,14 +34,14 @@ def nested(api: Api, books):
     api.post("/accounts/", name="Rainy", type="assets.cash")
 
 
-def picker_sits_on_the_line_under_the_name(page: Page, picker: Locator, hero: Locator) -> None:
-    """The month or the cycle is on the line that counts the entries, under the name and above the card (2026-12-25)."""
-    count, pill, card = page.get_by_test_id("summary").bounding_box(), picker.bounding_box(), hero.bounding_box()
+def bars_stand_in_the_card(page: Page, hero: Locator) -> Locator:
+    """The months (or a card's bills) are at the card's foot, and the line under the name says which one is shown."""
+    bars = hero.get_by_role("group", name="Months")
+    line, card = page.get_by_test_id("summary").bounding_box(), hero.bounding_box()
     name = page.locator("main h1").bounding_box()
-    assert count and pill and card and name
-    assert abs((count["y"] + count["height"] / 2) - (pill["y"] + pill["height"] / 2)) < 6, "one row: count and pill"
-    assert name["y"] + name["height"] <= pill["y"] + 8 and pill["y"] + pill["height"] <= card["y"], "name, line, card"
-    assert abs(card["x"] + card["width"] - (pill["x"] + pill["width"])) < 24, "the pill at the right"
+    assert line and card and name
+    assert name["y"] + name["height"] <= line["y"] + 8 and line["y"] + line["height"] <= card["y"], "name, line, card"
+    return bars
 
 
 def test_every_kind_is_a_list_under_its_heading(signed_in_page: Page, api: Api, books):
@@ -389,9 +389,9 @@ def test_a_small_amount_in_keeps_its_plus_beside_it_over_a_wider_balance(signed_
     assert row.evaluate(PLUS_GAP) < 2, "the +₹ sits right beside the amount"
 
 
-def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page: Page, api: Api, books):
-    """The owner's choice (2026-11-29, option B): the cycle selector sits in the hero card's top row, as the month pill
-    does elsewhere; the card and the list follow it."""
+def test_a_cards_page_shows_one_billing_cycle_picked_from_its_bills(signed_in_page: Page, api: Api, books):
+    """The owner's choice (2026-12-28): the bills are bars at the card's foot, and a tap goes to one; the card and the list
+    follow it."""
     page = signed_in_page
     today = local_today()
     day = 15 if today.day != 15 else 16  # never today: today's own entry would close with today's statement
@@ -411,12 +411,10 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
     expect(hero).to_contain_text("40")
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Older"))).to_have_count(0)
-    picker = page.get_by_role("button", name=re.compile("choose a cycle"))
-    picker_sits_on_the_line_under_the_name(page, picker, hero)
-    expect(hero.get_by_role("button", name=re.compile("previous|next", re.I))).to_have_count(0)
+    bars = bars_stand_in_the_card(page, hero)
+    expect(page.get_by_test_id("summary")).to_contain_text("– Today · 1 transaction")
 
-    picker.click()
-    page.get_by_role("dialog", name="Choose a cycle").get_by_role("button", name=re.compile("Statement")).first.click()
+    bars.get_by_role("button", name=re.compile(f"^{last_end:%B %Y}, ")).click()
     page.wait_for_url(re.compile(rf"\?cycle={last_end.isoformat()}$"))
     expect(hero).to_contain_text(f"Statement of {last_end.day} {last_end.strftime('%b')}")
     expect(hero).to_contain_text("300")
@@ -424,15 +422,14 @@ def test_a_cards_page_shows_one_billing_cycle_picked_in_its_hero(signed_in_page:
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
     expect(hero.get_by_role("link", name="Pay bill")).to_be_visible()
 
-    picker.click()
-    page.get_by_role("dialog", name="Choose a cycle").get_by_role("button", name=re.compile("Today")).click()
+    bars.get_by_role("button", name=re.compile("^This cycle, ")).click()
     page.wait_for_url(re.compile(rf"/accounts/{card['id']}$"))
     expect(hero).to_contain_text("Statement on")
     assert this_end > today
 
 
-def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page: Page, api: Api, books):
-    """The owner's choice (2026-11-29, option A): the month pill sits in the hero card's top row, as on every page; the card
+def test_a_bank_accounts_page_shows_one_month_picked_from_its_bars(signed_in_page: Page, api: Api, books):
+    """The owner's choice (2026-12-28): the months are bars at the card's foot, and a tap goes to one; the card
     shows the balance at the month's end with the money in and out, and the list holds only that month."""
     page = signed_in_page
     today = local_today()
@@ -450,19 +447,15 @@ def test_a_bank_accounts_page_shows_one_month_picked_in_its_hero(signed_in_page:
     expect(hero).to_contain_text("Money out40")
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_have_count(0)
-    picker = page.get_by_role("button", name=re.compile("choose a month"))
-    picker_sits_on_the_line_under_the_name(page, picker, hero)
+    bars = bars_stand_in_the_card(page, hero)
+    expect(page.get_by_test_id("summary")).to_have_text(f"{today:%B} · 2 transactions")  # one is its opening balance
 
-    picker.click()
-    sheet = page.get_by_role("dialog", name="Choose a month")
-    sheet.get_by_role("button", name=str(last_month.year), exact=True).click()
-    sheet.get_by_role("button", name=last_month.strftime("%B %Y"), exact=True).click()
+    bars.get_by_role("button", name=re.compile(f"^{last_month:%B %Y}, ")).click()
     page.wait_for_url(re.compile(rf"\?month={last_month.strftime('%Y-%m')}$"))
     expect(hero).to_contain_text("Money out300")
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
 
-    picker.click()
-    page.get_by_role("dialog", name="Choose a month").get_by_role("button", name="Back to this month").click()
+    bars.get_by_role("button", name=re.compile(f"^{today:%B %Y}, ")).click()
     page.wait_for_url(re.compile(rf"/accounts/{books['checking']['id']}$"))
     expect(hero).to_contain_text("Today ·")

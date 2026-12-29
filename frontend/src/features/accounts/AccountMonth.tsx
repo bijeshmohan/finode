@@ -20,7 +20,7 @@ export function AccountMonth({
   children,
 }: {
   month: Month;
-  /** What else the card says: how to see a card's bill. */
+  /** What else the card says: how to see a card's bill, and the months as bars. */
   children?: ReactNode;
 }) {
   const grouping = useGrouping();

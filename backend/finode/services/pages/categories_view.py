@@ -13,6 +13,7 @@ from uuid import UUID
 from ...schemas.category import CategoryRead
 from ..ledger.account import nearest
 from ..ledger.category import CategoryService
+from .month_bars import MonthBar, month_bars
 from .transaction_rows import RegisterRow, category_register_row
 
 # The chips on the Categories page, and the kind each one shows.
@@ -34,6 +35,8 @@ class CategoryPage:
     entries: list[RegisterRow]
     # For a month with nothing in it: the nearest day, up to today, that has an entry.
     nearest: date | None
+    # What each month came to.
+    months: list[MonthBar]
 
     @property
     def new_transaction_url(self) -> str | None:
@@ -55,6 +58,7 @@ def category_page(
         total=sum((e.change for e in entries), ZERO),
         entries=[category_register_row(e, earning) for e in reversed(entries)],
         nearest=nearest((e.date for e in register if e.date <= today), when, end),
+        months=month_bars(((e.date, e.change) for e in register), today),
     )
 
 

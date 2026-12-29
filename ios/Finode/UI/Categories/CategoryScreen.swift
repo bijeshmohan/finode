@@ -13,7 +13,8 @@ struct CategoryScreen: View {
     @State private var editing = false
     @State private var asking = false
     @State private var recording = false
-    @State private var choosingMonth = false
+    /// Which months the bars show.
+    @State private var barsFrom: Double?
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -23,7 +24,12 @@ struct CategoryScreen: View {
             // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
             let unused = v.entries.isEmpty && v.nearest == nil
             let earning = v.kind == "income"
+            let bars = PeriodBar.months(v.months, shown: v.month)
             List {
+                if !bars.isEmpty {
+                    PeriodBars(bars: bars, selected: v.month, books: books, start: $barsFrom) { month = $0 == thisMonth ? nil : $0 }
+                        .onPaper()
+                }
                 if let closedOn = v.closedOn {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Closed on \(shortDate(closedOn, today: books.today)): nothing new can be labelled with it.")
@@ -50,7 +56,7 @@ struct CategoryScreen: View {
                 }
             }
             .pageList()
-            .whenEmpty(v.entries.isEmpty) {
+            .whenEmpty(v.entries.isEmpty, under: bars.isEmpty ? 0 : barsRoom) {
                 if let near = v.nearest {
                     EmptyPeriodPage(says: EmptyPeriod(month: v.month, nearest: near, today: books.today)) { month = String(near.prefix(7)) }
                 } else {
@@ -68,18 +74,10 @@ struct CategoryScreen: View {
                 monthLabel(v.month, thisMonth: thisMonth), v.entries.count, "transaction", "transactions",
                 v.entries.isEmpty ? "" : "\(withCurrency(formatMoney(v.total, books.grouping), books.currency)) \(earning ? "earned" : "spent")",
                 v.closedOn != nil ? "closed" : ""))
-            .monthSheet($choosingMonth, month: v.month, thisMonth: thisMonth) { month = $0 }
             // A category is changed and deleted here and nowhere else (the owner's choice, 2026-12-24). The built-in
             // Uncategorised has no menu.
             .toolbar {
-                // A category is what money went on or came in as: no month ahead (envelopes hold the budget).
-                if !unused {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        MonthButton(month: v.month, thisMonth: thisMonth, choosing: $choosingMonth)
-                    }
-                }
                 if !v.builtIn {
-                    if !unused { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("Edit category", systemImage: "pencil") { editing = true }

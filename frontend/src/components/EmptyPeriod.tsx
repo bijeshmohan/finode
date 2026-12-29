@@ -2,9 +2,8 @@
 // when the nearest entry was, and the way there (the owner's choice, 2026-12-27, project files `empty-pages/`; the
 // phones say the same).
 import { useToday } from "../hooks/session";
-import { longDate } from "../lib/dates";
+import { longDate, monthLabel } from "../lib/dates";
 import { EmptyAction, EmptyState } from "./EmptyState";
-import { monthLabel } from "./MonthPill";
 
 interface EmptyPeriodProps {
   /** "Nothing in December". */

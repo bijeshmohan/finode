@@ -17,9 +17,10 @@ import { InBar, InBarActions } from "../../components/TopBar";
 import { LoadError } from "../../components/LoadError";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu, MenuNote, menuStyles } from "../../components/Menu";
-import { MonthPill } from "../../components/MonthPill";
+import { monthBars, PeriodBars } from "../../components/PeriodBars";
 import { PeriodLine } from "../../components/PeriodLine";
 import look from "../../components/Page.module.css";
+import { monthLabel } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import { safeNext } from "../../lib/safeNext";
 import { RegisterList } from "../../components/entries/RegisterList";
@@ -153,6 +154,9 @@ export function CategoryPage() {
   // Never had an entry: no month to choose and no figure, only what will show here (2026-12-27).
   const unused = view.entries.length === 0 && view.nearest == null;
   const address = (month: string) => `?${new URLSearchParams(back ? { month, back } : { month }).toString()}`;
+  const pick = (month: string) => {
+    setParams(new URLSearchParams(back ? { month, back } : { month }));
+  };
   const leaveName = leave.startsWith("/categories") ? "Categories" : "Back";
 
   return (
@@ -180,20 +184,13 @@ export function CategoryPage() {
         </div>
         {!unused && (
           <PeriodLine
+            period={monthLabel(view.month, today.slice(0, 7))}
             count={view.entries.length}
             noun="transaction"
             more={`${formatMoney(view.total, grouping)} ${earning ? "earned" : "spent"}`}
-          >
-            <MonthPill
-              month={view.month}
-              // What was spent or earned is never ahead.
-              max={today.slice(0, 7)}
-              onChange={(m) => {
-                setParams(new URLSearchParams(back ? { month: m, back } : { month: m }));
-              }}
-            />
-          </PeriodLine>
+          />
         )}
+        <PeriodBars bars={monthBars(view.months)} selected={view.month} onPick={pick} />
         {view.closed_on && (
           <p className={look.muted}>
             Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you restore it.

@@ -13,9 +13,9 @@ import { LoadsMore } from "../../components/LoadsMore";
 import { Skeleton } from "../../components/Skeleton";
 import { Icon } from "../../components/Icon";
 import { InBar } from "../../components/TopBar";
-import { MonthPill, monthLabel } from "../../components/MonthPill";
-import { longDate, monthName } from "../../lib/dates";
+import { longDate, monthLabel, monthName } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
+import { monthBars, PeriodBars } from "../../components/PeriodBars";
 import { type Chosen, FilterSheet, type FilterKey } from "./FilterSheet";
 import { type ListFilters, useTransactionsPages } from "./queries";
 import { TransactionList } from "../../components/entries/TransactionList";
@@ -78,10 +78,22 @@ function EmptyMonth({
 }
 
 /** Nothing matches: the filter by its name when there is one, and the way to take it off. */
-function NoMatch({ names, month, clear }: { names: string[]; month: string; clear: string }) {
+function NoMatch({
+  names,
+  month,
+  anywhere,
+  clear,
+}: {
+  names: string[];
+  month: string;
+  /** Another month has some. */
+  anywhere: boolean;
+  clear: string;
+}) {
   const thisMonth = useToday().slice(0, 7);
   const [only] = names;
   const many = names.length > 1;
+  const off = `take the ${many ? "filters" : "filter"} off`;
   return (
     <EmptyState
       icon="search"
@@ -92,7 +104,7 @@ function NoMatch({ names, month, clear }: { names: string[]; month: string; clea
         </EmptyAction>
       }
     >
-      Try another month, or take the {many ? "filters" : "filter"} off.
+      {anywhere ? `Choose another month, or ${off}.` : `Nothing matches in any month: ${off} to see the rest.`}
     </EmptyState>
   );
 }
@@ -128,7 +140,12 @@ export function TransactionsPage() {
     return `/transactions?${next.toString()}`;
   }
 
+  const goTo = (chosen: string) => {
+    setParams(new URLSearchParams(addressWith({ month: chosen }).split("?")[1]));
+  };
+
   const applied = first?.applied ?? [];
+  const found = first?.summary?.count ?? first?.total;
   // A tag's list (what Tags opens) is a page of its own: its quiet month says where the tag was used, as a category's does.
   const [only] = applied;
   const tag = applied.length === 1 && only?.key === "tag" ? only.name : undefined;
@@ -149,18 +166,12 @@ export function TransactionsPage() {
 
       <div className={styles.filterbar}>
         <span className={styles.summary} data-testid="summary">
-          {first?.summary ? (
-            <>
-              <b>{first.summary.count}</b> transaction{first.summary.count === 1 ? "" : "s"}
-              {first.summary.total !== null && ` · ${formatMoney(first.summary.total, grouping)} ${first.summary.word}`}
-            </>
-          ) : first && first.total > 0 ? (
-            <>
-              <b>{first.total}</b> transaction{first.total === 1 ? "" : "s"}
-            </>
-          ) : (
-            first && "No transactions"
-          )}
+          <b>{monthLabel(month, thisMonth)}</b>
+          {found !== undefined && found > 0 && ` · ${String(found)} transaction${found === 1 ? "" : "s"}`}
+          {first?.summary &&
+            found !== 0 &&
+            first.summary.total !== null &&
+            ` · ${formatMoney(first.summary.total, grouping)} ${first.summary.word}`}
         </span>
         <button
           type="button"
@@ -172,13 +183,6 @@ export function TransactionsPage() {
           <Icon name="filter" />
           {applied.length ? `Filter · ${String(applied.length)}` : "Filter"}
         </button>
-        <MonthPill
-          month={month}
-          max={thisMonth}
-          onChange={(m) => {
-            setParams(new URLSearchParams(addressWith({ month: m }).split("?")[1]));
-          }}
-        />
       </div>
       {applied.length > 0 && (
         <p className={styles.applied}>
@@ -193,6 +197,8 @@ export function TransactionsPage() {
           ))}
         </p>
       )}
+
+      <PeriodBars bars={monthBars(first?.months)} selected={month} onPick={goTo} />
 
       {first && first.upcoming.length > 0 && (
         <UpcomingCard
@@ -223,7 +229,12 @@ export function TransactionsPage() {
         (tag !== undefined && first.nearest ? (
           <QuietMonth month={month} nearest={first.nearest} of={tag} address={(m) => addressWith({ month: m })} />
         ) : searching ? (
-          <NoMatch names={applied.map((a) => a.name)} month={month} clear={`/transactions?month=${month}`} />
+          <NoMatch
+            names={applied.map((a) => a.name)}
+            month={month}
+            anywhere={first.months.length > 0}
+            clear={`/transactions?month=${month}`}
+          />
         ) : (
           <EmptyMonth month={month} nearest={first.nearest ?? null} goTo={(m) => addressWith({ month: m })} />
         ))

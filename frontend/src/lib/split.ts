@@ -1,10 +1,11 @@
 // The Add screen's only arithmetic on money (the spec's "split preview"): what is left to allocate on a side with
 // several rows, whether a row's amount is the whole total, and what a transfer with a contact does. big.js keeps every
-// digit; everything else about an entry, its shares included, is worked out by the server.
+// digit; everything else about an entry, its shares included, is worked out by the server. Also how tall the months' bars
+// stand and the short amount over one (`components/PeriodBars`).
 import Big from "big.js";
 
-import type { Grouping } from "./amount";
-import { formatMoney } from "./money";
+import { type Grouping, groupingFor } from "./amount";
+import { formatMoney, symbolOf } from "./money";
 
 /** An amount as typed ("1,234.50", "−5") as a number, or null when it is empty or not a number. */
 function read(text: string): Big | null {
@@ -130,4 +131,46 @@ export function scaled(amounts: string[], from: string, to: string, places: numb
 /** What several amounts come to together. */
 export function sumOf(amounts: string[]): string {
   return sum(amounts).toString();
+}
+
+/** How tall each month's bar is, in percent of the tallest one in view (`seen`); nothing, or less than nothing, is 0. What
+ * is `owed` (a loan's balances are below zero) stands by how much it is. */
+export function barShares(amounts: string[], seen: string[], owed = false): number[] {
+  const height = (text: string): Big | null => {
+    const value = read(text)?.times(owed ? -1 : 1);
+    return value?.gt(0) ? value : null;
+  };
+  const top = seen.map(height).reduce<Big>((most, value) => (value?.gt(most) ? value : most), new Big(0));
+  return amounts.map((text) => {
+    const value = height(text);
+    if (value === null || top.eq(0)) return 0;
+    return Math.min(value.div(top).times(100).round(2).toNumber(), 100);
+  });
+}
+
+/** An amount in the little room over a bar: "₹186.50", "₹7,250", and from a lakh (100,000) up its first digits,
+ * "₹1.92L". A currency with no sign of its own goes unsaid. */
+export function shortAmount(value: string, code: string | null): string {
+  const exact = read(value);
+  if (exact === null) return value;
+  const grouping = groupingFor(code);
+  // The sign stands before the currency, as on an account's card.
+  const symbol = (exact.lt(0) ? "−" : "") + (symbolOf(code) ?? "");
+  const size = exact.abs();
+  if (size.lt(1000)) return symbol + formatMoney(size.toFixed(), grouping);
+  if (size.lt(100_000)) return symbol + formatMoney(size.toFixed(0), grouping);
+  const units: [number, string][] =
+    grouping === "indian"
+      ? [
+          [7, "Cr"],
+          [5, "L"],
+        ]
+      : [
+          [9, "B"],
+          [6, "M"],
+          [3, "K"],
+        ];
+  const [zeros, letter] = units.find(([places]) => size.gte(new Big(10).pow(places))) ?? [0, ""];
+  const short = formatMoney(size.div(new Big(10).pow(zeros)).toFixed(2), grouping);
+  return symbol + (short.includes(".") ? short.replace(/0$/, "") : short) + letter;
 }

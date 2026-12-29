@@ -165,7 +165,8 @@ struct AccountPages {
             nextOffset: offset + page.count,
             nearest: span.flatMap { span in
                 nearestDay(before.map { byMonth ? $0.entry.date : $0.posted }, span.first, span.last, today: nil)
-            })
+            },
+            months: byMonth && offset == 0 ? monthBars(before.map { ($0.entry.date, $0.amount) }, today: today, running: true) : [])
     }
 
     private func monthView(_ month: CalendarDay, _ before: [Change], owed: Bool) -> AccountMonth {

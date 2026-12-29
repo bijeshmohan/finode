@@ -29,7 +29,8 @@ struct TransactionsScreen: View {
     @State private var moreFailed = false
     @State private var attempt = 0
     @State private var filtering = false
-    @State private var choosingMonth = false
+    /// Which months the bars show.
+    @State private var barsFrom: Double?
     @State private var upcomingOpen = false
     @Environment(\.record) private var record
 
@@ -58,18 +59,9 @@ struct TransactionsScreen: View {
                               systemImage: filter.count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     }
                 }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
-            // The month alone, in its own glass button: it opens the month wheel.
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { choosingMonth = true } label: {
-                    MonthButtonLabel(text: monthLabel(current, thisMonth: thisMonth))
-                }
-                .accessibilityLabel("\(monthName(current)) \(current.prefix(4)), choose a month")
-            }
-            // A tag's bar is an account's, a category's and an envelope's: the month, then what can be done.
+            // A tag's bar is an account's, a category's and an envelope's: what can be done.
             if let called {
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Filter", systemImage: "line.3.horizontal.decrease") { filtering = true }
@@ -80,12 +72,6 @@ struct TransactionsScreen: View {
                     }
                     .accessibilityLabel("More")
                 }
-            }
-        }
-        .sheet(isPresented: $choosingMonth) {
-            MonthSheet(month: current, thisMonth: thisMonth, max: thisMonth) { picked in
-                choosingMonth = false
-                if picked != current { (month, shown) = (picked == thisMonth ? "" : picked, 0) }
             }
         }
         .sheet(isPresented: $filtering) {
@@ -158,7 +144,12 @@ struct TransactionsScreen: View {
         let alone = rows.isEmpty && view.upcoming.isEmpty && view.applied.isEmpty
         let early = rows.count < view.total ? LoadsMore.early(rows) : nil
         let more = { shown = rows.count + ListPages.page }
+        let bars = PeriodBar.months(view.months, shown: view.month)
         List {
+            if !bars.isEmpty {
+                PeriodBars(bars: bars, selected: view.month, books: books, start: $barsFrom) { (month, shown) = ($0 == thisMonth ? "" : $0, 0) }
+                    .onPaper()
+            }
             ForEach(view.applied) { a in
                 HStack {
                     Text("\(a.label): \(a.name)")
@@ -201,7 +192,7 @@ struct TransactionsScreen: View {
             }
         }
         .pageList()
-        .whenEmpty(alone) { nothing(view) }
+        .whenEmpty(alone, under: bars.isEmpty ? 0 : barsRoom) { nothing(view) }
         // Another month or filter starts at its top, not as far down as the last one was read.
         .id(place)
     }
@@ -257,9 +248,11 @@ struct EmptyMonth {
             symbol = "magnifyingglass"
             title = many ? "Nothing matches in \(name)" : "No \(only.name) in \(name)"
             if !many && only.key == "tag" && only.name == tag {
-                (text, way) = ("Try another month.", .none)
+                (text, way) = ("Nothing up to today has it.", .none)
             } else {
-                (text, way) = ("Try another month, or take the \(many ? "filters" : "filter") off.", .clear(many: many))
+                let off = "take the \(many ? "filters" : "filter") off"
+                // With no months at all, nothing matches in any of them.
+                (text, way) = (view.months?.isEmpty == false ? "Choose another month, or \(off)." : "Nothing matches in any month: \(off) to see the rest.", .clear(many: many))
             }
         } else if let nearest = view.nearest {
             let (there, day) = (String(nearest.prefix(7)), longDate(nearest, today: today))

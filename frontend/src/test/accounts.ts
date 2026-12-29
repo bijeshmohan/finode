@@ -102,6 +102,7 @@ export function account(over: Partial<AccountView> = {}): AccountView {
     entries: [],
     has_more: false,
     next_offset: 0,
+    months: [],
     ...over,
   };
 }

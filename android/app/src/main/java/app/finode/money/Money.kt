@@ -1,5 +1,8 @@
 package app.finode.money
 
+import java.math.BigDecimal
+import java.math.RoundingMode
+
 // Amounts in the app's words, worked on the string so no digit is lost to floating point. The cases live in
 // shared/examples/format_cases.json; the server and the web app answer them the same way.
 
@@ -61,6 +64,27 @@ fun withCurrency(text: String, code: String?): String {
     if (code == null) return text
     val symbol = SYMBOLS[code] ?: return "$text $code"
     return symbol + text
+}
+
+/** An amount in the little room over a bar (`PeriodBars`): "₹186.50", "₹7,250", and from a lakh (100,000) up its first
+ * digits, "₹1.92L". A currency with no sign of its own goes unsaid. */
+fun shortAmount(value: String, code: String?): String {
+    val exact = value.toBigDecimalOrNull() ?: return value
+    val how = groupingFor(code)
+    fun rounded(number: BigDecimal, places: Int) = formatMoney(number.setScale(places, RoundingMode.HALF_UP).toPlainString(), how)
+    val size = exact.abs()
+    val text = when {
+        size < BigDecimal(1000) -> formatMoney(size.toPlainString(), how)
+        size < BigDecimal(100_000) -> rounded(size, 0)
+        else -> {
+            val units = if (how == Grouping.INDIAN) listOf(7 to "Cr", 5 to "L") else listOf(9 to "B", 6 to "M", 3 to "K")
+            val (zeros, letter) = units.first { (zeros, _) -> size >= BigDecimal.TEN.pow(zeros) }
+            val short = rounded(size.movePointLeft(zeros), 2)
+            (if ('.' in short) short.removeSuffix("0") else short) + letter
+        }
+    }
+    // The sign stands before the currency, as on an account's card.
+    return (if (exact.signum() < 0) MINUS else "") + (SYMBOLS[code] ?: "") + text
 }
 
 /** Which way an amount goes: "+" in, "−" out, none for a move that is neither. */

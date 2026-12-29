@@ -87,6 +87,30 @@ func withCurrency(_ text: String, _ code: String?) -> String {
     return symbol + text
 }
 
+/// An amount in the little room over a bar (`PeriodBars`): "₹186.50", "₹7,250", and from a lakh (100,000) up its first
+/// digits, "₹1.92L". A currency with no sign of its own goes unsaid.
+func shortAmount(_ value: String, _ code: String?) -> String {
+    guard let exact = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")) else { return value }
+    let how = grouping(for: code)
+    func rounded(_ number: Decimal, _ places: Int) -> String {
+        var (from, to) = (number, Decimal())
+        NSDecimalRound(&to, &from, places, .plain)
+        return formatMoney(NSDecimalNumber(decimal: to).description(withLocale: Locale(identifier: "en_US_POSIX")), how)
+    }
+    let size = abs(exact)
+    var text = size < 1000 ? formatMoney("\(size)", how) : rounded(size, 0)
+    if size >= 100_000 {
+        let units: [(Decimal, String)] = how == .indian ? [(10_000_000, "Cr"), (100_000, "L")]
+            : [(1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")]
+        let (unit, letter) = units.first { size >= $0.0 }!
+        text = rounded(size / unit, 2)
+        if text.contains("."), text.hasSuffix("0") { text.removeLast() }
+        text += letter
+    }
+    // The sign stands before the currency, as on an account's card.
+    return (exact < 0 ? "\u{2212}" : "") + (code.flatMap { symbols[$0] } ?? "") + text
+}
+
 /// Which way an amount goes: "+" in, "−" out, none for a move that is neither.
 enum Sign: String {
     case incoming = "+"

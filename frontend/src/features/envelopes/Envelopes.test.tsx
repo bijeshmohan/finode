@@ -337,6 +337,10 @@ describe("one envelope's page", () => {
   });
 
   it("goes back to a past month: where it ended and only its lines, with nothing to fill or move", async () => {
+    const months = [
+      { month: "2026-10", amount: "0.00" },
+      { month: "2026-11", amount: "0.00" },
+    ];
     const fill = { date: "2026-10-03", kind: "fill", amount: "500.00", balance: "-20.00", move_id: "m1" };
     const { router } = renderApp(`/envelopes/${FOOD}`, {
       ...SIGNED_IN,
@@ -356,11 +360,13 @@ describe("one envelope's page", () => {
               closed: false,
               others: [],
               lines: [fill],
+              months,
             }
           : {
               envelope: row({}),
               month: month({ opening: "-20.00" }),
               nearest: "2026-10-03",
+              months,
               closed: false,
               others: [],
               lines: [],
@@ -374,8 +380,7 @@ describe("one envelope's page", () => {
       `/envelopes/${FOOD}?month=2026-10`,
     );
     expect(screen.getByRole("button", { name: "Fill" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /choose a month/ }));
-    await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
+    await userEvent.click(screen.getByRole("button", { name: /^October 2026, / }));
     expect(await screen.findByText("Filled from Unallocated")).toBeInTheDocument();
     expect(router.state.location.search).toBe("?month=2026-10");
     expect(screen.getByTestId("envelope-figure")).toHaveTextContent("₹−20");
@@ -395,7 +400,7 @@ describe("one envelope's page", () => {
     });
     expect(await screen.findByRole("heading", { name: "This envelope is empty" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Balance" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /choose a month/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Months" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Fill envelope" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });

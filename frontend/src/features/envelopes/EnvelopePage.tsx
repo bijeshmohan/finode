@@ -15,13 +15,13 @@ import { EmptyMonth } from "../../components/EmptyPeriod";
 import { EmptyAction, EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
-import { MonthPill, monthLabel } from "../../components/MonthPill";
 import look from "../../components/Page.module.css";
+import { monthBars, PeriodBars } from "../../components/PeriodBars";
 import { PeriodLine } from "../../components/PeriodLine";
 import { Skeleton } from "../../components/Skeleton";
 import { Menu } from "../../components/Menu";
 import { InBar, InBarActions } from "../../components/TopBar";
-import { friendlyDate } from "../../lib/dates";
+import { friendlyDate, monthLabel } from "../../lib/dates";
 import { formatMoney, signedMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { Money } from "./EnvelopesPage";
@@ -87,21 +87,21 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
   ];
   // Nothing ever went in or out: no month to choose and no ₹0 card, only the first step (2026-12-27).
   const unused = days.length === 0 && view.nearest == null && sameAmount(me.balance, "0");
+  const pick = (chosen: string) => {
+    onMonth(chosen === thisMonth ? null : chosen);
+  };
   return (
     <>
       <div className={look.nameRow}>
         <h1>{me.name}</h1>
       </div>
       {!unused && (
-        <PeriodLine count={view.lines.length} noun="entry" plural="entries">
-          <MonthPill
-            month={month.month}
-            max={thisMonth}
-            onChange={(chosen) => {
-              onMonth(chosen === thisMonth ? null : chosen);
-            }}
-          />
-        </PeriodLine>
+        <PeriodLine
+          period={monthLabel(month.month, thisMonth)}
+          count={view.lines.length}
+          noun="entry"
+          plural="entries"
+        />
       )}
       {!unused && (
         <section className={`${look.heroCard} ${styles.month}`} aria-label="Balance">
@@ -153,6 +153,7 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
               </button>
             </div>
           )}
+          <PeriodBars bars={monthBars(view.months)} selected={month.month} onPick={pick} inCard />
         </section>
       )}
       {days.length === 0 && view.nearest != null && (

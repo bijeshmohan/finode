@@ -115,6 +115,8 @@ finode keeps **no history of what happened to a transaction or an account**, at 
 
 **Goals were removed (2026-11-05, `feature/remove-goals`).** The Save chip (savings goals with money set aside month by month, "Use it for…", the New goal form and sheets) is gone, with the `goals` and `goal_allocations` tables (migration `a6c8e0b2d4f1`; its downgrade brings back empty tables), `BudgetRead.goals` and the three `goal_*` sums, the `/api/budget/goals` routes and the assistants' `create_goal`, `update_goal`, `delete_goal`, `assign_to_goal` and `use_goal`. Budgets has no chips now (the page is the budget alone, `/budget?month=`; there is no `tab`), the identity is `ready_to_assign = money_in_accounts − reserved_for_cards − available − assigned_to_later_months`, and a backup file that still has `goals` restores without them (the field is no longer read). Do not add savings to the budget again without the owner asking.
 
+**The month picker was removed (2026-12-28).** The web's month pill and its sheet, the iPhone's month button and wheel, Android's month chip and grid, and the list of a card's cycles behind its dates all went at the owner's request, once the months became bars ("I believe it won't be necessary once we have our new month bar scroller"; `ui-look.md`, "Months as bars"). `?month=` and `?cycle=` still open a page on one.
+
 ## The server-rendered pages (removed 2026-11-17)
 
 The Jinja2/htmx pages (`backend/finode/templates`, `backend/finode/static`, `backend/finode/routers/web`, the flash messages, the web sign-in and

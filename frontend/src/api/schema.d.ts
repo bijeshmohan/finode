@@ -2582,6 +2582,11 @@ export interface components {
             /** Is Group */
             is_group: boolean;
             month: components["schemas"]["AccountMonth"] | null;
+            /**
+             * Months
+             * @default []
+             */
+            months: components["schemas"]["MonthBarRead"][];
             /** Name */
             name: string;
             /** Nearest */
@@ -3298,6 +3303,11 @@ export interface components {
             kind: "expense" | "income";
             /** Month */
             month: string;
+            /**
+             * Months
+             * @default []
+             */
+            months: components["schemas"]["MonthBarRead"][];
             /** Name */
             name: string;
             /** Nearest */
@@ -4430,6 +4440,11 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["EnvelopeLine"][];
             month: components["schemas"]["EnvelopeMonth"];
+            /**
+             * Months
+             * @default []
+             */
+            months: components["schemas"]["MonthBarRead"][];
             /** Nearest */
             nearest?: string | null;
             /** Others */
@@ -5028,6 +5043,16 @@ export interface components {
             merged: boolean;
             /** Source */
             source: string;
+        };
+        /**
+         * MonthBarRead
+         * @description One bar of a page's months: the month and its figure.
+         */
+        MonthBarRead: {
+            /** Amount */
+            amount: string;
+            /** Month */
+            month: string;
         };
         /**
          * MoveMoney
@@ -6580,6 +6605,11 @@ export interface components {
             is_current: boolean;
             /** Month */
             month: string;
+            /**
+             * Months
+             * @default []
+             */
+            months: components["schemas"]["MonthBarRead"][];
             /** Nearest */
             nearest?: string | null;
             /** Rows */

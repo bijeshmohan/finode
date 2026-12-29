@@ -231,7 +231,8 @@ struct EnvelopePages {
                 spent: amountText(-came("spend", "refund", "repaid")), movedOut: amountText(-came("move_out", "take_back"))),
             closed: envelope.closedOn != nil, system: finodes, lines: lines.filter { $0.date >= first && $0.date <= last }.reversed(),
             others: reads().filter { !$0.closed && $0.row.envelopeId != envelopeId }.map(\.row), credit: finodes ? nil : credit(),
-            nearest: within.isEmpty ? nearestDay(register.map(\.date), first, last, today: today.iso) : nil)
+            nearest: within.isEmpty ? nearestDay(register.map(\.date), first, last, today: today.iso) : nil,
+            months: monthBars(register.map { ($0.date, ["spend", "refund", "repaid"].contains($0.kind) ? -$0.amount : 0) }, today: today))
     }
 
     /// What an entry took out of Credit Dues, whatever its day (zero when it put money in or left it alone).

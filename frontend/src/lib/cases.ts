@@ -5,6 +5,7 @@ import type { Grouping } from "./amount";
 
 export const moneyCases = cases.money as [string, Grouping, string][];
 export const amountCases = cases.amount as [string, string | null, string][];
+export const shortAmountCases = cases.short_amount as [string, string | null, string][];
 export const dateCases = {
   friendlyDate: cases.friendly_date as [string, string, string][],
   shortDate: cases.short_date as [string, string, string][],

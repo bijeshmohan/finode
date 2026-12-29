@@ -269,7 +269,7 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
                 opening = opening.toPlainString(),
                 closing = closing.toPlainString(),
                 filled = came("fill", "move_in", "reserved").toPlainString(),
-                spent = came("spend", "refund", "repaid").negate().toPlainString(),
+                spent = came(*SPENT.toTypedArray()).negate().toPlainString(),
                 movedOut = came("move_out", "take_back").negate().toPlainString(),
             ),
             closed = envelope.closedOn != null,
@@ -278,6 +278,7 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
             others = rows.filter { it.id != envelopeId && !it.closed }.map { it.row },
             credit = credit.takeUnless { finodes },
             nearest = if (within.isEmpty()) nearestDay(register.map { it.date }, span.start, span.endInclusive, today.toString()) else null,
+            months = monthBars(register.map { it.date to if (it.line.kind in SPENT) it.amount.negate() else ZERO }, today),
         )
     }
 
@@ -314,5 +315,6 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
         const val INFLOW = "inflow"
         const val OUTFLOW = "outflow"
         const val CREDIT_NAME = "Credit Dues"
+        val SPENT = setOf("spend", "refund", "repaid")
     }
 }

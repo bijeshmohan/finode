@@ -13,6 +13,7 @@ function page(overrides: Partial<TransactionsView> = {}): TransactionsView {
   return {
     month: "2026-11",
     is_current: true,
+    months: [],
     rows: [row()],
     days: [],
     total: 1,
@@ -29,7 +30,7 @@ describe("the Transactions page", () => {
   it("says how many entries the month has", async () => {
     renderApp("/transactions", { ...SIGNED_IN, "/api/views/transactions": [200, page({ total: 3 })] });
     await waitFor(() => {
-      expect(screen.getByTestId("summary")).toHaveTextContent("3 transactions");
+      expect(screen.getByTestId("summary")).toHaveTextContent(/^November · 3 transactions$/);
     });
   });
 
@@ -218,12 +219,15 @@ describe("the Transactions page", () => {
               page({
                 summary: { count: 2, total: "50", word: "spent" },
                 applied: [{ key: "category", label: "Category", name: "Food" }],
+                months: [
+                  { month: "2026-10", amount: "20" },
+                  { month: "2026-11", amount: "50" },
+                ],
               }),
             ],
     });
     await screen.findByRole("button", { name: "Filter · 1" });
-    await userEvent.click(screen.getByRole("button", { name: /choose a month/ }));
-    await userEvent.click(screen.getByRole("button", { name: "October 2026" }));
+    await userEvent.click(screen.getByRole("button", { name: /^October 2026, / }));
     await userEvent.click(screen.getByRole("button", { name: "Filter · 1" }));
     await userEvent.click(screen.getByRole("button", { name: "Show transactions" }));
     expect(router.state.location.search).toContain("category=c1");
