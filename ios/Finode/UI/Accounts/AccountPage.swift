@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// An account's page, as on the web: a card shows one billing cycle at a time (what was spent, the statement, the bill
-/// and Pay bill), any other account one month at a time (balance, money in and out), chosen in the top bar and said
-/// under the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the
+/// An account's page: a credit card shows one billing cycle at a time (what was spent, the statement, the bill and
+/// Pay), any other account one month at a time (balance, money in and out), chosen on the months' bars and said under
+/// the title as on a tag's list (the owner's choice, 2026-12-25); then what is dated ahead and the
 /// entries with the running balance. Edit, Close or Reopen and Delete are in the toolbar's one "…" menu.
 struct AccountScreen: View {
     let api: Api
@@ -81,9 +81,13 @@ struct AccountScreen: View {
             let unused = unused(v)
             List {
                 if let problem { Text(problem).foregroundStyle(Tokens.danger) }
-                // What the account is for stands under the card, so that the card starts right under the title.
+                // What the account is for stands under the bars, so that the balance starts right under the title.
                 if !unused {
-                    HeroCard(notes: [v.details].compactMap { $0 }) { hero(v) }
+                    PageHero(figure: figure(v).text, says: figure(v).says, notes: [v.details].compactMap { $0 }) {
+                        EmptyView()
+                    } content: {
+                        hero(v)
+                    }
                 } else if let details = v.details {
                     Text(details).font(.footnote).foregroundStyle(Tokens.muted).onPaper()
                 }
@@ -186,85 +190,87 @@ struct AccountScreen: View {
         }
     }
 
+    /// The page's one big amount, and what it is.
+    private func figure(_ v: AccountView) -> (text: String, says: String) {
+        if let c = v.cycle { return c.current ? (money(c.spent), "Spent so far") : (money(c.statementBalance ?? "0"), "Statement") }
+        if let m = v.month { return (standing(m.closing, owed: m.owed), "Balance") }
+        return (signedMoney(v.balance, books.grouping, books.currency, sign(of: v.balance)), "Balance today")
+    }
+
+    /// What explains it: a line or two, the bill with Pay, and the bars.
     @ViewBuilder private func hero(_ v: AccountView) -> some View {
         if let c = v.cycle {
             if c.current {
-                Text("Spent").font(.subheadline).foregroundStyle(Tokens.muted)
-                HeroFigure(text: money(c.spent))
-                Text("Statement on \(shortDate(c.end, today: books.today))" + (v.bill.map { " · \(money($0.owedTotal)) owed in all" } ?? ""))
-                    .font(.footnote).foregroundStyle(Tokens.muted)
+                FactLine([Fact("Spent so far")] + (v.bill.map { [Fact(money($0.owedTotal), "owed in all")] } ?? []))
                 if let bill = v.bill, sign(of: bill.bill) != .none { lastBill(bill, soon: v.billSoon) }
             } else {
-                Text("Statement").font(.subheadline).foregroundStyle(Tokens.muted)
-                HeroFigure(text: money(c.statementBalance ?? "0"))
-                Text("Statement of \(shortDate(c.end, today: books.today)) · spent \(money(c.spent)), paid \(money(c.paid))")
-                    .font(.footnote).foregroundStyle(Tokens.muted)
+                FactLine([Fact("Statement"), Fact(money(c.spent), "spent"), Fact(money(c.paid), "paid")])
                 if c.latestStatement, let bill = v.bill {
-                    line("Paid since", money(bill.paidSince))
-                    if sign(of: bill.roundedBy) != .none { line("Rounded", money(bill.roundedBy)) }
-                    line("Left to pay", money(bill.bill))
+                    FactLine(since(bill))
                     if sign(of: bill.bill) != .none {
-                        Text("Due \(shortDate(bill.dueDate, today: books.today))").font(.footnote)
-                            .foregroundStyle(bill.daysToDue < 0 ? Tokens.negative : Tokens.muted)
-                        payButton(bill.bill)
+                        payLine(bill, "left to pay, " + (bill.daysToDue < 0 ? "overdue since " : "due ") + shortDate(bill.dueDate, today: books.today),
+                                quiet: bill.daysToDue < 0 ? Tokens.negative : Tokens.muted)
                     }
                 } else if let due = c.dueDate {
-                    Text("Was due \(shortDate(due, today: books.today))").font(.footnote).foregroundStyle(Tokens.muted)
+                    FactLine([Fact("Was due \(shortDate(due, today: books.today))")])
                 }
             }
         } else if let m = v.month {
-            Text("Balance").font(.subheadline).foregroundStyle(Tokens.muted)
-            HeroFigure(text: standing(m.closing, owed: m.owed))
-            Text((m.current ? "Today" : "At the month's end") + " · started at " + standing(m.opening, owed: m.owed))
-                .font(.footnote).foregroundStyle(Tokens.muted)
-            if m.owed {
-                line("Added", money(m.moneyIn))
-                line("Repaid", money(m.moneyOut))
-            } else {
-                // Green and "+" only for money that came in.
-                let came = sign(of: m.moneyIn) != .none
-                line("Money in", (came ? "+" : "") + money(m.moneyIn), color: came ? Tokens.positive : Tokens.text)
-                line("Money out", money(m.moneyOut))
-            }
+            FactLine(facts(m))
             if let bill = v.bill, m.current, sign(of: bill.bill) != .none { lastBill(bill, soon: v.billSoon) }
         } else {
-            Text("Balance today").font(.subheadline).foregroundStyle(Tokens.muted)
-            HeroFigure(text: signedMoney(v.balance, books.grouping, books.currency, sign(of: v.balance)))
+            FactLine([Fact("Balance today")])
             if let bill = v.bill, sign(of: bill.bill) != .none { lastBill(bill, soon: v.billSoon) }
         }
         if v.canSetDays {
             Button("Add the bill days") { editing = true }
+                .buttonStyle(.borderless)
+                .padding(.top, 6)
         }
         if let c = v.cycle {
-            CardBars(bars: PeriodBar.bills(c.cycles), selected: c.end, books: books, start: $barsFrom) { end in
+            HeroBars(bars: PeriodBar.bills(c.cycles), selected: c.end, books: books, start: $barsFrom) { end in
                 (cycle, shown) = (c.cycles?.first { $0.end == end }?.current == true ? nil : end, 0)
             }
         } else if let m = v.month {
-            CardBars(bars: PeriodBar.months(v.months, shown: m.month), selected: m.month, books: books, start: $barsFrom, owed: m.owed) {
+            HeroBars(bars: PeriodBar.months(v.months, shown: m.month), selected: m.month, books: books, start: $barsFrom, owed: m.owed) {
                 (month, shown) = ($0 == thisMonth ? nil : $0, 0)
             }
         }
     }
 
-    @ViewBuilder private func lastBill(_ bill: CardBill, soon: Bool) -> some View {
-        line("Last bill", money(bill.bill))
-        Text(bill.daysToDue < 0 ? "Overdue since \(shortDate(bill.dueDate, today: books.today))" : "Due \(shortDate(bill.dueDate, today: books.today))")
-            .font(.footnote)
-            .foregroundStyle(bill.daysToDue < 0 ? Tokens.negative : soon ? Tokens.danger : Tokens.muted)
-        payButton(bill.bill)
+    /// What went in and out of it in the month.
+    private func facts(_ m: AccountMonth) -> [Fact] {
+        // Green and "+" only for money that came in.
+        let came = !m.owed && sign(of: m.moneyIn) != .none
+        var facts = asOf(m.month, current: m.current, today: books.today)
+        facts.append(Fact((came ? "+" : "") + money(m.moneyIn), m.owed ? "added" : "in", ink: came ? Tokens.positive : Tokens.text))
+        facts.append(Fact(money(m.moneyOut), m.owed ? "repaid" : "out"))
+        return facts
     }
 
-    private func payButton(_ amount: String) -> some View {
-        Button("Pay bill") { paying = amount }
-            .buttonStyle(.inkProminent)
+    /// What was paid of the latest statement after it came.
+    private func since(_ bill: CardBill) -> [Fact] {
+        var facts = [Fact(money(bill.paidSince), "paid since")]
+        if sign(of: bill.roundedBy) != .none { facts.append(Fact(money(bill.roundedBy), "rounded")) }
+        if sign(of: bill.bill) == .none { facts.append(Fact("nothing left to pay")) }
+        return facts
     }
 
-    private func line(_ label: String, _ value: String, color: Color = Tokens.text) -> some View {
-        HStack {
-            Text(label).font(.subheadline).foregroundStyle(Tokens.muted)
-            Spacer()
-            Text(value).font(.figure(.callout)).foregroundStyle(color)
+    /// The latest bill while some of it is left to pay.
+    private func lastBill(_ bill: CardBill, soon: Bool) -> some View {
+        payLine(bill, (bill.daysToDue < 0 ? "bill overdue since " : "bill due ") + shortDate(bill.dueDate, today: books.today),
+                quiet: bill.daysToDue < 0 ? Tokens.negative : soon ? Tokens.danger : Tokens.muted)
+    }
+
+    /// What is left of a bill and when it is due, with Pay beside it.
+    private func payLine(_ bill: CardBill, _ words: String, quiet: Color) -> some View {
+        RowStack(spacing: 8) {
+            FactLine([Fact(money(bill.bill), words, quiet: quiet)]).frame(maxWidth: .infinity, alignment: .leading)
+            Button("Pay") { paying = bill.bill }
+                .buttonStyle(.inkProminent)
+                .accessibilityLabel("Pay bill")
         }
+        .padding(.top, 6)
     }
 
     /// A balance signed as it stands for the person: what is held "+", what is owed "−".

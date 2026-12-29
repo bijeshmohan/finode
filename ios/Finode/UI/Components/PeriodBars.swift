@@ -178,8 +178,8 @@ struct PeriodBars: View {
     private func height(_ bar: PeriodBar) -> Double { max((Double(bar.amount) ?? 0) * (owed ? -1 : 1), 0) }
 }
 
-/// The bars at the foot of a page's card, under a hairline.
-struct CardBars: View {
+/// The bars under a page's figure and its line.
+struct HeroBars: View {
     let bars: [PeriodBar]
     let selected: String
     let books: Books
@@ -190,8 +190,8 @@ struct CardBars: View {
 
     var body: some View {
         if !bars.isEmpty {
-            Divider().padding(.top, 4)
             PeriodBars(bars: bars, selected: selected, books: books, start: $start, owed: owed, onPick: onPick)
+                .padding(.top, 6)
         }
     }
 }

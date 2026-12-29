@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,7 +20,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,14 +60,14 @@ import app.finode.ui.accounts.NewAccountSheet
 import app.finode.ui.components.ActionButton
 import app.finode.ui.components.ActionSheet
 import app.finode.ui.components.Books
-import app.finode.ui.components.CardBars
 import app.finode.ui.components.Done
 import app.finode.ui.components.EmptyAction
 import app.finode.ui.components.EmptyPage
+import app.finode.ui.components.Fact
+import app.finode.ui.components.FactLine
 import app.finode.ui.components.FigureFont
 import app.finode.ui.components.FinIcon
-import app.finode.ui.components.HeroCard
-import app.finode.ui.components.HeroFigure
+import app.finode.ui.components.HeroBars
 import app.finode.ui.components.ListCell
 import app.finode.ui.components.ListPiece
 import app.finode.ui.components.ListRow
@@ -76,10 +75,12 @@ import app.finode.ui.components.Loaded
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.MoneyField
 import app.finode.ui.components.Open
+import app.finode.ui.components.PageHero
 import app.finode.ui.components.PageList
 import app.finode.ui.components.PickField
 import app.finode.ui.components.SaveButton
 import app.finode.ui.components.SheetData
+import app.finode.ui.components.asOf
 import app.finode.ui.components.byDay
 import app.finode.ui.components.emptyPage
 import app.finode.ui.components.emptyPeriod
@@ -417,38 +418,37 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         ) {
             saving.problem?.let { item { Text(it, color = t.danger, modifier = Modifier.padding(horizontal = 16.dp)) } }
             if (!unused) item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    HeroCard {
-                        Text(if (v.system && shown.current) creditLine(me, books) else "In this envelope", color = t.muted, style = MaterialTheme.typography.bodyLarge)
-                        HeroFigure(balanceText(shown.closing, books), if (below) t.negative else t.text)
-                        Text(
-                            (if (shown.current) "Today" else "At the month's end") + " · started at " + balanceText(shown.opening, books),
-                            color = t.muted,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Fact(if (v.system) "Kept" else "Filled", shown.filled, books)
-                        Fact(if (v.system) "Repaid" else "Spent", shown.spent, books)
-                        if (signOf(shown.movedOut) != Sign.NONE) Fact("Moved out", shown.movedOut, books)
-                        // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
-                        if (!v.closed && shown.current) {
-                            val fill = if (v.system && me.short) "Cover" else "Fill"
-                            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(
-                                    onClick = { moving = Moving("$fill ${me.name}", UNALLOCATED, me.envelopeId, if (me.short) startAmount(me.toCover) else "") },
-                                    modifier = Modifier.weight(1f).height(52.dp),
-                                ) {
-                                    FinIcon("plus", size = 20.dp, tint = t.onInk)
-                                    Spacer(Modifier.padding(start = 6.dp))
-                                    Text(fill, style = MaterialTheme.typography.bodyLarge)
-                                }
-                                OutlinedButton(
-                                    onClick = { moving = Moving("Move from ${me.name}", me.envelopeId, v.others.firstOrNull()?.envelopeId) },
-                                    modifier = Modifier.weight(1f).height(52.dp),
-                                ) { Text("Move", style = MaterialTheme.typography.bodyLarge, color = t.text) }
-                            }
+                PageHero(
+                    balanceText(shown.closing, books),
+                    "In this envelope",
+                    if (below) t.negative else t.text,
+                    // Credit Dues has Fill and Move too (2026-12-23); a short one is covered by its shortfall.
+                    buttons = if (v.closed || !shown.current) null else ({
+                        val fill = if (v.system && me.short) "Cover" else "Fill"
+                        val padding = PaddingValues(horizontal = 16.dp)
+                        Button(
+                            onClick = { moving = Moving("$fill ${me.name}", UNALLOCATED, me.envelopeId, if (me.short) startAmount(me.toCover) else "") },
+                            contentPadding = padding,
+                        ) {
+                            FinIcon("plus", size = 18.dp, tint = t.onInk)
+                            Spacer(Modifier.width(6.dp))
+                            Text(fill, maxLines = 1)
                         }
-                        CardBars(monthBarsOf(v.months, shown.month), shown.month, books, bars) { month = it.takeIf { picked -> picked != thisMonth } }
-                    }
+                        FilledTonalButton(
+                            onClick = { moving = Moving("Move from ${me.name}", me.envelopeId, v.others.firstOrNull()?.envelopeId) },
+                            contentPadding = padding,
+                        ) { Text("Move", maxLines = 1) }
+                    }),
+                ) {
+                    if (v.system && shown.current) FactLine(listOf(Fact(null, creditLine(me, books))))
+                    FactLine(
+                        asOf(shown.month, shown.current, books.today) + listOfNotNull(
+                            Fact(plainMoney(shown.filled, books), if (v.system) "kept" else "filled"),
+                            Fact(plainMoney(shown.spent, books), if (v.system) "repaid" else "spent"),
+                            if (signOf(shown.movedOut) != Sign.NONE) Fact(plainMoney(shown.movedOut, books), "moved out") else null,
+                        ),
+                    )
+                    HeroBars(monthBarsOf(v.months, shown.month), shown.month, books, bars) { month = it.takeIf { picked -> picked != thisMonth } }
                 }
             }
             if (v.lines.isEmpty()) {
@@ -479,16 +479,6 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                 LineRow(line, books, open)
             }
         }
-    }
-}
-
-/** What went in or out of it in the month. */
-@Composable
-private fun Fact(label: String, value: String, books: Books) {
-    val t = LocalTokens.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(plainMoney(value, books), color = t.text, fontFamily = FigureFont, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

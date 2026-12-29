@@ -7,6 +7,12 @@ final class PeriodsTests: XCTestCase {
         XCTAssertEqual(monthLabel("2025-03", thisMonth: "2026-12"), "March 2025")
     }
 
+    func testAMonthThatIsOverSaysTheDayItsFigureIsFor() {
+        XCTAssertEqual(asOf("2026-11", current: false, today: "2026-12-29").map(\.words), ["On 30 Nov"])
+        XCTAssertEqual(asOf("2024-02", current: false, today: "2026-12-29").map(\.words), ["On 29 Feb 2024"])
+        XCTAssertTrue(asOf("2026-12", current: true, today: "2026-12-29").isEmpty)
+    }
+
     func testACardsCyclesDecodeForTheBarsAndAnOlderServerSendsNone() throws {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

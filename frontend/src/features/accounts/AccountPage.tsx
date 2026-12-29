@@ -29,7 +29,7 @@ import { UpcomingCard } from "../../components/entries/UpcomingCard";
 import { useOpenEntry } from "../../components/entries/useOpenEntry";
 import { AccountRows } from "./AccountRows";
 import look from "../../components/Page.module.css";
-import { CardBill } from "./CardBill";
+import { AddDays, CardBill } from "./CardBill";
 import { AccountMonth } from "./AccountMonth";
 import { CardCycle } from "./CardCycle";
 import { type AccountView, useAccount, useAccountAction } from "./queries";
@@ -37,6 +37,7 @@ import { useTabTitle } from "../../hooks/title";
 import { useGoBack } from "../../hooks/trail";
 import { useToday } from "../../hooks/session";
 import { billBars, monthBars, PeriodBars } from "../../components/PeriodBars";
+import { FactLine, PageHero } from "../../components/PageHero";
 import { PeriodLine } from "../../components/PeriodLine";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -162,7 +163,7 @@ export function AccountPage() {
     return (
       <>
         <h1 className="sr-only">Account</h1>
-        <Skeleton />
+        <Skeleton card={false} />
       </>
     );
   const entries = loaded.flatMap((p) => p.entries);
@@ -170,7 +171,7 @@ export function AccountPage() {
   const { month, cycle } = view;
   const byPeriod = month !== null || cycle !== null;
   const period = month ? monthLabel(month.month, thisMonth) : cycle && cycleLabel(cycle, today);
-  // Never had an entry: no month to choose and no ₹0 card, only what will show here (2026-12-27).
+  // Never had an entry: no month to choose and no ₹0, only what will show here (2026-12-27).
   const unused = byPeriod && entries.length === 0 && view.nearest == null && view.upcoming.length === 0;
   const near = view.nearest ?? null;
   const cycleThere = near === null ? undefined : cycle?.cycles.find((c) => c.start <= near && near <= c.end);
@@ -228,13 +229,8 @@ export function AccountPage() {
         {unused ? null : month ? (
           <AccountMonth month={month}>
             {month.current && <CardBill view={view} />}
-            <PeriodBars
-              bars={monthBars(view.months)}
-              selected={month.month}
-              onPick={pickMonth}
-              owed={month.owed}
-              inCard
-            />
+            <AddDays view={view} />
+            <PeriodBars bars={monthBars(view.months)} selected={month.month} onPick={pickMonth} owed={month.owed} />
           </AccountMonth>
         ) : cycle ? (
           <CardCycle view={view} cycle={cycle}>
@@ -245,14 +241,11 @@ export function AccountPage() {
                 const picked = cycle.cycles.find((c) => c.end === end);
                 if (picked) pickCycle(picked);
               }}
-              inCard
             />
           </CardCycle>
         ) : (
-          <div className={look.heroCard}>
-            <p className={look.heroBalance}>
-              <Figure value={view.balance} />
-            </p>
+          <PageHero label="Balance" figure={<Figure value={view.balance} />}>
+            <FactLine facts={[{ words: "Balance today" }]} />
             {view.balance_after !== null && view.upcoming.length > 0 && (
               <p className={look.balanceAfter}>
                 {withCurrency(formatMoney(view.balance_after, grouping), code)} after the {view.upcoming.length} coming
@@ -265,7 +258,8 @@ export function AccountPage() {
               </p>
             )}
             <CardBill view={view} />
-          </div>
+            <AddDays view={view} />
+          </PageHero>
         )}
         {error && (
           <p className={look.error} role="alert">

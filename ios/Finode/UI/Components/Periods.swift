@@ -17,3 +17,9 @@ func periodLine(_ period: String, _ count: Int, _ one: String, _ many: String, _
 func cycleLabel(_ start: String, _ end: String, current: Bool, today: String) -> String {
     "\(shortDate(start, today: today)) – " + (current ? "Today" : shortDate(end, today: today))
 }
+
+/// "On 30 Nov", before what a month that is over came to: its figure is that day's. Nothing for this month's, which is today's.
+func asOf(_ month: String, current: Bool, today: String) -> [Fact] {
+    guard !current, let end = CalendarDay(month + "-01")?.lastOfMonth.iso else { return [] }
+    return [Fact("On \(shortDate(end, today: today))")]
+}

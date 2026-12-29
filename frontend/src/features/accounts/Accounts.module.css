@@ -111,109 +111,33 @@
   padding-inline: 0;
 }
 /* The one + beside the page's title: away from the rows, a full tap target. */
-/* A card's bill */
-/* Inside the hero card, under the balance, past a hairline. */
-.bill {
-  margin: var(--space-3-5) 0 0;
-  padding: var(--space-3-5) 0 0;
-  border-top: 1px solid var(--border);
-}
-.billTop {
+/* A card's bill, one line with Pay beside it. */
+.pay {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-.billLabel {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.billFigure {
-  margin: 0;
-  font-size: var(--text-title);
-  font-weight: 600;
-  font-family: var(--font-figure);
-  font-variant-numeric: tabular-nums;
-}
-.billDue {
-  margin: 0;
-  font-size: var(--text-md);
-  color: var(--muted);
-  text-align: right;
-}
-.billDue.warn {
-  color: var(--warn);
-}
-.billDue.over {
-  color: var(--negative);
-}
-.billRows {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-2-5) 0 0;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-  font-size: var(--text-md);
-  color: var(--muted);
-}
-.billRows div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.billRows dt,
-.billRows dd {
-  margin: 0;
-}
-.billRows dd {
-  font-variant-numeric: tabular-nums;
-}
-.billPay {
-  display: flex;
-  justify-content: center;
   align-items: center;
-  min-height: 2.5rem;
-  margin-top: var(--space-3);
-  border-radius: 999px;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-2) 0;
+}
+.payButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-button);
   color: var(--on-accent);
   background: var(--accent);
   font-weight: 600;
   text-decoration: none;
 }
-/* A card's cycle in its hero (CardCycle): the line under the figure, the bill's last row and its due day. */
-.cycleNote {
-  margin: 0;
-  font-size: var(--text-md);
-  color: var(--muted);
-}
-.cycleRows {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-/* An account's month in its hero (AccountMonth): the money in and out, past a hairline. */
-.monthRows {
-  margin-top: var(--space-3-5);
-  padding-top: var(--space-3);
-  font-size: var(--text-base);
-}
-.monthRows dd {
-  color: var(--text);
-}
-.monthRows dd.moneyIn {
-  color: var(--positive);
-}
-.cycleLeft {
+.addDays {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
   color: var(--text);
   font-weight: 600;
-}
-.cycleDue {
-  margin-top: var(--space-2);
-}
-.billPay.quiet {
-  background: var(--surface-2);
-  color: var(--text);
 }
 .calcRow {
   display: flex;

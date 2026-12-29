@@ -81,6 +81,13 @@ export function monthLabel(month: string, thisMonth: string): string {
   return month.slice(0, 4) === thisMonth.slice(0, 4) ? name : `${name} ${month.slice(0, 4)}`;
 }
 
+/** "On 30 Nov", before what a month that is over came to: its figure is that day's. */
+export function asOf(month: string, today: string): string {
+  const { year, month: number } = parse(`${month}-01`);
+  const end = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+  return `On ${shortDate(end, today)}`;
+}
+
 /** A card's billing cycle: "2 Nov – 1 Dec", and for the current one "16 Nov – Today" rather than a day still to come. */
 export function cycleLabel(cycle: { start: string; end: string; current: boolean }, today: string): string {
   return `${shortDate(cycle.start, today)} – ${cycle.current ? "Today" : shortDate(cycle.end, today)}`;

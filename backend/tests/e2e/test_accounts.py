@@ -34,13 +34,15 @@ def nested(api: Api, books):
     api.post("/accounts/", name="Rainy", type="assets.cash")
 
 
-def bars_stand_in_the_card(page: Page, hero: Locator) -> Locator:
-    """The months (or a card's bills) are at the card's foot, and the line under the name says which one is shown."""
+def bars_stand_under_the_balance(page: Page, hero: Locator) -> Locator:
+    """The months (or a card's bills) are under the balance, and the line under the name says which one is shown."""
     bars = hero.get_by_role("group", name="Months")
     line, card = page.get_by_test_id("summary").bounding_box(), hero.bounding_box()
     name = page.locator("main h1").bounding_box()
     assert line and card and name
-    assert name["y"] + name["height"] <= line["y"] + 8 and line["y"] + line["height"] <= card["y"], "name, line, card"
+    assert name["y"] + name["height"] <= line["y"] + 8 and line["y"] + line["height"] <= card["y"], (
+        "name, line, balance"
+    )
     return bars
 
 
@@ -345,12 +347,12 @@ def test_the_days_are_asked_only_for_credit(signed_in_page: Page, api: Api, book
     page.get_by_role("button", name="Add account").click()
     page.wait_for_url(re.compile(r"/accounts/[0-9a-f-]{36}$"))
     expect(page.get_by_role("heading", name="No transactions yet")).to_be_visible()
-    # The bill's card waits for the first entry (2026-12-27).
+    # The bill waits for the first entry (2026-12-27).
     amex = next(a for a in api.get("/accounts/") if a["name"] == "Amex")
     spent = [leg(books["food"], "debit", "40"), leg(amex, "credit", "40")]
     api.post("/transactions/", date=local_today().isoformat(), payee="Lunch", postings=spent)
     page.reload()
-    expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("Statement on")
+    expect(page.get_by_role("region", name="Balance and bill")).to_contain_text("Spent so far")
 
 
 def test_a_new_account_without_a_kind_is_told_to_choose_one(signed_in_page: Page, books):
@@ -390,7 +392,7 @@ def test_a_small_amount_in_keeps_its_plus_beside_it_over_a_wider_balance(signed_
 
 
 def test_a_cards_page_shows_one_billing_cycle_picked_from_its_bills(signed_in_page: Page, api: Api, books):
-    """The owner's choice (2026-12-28): the bills are bars at the card's foot, and a tap goes to one; the card and the list
+    """The owner's choice (2026-12-28): the bills are bars under the balance, and a tap goes to one; the figures and the list
     follow it."""
     page = signed_in_page
     today = local_today()
@@ -407,16 +409,16 @@ def test_a_cards_page_shows_one_billing_cycle_picked_from_its_bills(signed_in_pa
         )
     page.goto(f"/accounts/{card['id']}")
     hero = page.get_by_role("region", name="Balance and bill")
-    expect(hero).to_contain_text("Statement on")
+    expect(hero).to_contain_text("Spent so far")
     expect(hero).to_contain_text("40")
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Older"))).to_have_count(0)
-    bars = bars_stand_in_the_card(page, hero)
+    bars = bars_stand_under_the_balance(page, hero)
     expect(page.get_by_test_id("summary")).to_contain_text("– Today · 1 transaction")
 
     bars.get_by_role("button", name=re.compile(f"^{last_end:%B %Y}, ")).click()
     page.wait_for_url(re.compile(rf"\?cycle={last_end.isoformat()}$"))
-    expect(hero).to_contain_text(f"Statement of {last_end.day} {last_end.strftime('%b')}")
+    expect(hero).to_contain_text("Statement ·")
     expect(hero).to_contain_text("300")
     expect(page.get_by_role("button", name=re.compile("Older"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
@@ -424,12 +426,12 @@ def test_a_cards_page_shows_one_billing_cycle_picked_from_its_bills(signed_in_pa
 
     bars.get_by_role("button", name=re.compile("^This cycle, ")).click()
     page.wait_for_url(re.compile(rf"/accounts/{card['id']}$"))
-    expect(hero).to_contain_text("Statement on")
+    expect(hero).to_contain_text("Spent so far")
     assert this_end > today
 
 
 def test_a_bank_accounts_page_shows_one_month_picked_from_its_bars(signed_in_page: Page, api: Api, books):
-    """The owner's choice (2026-12-28): the months are bars at the card's foot, and a tap goes to one; the card
+    """The owner's choice (2026-12-28): the months are bars under the balance, and a tap goes to one; the page
     shows the balance at the month's end with the money in and out, and the list holds only that month."""
     page = signed_in_page
     today = local_today()
@@ -443,19 +445,18 @@ def test_a_bank_accounts_page_shows_one_month_picked_from_its_bars(signed_in_pag
         )
     page.goto(f"/accounts/{books['checking']['id']}")
     hero = page.get_by_role("region", name="Balance")
-    expect(hero).to_contain_text("Today ·")
-    expect(hero).to_contain_text("Money out40")
+    expect(hero).to_contain_text("40\u00a0out")
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_have_count(0)
-    bars = bars_stand_in_the_card(page, hero)
+    bars = bars_stand_under_the_balance(page, hero)
     expect(page.get_by_test_id("summary")).to_have_text(f"{today:%B} · 2 transactions")  # one is its opening balance
 
     bars.get_by_role("button", name=re.compile(f"^{last_month:%B %Y}, ")).click()
     page.wait_for_url(re.compile(rf"\?month={last_month.strftime('%Y-%m')}$"))
-    expect(hero).to_contain_text("Money out300")
+    expect(hero).to_contain_text("300\u00a0out")
     expect(page.get_by_role("button", name=re.compile("Earlier"))).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Newer"))).to_have_count(0)
 
     bars.get_by_role("button", name=re.compile(f"^{today:%B %Y}, ")).click()
     page.wait_for_url(re.compile(rf"/accounts/{books['checking']['id']}$"))
-    expect(hero).to_contain_text("Today ·")
+    expect(hero).to_contain_text("40\u00a0out")
