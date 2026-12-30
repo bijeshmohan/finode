@@ -151,18 +151,15 @@ class ReportService:
         """
         as_of = as_of or local_today()
         accounts = {a.id: a for a in self.accounts.ar.list()}
-        paths: dict = {}
 
         def path_of(account_id: UUID) -> str:
-            if account_id not in paths:
-                account = accounts.get(account_id)
-                chain, seen = [], set()
-                while account is not None and account.id not in seen:
-                    seen.add(account.id)
-                    chain.append(account.name)
-                    account = accounts.get(account.parent_id) if account.parent_id else None
-                paths[account_id] = ":".join(reversed(chain)) if chain else str(account_id)
-            return paths[account_id]
+            account = accounts.get(account_id)
+            chain, seen = [], set()
+            while account is not None and account.id not in seen:
+                seen.add(account.id)
+                chain.append(account.name)
+                account = accounts.get(account.parent_id) if account.parent_id else None
+            return ":".join(reversed(chain))
 
         transactions = {t.id: t for t in self.tr.list(date_to=as_of)}
         by_transaction: dict = {}

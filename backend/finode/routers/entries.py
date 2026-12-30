@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Entries
-from ..limits import LimitReached
 from ..schemas.entry import EntryForm, EntrySaved
 from .contact_utils import IdempotencyKey, refused
 
@@ -23,8 +22,6 @@ def create_entry(form: EntryForm, entries: Entries, idempotency_key: Idempotency
     entry it already recorded, so a retry never records it twice."""
     try:
         return entries.create(form, idempotency_key)
-    except LimitReached as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError as e:
         raise refused(e) from None
 
@@ -37,7 +34,5 @@ def update_entry(transaction_id: UUID, form: EntryForm, entries: Entries):
         return entries.update(transaction_id, form)
     except LookupError:
         raise HTTPException(status_code=404, detail="transaction not found") from None
-    except LimitReached as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError as e:
         raise refused(e) from None

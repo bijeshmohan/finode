@@ -10,7 +10,7 @@ silently dropped.
 import re
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import cast
 
 from .model import AccountDecl, Journal, LedgerPosting, LedgerTransaction
@@ -62,11 +62,7 @@ def _parse_amount(text: str, state: _State, line: int) -> tuple[Decimal, str | N
         state.error(line, f"cannot read the amount '{text.strip()}'")
         return None
     symbol = (match["pre"] or match["post"] or "").strip('"') or None
-    try:
-        amount = Decimal(match["num"].replace(",", ""))
-    except InvalidOperation:
-        state.error(line, f"cannot read the amount '{text.strip()}'")
-        return None
+    amount = Decimal(match["num"].replace(",", ""))
     exponent = amount.as_tuple().exponent
     if isinstance(exponent, int) and -exponent > MAX_PLACES:
         state.error(line, f"'{text.strip()}' has more than {MAX_PLACES} decimal places")

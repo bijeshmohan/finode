@@ -151,14 +151,6 @@ class Place:
     category: UUID | None = None
 
 
-def _is_id(text: str) -> bool:
-    try:
-        UUID(text)
-    except ValueError:
-        return False
-    return True
-
-
 class Places:
     """Finds the account or the category a name (or id) means, for the tools that record money moving."""
 
@@ -182,18 +174,6 @@ class Places:
         try:
             kind, name = self._category_text(text)
             category = self.categories.find(name, kind=kind, open_only=True)
-            if kind is None:  # no Expenses:/Income: in front: the end of a path must name just one category
-                wanted = [s.casefold() for s in SEPARATORS.split(name) if s]
-                ends = [
-                    c
-                    for c in self.categories.categories.values()
-                    if [s.casefold() for s in c.name.split(":")][-len(wanted) :] == wanted and c.closed_on is None
-                ]
-                if len(ends) > 1 and not _is_id(name):
-                    listed = ", ".join(
-                        sorted(("Expenses:" if c.kind == "expense" else "Income:") + c.name for c in ends)
-                    )
-                    raise ValueError(f"'{text}' matches {len(ends)} places: {listed}. Use the full path!")
             root = "Expenses" if category.kind == "expense" else "Income"
             found.append(Place(f"{root}:{category.name}", self.roots[root], category.id))
         except ValueError as e:

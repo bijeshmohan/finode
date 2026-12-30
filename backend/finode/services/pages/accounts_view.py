@@ -195,7 +195,7 @@ def account_page(
     if root.account.name == "Liabilities" and node.kind == "user" and node.postable:
         if not node.account.closed_on and node.account.statement_day is not None:
             both = accounts.bill_and_cycle(account_id, today, cycle)
-            if both is not None:
+            if both is not None:  # pragma: no branch - a card with a statement day has a due day too
                 bill, shown_cycle = both
         can_set_days = (
             node.account.statement_day is None and not node.account.closed_on and not node.account.contact_account

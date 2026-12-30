@@ -6,7 +6,8 @@ from uuid import UUID
 import pytest
 
 from finode.models.transaction import PostingSide
-from finode.schemas.entry import EntryForm, EntryRow
+from finode.schemas.entry import ContactShare, EntryForm, EntryRow, ExpenseShare, IncomePart, IncomeShare
+from finode.services.entries.entry import check_blank, postings_of
 from tests.books import category, post_account
 from tests.svc import entries, services
 
@@ -26,6 +27,7 @@ def places(client, root_accounts):
         "salary": UUID(category(client, "Salary", "income")["id"]),
         "ada": UUID(client.post("/api/contacts/", json={"name": "Ada"}).json()["id"]),
         "expenses": root_accounts["Expenses"],
+        "liabilities": root_accounts["Liabilities"],
     }
 
 
@@ -114,3 +116,60 @@ def test_an_unknown_entry(session, places):
             UUID("00000000-0000-4000-8000-0000000000aa"),
             form(lines=((places["bank"], "credit", "1"), (places["food"], "debit", "1"))),
         )
+
+
+def test_what_a_form_cannot_say_is_refused(session, places):
+    save = entries(session).create
+    bank, ada, food = places["bank"], places["ada"], places["food"]
+    lent = ((bank, "credit", "50"), (ada, "debit", "50"))
+    for asked, why in (
+        (form("transfer", (*lent[:1], (food, "debit", "10"), (ada, "debit", "40"))), "one of your accounts"),
+        (form("transfer", ((None, "credit", "50"), lent[1])), "one of your accounts"),
+        (form("transfer", ((bank, "credit", "40"), lent[1])), "must be the same"),
+        (form("transfer", (lent[0], (ada, "debit", "50", {"category_id": food}))), "takes no category"),
+    ):
+        with pytest.raises(ValueError, match=why):
+            save(asked)
+    with pytest.raises(ValueError, match="every posting needs an account"):
+        postings_of(rows((None, "debit", "5")), {})
+    with pytest.raises(ValueError, match="say what it was for"):
+        check_blank(rows((None, "debit", "5"), (ada, "credit", "5")), {ada})
+    with pytest.raises(ValueError, match="amount is required"):
+        save(EntryForm(kind="expense", share=ExpenseShare(contacts=[ContactShare(contact_id=ada)])))
+    with pytest.raises(ValueError, match="has no entry"):
+        entries(session)._shared_id(None)
+
+
+def test_a_retry_answers_with_what_was_recorded(session, places):
+    shared = IncomeShare(account_id=places["bank"], contacts=[IncomePart(contact_id=places["ada"], theirs=Decimal(4))])
+    income = EntryForm(kind="income", payee="Client", total=Decimal(10), share=shared)
+    first = entries(session).create(income, "income-key")
+    assert first.recorded == "income-shared"
+    assert entries(session).create(income, "income-key") == first
+
+
+def test_sharing_an_entry_that_is_gone(session, places):
+    shared = IncomeShare(account_id=places["bank"], contacts=[IncomePart(contact_id=places["ada"], theirs=Decimal(4))])
+    with pytest.raises(LookupError):
+        entries(session).update(places["bank"], EntryForm(kind="income", total=Decimal(10), share=shared))
+
+
+def test_an_edit_that_breaks_half_way_changes_nothing(session, places, monkeypatch):
+    lines = ((places["bank"], "credit", "30"), (places["food"], "debit", "30"))
+    saved = entries(session).create(form(lines=lines, payee="Swiggy"))
+    saving = entries(session)
+
+    def broken(*args):
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(saving.transactions, "update", broken)
+    with pytest.raises(RuntimeError):
+        saving.update(saved.transaction_id, form(lines=lines, payee="Zomato"))
+    assert services(session).transactions.read(saved.transaction_id).payee == "Swiggy"
+
+
+def test_an_amount_in_an_address_that_is_not_one_is_left_out(client, places):
+    card = post_account(client, {"name": "Visa", "parent_id": places["liabilities"]}).json()["id"]
+    for typed, shown in (("1,200.50", "1200.50"), ("lots", None), ("", None)):
+        seen = client.get("/api/views/entry-form", params={"pay": card, "amount": typed}).json()
+        assert seen["total"] == shown, typed

@@ -927,11 +927,10 @@ class TransactionService:
             self.tr.db.refresh(transaction)
         return self._to_read(transaction)
 
-    def delete(self, transaction_id: UUID, *, commit: bool = True) -> TransactionRead | None:
+    def delete(self, transaction_id: UUID, *, commit: bool = True) -> TransactionRead:
         self._refuse_contact_entry(transaction_id, "deleted")
         transaction = self.read(transaction_id)
-        deleted = self.tr.delete(transaction_id, self.origin)
-        if not deleted:
+        if transaction is None or not self.tr.delete(transaction_id, self.origin):
             raise ValueError(f"transaction '{transaction_id}' not found!")
         if commit:
             self.tr.db.commit()

@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from ...clock import local_today
 from ...models.transaction import PostingSide
 from ...schemas.contact import TransferCreate
-from ...schemas.entry import EntryForm, EntryRow, EntrySaved, ExpenseShare
+from ...schemas.entry import EntryForm, EntryRow, EntrySaved, ExpenseShare, Share
 from ...schemas.transaction import PostingBase, PostingCreate, TransactionCreate, TransactionUpdate
 from ..contacts.contact import ContactService
 from ..contacts.expense_sharing import ExpenseSharingService
@@ -181,12 +181,12 @@ class EntryService:
         return transaction_id
 
     def _create_shared(
-        self, form: EntryForm, contacts: set[UUID], key: str | None, transaction_id: UUID | None
+        self, form: EntryForm, share: Share, contacts: set[UUID], key: str | None, transaction_id: UUID | None
     ) -> EntrySaved:
         comment = (form.comment or "").strip() or None
-        if isinstance(form.share, ExpenseShare):
+        if isinstance(share, ExpenseShare):
             bill = self.expenses.create(
-                expense_create(form, form.share, contacts),
+                expense_create(form, share, contacts),
                 key=key,
                 comment=comment,
                 tags=form.tags,
@@ -195,11 +195,9 @@ class EntryService:
                 transaction_id=transaction_id,
             )
             return EntrySaved(transaction_id=self._shared_id(bill.transaction_id), recorded="expense-shared")
-        if form.share is None:
-            raise ValueError("nothing is shared!")
         no_envelopes(form, "income shared with contacts")
         income = self.incomes.create(
-            income_create(form, form.share, contacts),
+            income_create(form, share, contacts),
             key=key,
             comment=comment,
             tags=form.tags,
@@ -218,7 +216,7 @@ class EntryService:
         return EntrySaved(transaction_id=transaction_id, recorded="transfer" if purposes else "transaction")
 
     def _update_shared(
-        self, transaction_id: UUID, form: EntryForm, contacts: set[UUID], purposes: set[str]
+        self, transaction_id: UUID, form: EntryForm, share: Share, contacts: set[UUID], purposes: set[str]
     ) -> EntrySaved:
         comment = (form.comment or "").strip() or None
         if form.date is None:  # without one, the entry keeps its own (as an ordinary edit does)
@@ -226,24 +224,20 @@ class EntryService:
             if entry is None:
                 raise LookupError("transaction not found")
             form = form.model_copy(update={"date": entry.date})
-        if isinstance(form.share, ExpenseShare):
+        if isinstance(share, ExpenseShare):
             self.release(transaction_id, purposes, "bill")
             self.expenses.convert(
                 transaction_id,
-                expense_create(form, form.share, contacts),
+                expense_create(form, share, contacts),
                 comment,
                 form.tags,
                 form.related_id,
                 form.envelopes,
             )
             return EntrySaved(transaction_id=transaction_id, recorded="expense-shared")
-        if form.share is None:
-            raise ValueError("nothing is shared!")
         no_envelopes(form, "income shared with contacts")
         self.release(transaction_id, purposes, "income")
-        self.incomes.convert(
-            transaction_id, income_create(form, form.share, contacts), comment, form.tags, form.related_id
-        )
+        self.incomes.convert(transaction_id, income_create(form, share, contacts), comment, form.tags, form.related_id)
         return EntrySaved(transaction_id=transaction_id, recorded="income-shared")
 
     def create(self, form: EntryForm, key: str | None = None, transaction_id: UUID | None = None) -> EntrySaved:
@@ -256,7 +250,7 @@ class EntryService:
         contacts = self._contacts()
         try:
             if form.share is not None:
-                return self._create_shared(form, contacts, key, transaction_id)
+                return self._create_shared(form, form.share, contacts, key, transaction_id)
             if contacts & {r.choice for r in form.rows}:
                 if form.tags or form.related_id:
                     raise ValueError("tags and related entries are not available for money moved to or from a contact!")
@@ -290,16 +284,15 @@ class EntryService:
             self.transactions.discard()
             raise
 
-    def delete(self, transaction_id: UUID) -> bool:
-        """Delete an entry for good, or undo what was done with a contact the way its kind is undone. False when it is not
-        there."""
+    def delete(self, transaction_id: UUID) -> None:
+        """Delete an entry for good, or undo what was done with a contact the way its kind is undone."""
         done = self.contacts.made_of(transaction_id)
         if not done:
-            return self.transactions.delete(transaction_id) is not None
+            self.transactions.delete(transaction_id)
+            return
         reverse(
             done[0].purpose, transaction_id, self.transfers.settlements, self.incomes, self.expenses, self.transfers
         )
-        return True
 
     def release(self, transaction_id: UUID, purposes: set[str], keep: str) -> None:
         """Before an entry made through contacts is saved as something else, what it was goes: a loan or borrowing, a bill
@@ -329,7 +322,7 @@ class EntryService:
         purposes = {r.purpose for r in self.contacts.made_of(transaction_id)}
         try:
             if form.share is not None:
-                return self._update_shared(transaction_id, form, contacts, purposes)
+                return self._update_shared(transaction_id, form, form.share, contacts, purposes)
             if contacts & {r.choice for r in form.rows}:
                 # A person on one side of a transfer: the entry becomes (or stays) a loan or a borrowing, in place.
                 no_envelopes(form, "money moved to or from a contact")

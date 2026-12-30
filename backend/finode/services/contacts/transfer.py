@@ -307,7 +307,7 @@ class TransferService:
             else:
                 party.contact_id, party.purpose, party.direction = contact.id, data.purpose, data.direction
                 self.db.add(party)
-                if obligation is not None:
+                if obligation is not None:  # pragma: no branch - a loan or a borrowing always has one
                     obligation.contact_id, obligation.source_type = contact.id, data.purpose
                     obligation.direction, obligation.original_amount = owed, data.amount
                     obligation.outside = data.outside

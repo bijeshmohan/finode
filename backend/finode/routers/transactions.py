@@ -22,7 +22,7 @@ from ..schemas.transaction import (
     TransactionUpdate,
 )
 from ..services.entries.payee_suggestions import suggest
-from ..services.ledger.transaction import InvalidPostingError
+from ..services.ledger.transaction import BatchError, InvalidPostingError
 
 router = APIRouter(
     prefix="/transactions",
@@ -65,10 +65,8 @@ def create_transactions(batch: TransactionBatch, transactions: Transactions, res
     answer (200) shows what would be."""
     try:
         result = transactions.record_batch(batch.transactions, dry_run)
-    except (InvalidPostingError, LimitReached) as e:
+    except BatchError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from None
     if not result.created:
         response.status_code = 200
     return result
@@ -143,14 +141,11 @@ def update_transaction(
     try:
         if dry_run:
             return transactions.preview_update(transaction_id, data)
-        transaction = transactions.update(transaction_id, data)
+        return transactions.update(transaction_id, data)
     except InvalidPostingError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
-    if not transaction:
-        raise HTTPException(status_code=404, detail="transaction not found")
-    return transaction
 
 
 @router.delete("/{transaction_id}", status_code=204, response_model=None)
@@ -161,13 +156,11 @@ def delete_transaction(transaction_id: UUID, transactions: Transactions, respons
         if dry_run:
             response.status_code = 200
             return transactions.preview_delete(transaction_id)
-        transaction = transactions.delete(transaction_id)
+        transactions.delete(transaction_id)
     except InvalidPostingError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError:
         raise HTTPException(status_code=404, detail="transaction not found") from None
-    if not transaction:
-        raise HTTPException(status_code=404, detail="transaction not found")
     return {"message": "transaction deleted successfully"}
 
 

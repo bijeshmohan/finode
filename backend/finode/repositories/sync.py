@@ -130,7 +130,8 @@ class SyncRepository:
         try:
             yield
         finally:
-            if event.contains(self.db, "before_commit", sign):
+            # (SQLAlchemy keeps a listener that has fired its `once` registered)
+            if event.contains(self.db, "before_commit", sign):  # pragma: no branch
                 event.remove(self.db, "before_commit", sign)
 
     def has_entry(self, transaction_id: UUID) -> bool:

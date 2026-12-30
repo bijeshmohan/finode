@@ -4,6 +4,7 @@ import re
 from datetime import date
 
 from .model import AccountDecl, LedgerTransaction
+from .parse import _plain
 
 
 def _one_line(text: str) -> str:
@@ -11,7 +12,8 @@ def _one_line(text: str) -> str:
 
 
 def write(accounts: list[AccountDecl], transactions: list[LedgerTransaction], generated: date) -> str:
-    """Render a journal that ledger and hledger read as-is; amounts are debit positive, written without a commodity."""
+    """Render a journal that ledger and hledger read as-is; amounts are debit positive, written without a commodity
+    and with every decimal the currency has (two at least)."""
     out = [f"; finode export, {generated.isoformat()}", ""]
     for decl in accounts:
         label = f"kind: {decl.kind}" if decl.kind else f"icon: {decl.icon}" if decl.icon else ""
@@ -35,6 +37,6 @@ def write(accounts: list[AccountDecl], transactions: list[LedgerTransaction], ge
             if posting.posted:
                 notes.append(f"posted: {posting.posted.isoformat()}")
             label = f"  ; {', '.join(notes)}" if notes else ""
-            out.append(f"    {posting.account:<{width}}  {posting.amount:>12.2f}{label}")
+            out.append(f"    {posting.account:<{width}}  {_plain(posting.amount):>12}{label}")
         out.append("")
     return "\n".join(out)
