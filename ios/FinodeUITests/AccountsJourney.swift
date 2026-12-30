@@ -4,7 +4,7 @@ import XCTest
 final class AccountsJourney: Journey {
     func testBeforeTheFirstAccountTheTypesStandThereEachOpeningItsForm() async throws {
         start()
-        tap("Accounts")
+        tab("Accounts")
         shows("Add the places your money is. Pick one to start; you can add the rest later.")
         tap("Credit", part: true)
         shows("Statement day", part: true)
@@ -27,7 +27,7 @@ final class AccountsJourney: Journey {
             try await api.updateAccount(try await api.card(named: "Visa"), AccountUpdate(billRounding: "nearest"))
         }
         start()
-        tap("Accounts")
+        tab("Accounts")
         tap("Visa", part: true)
         shows("Spent so far", part: true)
         let ends = try await books.account(books.card(named: "Visa")).cycle!.cycles!.filter { !$0.current }.map(\.end).sorted()
@@ -59,7 +59,7 @@ final class AccountsJourney: Journey {
     func testAnAccountIsClosedOpenedAgainAndDeletedOnlyWhenNothingIsInIt() async throws {
         try await household()
         start()
-        tap("Accounts")
+        tab("Accounts")
         tap("Wallet", part: true)
         tap("More", "Close")
         shows("still holds", part: true)
@@ -90,7 +90,7 @@ final class AccountsJourney: Journey {
             try await api.spend("Rent", "700", date: soon)
         }
         start()
-        tap("Accounts")
+        tab("Accounts")
         tap("HDFC", part: true)
         shows("Coming up")
         tap(bar(last), part: true)
@@ -102,7 +102,8 @@ final class AccountsJourney: Journey {
     func testAnAccountNeverUsedSaysWhatWillShowThere() async throws {
         try await household()
         start()
-        tap("Accounts", "New account")
+        tab("Accounts")
+        tap("New account")
         tap("Loan")
         shows("Outside your budget", part: true)
         type("Name", "Car loan")
@@ -118,7 +119,8 @@ final class AccountsJourney: Journey {
     func testACategoryIsMadeLookedAtChangedClosedRestoredAndDeleted() async throws {
         try await household { try await $0.spend("Taj", "120") }
         start()
-        tap("Categories", "Expense", "New category", "Add category")
+        tab("Categories")
+        tap("Expense", "New category", "Add category")
         shows("Give it a name")
         type("Name", "Books")
         rest()
@@ -150,7 +152,7 @@ final class AccountsJourney: Journey {
 
     func testAKindWithNoCategoriesSaysWhatOneIsFor() async throws {
         start()
-        tap("Categories")
+        tab("Categories")
         shows("No income categories")
         tap("Expense")
         shows("No expense categories")

@@ -38,14 +38,17 @@ final class EnvelopesJourney: Journey {
             try await api.fillEnvelopes([try await api.envelope(named: "Food"): "1000"])
         }
         start()
-        tap("Fill envelopes", "Fill envelopes")
+        tap("Fill envelopes")
+        shows("Same as last fill for all")
+        press("Fill envelopes")
         shows("Enter an amount for at least one envelope")
         tap("Same as last fill for all")
         type("Fill Car", "500")
         rest()
-        tap("Fill envelopes")
+        press("Fill envelopes")
         try await soon("filled") { try await books.holds("Food") == "2000" }
-        tap("Fill envelopes", "Same as last fill · ₹500", "Fill envelopes")
+        tap("Fill envelopes", "Same as last fill · ₹500")
+        press("Fill envelopes")
         try await soon("filled again") { try await books.holds("Car") == "1000" }
     }
 
@@ -128,9 +131,9 @@ final class EnvelopesJourney: Journey {
             try await api.spend("Shop", "100", on: nil)
         }
         start()
-        tap("Transactions")
+        tab("Transactions")
         tap("Shop", part: true)
-        tap("Envelope", part: true)
+        tap("None yet", part: true)
         shows("Make one for what this was spent on, and the ₹100 comes out of it.")
         tap("New envelope")
         type("Name", "Home")
@@ -147,7 +150,7 @@ final class EnvelopesJourney: Journey {
         tap("Food", part: true)
         tap(bar(old), part: true)
         shows("Old", part: true)
-        tap("Envelopes")
+        tab("Envelopes")
         tap("Coming up")
         shows("Nothing needs you", part: true)
     }

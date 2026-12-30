@@ -10,7 +10,7 @@ final class AroundJourney: Journey {
             }
         }
         start()
-        tap("Accounts")
+        tab("Accounts")
         shows("Visa", part: true)
         gone("Old · closed", part: true)
         tap("Load more")

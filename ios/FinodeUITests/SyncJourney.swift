@@ -21,6 +21,7 @@ final class SyncJourney: Journey {
         tap("Sign in")
         credentials()
         shows("Signed in as", part: true)
+        noPassword(within: 3)
     }
 
     func testSigningInBringsTheAccountsBooksAndTurningSyncOffLeavesThemHere() async throws {
@@ -58,15 +59,18 @@ final class SyncJourney: Journey {
         shows("Key copied", part: true)
         site["POST /api/auth/two-step/on"] = (400, #"{"detail": {"message": "Start again.", "code": "start-again"}}"#)
         type("The code it shows", "111111")
+        tap("Turn on")
         shows("Start again.")
         site["POST /api/auth/two-step/on"] = (200, #"{"on": true, "session": \#(Site.pair(access: "new"))}"#)
         site["GET /api/auth/two-step"] = (200, #"{"on": true}"#)
         type("The code it shows", "123456")
+        tap("Turn on")
         tap("Two-step sign-in", part: true)
         shows("It is on", part: true)
         site["POST /api/auth/two-step/off"] = (200, #"{"on": false}"#)
         site["GET /api/auth/two-step"] = (200, #"{"on": false}"#)
         type("The code it shows", "123456")
+        tap("Turn off")
         shows("Off", part: true)
     }
 
@@ -81,13 +85,16 @@ final class SyncJourney: Journey {
         tap("I can’t get a code")
         shows("Without the app", part: true)
         type("Code", "000000")
+        tap("Sign in")
         shows("That code is wrong.")
         site["POST /api/auth/token/code"] = (400, #"{"detail": {"message": "That took too long.", "code": "session-ended"}}"#)
         type("Code", "000000")
+        tap("Sign in")
         shows("That took too long.")
         site["POST /api/auth/token/code"] = nil
         type("Password", "long enough\n")
         type("Code", "123456")
+        tap("Sign in")
         shows("Signed in as", part: true)
     }
 
@@ -97,6 +104,7 @@ final class SyncJourney: Journey {
         tap("Sign in")
         credentials()
         shows("Wrong email or password.")
+        noPassword(within: 3)
         for page in ["Forgotten your password?", "Privacy policy", "Help"] { visits(page) }
         site["POST /api/auth/token"] = (403, #"{"detail": {"message": "Confirm it.", "code": "email-not-confirmed"}}"#)
         type("Password", "long enough\n")
@@ -200,14 +208,14 @@ final class SyncJourney: Journey {
         site["POST /api/sync"] = site["GET /api/sync"]
         tap("Sync now")
         shows("Update finode to sync")
-        tap("Accounts")
+        tab("Accounts")
         shows("Update finode to go on syncing")
     }
 
     func testWhatTheServerCouldNotMakeIsDecidedOnByThePerson() async throws {
         try signedIn()
         site["POST /api/sync"] = (200, #"{"status": "refused", "reason": "The limit of envelopes is reached."}"#)
-        tap("Envelopes")
+        tab("Envelopes")
         for name in ["Gifts", "Books"] {
             tap("New envelope")
             type("Name", name)

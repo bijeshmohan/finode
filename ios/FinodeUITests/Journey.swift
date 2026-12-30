@@ -149,6 +149,7 @@ class Journey: XCTestCase {
     func shows(_ words: String, part: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let one = app.descendants(matching: .any).matching(called(words, part)).firstMatch
         if broken || there(one, within: 5) { return one }
+        noPassword()
         let seen = screen()
         if scroll({ there(one, within: 0.5) ? one : nil }) == nil { fail("“\(words)” is not there.", seen, file, line) }
         return one
@@ -190,6 +191,7 @@ class Journey: XCTestCase {
         let end = Date(timeIntervalSinceNow: 5)
         repeat {
             if there(any, within: end.timeIntervalSinceNow), let one = reach(words, part, types) { return one }
+            noPassword()
         } while Date() < end
         let seen = screen()
         if let one = scroll({ any.exists ? reach(words, part, types) : nil }) { return one }
@@ -198,6 +200,26 @@ class Journey: XCTestCase {
         if types.contains(.button), drawn.exists { return drawn }
         fail("“\(words)” can't be tapped.", seen, file, line)
         return nil
+    }
+
+    /// iOS asks to keep a password once it was used, over all of finode, whenever it likes.
+    func noPassword(within time: TimeInterval = 0) {
+        let no = app.buttons["Not Now"]
+        if !broken, there(no, within: time) { no.tap() }
+    }
+
+    /// One of the four main places, in the tab bar. The side panel under the page has them by the same names.
+    func tab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard !broken else { return }
+        let one = app.tabBars.buttons[name].firstMatch
+        if !there(one, within: 5) { return fail("The tab “\(name)” is not there.", nil, file, line) }
+        noPassword()
+        one.tap()
+    }
+
+    /// Only a button: a sheet's title may say the same.
+    func press(_ words: String, file: StaticString = #filePath, line: UInt = #line) {
+        find(words, false, [.button], file, line)?.tap()
     }
 
     func tap(_ words: String, part: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
@@ -237,7 +259,8 @@ class Journey: XCTestCase {
         guard let one = (0..<all.count).map({ all.element(boundBy: $0) }).first(where: { $0.frame == at }) else { return }
         let words = text.trimmingCharacters(in: .newlines)
         for _ in 0..<3 {
-            one.tap()
+            // At its end, so that all of it is deleted.
+            one.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
             _ = there(app.keyboards.firstMatch, within: 3)
             let tip = app.keyboards.buttons["Continue"] // iOS tells of its keyboard over the keys, once
             if tip.exists { tip.tap() }

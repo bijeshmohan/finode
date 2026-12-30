@@ -34,3 +34,21 @@ runs:
         print(phone["name"], file=sys.stderr)
         print(phone["udid"])')
         echo "id=$id" >> "$GITHUB_OUTPUT"
+    # Neither its own suggestion for a new password nor the offer to keep one: both come over the app while a test types.
+    - name: Leave passwords to the tests
+      shell: bash
+      env:
+        PHONE: ${{ steps.sim.outputs.id }}
+      run: |
+        xcrun simctl bootstatus "$PHONE" -b > /dev/null
+        data="$HOME/Library/Developer/CoreSimulator/Devices/$PHONE/data"
+        for file in \
+          "$data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist" \
+          "$data/Library/UserConfigurationProfiles/EffectiveUserSettings.plist" \
+          "$data/Library/UserConfigurationProfiles/PublicInfo/PublicEffectiveUserSettings.plist"; do
+          if [ -f "$file" ]; then
+            plutil -replace restrictedBool.allowPasswordAutoFill -json '{"value": false}' "$file" && echo "Set in $(basename "$file")"
+          fi
+        done
+        xcrun simctl shutdown "$PHONE"
+        xcrun simctl boot "$PHONE"

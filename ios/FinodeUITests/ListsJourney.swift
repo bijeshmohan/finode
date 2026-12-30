@@ -8,7 +8,8 @@ final class ListsJourney: Journey {
             try await api.spend("Shell", "300", from: "Wallet", on: "Fuel")
         }
         start()
-        tap("Transactions", "Filter")
+        tab("Transactions")
+        tap("Filter")
         type("Search", "nothing like it")
         shows("No match for “nothing like it”.")
         tap("close")
@@ -39,7 +40,7 @@ final class ListsJourney: Journey {
         let old = ago(months: 2), between = ago(months: 1), before = ago(months: 3)
         try await household { try await $0.spend("Old", "10", date: old) }
         start()
-        tap("Transactions")
+        tab("Transactions")
         tap(bar(between), part: true)
         shows("The last one before it was on", part: true)
         tap("Go to", part: true)
@@ -62,14 +63,14 @@ final class ListsJourney: Journey {
 
     func testALongMonthIsReadAsItIsScrolled() async throws {
         try await longMonth()
-        tap("Transactions")
+        tab("Transactions")
         shows("Tea 69", part: true)
         toTheFirst()
     }
 
     func testAnAccountsLongMonthIsReadAsItIsScrolled() async throws {
         try await longMonth()
-        tap("Accounts")
+        tab("Accounts")
         tap("HDFC", part: true)
         toTheFirst()
     }

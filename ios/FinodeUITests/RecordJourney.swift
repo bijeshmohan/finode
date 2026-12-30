@@ -43,6 +43,9 @@ final class RecordJourney: Journey {
         start()
         add("Expense")
         type("Amount", "1000")
+        tap("Add a payee")
+        type("Payee", "Bazaar")
+        type("Amount", "1000")
         tap("Next", "Select")
         shows("0 selected")
         type("Search or add new", "nowhere")
@@ -192,7 +195,7 @@ final class RecordJourney: Journey {
         same("500", e.categories.map { whole($0.total) })
         same("500", e.envelopes.map { whole($0.parts[0].amount) })
         // And changed again from its page.
-        tap("Transactions")
+        tab("Transactions")
         tap("Shared bill", part: true)
         tap("Edit", "With Asha, ₹400", "%")
         type("Your share", "50")
@@ -210,7 +213,7 @@ final class RecordJourney: Journey {
         type("Amount", "3000")
         tap("With: just me")
         shows("Share an income you received with the contacts you choose.")
-        tap("Asha", part: true)
+        tap("Shared with, Choose", "Asha", "Done")
         shows("Choose where it was earned from")
         type("Amount", "1000")
         turn("Someone else received some of it for you")
@@ -250,7 +253,7 @@ final class RecordJourney: Journey {
     func testAnEntryIsRepeatedRelatedChangedAndDeletedFromItsPage() async throws {
         try await household { try await $0.spend("Taj", "900", envelope: "Food", tags: ["treat"]) }
         start()
-        tap("Transactions")
+        tab("Transactions")
         tap("Taj", part: true)
         tap("More", "Related")
         shows("Related: Taj")
