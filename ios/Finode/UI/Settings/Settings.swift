@@ -41,7 +41,7 @@ private struct Incoming: Identifiable {
 }
 
 /// When the person last made a backup file on this phone.
-private enum LastBackup {
+enum LastBackup {
     static let key = "lastBackup"
 
     /// "27 December", with the year when it is another one.

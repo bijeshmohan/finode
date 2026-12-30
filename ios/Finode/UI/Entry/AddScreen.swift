@@ -280,7 +280,7 @@ private struct EntryEditor: View {
             .scrollContentBackground(.hidden)
             .background(Tokens.bg)
             .scrollDismissesKeyboard(.interactively)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 - 40 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = max($0 - 40, 100) }
             .onChange(of: problem) { _, now in if now != nil { withAnimation { scroll.scrollTo("top", anchor: .top) } } }
         }
         .animation(.snappy(duration: 0.25), value: naming)

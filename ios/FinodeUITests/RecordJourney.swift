@@ -214,7 +214,7 @@ final class RecordJourney: Journey {
         tap("With: just me")
         shows("Share an income you received with the contacts you choose.")
         tap("Shared with, Choose", "Asha", "Done")
-        shows("Choose where it was earned from")
+        shows("Choose a category for shared income")
         type("Amount", "1000")
         turn("Someone else received some of it for you")
         shows("Asha received")

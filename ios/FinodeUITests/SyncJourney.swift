@@ -124,7 +124,7 @@ final class SyncJourney: Journey {
 
     func testAnInvitedPersonReadsTheNoticeAndSignsInNextWhenThatIsWhatIsLeft() async throws {
         site.books = try household()
-        site["GET /api/auth/options"] = (200, #"{"signup_enabled": true, "test_notice": true}"#)
+        site["GET /api/auth/options"] = (200, #"{"signup_enabled": true, "reset_enabled": true, "test_notice": true}"#)
         site["POST /api/auth/token/sign-up"] = (201, #"{"signed_in": false}"#)
         sync()
         tap("Create an account")
