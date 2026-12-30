@@ -14,9 +14,12 @@ import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
+from sqlmodel import Session
 
 from ..config import settings
+from ..database import get_db_session
 from ..observability.current import note_user
+from .locks import lets_in
 from .session import ACCESS_COOKIE, REFRESH_COOKIE, AuthUnavailableError, InvalidCredentialsError, refresh_session
 
 logger = logging.getLogger(__name__)
@@ -187,7 +190,17 @@ def check_app_request(request: Request) -> None:
         )
 
 
-def _user(token: str) -> CurrentUser:
+def _user(token: str, db: Session) -> CurrentUser:
+    user, claims = person_of(token)
+    if not lets_in(db, user.id, claims):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="sign in again, with the code from your authenticator app"
+        )
+    return user
+
+
+def person_of(token: str) -> tuple[CurrentUser, dict[str, Any]]:
+    """Whose sign-in token it is, before it is known whether a code is still missing (`_user`)."""
     claims = verify_supabase_jwt(token)
     reject_app_token(claims)
     try:
@@ -198,15 +211,17 @@ def _user(token: str) -> CurrentUser:
             detail="invalid authentication token subject",
         ) from None
     note_user(user_id)
-    return CurrentUser(id=user_id, email=claims.get("email"))
+    return CurrentUser(id=user_id, email=claims.get("email")), claims
 
 
 def require_authenticated_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db_session),
 ) -> CurrentUser:
     if credentials:
-        return _user(credentials.credentials)
+        request.state.access_token = credentials.credentials
+        return _user(credentials.credentials, db)
     token = getattr(request.state, "access_token", None)  # already worked out for this request
     if token is None:
         token = token_from_cookies(request)
@@ -219,7 +234,7 @@ def require_authenticated_user(
         if request.method not in SAFE_METHODS:
             check_app_request(request)
         request.state.access_token = token
-    return _user(token)
+    return _user(token, db)
 
 
 @dataclass(frozen=True)
@@ -234,6 +249,7 @@ class CookieSession:
 def require_cookie_session(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db_session),
 ) -> CookieSession:
     """For what a token alone must never do (minting tokens, connecting apps, erasing the books): the person has to be
     signed in to the finode app itself."""
@@ -245,4 +261,4 @@ def require_cookie_session(
     if request.method not in SAFE_METHODS:
         check_app_request(request)
     request.state.access_token = token
-    return CookieSession(user=_user(token), access_token=token)
+    return CookieSession(user=_user(token, db), access_token=token)

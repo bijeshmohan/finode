@@ -11,6 +11,14 @@ struct TokenPair: Codable, Equatable {
 }
 
 struct SignInBody: Encodable { let email: String; let password: String }
+/// The second step of signing in: `pending` comes with the refusal that asks for the code.
+struct SignInCodeBody: Encodable { let pending: String; let code: String }
+struct TwoStepRead: Decodable { let on: Bool }
+/// The key for an authenticator app, as text and as a link that opens one.
+struct TwoStepSetup: Decodable { let factorId: String; let secret: String; let uri: String }
+struct TwoStepBody: Encodable { var factorId: String? = nil; let code: String }
+/// `session` takes the place of the one the phone had, which can't be renewed any more.
+struct TwoStepChanged: Decodable { let on: Bool; let session: TokenPair? }
 struct RefreshBody: Encodable { let refreshToken: String }
 
 struct SessionRead: Decodable { let email: String?; let today: String }

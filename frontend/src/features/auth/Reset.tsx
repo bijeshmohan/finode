@@ -2,6 +2,7 @@
 // and the token must only be spent when the person submits.
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import { ApiError, data } from "../../api/client";
 import { useApi } from "../../api/context";
 import { AuthScreen } from "../../components/AuthScreen";
 import type { ForgotState } from "./Forgot";
+import { GiveCode } from "./GiveCode";
 import { FormError } from "../../components/FormError";
 import { Stack, SubmitButton, TextField } from "./fields";
 import { codeOf, messageOf } from "../../api/messages";
@@ -55,13 +57,23 @@ function ResetForm({ tokenHash }: { tokenHash: string }) {
     formState: { errors },
   } = useForm<Form>({ resolver: zodResolver(form) });
 
+  // The link was good, and the person has two-step sign-in: the password is changed once their code is.
+  const [chosen, setChosen] = useState<Form | null>(null);
+
+  const goOn = async () => {
+    forgetPreviousSession(queryClient);
+    await navigate("/", { replace: true, state: { toast: PASSWORD_CHANGED } });
+  };
+  const giveCode = useMutation({
+    mutationFn: (code: string) =>
+      data(api.POST("/api/auth/reset/code", { body: { password: "", confirm_password: "", ...chosen, code } })),
+    onSuccess: goOn,
+  });
   const reset = useMutation({
     mutationFn: (body: Form) => data(api.POST("/api/auth/reset", { body: { ...body, token_hash: tokenHash } })),
-    onSuccess: async () => {
-      forgetPreviousSession(queryClient);
-      await navigate("/", { replace: true, state: { toast: PASSWORD_CHANGED } });
-    },
-    onError: async (error) => {
+    onSuccess: goOn,
+    onError: async (error, body) => {
+      if (codeOf(error) === "code-needed") setChosen(body);
       if (codeOf(error) === "link-invalid") {
         const state: ForgotState = { error: messageOf(error) };
         await navigate("/forgot", { replace: true, state });
@@ -72,6 +84,16 @@ function ResetForm({ tokenHash }: { tokenHash: string }) {
   });
   const submit = useSubmitOnce(reset);
 
+  if (chosen) {
+    return (
+      <GiveCode
+        button="Change password"
+        give={giveCode}
+        // The link is spent: another try starts with a new one.
+        onBack={() => void navigate("/forgot", { replace: true })}
+      />
+    );
+  }
   return (
     <AuthScreen intro="Choose a new password.">
       <FormError message={reset.isError ? messageOf(reset.error) : null} />

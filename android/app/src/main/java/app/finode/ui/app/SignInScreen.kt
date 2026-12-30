@@ -51,6 +51,8 @@ import app.finode.data.api.SignUpBody
 import app.finode.data.api.SignUpOutcome
 import app.finode.data.api.TwoBooks
 import app.finode.data.books.BooksSize
+import app.finode.ui.components.CODE_LENGTH
+import app.finode.ui.components.CodeField
 import app.finode.ui.components.Done
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.Page
@@ -79,6 +81,8 @@ fun SignInScreen(api: Api, new: Boolean, modifier: Modifier, onBack: () -> Unit,
     var accept by rememberSaveable { mutableStateOf(false) }
     // A code was emailed, and is asked for before anything else. Not saved, since the password it goes with is not.
     var confirming by remember { mutableStateOf(false) }
+    // The password was right, and the person's authenticator app is asked for a code (two-step sign-in).
+    var secondStep by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -128,7 +132,11 @@ fun SignInScreen(api: Api, new: Boolean, modifier: Modifier, onBack: () -> Unit,
                 }
             } catch (e: ApiError) {
                 // Signed up, but the emailed code was never entered.
-                if (e.code == "email-not-confirmed") confirming = true else error = e.message
+                when (e.code) {
+                    "email-not-confirmed" -> confirming = true
+                    "code-needed" -> secondStep = true
+                    else -> error = e.message
+                }
             } finally {
                 busy = false
             }
@@ -136,11 +144,22 @@ fun SignInScreen(api: Api, new: Boolean, modifier: Modifier, onBack: () -> Unit,
     }
 
     both?.let { TwoBooksDialog(api, it, { both = null }, done) }
-    Page(modifier, if (signingUp) "Create an account" else "Sign in", onBack = onBack) {
+    Page(modifier, if (secondStep) "Enter your code" else if (signingUp) "Create an account" else "Sign in", onBack = onBack) {
         Column(
             Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (secondStep) {
+                SecondStep(
+                    api,
+                    onSignedIn = { found -> if (found == null) done(SYNC_ON) else both = found },
+                    onBack = { why ->
+                        secondStep = false
+                        error = why
+                    },
+                )
+                return@Column
+            }
             if (confirming) {
                 ConfirmEmail(api, email.trim(), password, { done(SYNC_ON) }) { confirming = false }
                 return@Column
@@ -239,6 +258,40 @@ fun SignInScreen(api: Api, new: Boolean, modifier: Modifier, onBack: () -> Unit,
                 TextButton(onClick = { web("/help") }) { Text("Help") }
             }
         }
+    }
+}
+
+/** Two-step sign-in: what the person's authenticator app shows. [onBack] is the way to the password again, with the reason
+ * when it was too long ago. */
+@Composable
+private fun SecondStep(api: Api, onSignedIn: (TwoBooks?) -> Unit, onBack: (String?) -> Unit) {
+    val t = LocalTokens.current
+    var code by remember { mutableStateOf("") }
+    var stuck by remember { mutableStateOf(false) }
+    val saving = rememberSaving()
+    BackHandler { onBack(null) }
+    Text("Open your authenticator app and type the code for finode.", color = t.muted)
+    CodeField("Code", code, { code = it }, start = true)
+    saving.problem?.let { Text(it, color = t.danger) }
+    Button(
+        onClick = {
+            saving.run {
+                try {
+                    onSignedIn(api.giveCode(code))
+                } catch (e: ApiError) {
+                    if (!e.offline) code = "" // it is good for once only
+                    if (e.code == "session-ended") onBack(e.message)
+                    throw e
+                }
+            }
+        },
+        enabled = !saving.busy && code.length == CODE_LENGTH,
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+    ) { Text(if (saving.busy) "Signing in…" else "Sign in", style = MaterialTheme.typography.bodyLarge) }
+    if (stuck) {
+        Text("Without the app, only the person who runs this finode can let you in, once they know it is you.", color = t.muted)
+    } else {
+        TextButton(onClick = { stuck = true }, modifier = Modifier.fillMaxWidth()) { Text("I can’t get a code") }
     }
 }
 

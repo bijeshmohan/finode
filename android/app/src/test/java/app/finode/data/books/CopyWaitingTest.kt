@@ -40,14 +40,18 @@ class CopyWaitingTest {
         var cut = false
         var loseAnswer = false
         var unread = false
+        /** The server takes only newer versions of the app. */
+        var tooOld = false
         val sent = mutableListOf<SyncSend>()
 
         override suspend fun read(epoch: String?, after: Long): SyncPage {
+            if (tooOld) throw ApiError("Update finode to go on syncing.", 426, "app-too-old")
             if (cut || unread) throw ApiError("no network", offline = true)
             return server.read(epoch, after)
         }
 
         override suspend fun send(change: SyncSend): SyncSent {
+            if (tooOld) throw ApiError("Update finode to go on syncing.", 426, "app-too-old")
             if (cut) throw ApiError("no network", offline = true)
             // As it goes over the wire.
             val text = json.encodeToString(SyncSend.serializer(), change)
@@ -513,6 +517,21 @@ class CopyWaitingTest {
             assertEquals("$sentBetween", emptyList<Waiting>(), phone.copy.waiting.value)
         }
         assertEquals("130.00", server.rows().lines.first { it.entryId == tea }.amount)
+    }
+
+    /** An app too old for the server goes on as with no network: pages open, and what is done waits, never stuck. */
+    @Test
+    fun `an app too old to sync loses nothing`() {
+        val phone = phone()
+        phone.line.tooOld = true
+        phone.make(Record(tea, spent("120")))
+        runBlocking { phone.copy.freshen() }
+        assertEquals(listOf(null), phone.copy.waiting.value.map { it.stuck })
+        assertNull(server.rows().entries.firstOrNull { it.id == tea })
+        phone.line.tooOld = false // updated
+        assertTrue(phone.sync())
+        assertEquals(emptyList<Waiting>(), phone.copy.waiting.value)
+        assertEquals("120.00", server.rows().lines.first { it.entryId == tea }.amount)
     }
 
     @Test

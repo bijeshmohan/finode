@@ -460,7 +460,7 @@ def test_with_the_password_a_backup_takes_the_place_of_the_books(client, rich, m
         if password != "right":
             raise FlowError("Invalid email or password.", 401)
 
-    monkeypatch.setattr(data_router, "password_sign_in", sign_in)
+    monkeypatch.setattr(data_router, "check_password", sign_in)
     doc = client.get("/api/backup").json()
     epoch = client.get("/api/sync").json()["epoch"]
     account = {"name": "Till", "type": "assets.cash", "balance": "5"}

@@ -164,6 +164,7 @@
 }
 .signout {
   display: flex;
+  align-items: center;
   width: 100%;
   min-height: 52px;
   padding: 0;
@@ -396,4 +397,56 @@
 .head[aria-checked="true"] .switch::before {
   background: var(--on-accent);
   transform: translateX(1.25rem);
+}
+/* A sheet that asks before it does: what happens, then the two buttons. */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+.ask p {
+  margin: 0 0 var(--space-2);
+}
+.ask button {
+  align-self: stretch;
+  justify-content: center;
+}
+/* Two-step sign-in: the code to scan stays black on white in the dark too, or no camera reads it. */
+.step {
+  max-width: 26rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.step + .step {
+  margin-top: var(--space-6);
+}
+.step p {
+  margin: 0;
+}
+.step a {
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 0.2em;
+}
+.step > button {
+  align-self: stretch;
+}
+.step > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.qr {
+  align-self: center;
+  width: 12rem;
+  padding: var(--space-3);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.qr svg {
+  display: block;
+  width: 100%;
+  fill: #000;
 }

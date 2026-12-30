@@ -6,6 +6,10 @@ struct ApiError: LocalizedError {
     var status = 0
     var code: String? = nil
     var offline = false
+    /// What a sign-in's second step goes on with (`code-needed`).
+    var pending: String? = nil
+    /// Where a newer version of the app is (`app-too-old`).
+    var update: URL? = nil
     var errorDescription: String? { message }
 }
 
@@ -17,12 +21,14 @@ struct ApiError: LocalizedError {
 actor Api {
     private let base: URL
     private let tokens = TokenStore()
-    private let session = URLSession(configuration: .ephemeral)
+    private let session: URLSession
     private var renewing: Task<TokenPair?, Error>?
     /// Told whenever sync is turned on or off, or the sign-in runs out.
     private let onSession: @Sendable (Bool) -> Void
     /// A sign-in that waits for the person to pick which books to keep.
     private var joining: (join: Joining, pair: TokenPair)?
+    /// A sign-in whose password was right and which waits for the code of the person's authenticator app.
+    private var half: (pending: String, password: String)?
     private let cache = ViewCache()
     /// The person's books on this phone, brought up to date from the server's change feed.
     private lazy var books = Copy(
@@ -38,9 +44,10 @@ actor Api {
     nonisolated let changes: Changes
     private let booksFile: URL?
 
-    /// `booksFile`: where the books are, when not in the app's own place (a test's are its own).
-    init(base: URL, changes: Changes, booksFile: URL? = nil, onSession: @escaping @Sendable (Bool) -> Void) {
+    /// `booksFile`: where the books are, when not in the app's own place (a test's are its own, and so is its `network`).
+    init(base: URL, changes: Changes, booksFile: URL? = nil, network: URLSessionConfiguration = .ephemeral, onSession: @escaping @Sendable (Bool) -> Void) {
         self.base = base
+        session = URLSession(configuration: network)
         self.changes = changes
         self.booksFile = booksFile
         self.onSession = onSession
@@ -101,7 +108,8 @@ actor Api {
         if let object = detail as? [String: Any] {
             return ApiError(
                 message: object["message"] as? String ?? "Something went wrong.", status: status,
-                code: object["code"] as? String)
+                code: object["code"] as? String, pending: object["pending"] as? String,
+                update: (object["update_url"] as? String).flatMap(URL.init(string:)))
         }
         if let list = detail as? [[String: Any]], let first = list.first?["msg"] as? String {
             return ApiError(message: first, status: status)
@@ -139,6 +147,8 @@ actor Api {
         renewing = task
         defer { renewing = nil }
         let pair = try await task.value
+        // Turning two-step sign-in on or off gave a new sign-in meanwhile: that one counts, whatever came of this.
+        if let now = tokens.load(), now.refreshToken != refresh { return now }
         if let pair { tokens.save(pair) }
         return pair
     }
@@ -182,10 +192,10 @@ actor Api {
         let data: Data
         if let bearer {
             let (answer, status) = try await send(request(address, bearer: bearer))
-            guard status == 200 else { throw refusal(answer, status) }
+            guard status == 200 else { throw tooOld(refusal(answer, status)) }
             data = answer
         } else {
-            data = try await live(address, method: "GET", body: nil, contentType: "application/json")
+            data = try await synced(address)
         }
         guard let page = SyncPage(json: data) else {
             throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
@@ -193,9 +203,25 @@ actor Api {
         return page
     }
 
+    /// Asks the feed. It is what tells an app too old for the server, and that it no longer is.
+    private func synced(_ url: URL, method: String = "GET", body: Data? = nil) async throws -> Data {
+        do {
+            let data = try await live(url, method: method, body: body, contentType: "application/json")
+            changes.show(old: nil)
+            return data
+        } catch let error as ApiError {
+            throw tooOld(error)
+        }
+    }
+
+    private func tooOld(_ error: ApiError) -> ApiError {
+        if error.code == "app-too-old" { changes.show(old: OldVersion(update: error.update)) }
+        return error
+    }
+
     /// Sends one change made on the phone.
     private func deliver(_ change: SyncSend) async throws -> SyncSent {
-        let data = try await live(url("/api/sync"), method: "POST", body: try Api.encoder.encode(change), contentType: "application/json")
+        let data = try await synced(url("/api/sync"), method: "POST", body: try Api.encoder.encode(change))
         guard let answer = try? Api.decoder.decode(SyncSent.self, from: data) else {
             throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
         }
@@ -303,12 +329,61 @@ actor Api {
     }
 
     /// Signs in and turns sync on. When the phone and the account both have books, nothing is changed yet: the answer says
-    /// how much is in each, and `keep` goes on with the ones the person picks.
+    /// how much is in each, and `keep` goes on with the ones the person picks. With two-step sign-in it is refused as
+    /// `code-needed`, and `giveCode` goes on.
     func signIn(email: String, password: String) async throws -> TwoBooks? {
         let body = try Api.encoder.encode(SignInBody(email: email.trimmingCharacters(in: .whitespaces), password: password))
         let (data, status) = try await send(request(url("/api/auth/token"), method: "POST", body: body))
-        guard status == 200 else { throw refusal(data, status) }
+        guard status == 200 else {
+            let refused = refusal(data, status)
+            half = refused.pending.map { ($0, password) }
+            throw refused
+        }
         return try await begin(data, password)
+    }
+
+    /// The second step: the code the person's authenticator app shows.
+    func giveCode(_ code: String) async throws -> TwoBooks? {
+        guard let half else { throw ApiError(message: "That took too long. Please sign in again.", code: "session-ended") }
+        let body = try Api.encoder.encode(SignInCodeBody(pending: half.pending, code: code))
+        let (data, status) = try await send(request(url("/api/auth/token/code"), method: "POST", body: body))
+        guard status == 200 else { throw refusal(data, status) }
+        self.half = nil
+        return try await begin(data, half.password)
+    }
+
+    /// Whether signing in asks for a code as well. Only the server knows, so with no network this fails.
+    func twoStep() async throws -> Bool {
+        let answer: TwoStepRead = try await asked("/api/auth/two-step")
+        return answer.on
+    }
+
+    /// A key for the person's authenticator app; nothing changes until a code from it comes back.
+    func startTwoStep() async throws -> TwoStepSetup { try await asked("/api/auth/two-step/start", method: "POST") }
+
+    /// Turns it on with the first code for the key `factorId`, or off with a code when there is none. Answers whether it
+    /// is on now. The other devices are signed out as it is turned on.
+    func turnTwoStep(factorId: String?, code: String) async throws -> Bool {
+        let answer: TwoStepChanged = try await asked("/api/auth/two-step/\(factorId == nil ? "off" : "on")", method: "POST",
+                                                     body: try Api.encoder.encode(TwoStepBody(factorId: factorId, code: code)))
+        if let pair = answer.session {
+            tokens.save(pair)
+            onSession(true)
+        }
+        return answer.on
+    }
+
+    func signOutOthers() async throws {
+        _ = try await live(url("/api/auth/sign-out-others"), method: "POST", body: nil, contentType: "application/json")
+    }
+
+    /// The sign-in's own questions, which have nothing to do with the books: nothing is kept, and nothing sent before.
+    private func asked<T: Decodable>(_ path: String, method: String = "GET", body: Data? = nil) async throws -> T {
+        let data = try await live(url(path), method: method, body: body, contentType: "application/json")
+        guard let answer = try? Api.decoder.decode(T.self, from: data) else {
+            throw ApiError(message: "finode answered in a way this app doesn't understand. Please update the app.")
+        }
+        return answer
     }
 
     private func begin(_ data: Data, _ password: String) async throws -> TwoBooks? {

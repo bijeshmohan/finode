@@ -17,6 +17,9 @@ struct SignInScreen: View {
     /// A code was emailed, and is asked for before anything else.
     @State private var confirming = false
     @State private var code = ""
+    /// The password was right, and the person's authenticator app is asked for a code (two-step sign-in).
+    @State private var secondStep = false
+    @State private var stuck = false
     @State private var busy = false
     @State private var error: String?
     @State private var note: String?
@@ -32,7 +35,7 @@ struct SignInScreen: View {
     var body: some View {
         // iOS's own form, as Settings has: the fields are one group, the words around them its headings and notes.
         Form {
-            if confirming { codeSections } else { formSections }
+            if secondStep { secondStepSections } else if confirming { codeSections } else { formSections }
             Section {
                 Button("Privacy policy") { web = WebPage(url: api.web("/privacy")) }
                 Button("Help") { web = WebPage(url: api.web("/help")) }
@@ -40,7 +43,7 @@ struct SignInScreen: View {
         }
         .pageList()
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(signingUp ? "Create an account" : "Sign in")
+        .navigationTitle(secondStep ? "Enter your code" : signingUp ? "Create an account" : "Sign in")
         .bigTitle()
         .alert("Your account already has books", isPresented: Binding(get: { both != nil }, set: { if !$0 { both = nil } }), presenting: both) { _ in
             Button("Use my account’s") { keep(phones: false) }.keyboardShortcut(.defaultAction)
@@ -135,6 +138,33 @@ struct SignInScreen: View {
         }
     }
 
+    /// Two-step sign-in: what the authenticator app shows.
+    @ViewBuilder private var secondStepSections: some View {
+        Section {
+            CodeField(label: "Code", code: $code, start: true).onPaper()
+        } header: {
+            Text("Open your authenticator app and type the code for finode.").font(.body).textCase(nil)
+        }
+        Section {
+            Button(action: giveCode) {
+                Text(busy ? "Signing in…" : "Sign in").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+            }
+            .buttonStyle(.inkProminent)
+            .controlSize(.large)
+            .disabled(busy || code.count < CodeField.length)
+            .onPaper()
+        } header: {
+            messages
+        }
+        Section {
+            if !stuck { Button("I can’t get a code") { stuck = true } }
+            Button("Back") { startOver() }
+        } footer: {
+            if stuck { Text("Without the app, only the person who runs this finode can let you in, once they know it is you.") }
+        }
+        .disabled(busy)
+    }
+
     /// The last step of an open sign-up.
     @ViewBuilder private var codeSections: some View {
         Section {
@@ -211,6 +241,10 @@ struct SignInScreen: View {
                 }
             } catch let refused as ApiError where refused.code == "email-not-confirmed" {
                 askForCode() // signed up, but the emailed code was never entered
+            } catch let refused as ApiError where refused.code == "code-needed" {
+                code = ""
+                stuck = false
+                secondStep = true
             } catch {
                 self.error = error.localizedDescription
             }
@@ -221,6 +255,28 @@ struct SignInScreen: View {
     private func askForCode() {
         code = ""
         confirming = true
+    }
+
+    private func giveCode() {
+        run {
+            do {
+                both = try await api.giveCode(code)
+                if both == nil { dismiss() }
+            } catch {
+                let refused = error as? ApiError
+                if refused?.offline != true { code = "" } // it is good for once only
+                // Too long ago: the password is asked for again, and this says why.
+                if refused?.code == "session-ended" { secondStep = false }
+                throw error
+            }
+        }
+    }
+
+    /// Back to the password.
+    private func startOver() {
+        secondStep = false
+        error = nil
+        note = nil
     }
 
     private func confirmCode() {

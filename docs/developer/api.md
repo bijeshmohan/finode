@@ -23,14 +23,22 @@ Every `POST` here needs the finode app's header and origin, except the native ap
 | `GET` | `/health/ready` | It also reaches its database; 503 when it does not. No sign-in needed. |
 | `GET` | `/auth/options` | What the sign-in screens offer on this server: `signup_enabled`, `signup_open` (anyone, no invite code), `reset_enabled`, `test_notice`, `can_delete_login`; and who runs it (`operator_name`, `support_email`, null when not set) for the public Privacy and Help pages. No sign-in needed. |
 | `GET` | `/auth/session` | Who is signed in (`email`), `today` as finode counts it (`FINODE_TIMEZONE`), the feedback link and whether Delete my account can remove the login. |
-| `POST` | `/auth/sign-in` | `email`, `password`: sets the session cookies (204); 401 for a wrong password, 403 `code: email-not-confirmed` when the sign-up code was never entered, 429 after too many tries. |
+| `POST` | `/auth/sign-in` | `email`, `password`: sets the session cookies (204); 401 for a wrong password, 403 `code: email-not-confirmed` when the sign-up code was never entered, 403 `code: code-needed` with two-step sign-in (a 10-minute cookie remembers it for `/auth/sign-in/code`), 429 after too many tries. |
+| `POST` | `/auth/sign-in/code` | `code` from the authenticator app: signs in (204); 400 `code: code-wrong`, or 401 `code: session-ended` when it came too late. |
 | `POST` | `/auth/sign-up` | 404 when off: `email`, `password`, `confirm_password`, `invite_code` (unless sign-up is open), `accept` (the test notice); 201 `{signed_in, check_email}`, with the cookies when signed in. `check_email`: a code was emailed; the same answer when the address already has an account. |
 | `POST` | `/auth/sign-up/confirm` | Where a code is emailed (open sign-up, and by invite unless `FINODE_SIGNUP_CONFIRM_EMAIL=false`; else 404): `email`, `code` (from the email), `password` (the account keeps this one): signs in (204); a wrong or expired code answers `code: code-invalid`. |
 | `POST` | `/auth/sign-up/code` | As above: `email`: emails a new code; 202 whether or not an account waits for one. |
 | `POST` | `/auth/forgot` | `email`: emails a reset link (404 when reset is off); 202 whether or not the address has an account. |
-| `POST` | `/auth/reset` | `token_hash` (from the emailed link), `password`, `confirm_password`: sets the password and signs in (204); a spent or expired link answers `code: link-invalid`. |
+| `POST` | `/auth/reset` | `token_hash` (from the emailed link), `password`, `confirm_password`: sets the password and signs in (204); a spent or expired link answers `code: link-invalid`. With two-step sign-in 403 `code: code-needed`, and nothing is changed yet. |
+| `POST` | `/auth/reset/code` | `code`, `password`, `confirm_password`: finishes a reset that asked for a code (204). |
 | `POST` | `/auth/sign-out` | Clears the session cookies and ends the session at Supabase, so a copy of it can't be renewed (204, also when Supabase can't be reached). Other devices stay signed in. |
-| `POST` | `/auth/token` | A native app's sign-in: `email`, `password`; answers `{access_token, refresh_token, expires_in, token_type}` and sets no cookie. Same messages and rate limit as `/auth/sign-in`. |
+| `POST` | `/auth/sign-out-others` | Signs out the person's other devices, and the assistants they connected by signing in; this one stays (204; 503 when Supabase can't be reached). A device's last access token works until it runs out, within the hour. Takes the native apps' bearer token too, as the two-step routes do. |
+| `GET` | `/auth/two-step` | `{on}`: whether signing in asks for a code. |
+| `POST` | `/auth/two-step/start` | A key for an authenticator app: `factor_id`, `secret`, `uri` (`otpauth://`), and the QR code as an SVG path (`qr_path` on a grid `qr_size` wide). Nothing changes until a code comes back. 409 `code: already-on`. |
+| `POST` | `/auth/two-step/on` | `factor_id`, `code`: turns it on and signs the other devices out. Answers `{on, session}`: a native app keeps `session` in place of its own, the app gets cookies. 400 `code: code-wrong`, 409 `code: start-again` when the key was left too long. |
+| `POST` | `/auth/two-step/off` | `code`: turns it off, answering the same. |
+| `POST` | `/auth/token` | A native app's sign-in: `email`, `password`; answers `{access_token, refresh_token, expires_in, token_type}` and sets no cookie. Same messages and rate limit as `/auth/sign-in`; its `code-needed` carries `detail.pending`. |
+| `POST` | `/auth/token/code` | `/auth/sign-in/code` for a native app: `pending` (from that refusal) and `code`; answers the session. |
 | `POST` | `/auth/token/sign-up` | A native app's sign-up: the fields, rules, messages and rate limit of `/auth/sign-up` (404 when off), answering `{signed_in, session, check_email}` with `session` as `/auth/token` gives it (null when the account was made but signing in failed) and setting no cookie. |
 | `POST` | `/auth/token/sign-up/confirm` | `/auth/sign-up/confirm` for a native app, answering the session as `/auth/token` does. |
 | `POST` | `/auth/token/sign-up/code` | `/auth/sign-up/code` for a native app. |
@@ -209,6 +217,7 @@ For the phone apps' own copy of the books ([reference/sync.md](reference/sync.md
 
 | Method | Path | What it does |
 |---|---|---|
+| | both | 426 `code: app-too-old` with `update_url` (or null) for a build of a phone app older than `FINODE_OLDEST_IOS_BUILD` or `FINODE_OLDEST_ANDROID_BUILD`; no other route refuses it |
 | `GET` | `/sync` | What changed after revision `?after=` of `?epoch=`, a page at a time (`?limit=`, at most 2000 changes, or one revision if it is larger): rows, deleted keys, and on the last page the totals to check against. Everything when neither is given |
 | `POST` | `/sync` | Make one change the person made on their phone: `epoch`, the phone's own `key` for it, `made` (when they did it: of two changes to an entry the later stands) and the `action` (`do`: `record`, `change`, `delete`, `categories`, `envelopes` or `move` for entries and money in envelopes; `add_…`, `change_…`, `remove_…` and the like for accounts, categories, envelopes, tags and contacts, `settle` and `forgive`, `settings` for the name, currency and order of types, all listed in [reference/sync.md](reference/sync.md#sending-changes-post-apisync)). The same key is made once. Answers 200 with a `status`: `done` (the `revision`, and where the books stood `before`), `refused` (and the `reason`) or `reset`; without `made` also `clash` and `gone` |
 

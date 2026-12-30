@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -117,5 +117,43 @@ describe("signing in", () => {
     );
     await signIn();
     expect(await screen.findByRole("heading", { name: "Accounts" })).toBeInTheDocument();
+  });
+
+  it("with two-step sign-in it asks for the code, then goes on", async () => {
+    let tries = 0;
+    const { fetch, router } = renderApp("/sign-in?next=/accounts", {
+      ...SIGNED_IN,
+      ...OPTIONS_OFF,
+      "/api/auth/sign-in": [403, { detail: { message: "Type the code.", code: "code-needed" } }],
+      "/api/auth/sign-in/code": () =>
+        ++tries === 1 ? [400, { detail: { message: "That code isn't right.", code: "code-wrong" } }] : [204, null],
+    });
+    await signIn();
+    const field = await screen.findByLabelText("Code");
+    expect(field).toHaveAttribute("autocomplete", "one-time-code");
+    const button = screen.getByRole("button", { name: "Sign in" });
+    await userEvent.type(field, "12a34");
+    expect(button).toBeDisabled();
+    await userEvent.type(field, "56");
+    await userEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("That code isn't right.");
+    await userEvent.click(button);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/accounts");
+    });
+    const sent = fetch.mock.calls.filter(([r]) => new URL(r.url).pathname === "/api/auth/sign-in/code");
+    expect(await sent[0]?.[0].clone().json()).toEqual({ code: "123456" });
+  });
+
+  it("says who can help without the authenticator app, and goes back to the password", async () => {
+    renderApp("/sign-in", {
+      ...OPTIONS_OFF,
+      "/api/auth/sign-in": [403, { detail: { message: "Type the code.", code: "code-needed" } }],
+    });
+    await signIn();
+    await userEvent.click(await screen.findByRole("button", { name: "I can't get a code" }));
+    expect(screen.getByText(/only the person who runs this finode/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
   });
 });

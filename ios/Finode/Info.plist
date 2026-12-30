@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>finode</string>
+	<string>$(FINODE_NAME)</string>
 	<!-- The app group the widgets read their snapshot from (Shared/WidgetSnapshot.swift). -->
 	<key>FinodeAppGroup</key>
 	<string>group.$(FINODE_BUNDLE_ID)</string>

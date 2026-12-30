@@ -68,6 +68,9 @@ final class ViewCache: @unchecked Sendable {
     }
 }
 
+/// The server takes only newer versions of the app; `update` is where they are, when it knows.
+struct OldVersion: Equatable { let update: URL? }
+
 /// What was done on this phone and the copy of the books has not come back with yet, oldest first, for the screens to
 /// follow. The queue itself is in `Copy`.
 @MainActor
@@ -75,6 +78,12 @@ final class Changes: ObservableObject {
     @Published private(set) var items: [Waiting] = []
     var unsent: [Waiting] { items.unsent }
     var stuck: [Waiting] { items.stuck }
+    /// This version is too old to sync with the server; nothing on the phone changes.
+    @Published private(set) var old: OldVersion?
+
+    nonisolated func show(old: OldVersion?) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { if self.old != old { self.old = old } } }
+    }
 
     /// Called from the books' own actor, in the order things happened.
     nonisolated func show(_ waiting: [Waiting]) {

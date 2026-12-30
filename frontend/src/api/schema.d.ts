@@ -370,9 +370,30 @@ export interface paths {
         put?: never;
         /**
          * Reset
-         * @description Set a new password from the emailed link and sign in. A spent or expired link answers `code: link-invalid`.
+         * @description Set a new password from the emailed link and sign in. A spent or expired link answers `code: link-invalid`. With
+         *     two-step sign-in it answers 403 `code: code-needed`, and `/auth/reset/code` finishes it.
          */
         post: operations["reset_api_auth_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/reset/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Code
+         * @description The new password again, with the code from the authenticator app: only now is it changed.
+         */
+        post: operations["reset_code_api_auth_reset_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -408,8 +429,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign In */
+        /**
+         * Sign In
+         * @description With two-step sign-in it answers 403 `code: code-needed`, and `/auth/sign-in/code` finishes it.
+         */
         post: operations["sign_in_api_auth_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-in/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In Code
+         * @description The second step: a wrong code answers `code: code-wrong`; one given too late `session-ended`.
+         */
+        post: operations["sign_in_code_api_auth_sign_in_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -430,6 +474,27 @@ export interface paths {
          * @description Ends the session, here and at Supabase, and clears the cookies.
          */
         post: operations["sign_out_api_auth_sign_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-out-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out Everyone Else
+         * @description Sign out the person's other devices, and the assistants they connected by signing in; this one stays. Another
+         *     device's last access token still works until it runs out, within the hour.
+         */
+        post: operations["sign_out_everyone_else_api_auth_sign_out_others_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -510,8 +575,29 @@ export interface paths {
          * Token
          * @description A native app signs in: the Supabase session to send as `Authorization: Bearer`. Same rules, messages and
          *     rate limits as the app's sign-in. No cookie is set, and none is read, so the app's origin check does not apply.
+         *     With two-step sign-in it answers 403 `code: code-needed` with `pending`, for `/auth/token/code`.
          */
         post: operations["token_api_auth_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/token/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Token Code
+         * @description `/auth/sign-in/code` for a native app.
+         */
+        post: operations["token_code_api_auth_token_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -613,6 +699,83 @@ export interface paths {
          * @description A native app finishes a sign-up with the emailed code: the new session, as `/auth/token` gives it.
          */
         post: operations["token_sign_up_confirm_api_auth_token_sign_up_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/two-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Two Step */
+        get: operations["two_step_api_auth_two_step_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/two-step/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step Off
+         * @description Takes a code from the app in use. `on` stays true when Supabase could not take the app off.
+         */
+        post: operations["two_step_off_api_auth_two_step_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/two-step/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step On
+         * @description The app's first code turns two-step sign-in on, and signs the person's other devices out.
+         */
+        post: operations["two_step_on_api_auth_two_step_on_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/two-step/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step Start
+         * @description A key for an authenticator app. 409 `code: already-on` when one is in use.
+         */
+        post: operations["two_step_start_api_auth_two_step_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5716,6 +5879,24 @@ export interface components {
              */
             token_hash: string;
         };
+        /** ResetPasswordCode */
+        ResetPasswordCode: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /**
+             * Confirm Password
+             * @default
+             */
+            confirm_password: string;
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+        };
         /** RestoreContact */
         RestoreContact: {
             /**
@@ -6062,6 +6243,17 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /**
+         * SignInCode
+         * @description The second step of signing in: the code the person's authenticator app shows.
+         */
+        SignInCode: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
         };
         /** SignUp */
         SignUp: {
@@ -6421,6 +6613,16 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** TokenSignInCode */
+        TokenSignInCode: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /** Pending */
+            pending: string;
+        };
         /**
          * TokenSignUpResult
          * @description A native app's sign-up: `session` is the new person's session (as `/auth/token` answers it), or null when the
@@ -6716,6 +6918,56 @@ export interface components {
             outside: boolean;
             /** Purpose */
             purpose: ("loan" | "borrowing" | "advance" | "gift") | "opening";
+        };
+        /**
+         * TwoStepChanged
+         * @description Giving a code renews the session. The finode app's cookies are set; a native app keeps `session` in place of the
+         *     one it had, which can no longer be renewed.
+         */
+        TwoStepChanged: {
+            /** On */
+            on: boolean;
+            session?: components["schemas"]["TokenPair"] | null;
+        };
+        /** TwoStepConfirm */
+        TwoStepConfirm: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /**
+             * Factor Id
+             * Format: uuid
+             */
+            factor_id: string;
+        };
+        /**
+         * TwoStepRead
+         * @description Whether signing in asks for a code from an authenticator app.
+         */
+        TwoStepRead: {
+            /** On */
+            on: boolean;
+        };
+        /**
+         * TwoStepSetup
+         * @description What the person's authenticator app needs. Shown once; nothing changes until a code from it comes back.
+         */
+        TwoStepSetup: {
+            /**
+             * Factor Id
+             * Format: uuid
+             */
+            factor_id: string;
+            /** Qr Path */
+            qr_path: string;
+            /** Qr Size */
+            qr_size: number;
+            /** Secret */
+            secret: string;
+            /** Uri */
+            uri: string;
         };
         /**
          * UpcomingRead
@@ -7488,6 +7740,37 @@ export interface operations {
             };
         };
     };
+    reset_code_api_auth_reset_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     session_api_auth_session_get: {
         parameters: {
             query?: never;
@@ -7539,7 +7822,56 @@ export interface operations {
             };
         };
     };
+    sign_in_code_api_auth_sign_in_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sign_out_api_auth_sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sign_out_everyone_else_api_auth_sign_out_others_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7664,6 +7996,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TokenSignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    token_code_api_auth_token_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenSignInCode"];
             };
         };
         responses: {
@@ -7846,6 +8211,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_api_auth_two_step_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepRead"];
+                };
+            };
+        };
+    };
+    two_step_off_api_auth_two_step_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_on_api_auth_two_step_on_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_start_api_auth_two_step_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepSetup"];
                 };
             };
         };

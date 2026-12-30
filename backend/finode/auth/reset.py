@@ -9,7 +9,7 @@ token and sets the new password.
 import httpx
 
 from ..config import settings
-from .session import AuthUnavailableError, SessionTokens, _to_tokens
+from .session import AuthUnavailableError, SessionTokens, to_tokens
 
 
 class ResetLinkInvalidError(Exception):
@@ -45,7 +45,8 @@ def send_reset_email(email: str) -> None:
 
 
 def reset_password(token_hash: str, password: str) -> SessionTokens:
-    """Spend the emailed token, set the password and return the new session."""
+    """Spend the emailed token, set the password and return the new session. Of somebody with two-step sign-in the
+    password stays as it was until their code is given (`needs_code`, then `set_password`)."""
     if not settings.reset_enabled:
         raise AuthUnavailableError("password reset is not configured")
     try:
@@ -56,10 +57,17 @@ def reset_password(token_hash: str, password: str) -> SessionTokens:
             raise ResetLinkInvalidError()
         if verified.status_code != 200:
             raise AuthUnavailableError("the sign-in service returned an unexpected response")
-        tokens = _to_tokens(verified.json())
-        changed = httpx.put(
-            _url("user"), json={"password": password}, headers=_headers(tokens.access_token), timeout=10
-        )
+    except httpx.HTTPError:
+        raise AuthUnavailableError("the sign-in service is unreachable") from None
+    tokens = to_tokens(verified.json())
+    if not tokens.needs_code:
+        set_password(tokens.access_token, password)
+    return tokens
+
+
+def set_password(access_token: str, password: str) -> None:
+    try:
+        changed = httpx.put(_url("user"), json={"password": password}, headers=_headers(access_token), timeout=10)
     except httpx.HTTPError:
         raise AuthUnavailableError("the sign-in service is unreachable") from None
     if changed.status_code in (400, 422):
@@ -70,4 +78,3 @@ def reset_password(token_hash: str, password: str) -> SessionTokens:
         raise PasswordRejectedError(str(body.get("msg") or body.get("message") or "That password was not accepted."))
     if changed.status_code != 200:
         raise AuthUnavailableError("the sign-in service returned an unexpected response")
-    return tokens

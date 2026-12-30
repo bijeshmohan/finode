@@ -97,6 +97,8 @@ fun SettingsScreen(
     books: Books,
     email: String?,
     signedIn: Boolean,
+    /** This version is too old to sync with the server. */
+    old: Boolean,
     changes: Int,
     modifier: Modifier,
     open: Open,
@@ -163,9 +165,9 @@ fun SettingsScreen(
         Page(modifier, "Settings", onBack = onBack) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Group {
-                    SettingRow("Sync", if (signedIn) "On" else if (own) "Off" else "Paused", first = true, last = true) { open("sync") }
+                    SettingRow("Sync", if (signedIn && !old) "On" else if (own) "Off" else "Paused", first = true, last = true) { open("sync") }
                 }
-                GroupLine(syncLine(signedIn, own, email, made.unsent().size, made.count { it.stuck != null }, online))
+                GroupLine(syncLine(signedIn, own, email, made.unsent().size, made.count { it.stuck != null }, online, old))
                 GroupHeading("Preferences")
                 Group {
                     SettingRow("Currency", p.currency ?: "", first = true, last = false) { sheet = SettingSheet.CURRENCY }

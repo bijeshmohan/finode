@@ -12,7 +12,7 @@ import { messageOf } from "../../api/messages";
 import { useSubmitOnce } from "../../api/useSubmitOnce";
 import { AuthScreen } from "../../components/AuthScreen";
 import { FormError } from "../../components/FormError";
-import { Notice, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
+import { Notice, QuietButton, Stack, SubmitButton, SwitchLine, TextField } from "./fields";
 import { forgetPreviousSession } from "./session";
 
 const form = z.object({ code: z.string().trim().min(1, { error: "Enter the code from the email." }) });
@@ -74,18 +74,15 @@ export function ConfirmEmail({ email, password, next, onBack }: ConfirmEmailProp
         <SubmitButton pending={confirm.isPending}>Confirm</SubmitButton>
       </Stack>
       <SwitchLine>No email? Look in spam. If you already have an account, sign in instead.</SwitchLine>
-      <button
-        type="button"
+      <QuietButton
         disabled={again.isPending}
         onClick={() => {
           again.mutate();
         }}
       >
         Send a new code
-      </button>
-      <button type="button" onClick={onBack}>
-        Back
-      </button>
+      </QuietButton>
+      <QuietButton onClick={onBack}>Back</QuietButton>
     </AuthScreen>
   );
 }

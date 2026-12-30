@@ -148,4 +148,23 @@ describe("Settings", () => {
       expect(queryClient.getQueryData(["profile"])).toBeUndefined();
     });
   });
+
+  it("says whether two-step sign-in is on", async () => {
+    open({ "/api/auth/two-step": [200, { on: true }] });
+    expect(await screen.findByRole("link", { name: /^Two-step sign-in\s*On$/ })).toHaveAttribute(
+      "href",
+      "/profile/two-step",
+    );
+  });
+
+  it("asks before signing out the other devices", async () => {
+    const { fetch, router } = open({ "/api/auth/sign-out-others": [204, null] });
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out other devices" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Sign out other devices?" }));
+    expect(sheet.getByText(/You stay signed in here/)).toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("button", { name: "Sign out other devices" }));
+    await sent(fetch, "POST", "/api/auth/sign-out-others");
+    expect(await screen.findByText("Your other devices are signed out")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/settings");
+  });
 });

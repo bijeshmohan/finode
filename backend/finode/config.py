@@ -48,6 +48,13 @@ class Settings(BaseSettings):
     login_attempts: int = Field(default=10, ge=0)
     signup_attempts: int = Field(default=5, ge=0)
     attempt_window_minutes: int = Field(default=15, ge=1)
+    # The oldest build of each phone app that may still sync (the number in brackets in its Settings; 0 = any), and where
+    # its Update button leads (the app's page in TestFlight, the App Store or Google Play; no button when empty). An
+    # older app keeps working on its own books and only waits with sending them.
+    oldest_ios_build: int = Field(default=0, ge=0)
+    oldest_android_build: int = Field(default=0, ge=0)
+    ios_update_url: str | None = None
+    android_update_url: str | None = None
     # The time zone "today" is read in (an IANA name such as Asia/Kolkata); the server's own clock when empty.
     timezone: str | None = None
     # Interactive API docs (/docs, /redoc, /openapi.json) are public when on; off unless you are developing.

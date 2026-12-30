@@ -18,6 +18,7 @@ finode is a personal double-entry ledger with envelope budgeting: FastAPI + SQLM
 | Sync with the phones: the change feed, its triggers, how a phone applies it, books that only the phone has | `docs/developer/reference/sync.md` |
 | Contacts, shared expenses, settlements | `docs/developer/reference/contacts.md` |
 | What the App Store and Google Play ask of a change | `docs/developer/reference/stores.md` |
+| What to do when a key, the server or someone's books may have been reached | `docs/developer/reference/if-something-leaks.md` |
 | Features removed on purpose | `docs/developer/reference/removed.md` |
 | JSON API routes | `docs/developer/api.md` |
 | Architecture with diagrams, user guide | `docs/index.md` |

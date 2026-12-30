@@ -74,6 +74,21 @@
   text-decoration-color: var(--faint);
   text-underline-offset: 0.2em;
 }
+.quiet {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quiet + .quiet {
+  margin-top: 0;
+}
 /* label.check and .notice. */
 .check {
   display: flex;

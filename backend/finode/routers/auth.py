@@ -8,15 +8,19 @@ they keep in the phone's secure storage and send as a bearer token. A bearer tok
 app's cookie session (`require_cookie_session`).
 """
 
-from typing import Annotated
+from typing import Annotated, cast
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
 from ..auth.flows import (
     FlowError,
     confirm_register,
     finish_reset,
+    finish_reset_with_code,
+    finish_with_code,
     native_sign_out,
     password_sign_in,
     refresh_sign_in,
@@ -25,10 +29,23 @@ from ..auth.flows import (
     register_open,
     request_reset,
     send_code_again,
+    sign_out_others,
+    start_two_step,
+    turn_off_two_step,
+    turn_on_two_step,
 )
 from ..auth.flows import sign_out as end_session
-from ..auth.identity import CurrentUser, check_app_request, require_authenticated_user, token_from_cookies
-from ..auth.session import ACCESS_COOKIE, REFRESH_COOKIE, SessionTokens, clear_auth_cookies, set_auth_cookies
+from ..auth.identity import CurrentUser, check_app_request, person_of, require_authenticated_user, token_from_cookies
+from ..auth.locks import is_locked
+from ..auth.session import (
+    ACCESS_COOKIE,
+    PENDING_COOKIE,
+    REFRESH_COOKIE,
+    SessionTokens,
+    clear_auth_cookies,
+    set_auth_cookies,
+    set_pending_cookie,
+)
 from ..clock import local_today
 from ..config import settings
 from ..dependencies import get_db_session
@@ -38,8 +55,10 @@ from ..schemas.auth import (
     AuthOptions,
     ForgotPassword,
     ResetPassword,
+    ResetPasswordCode,
     SessionRead,
     SignIn,
+    SignInCode,
     SignUp,
     SignUpCode,
     SignUpConfirm,
@@ -47,7 +66,12 @@ from ..schemas.auth import (
     TokenPair,
     TokenRefresh,
     TokenSignIn,
+    TokenSignInCode,
     TokenSignUpResult,
+    TwoStepChanged,
+    TwoStepConfirm,
+    TwoStepRead,
+    TwoStepSetup,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -56,7 +80,21 @@ from_the_app = [Depends(check_app_request)]
 
 def _refused(e: FlowError) -> HTTPException:
     headers = {"Retry-After": str(e.retry_after)} if e.retry_after else None
-    return HTTPException(status_code=e.status_code, detail={"message": e.message, "code": e.code}, headers=headers)
+    detail = {"message": e.message, "code": e.code}
+    if e.pending:
+        detail["pending"] = e.pending
+    return HTTPException(status_code=e.status_code, detail=detail, headers=headers)
+
+
+def _refused_in_the_app(e: FlowError) -> JSONResponse:
+    """The same for the finode app, whose JavaScript never holds a token: what the code is to be given with goes in a
+    cookie."""
+    refused = _refused(e)
+    detail = {k: v for k, v in cast(dict, refused.detail).items() if k != "pending"}
+    response = JSONResponse({"detail": detail}, status_code=refused.status_code, headers=refused.headers)
+    if e.pending:
+        set_pending_cookie(response, e.pending)
+    return response
 
 
 @router.get("/options", response_model=AuthOptions)
@@ -86,9 +124,34 @@ def session(user: Annotated[CurrentUser, Depends(require_authenticated_user)]):
 
 
 @router.post("/sign-in", status_code=204, dependencies=from_the_app)
-def sign_in(data: SignIn, request: Request, response: Response):
+def sign_in(data: SignIn, request: Request, response: Response, db: Annotated[Session, Depends(get_db_session)]):
+    """With two-step sign-in it answers 403 `code: code-needed`, and `/auth/sign-in/code` finishes it."""
     try:
-        tokens = password_sign_in(client_address(request), data.email, data.password)
+        tokens = password_sign_in(db, client_address(request), data.email, data.password)
+    except FlowError as e:
+        return _refused_in_the_app(e)
+    set_auth_cookies(response, tokens)
+
+
+def _pending(token: str | None) -> tuple[UUID, str]:
+    """Whose sign-in waits for a code."""
+    try:
+        if token:
+            return person_of(token)[0].id, token
+    except HTTPException as e:
+        if e.status_code != 401:
+            raise
+    raise _refused(FlowError("That took too long. Please sign in again.", 401, code="session-ended"))
+
+
+@router.post("/sign-in/code", status_code=204, dependencies=from_the_app)
+def sign_in_code(
+    data: SignInCode, request: Request, response: Response, db: Annotated[Session, Depends(get_db_session)]
+):
+    """The second step: a wrong code answers `code: code-wrong`; one given too late `session-ended`."""
+    user_id, pending = _pending(request.cookies.get(PENDING_COOKIE))
+    try:
+        tokens = finish_with_code(db, client_address(request), user_id, pending, data.code)
     except FlowError as e:
         raise _refused(e) from None
     set_auth_cookies(response, tokens)
@@ -174,10 +237,26 @@ def forgot(data: ForgotPassword, request: Request):
 
 
 @router.post("/reset", status_code=204, dependencies=[*from_the_app, Depends(_require_reset)])
-def reset(data: ResetPassword, request: Request, response: Response):
-    """Set a new password from the emailed link and sign in. A spent or expired link answers `code: link-invalid`."""
+def reset(data: ResetPassword, request: Request, response: Response, db: Annotated[Session, Depends(get_db_session)]):
+    """Set a new password from the emailed link and sign in. A spent or expired link answers `code: link-invalid`. With
+    two-step sign-in it answers 403 `code: code-needed`, and `/auth/reset/code` finishes it."""
     try:
-        tokens = finish_reset(client_address(request), data.token_hash, data.password, data.confirm_password)
+        tokens = finish_reset(db, client_address(request), data.token_hash, data.password, data.confirm_password)
+    except FlowError as e:
+        return _refused_in_the_app(e)
+    set_auth_cookies(response, tokens)
+
+
+@router.post("/reset/code", status_code=204, dependencies=[*from_the_app, Depends(_require_reset)])
+def reset_code(
+    data: ResetPasswordCode, request: Request, response: Response, db: Annotated[Session, Depends(get_db_session)]
+):
+    """The new password again, with the code from the authenticator app: only now is it changed."""
+    user_id, pending = _pending(request.cookies.get(PENDING_COOKIE))
+    try:
+        tokens = finish_reset_with_code(
+            db, client_address(request), user_id, pending, data.code, data.password, data.confirm_password
+        )
     except FlowError as e:
         raise _refused(e) from None
     set_auth_cookies(response, tokens)
@@ -199,11 +278,100 @@ def _pair(tokens: SessionTokens) -> TokenPair:
 
 
 @router.post("/token", response_model=TokenPair)
-def token(data: TokenSignIn, request: Request):
+def token(data: TokenSignIn, request: Request, db: Annotated[Session, Depends(get_db_session)]):
     """A native app signs in: the Supabase session to send as `Authorization: Bearer`. Same rules, messages and
-    rate limits as the app's sign-in. No cookie is set, and none is read, so the app's origin check does not apply."""
+    rate limits as the app's sign-in. No cookie is set, and none is read, so the app's origin check does not apply.
+    With two-step sign-in it answers 403 `code: code-needed` with `pending`, for `/auth/token/code`."""
     try:
-        return _pair(password_sign_in(client_address(request), data.email, data.password))
+        return _pair(password_sign_in(db, client_address(request), data.email, data.password))
+    except FlowError as e:
+        raise _refused(e) from None
+
+
+@router.post("/token/code", response_model=TokenPair)
+def token_code(data: TokenSignInCode, request: Request, db: Annotated[Session, Depends(get_db_session)]):
+    """`/auth/sign-in/code` for a native app."""
+    user_id, pending = _pending(data.pending)
+    try:
+        return _pair(finish_with_code(db, client_address(request), user_id, pending, data.code))
+    except FlowError as e:
+        raise _refused(e) from None
+
+
+Person = Annotated[CurrentUser, Depends(require_authenticated_user)]
+
+
+def _own_token(request: Request, _: Person) -> str:
+    """The person's own session token, for what Supabase must see them do."""
+    return request.state.access_token
+
+
+OwnToken = Annotated[str, Depends(_own_token)]
+
+
+def _renewed(request: Request, response: Response, tokens: SessionTokens, on: bool) -> TwoStepChanged:
+    if request.headers.get("authorization"):
+        return TwoStepChanged(on=on, session=_pair(tokens))
+    request.state.refreshed_tokens = None  # this session's newest cookies are the ones set here
+    set_auth_cookies(response, tokens)
+    return TwoStepChanged(on=on)
+
+
+@router.get("/two-step", response_model=TwoStepRead)
+def two_step(user: Person, db: Annotated[Session, Depends(get_db_session)]):
+    return TwoStepRead(on=is_locked(db, user.id))
+
+
+@router.post("/two-step/start", response_model=TwoStepSetup)
+def two_step_start(user: Person, own: OwnToken, db: Annotated[Session, Depends(get_db_session)]):
+    """A key for an authenticator app. 409 `code: already-on` when one is in use."""
+    try:
+        setup = start_two_step(db, user.id, own)
+    except FlowError as e:
+        raise _refused(e) from None
+    return TwoStepSetup.model_validate(setup, from_attributes=True)
+
+
+@router.post("/two-step/on", response_model=TwoStepChanged)
+def two_step_on(
+    data: TwoStepConfirm,
+    user: Person,
+    own: OwnToken,
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db_session)],
+):
+    """The app's first code turns two-step sign-in on, and signs the person's other devices out."""
+    try:
+        tokens = turn_on_two_step(db, client_address(request), user.id, own, data.factor_id, data.code)
+    except FlowError as e:
+        raise _refused(e) from None
+    return _renewed(request, response, tokens, on=True)
+
+
+@router.post("/two-step/off", response_model=TwoStepChanged)
+def two_step_off(
+    data: SignInCode,
+    user: Person,
+    own: OwnToken,
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db_session)],
+):
+    """Takes a code from the app in use. `on` stays true when Supabase could not take the app off."""
+    try:
+        tokens = turn_off_two_step(db, client_address(request), user.id, own, data.code)
+    except FlowError as e:
+        raise _refused(e) from None
+    return _renewed(request, response, tokens, on=is_locked(db, user.id))
+
+
+@router.post("/sign-out-others", status_code=204)
+def sign_out_everyone_else(own: OwnToken):
+    """Sign out the person's other devices, and the assistants they connected by signing in; this one stays. Another
+    device's last access token still works until it runs out, within the hour."""
+    try:
+        sign_out_others(own)
     except FlowError as e:
         raise _refused(e) from None
 

@@ -13,6 +13,7 @@ from .contact import (
     Split,
 )
 from .envelope import Envelope, Leg, Move
+from .lock import Lock
 from .oauth_grant import OAuthGrant
 from .profile import Profile
 from .sync import Edit, Merge, Receipt, SyncChange, SyncState
@@ -32,6 +33,7 @@ __all__ = [
     "Edit",
     "Envelope",
     "Leg",
+    "Lock",
     "Merge",
     "Move",
     "OAuthGrant",

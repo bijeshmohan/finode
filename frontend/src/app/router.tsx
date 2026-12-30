@@ -26,6 +26,7 @@ import { ConsentPage } from "../features/consent/ConsentPage";
 import { AssistantsPage } from "../features/settings/AssistantsPage";
 import { DataPage } from "../features/settings/DataPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { TwoStepPage } from "../features/settings/TwoStepPage";
 import { TagsPage } from "../features/tags/TagsPage";
 import { Forgot } from "../features/auth/Forgot";
 import { Reset } from "../features/auth/Reset";
@@ -150,6 +151,7 @@ export const routes: RouteObject[] = [
                   { path: "/accounts/:accountId", element: <AccountPage />, handle: { title: "Accounts" } },
                   { path: "/settings", element: <SettingsPage />, handle: { title: "Settings" } },
                   { path: "/profile/data", element: <DataPage />, handle: { title: "Your data" } },
+                  { path: "/profile/two-step", element: <TwoStepPage />, handle: { title: "Two-step sign-in" } },
                   { path: "/profile/assistants", element: <AssistantsPage />, handle: { title: "AI assistants" } },
                   { path: "/oauth/consent", element: <ConsentPage />, handle: { title: "Connect an app" } },
                   { path: "*", element: <NotFound />, handle: { title: "Page not found" } },

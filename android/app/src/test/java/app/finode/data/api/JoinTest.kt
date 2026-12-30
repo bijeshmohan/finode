@@ -50,6 +50,10 @@ class JoinTest {
         /** The sign-ins the phone ended, by their refresh token (nobody waits for the answer, so a test does). */
         val ended = LinkedBlockingQueue<String>()
         var failRead = false
+        /** The person has two-step sign-in. */
+        var twoStep = false
+        var tooOld = false
+        val codes = mutableListOf<SignInCodeBody>()
         /** What the account holds once a file was restored. */
         var after: Server = books
 
@@ -58,6 +62,17 @@ class JoinTest {
             asked += path
             val (status, body) = runBlocking {
                 when {
+                    path == "/api/auth/token" && twoStep ->
+                        403 to """{"detail": {"message": "Enter the code.", "code": "code-needed", "pending": "half"}}"""
+                    path == "/api/auth/token/code" -> {
+                        codes += json.decodeFromString(SignInCodeBody.serializer(), Buffer().also(body!!::writeTo).readUtf8())
+                        if (codes.last().code == "123456") 200 to json.encodeToString(TokenPair.serializer(), pair("asha"))
+                        else 400 to """{"detail": {"message": "That code is wrong.", "code": "code-wrong"}}"""
+                    }
+                    path == "/api/auth/two-step/on" ->
+                        200 to """{"on": true, "session": {"access_token": "new", "refresh_token": "new", "expires_in": 3600}}"""
+                    path == "/api/sync" && tooOld ->
+                        426 to """{"detail": {"message": "Update finode to go on syncing.", "code": "app-too-old", "update_url": "https://example.com/finode"}}"""
                     path == "/api/auth/token" -> 200 to json.encodeToString(TokenPair.serializer(), pair("asha"))
                     path == "/api/auth/token/sign-out" -> {
                         ended += json.decodeFromString(RefreshBody.serializer(), Buffer().also(body!!::writeTo).readUtf8()).refreshToken
@@ -140,6 +155,45 @@ class JoinTest {
         assertNull(api.signIn("asha@example.com", "secret"))
         assertEquals(emptyList<Any>(), site.restored)
         assertTrue(api.names().contains("HDFC"))
+    }
+
+    @Test
+    fun `with two-step sign-in the password alone keeps nothing, and the code goes on`() = runBlocking {
+        val site = Site(household).apply { twoStep = true }
+        val api = phone(site)
+        assertEquals("code-needed", assertThrows(ApiError::class.java) { runBlocking { api.signIn("asha@example.com", "secret") } }.code)
+        assertFalse(api.signedIn.value)
+        assertEquals("That code is wrong.", assertThrows(ApiError::class.java) { runBlocking { api.giveCode("111111") } }.message)
+        assertNull(kept.pair)
+        assertNull(api.giveCode("123456"))
+        assertEquals(listOf("half", "half"), site.codes.map { it.pending })
+        assertTrue(api.signedIn.value)
+        assertTrue(api.names().contains("HDFC"))
+    }
+
+    @Test
+    fun `turning it on gives the phone a new sign-in in place of the old one`() = runBlocking {
+        val api = phone(Site(household))
+        api.signIn("asha@example.com", "secret")
+        assertTrue(api.turnTwoStep("f-1", "123456"))
+        assertEquals("new", kept.pair?.refreshToken)
+        assertTrue(api.signedIn.value)
+    }
+
+    @Test
+    fun `an app too old for the server says where the update is, until it syncs again`() = runBlocking {
+        val site = Site(household)
+        val api = phone(site)
+        api.signIn("asha@example.com", "secret")
+        assertNull(api.old.value)
+        site.tooOld = true
+        assertThrows(ApiError::class.java) { runBlocking { api.sendWaiting() } }
+        assertEquals(OldVersion("https://example.com/finode"), api.old.value)
+        assertTrue(api.names().contains("HDFC"))
+        assertTrue(api.signedIn.value)
+        site.tooOld = false
+        api.sendWaiting()
+        assertNull(api.old.value)
     }
 
     @Test

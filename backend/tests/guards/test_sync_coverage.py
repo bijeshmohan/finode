@@ -19,6 +19,7 @@ NOT_SYNCED = {
     "merges": "what the server needs to read a phone's older changes",
     "api_tokens": "assistants are managed on the web",
     "oauth_grants": "assistants are managed on the web",
+    "locks": "who has two-step sign-in on: the server's own check, asked for at /api/auth/two-step",
     "sync_states": "the feed itself",
     "sync_changes": "the feed itself",
 }

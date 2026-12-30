@@ -2,7 +2,7 @@
 
 Every table that has a `user_id` column holds somebody's data, so the erasure walks all of them (children before
 parents) instead of a list that a new feature could forget. Clearing the books keeps what belongs to the person
-rather than the books: their settings (the profile) and their assistants' tokens and connections.
+rather than the books: their settings (the profile), their assistants' tokens and connections, and their two-step sign-in.
 """
 
 from typing import cast
@@ -14,7 +14,7 @@ from sqlmodel import Session, SQLModel
 from ...repositories.sync import SyncRepository
 
 # Kept when only the books are cleared.
-KEPT_WITH_THE_BOOKS = {"profiles", "api_tokens", "oauth_grants"}
+KEPT_WITH_THE_BOOKS = {"profiles", "api_tokens", "oauth_grants", "locks"}
 # The record of changes: deleting everything else writes to it, so it goes last (SyncRepository.start_again).
 WRITTEN_BY_TRIGGERS = {"sync_changes", "sync_states"}
 

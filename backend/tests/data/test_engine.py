@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.pool import QueuePool
 
 from finode.config import Settings, settings
-from finode.dependencies import engine
+from finode.database import engine
 
 
 def test_the_engine_checks_a_pooled_connection_before_using_it():

@@ -91,9 +91,9 @@ struct SettingsScreen: View {
             List {
                 // No heading of its own: the first card starts right under the title, as on every page.
                 Section {
-                    NavigationLink(value: Page.sync) { LabeledContent("Sync", value: synced ? "On" : own ? "Off" : "Paused") }
+                    NavigationLink(value: Page.sync) { LabeledContent("Sync", value: synced ? (made.old == nil ? "On" : "Paused") : own ? "Off" : "Paused") }
                 } footer: {
-                    Text(syncLine(synced: synced, own: own, email: who.email, waiting: made.unsent.count, stuck: made.stuck.count, online: online.connected))
+                    Text(syncLine(synced: synced, own: own, email: who.email, waiting: made.unsent.count, stuck: made.stuck.count, online: online.connected, old: made.old != nil))
                 }
                 Section {
                     NavigationLink {

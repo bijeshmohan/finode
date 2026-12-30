@@ -6,12 +6,14 @@ Everything about you and how finode works is on this one page. Its first row is 
 
 | Setting | What it does |
 |---|---|
+| **Signing in › Two-step sign-in** | off unless you turn it on: after your password, finode asks for a code from an authenticator app (Apple Passwords, Google Authenticator and the like). Turning it on signs your other devices out. Keep the app when you change phones: without it, only the person who runs finode can let you in |
+| **Signing in › Sign out** | this browser |
+| **Signing in › Sign out other devices** | for a lost phone: every other phone and browser, within the hour. Books on a phone stay there; an assistant that signed in has to be connected again |
 | **Preferences › Currency** | the one currency of your ledger. Changing it relabels; nothing is converted |
 | **Preferences › Appearance** | match the device, light or dark (kept per browser) |
 | **Preferences › Order of account types** | the order in which Cash, Credit, Reserve and Loan are listed |
 | **Your data** | *Backup, export and import*, *Contacts*, **AI assistants** (connect Claude or another assistant, see [the MCP guide](mcp.md)) and *Send crash reports* (off unless you turn it on) |
 | **About** | *Send feedback* (when the installation has an address for it), *Help*, the *Privacy policy* and, during a test, *About this test* |
-| **Sign out** | the last row |
 
 ## Your data
 

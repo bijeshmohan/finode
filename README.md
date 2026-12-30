@@ -319,6 +319,9 @@ their defaults:
 - `FINODE_MAX_USERS`, `FINODE_MAX_…` — how many people may have an account, and what one person may hold (0 = no limit)
 - `FINODE_LOGIN_ATTEMPTS`, `FINODE_SIGNUP_ATTEMPTS`, `FINODE_RESET_ATTEMPTS`, `FINODE_ATTEMPT_WINDOW_MINUTES` — how
   fast attempts may come from one address
+- `FINODE_OLDEST_IOS_BUILD`, `FINODE_OLDEST_ANDROID_BUILD`, `FINODE_IOS_UPDATE_URL`, `FINODE_ANDROID_UPDATE_URL` — the oldest
+  build of each phone app that may sync, and where the newer one is
+  ([sync](docs/developer/reference/sync.md)); default none
 - `FINODE_PASSWORD_RESET` — "Forgot password" (see above), default `false`
 - `FINODE_TEST_NOTICE`, `FINODE_FEEDBACK_EMAIL`, `FINODE_OPERATOR_NAME`, `FINODE_SUPPORT_EMAIL` — the notice for a test
   with invited people, where "Send feedback" writes to, and who runs this finode

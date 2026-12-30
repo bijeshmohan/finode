@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -34,14 +35,14 @@ import kotlinx.coroutines.launch
 
 /** A row of Settings: what it is, what it is set to, and a [line] under it where that needs saying. */
 @Composable
-fun SettingRow(label: String, value: String, first: Boolean, last: Boolean, line: String? = null, onClick: (() -> Unit)? = null) {
+fun SettingRow(label: String, value: String, first: Boolean, last: Boolean, line: String? = null, color: Color = Color.Unspecified, onClick: (() -> Unit)? = null) {
     val index = if (first) 0 else 1
     Piece(index, if (last) index + 1 else index + 2) {
         ListCell(
             onClick = onClick,
             supporting = line?.let { { Text(it) } },
             trailing = if (value.isEmpty()) null else ({ Text(value, color = LocalTokens.current.muted, style = MaterialTheme.typography.bodyMedium) }),
-        ) { Text(label) }
+        ) { Text(label, color = color) }
     }
 }
 

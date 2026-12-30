@@ -42,6 +42,16 @@ The interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are off unless `FI
 
 `backend/finode/auth/reset.py` and `POST /api/auth/forgot`, `POST /api/auth/reset` (`routers/auth.py`), on only when `FINODE_PASSWORD_RESET=true` (`settings.reset_enabled`; 404 otherwise, and the sign-in screen shows no link). Forgot asks Supabase (`/auth/v1/recover`, anon key) to email a link and always gives the same answer; the email template in Supabase must link to `{{ .SiteURL }}/reset?token_hash={{ .TokenHash }}`, the app's Reset screen. Opening the link sends nothing (scanners open links); saving the new password verifies the token (`/auth/v1/verify`, type recovery), sets the password (`PUT /auth/v1/user`) and signs the person in. Attempts are limited by address and email (`FINODE_RESET_ATTEMPTS`). The routes are `PUBLIC` in the isolation audit.
 
+## Someone lost their authenticator app
+
+With two-step sign-in on ([mcp-and-auth.md](../../architecture/mcp-and-auth.md)) and no authenticator app, only the person who runs the server can let someone in. **Make sure it is them first**, by voice or in person: this is what an attacker who has the password would ask for, and an email or a message is not enough. Then remove their authenticator (`$URL` as in [if-something-leaks.md](if-something-leaks.md)):
+
+```bash
+psql "$URL" -c "delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'asha@example.com')"
+```
+
+At their next sign-in finode sees that there is none, and the password is enough again. They turn it on anew with the new app. Who has it on (`locks`) is not in a person's backup file: it belongs to the account, not to the books, and restoring books must never weaken a sign-in.
+
 ## Automatic backups
 
 `scripts/db-backup.sh` runs in the `backup` compose service (postgres image): nightly (`BACKUP_TIME`, 03:00 in `FINODE_TIMEZONE`; the log says when the next one is) `pg_dump --schema=public` gzipped into `./backups`, verified (gzip test and the ledger tables present) before it replaces a `.partial` file, old files removed after `BACKUP_KEEP_DAYS`. Restoring was rehearsed into a scratch Postgres (row counts equal to production); the dump references `auth.users`, so a restore needs Supabase or a stand-in table. A dump cut off halfway is a failure (`pipefail`).

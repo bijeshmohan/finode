@@ -10,7 +10,7 @@ from opentelemetry.trace import SpanKind
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from finode import dependencies
+from finode import database
 from finode.auth import session as supabase
 from finode.auth.identity import require_authenticated_user
 from finode.config import settings
@@ -18,7 +18,7 @@ from finode.main import app
 from finode.observability import telemetry
 from tests.conftest import TEST_USER_ID
 
-REAL_ENGINE = dependencies.engine  # conftest swaps it for a scratch one while a test runs
+REAL_ENGINE = database.engine  # conftest swaps it for a scratch one while a test runs
 SECRET = "Rao-4512"
 
 sent = InMemorySpanExporter()

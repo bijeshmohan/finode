@@ -50,6 +50,24 @@ data class SignUpConfirmBody(val email: String, val code: String, val password: 
 /** What signing up came to. */
 enum class SignUpOutcome { SignedIn, SignInNext, CodeEmailed }
 
+/** The second step of signing in: [pending] comes with the refusal that asks for the code. */
+@Serializable
+data class SignInCodeBody(val pending: String, val code: String)
+
+@Serializable
+data class TwoStepRead(val on: Boolean)
+
+/** The key for an authenticator app, as text and as a link that opens one. */
+@Serializable
+data class TwoStepSetup(@SerialName("factor_id") val factorId: String, val secret: String, val uri: String)
+
+@Serializable
+data class TwoStepBody(@SerialName("factor_id") val factorId: String? = null, val code: String)
+
+/** [session] takes the place of the one the phone had, which can't be renewed any more. */
+@Serializable
+data class TwoStepChanged(val on: Boolean, val session: TokenPair? = null)
+
 @Serializable
 data class RefreshBody(@SerialName("refresh_token") val refreshToken: String)
 

@@ -167,8 +167,9 @@ actor Copy {
 
     /// A copy younger than this, with nothing saved since, needs no asking.
     private static let fresh: TimeInterval = 30
-    /// A server without the feed, or one that is busy: the page is shown from what there is.
-    private static let serverCannot: Set<Int> = [404, 405, 408, 429, 500, 502, 503, 504]
+    /// A server without the feed, one that is busy, or one that takes only newer apps (426): the page is shown from what
+    /// there is.
+    private static let serverCannot: Set<Int> = [404, 405, 408, 426, 429, 500, 502, 503, 504]
     /// What the server answers to a change it cannot make sense of (a date out of range, a tag it does not take).
     private static let unreadable: Set<Int> = [400, 413, 422]
 
