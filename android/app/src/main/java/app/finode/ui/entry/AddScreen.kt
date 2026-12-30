@@ -242,7 +242,7 @@ private fun EntryEditor(
     var payee by rememberSaveable { mutableStateOf(form.payee) }
     var note by rememberSaveable { mutableStateOf(form.comment) }
     var tags by rememberSaveable { mutableStateOf(form.tags.joinToString(", ")) }
-    // Money lent to or borrowed from a contact kept outside the budget (a large loan): their Outside account.
+    // Money lent to or borrowed from a contact kept outside the budget: their Outside account.
     var outside by rememberSaveable { mutableStateOf(form.outside) }
     var related by remember { mutableStateOf(form.related) }
     // A person named after "@" on an expense or an income: a gift to or from them, nothing owed.
@@ -505,8 +505,6 @@ private fun EntryEditor(
                     },
                 )
             }
-            // A large loan kept apart from the budget.
-            if (canOutside) add(MenuLine("Outside the budget", "budget", on = outside) { outside = !outside })
         },
         onClose = { onBack?.invoke() },
         onKind = { turn(it) },
@@ -578,7 +576,8 @@ private fun EntryEditor(
                 rest()
                 panel = Panel.RELATED
             },
-            onInside = if (canOutside && outside) ({ outside = false }) else null,
+            outside = outside.takeIf { canOutside },
+            onOutside = { outside = it },
         )
     }
     panel?.let { which ->

@@ -158,7 +158,7 @@ private struct EntryEditor: View {
     @State private var contact: ContactRef?
     @State private var pickedName: String?
     @State private var suggestions = PayeeSuggestions()
-    // Money lent to or borrowed from a contact kept outside the budget (a large loan).
+    // Money lent to or borrowed from a contact kept outside the budget.
     @State private var outside: Bool
     @State private var panel: Panel?
     /// The payee is being typed, in its place under the amount.
@@ -346,7 +346,7 @@ private struct EntryEditor: View {
                 noting = true
             }
         }
-        if kind == .transfer || !postings.isEmpty || canOutside {
+        if kind == .transfer || !postings.isEmpty {
             Menu("More", systemImage: "ellipsis") {
                 if kind == .transfer {
                     Button("Swap From and To", systemImage: "arrow.up.arrow.down") { card.swap() }
@@ -357,8 +357,6 @@ private struct EntryEditor: View {
                         panel = .posting
                     }
                 }
-                // A large loan kept apart from the budget.
-                if canOutside { Toggle("Outside the budget", systemImage: "tray", isOn: $outside) }
             }
             .menuOrder(.fixed)
         }
@@ -446,8 +444,19 @@ private struct EntryEditor: View {
         }
     }
 
-    /// The form's second card: the day, then the tags, the note, the related entry and where a loan is kept, once said.
+    /// The form's second card: for money with a contact, whether it is kept inside the budget or outside it (always in sight,
+    /// 2026-12-30); the day; then the tags, the note and the related entry, once said.
     @ViewBuilder private var facts: some View {
+        if canOutside {
+            FormLine(label: "Budget") {
+                Picker("Budget", selection: $outside) {
+                    Text("Inside").tag(false)
+                    Text("Outside").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            .formRow(ends: true)
+        }
         FormLine(label: "Date") {
             // The system's calendar opens under the row, as in Reminders.
             Button(dateLabel) {
@@ -500,16 +509,6 @@ private struct EntryEditor: View {
                 rest()
                 panel = .related
             }
-        }
-        if canOutside, outside {
-            FormLine(label: "Budget") {
-                Text("Outside").font(.body.weight(.semibold))
-                Spacer(minLength: 4)
-                Button { outside = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.faint) }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Count it in the budget")
-            }
-            .formRow(ends: true)
         }
     }
 

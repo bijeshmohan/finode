@@ -273,7 +273,8 @@ fun ContactScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             v.notes?.takeIf { it.isNotBlank() }?.let { item { Text(it, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
             if (!v.archived && !unused) {
                 item {
-                    // The short-hands: settling up, a bill shared with them, and money lent or borrowed.
+                    // The short-hands: settling up, a bill shared with them, and money lent or borrowed, which
+                    // starts outside the budget (the owner's rule, 2026-12-30; the form's Budget row offers both).
                     val settle = (if (owesInside) listOf(GroupButton("Settle", primary = true) { settling = true }) else emptyList()) +
                         if (owesOutside) {
                             listOf(GroupButton(if (owesInside) "Settle outside" else "Settle", primary = true) { open("add/move=settle&with=${v.id}&outside=1") })
@@ -282,8 +283,8 @@ fun ContactScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                         }
                     val buttons = settle + listOf(
                         GroupButton("Expense") { open("add/mode=split&with=${v.id}") },
-                        GroupButton("Lend") { open("add/move=lend&with=${v.id}") },
-                        GroupButton("Borrow") { open("add/move=borrow&with=${v.id}") },
+                        GroupButton("Lend") { open("add/move=lend&with=${v.id}&outside=1") },
+                        GroupButton("Borrow") { open("add/move=borrow&with=${v.id}&outside=1") },
                     )
                     ActionButtons(buttons, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
@@ -320,8 +321,8 @@ fun ContactScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                                 ActionButtons(
                                     listOf(
                                         GroupButton("Expense", primary = true) { open("add/mode=split&with=${v.id}") },
-                                        GroupButton("Lend") { open("add/move=lend&with=${v.id}") },
-                                        GroupButton("Borrow") { open("add/move=borrow&with=${v.id}") },
+                                        GroupButton("Lend") { open("add/move=lend&with=${v.id}&outside=1") },
+                                        GroupButton("Borrow") { open("add/move=borrow&with=${v.id}&outside=1") },
                                     ),
                                 )
                             }

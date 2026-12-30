@@ -69,13 +69,35 @@ def test_lend_from_a_contacts_page(signed_in_page: Page, api: Api, books):
     page.get_by_label("Amount", exact=True).fill("500")
     expect(side(page, "To")).to_contain_text("Alice")  # the short-hand filled the contact in
     choose(page, "From", "Checking")
-    expect(note(page)).to_have_text("Alice will owe you this. It is not spending, so your budgets stay as they are.")
+    # Lent from their page, it starts outside the budget (the owner's rule, 2026-12-30).
+    expect(page.get_by_role("radio", name="Outside the budget")).to_be_checked()
+    expect(page.get_by_role("radio", name="Inside the budget")).not_to_be_checked()
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(f"**/contacts/{who['id']}")
-    expect(page.get_by_text("Alice owes you")).to_be_visible()
+    expect(page.get_by_text("Alice owes you", exact=True)).to_be_visible()
     expect(figure(page)).to_contain_text("500")
     checking = next(a for a in api.get("/accounts/") if a["name"] == "Checking")
     assert float(checking["balance"]) == 4500
+    now = api.get(f"/contacts/{who['id']}")
+    assert (float(now["receivable"]), float(now["receivable_outside"])) == (0, 500)
+
+
+def test_borrow_from_a_contacts_page_can_be_put_inside_the_budget(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    who = alice_of(api)
+    page.goto(f"/contacts/{who['id']}")
+    page.get_by_role("link", name="Borrow", exact=True).click()
+    page.wait_for_url("**/transactions/new**")
+    page.get_by_label("Amount", exact=True).fill("500")
+    choose(page, "To", "Checking")
+    expect(page.get_by_role("radio", name="Outside the budget")).to_be_checked()
+    page.get_by_role("radio", name="Inside the budget").check()
+    expect(page.get_by_role("radio", name="Inside the budget")).to_be_checked()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
+    page.wait_for_url(f"**/contacts/{who['id']}")
+    expect(page.get_by_text("You owe Alice", exact=True)).to_be_visible()
+    now = api.get(f"/contacts/{who['id']}")
+    assert (float(now["payable"]), float(now["payable_outside"])) == (500, 0)
 
 
 def test_settle_opens_the_add_screen_with_what_is_owed(signed_in_page: Page, api: Api, books):

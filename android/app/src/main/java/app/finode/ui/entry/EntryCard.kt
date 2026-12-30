@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +74,7 @@ import app.finode.ui.components.Done
 import app.finode.ui.components.FigureFont
 import app.finode.ui.components.FinIcon
 import app.finode.ui.components.IconTile
+import app.finode.ui.components.KindToggle
 import app.finode.ui.components.LocalTokens
 
 /** The row that takes the number pad next, once several were ticked. */
@@ -287,7 +287,8 @@ private fun RowMark(category: Boolean, part: Part, option: PickOption?, group: S
     }
 }
 
-/** The form's second card: the day, then the tags, the note, the related entry and where a loan is kept, once said. */
+/** The form's second card: for money with a contact, whether it is kept inside the budget or outside it (always in sight,
+ * 2026-12-30); the day; then the tags, the note and the related entry, once said. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FactsCard(
@@ -303,11 +304,20 @@ internal fun FactsCard(
     onNoting: (Boolean) -> Unit,
     related: String?,
     onRelated: () -> Unit,
-    /** Set when a loan is kept outside the budget: takes it back in. */
-    onInside: (() -> Unit)?,
+    /** Whether money with a contact is kept outside the budget; null for an entry that has no such choice. */
+    outside: Boolean?,
+    onOutside: (Boolean) -> Unit,
 ) {
-    val t = LocalTokens.current
     val rows = buildList<@Composable () -> Unit> {
+        if (outside != null) {
+            add {
+                FormLine("Budget", several = false, words = null, onClick = null) {
+                    KindToggle(listOf("inside" to "Inside", "outside" to "Outside"), if (outside) "outside" else "inside", Modifier.weight(1f)) {
+                        onOutside(it == "outside")
+                    }
+                }
+            }
+        }
         add {
             FormLine("Date", several = false, words = null, onClick = null) {
                 SuggestionChip(
@@ -329,14 +339,6 @@ internal fun FactsCard(
             add { FormLine("Note", several = false, words = null, onClick = null) { Box(Modifier.weight(1f).padding(vertical = 12.dp)) { NoteField(note, noting, onNote, onNoting) } } }
         }
         related?.let { add { FormLine("Related", several = false, words = "Related to $it", onClick = onRelated) { Said(it) } } }
-        onInside?.let { inside ->
-            add {
-                FormLine("Budget", several = false, words = null, onClick = null) {
-                    Text("Outside", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    IconButton(onClick = inside) { FinIcon("close", size = 20.dp, tint = t.muted, label = "Count it in the budget") }
-                }
-            }
-        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         rows.forEachIndexed { i, row -> FormPart(i, rows.size, row) }

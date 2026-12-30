@@ -80,7 +80,7 @@ def _forms(client, read, everything: list[dict], accounts: list[dict]) -> Iterat
     for c in everyone[:3]:
         for move in ("lend", "borrow", "settle"):
             yield read("views/entry-form", move=move, **{"with": c["id"]})
-        yield read("views/entry-form", move="settle", outside=1, **{"with": c["id"]})
+            yield read("views/entry-form", move=move, outside=1, **{"with": c["id"]})
         yield read("views/entry-form", mode="split", **{"with": c["id"]})
     yield read("views/account-form")
     for a in accounts:

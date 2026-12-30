@@ -168,6 +168,7 @@ export function ContactPage() {
   const settled = sameAmount(view.net, "0");
   const owesYou = positive(view.net);
   const go = `&back=/contacts/${view.id}`;
+  // Lend and Borrow start outside the budget (the owner's rule, 2026-12-30); the form still offers both.
   const owesInside = !sameAmount(view.receivable, "0") || !sameAmount(view.payable, "0");
   const owesOutside = !sameAmount(view.receivable_outside, "0") || !sameAmount(view.payable_outside, "0");
   // Who owes whom on one side of the budget's edge, for the hero's line.
@@ -227,8 +228,8 @@ export function ContactPage() {
       {!view.archived && !unused && (
         <div className={styles.shortHands}>
           <Link to={`/transactions/new?mode=split&with=${view.id}${go}`}>Expense</Link>
-          <Link to={`/transactions/new?move=lend&with=${view.id}${go}`}>Lend</Link>
-          <Link to={`/transactions/new?move=borrow&with=${view.id}${go}`}>Borrow</Link>
+          <Link to={`/transactions/new?move=lend&with=${view.id}&outside=1${go}`}>Lend</Link>
+          <Link to={`/transactions/new?move=borrow&with=${view.id}&outside=1${go}`}>Borrow</Link>
           {owesInside && <Link to={`/transactions/new?move=settle&with=${view.id}${go}`}>Settle</Link>}
           {owesOutside && (
             <Link to={`/transactions/new?move=settle&with=${view.id}&outside=1${go}`}>
@@ -316,10 +317,10 @@ export function ContactPage() {
             !view.archived && (
               <div className={styles.first}>
                 <EmptyAction to={`/transactions/new?mode=split&with=${view.id}${go}`}>Expense</EmptyAction>
-                <EmptyAction to={`/transactions/new?move=lend&with=${view.id}${go}`} quiet>
+                <EmptyAction to={`/transactions/new?move=lend&with=${view.id}&outside=1${go}`} quiet>
                   Lend
                 </EmptyAction>
-                <EmptyAction to={`/transactions/new?move=borrow&with=${view.id}${go}`} quiet>
+                <EmptyAction to={`/transactions/new?move=borrow&with=${view.id}&outside=1${go}`} quiet>
                   Borrow
                 </EmptyAction>
               </div>

@@ -425,8 +425,8 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
                   </div>
                   {outside && (
                     <p className={styles.contactNote} data-testid="outside-note">
-                      A large loan kept out of the budget: it does not count in Unallocated. Money from a Cash or Credit
-                      account still leaves the budget: say which envelopes paid on its page.
+                      What is owed is kept out of the budget: it does not count in Unallocated. Money from a Cash or
+                      Credit account still leaves the budget: say which envelopes paid on its page.
                     </p>
                   )}
                 </>
