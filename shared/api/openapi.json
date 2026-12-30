@@ -12550,6 +12550,7 @@
     },
     "/api/auth/sign-out": {
       "post": {
+        "description": "Ends the session, here and at Supabase, and clears the cookies.",
         "operationId": "sign_out_api_auth_sign_out_post",
         "responses": {
           "204": {
@@ -12564,7 +12565,7 @@
     },
     "/api/auth/sign-up": {
       "post": {
-        "description": "404 unless sign-up is set up on this server. With an invite code the person is signed in at once; where sign-up is\nopen to anyone, `check_email` says a code was emailed.",
+        "description": "404 unless sign-up is set up on this server. `check_email` says a code was emailed, which finishes it; where the\nserver does not check addresses, an invite code signs the person in at once.",
         "operationId": "sign_up_api_auth_sign_up_post",
         "requestBody": {
           "content": {
@@ -12646,7 +12647,7 @@
     },
     "/api/auth/sign-up/confirm": {
       "post": {
-        "description": "Finish an open sign-up with the emailed code and sign in. A wrong or expired code answers `code: code-invalid`.",
+        "description": "Finish a sign-up with the emailed code and sign in. A wrong or expired code answers `code: code-invalid`.",
         "operationId": "sign_up_confirm_api_auth_sign_up_confirm_post",
         "requestBody": {
           "content": {
@@ -12763,6 +12764,41 @@
         ]
       }
     },
+    "/api/auth/token/sign-out": {
+      "post": {
+        "description": "A native app signs out: its session ends at Supabase. 204 whether or not it was still going.",
+        "operationId": "token_sign_out_api_auth_token_sign_out_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRefresh"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Token Sign Out",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/token/sign-up": {
       "post": {
         "description": "A native app signs up: the same flow, rules, messages and rate limit as `/auth/sign-up`, answering\nthe new session instead of setting cookies (404 unless sign-up is set up on this server).",
@@ -12847,7 +12883,7 @@
     },
     "/api/auth/token/sign-up/confirm": {
       "post": {
-        "description": "A native app finishes an open sign-up with the emailed code: the new session, as `/auth/token` gives it.",
+        "description": "A native app finishes a sign-up with the emailed code: the new session, as `/auth/token` gives it.",
         "operationId": "token_sign_up_confirm_api_auth_token_sign_up_confirm_post",
         "requestBody": {
           "content": {

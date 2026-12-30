@@ -10,6 +10,10 @@
 #   BACKUP_PATH          host folder for nightly database dumps (default: ./backups)
 #   BACKUP_UID, BACKUP_GID  owner of the dump files (default 1000:1000; use `id -u`)
 #   BACKUP_KEEP_DAYS, BACKUP_TIME   how long to keep dumps (14) and when (03:00, in FINODE_TIMEZONE)
+#
+# No container gets the whole .env: each names what it uses, so a break-in through one does not hand over the others'
+# secrets (the API never sees the backups' keys, the backup never sees Supabase's service key). A name with nothing
+# after it takes its value from .env and is left out when .env does not have it.
 
 name: finode
 
@@ -22,14 +26,21 @@ x-finode: &finode
   image: finode:latest
   build:
     context: backend
-  env_file: .env
   logging: *logging
+  # Nothing to write but scratch files, no Linux capabilities, no way to gain any (as `web` below).
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 
 services:
   migrate:
     <<: *finode
     command: ["alembic", "upgrade", "head"]
     restart: "no"
+    environment:
+      FINODE_DATABASE_URL:
+      FINODE_TIMEZONE:
     networks: [default]
 
   app:
@@ -38,7 +49,43 @@ services:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+    # Every setting of backend/finode/config.py (backend/tests/guards/test_compose_secrets.py holds the two together).
     environment:
+      FINODE_DATABASE_URL:
+      FINODE_DATABASE_ECHO:
+      FINODE_LOG_LEVEL:
+      OTEL_EXPORTER_OTLP_ENDPOINT:
+      FINODE_DATABASE_CONNECTIONS:
+      FINODE_SUPABASE_URL:
+      FINODE_SUPABASE_AUDIENCE:
+      FINODE_SUPABASE_ANON_KEY:
+      FINODE_MCP_RATE_LIMIT:
+      FINODE_MAX_ACCOUNTS:
+      FINODE_MAX_CATEGORIES:
+      FINODE_MAX_CONTACTS:
+      FINODE_MAX_TAGS:
+      FINODE_MAX_TRANSACTIONS:
+      FINODE_MAX_TRANSACTIONS_PER_DAY:
+      FINODE_MAX_POSTINGS_PER_TRANSACTION:
+      FINODE_MAX_RESTORE_MB:
+      FINODE_LOGIN_ATTEMPTS:
+      FINODE_SIGNUP_ATTEMPTS:
+      FINODE_ATTEMPT_WINDOW_MINUTES:
+      FINODE_TIMEZONE:
+      FINODE_API_DOCS:
+      FINODE_PASSWORD_RESET:
+      FINODE_RESET_ATTEMPTS:
+      FINODE_TEST_NOTICE:
+      FINODE_FEEDBACK_EMAIL:
+      FINODE_OPERATOR_NAME:
+      FINODE_SUPPORT_EMAIL:
+      FINODE_MAX_USERS:
+      FINODE_SUPABASE_SERVICE_ROLE_KEY:
+      FINODE_SIGNUP_CODE:
+      FINODE_SIGNUP_CONFIRM_EMAIL:
+      FINODE_OPEN_SIGNUP:
+      OTEL_EXPORTER_OTLP_HEADERS:
+      FINODE_LOG_FORMAT: ${FINODE_LOG_FORMAT:-json}
       FINODE_COOKIE_SECURE: "true"
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       # Only Traefik can reach the app (no published ports), so trust its
@@ -91,12 +138,21 @@ services:
     build:
       context: scripts
       dockerfile: backup.Dockerfile
-    env_file: .env
     logging: *logging
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
     entrypoint: ["/bin/sh", "/backup.sh"]
     environment:
+      FINODE_DATABASE_URL:
+      FINODE_TIMEZONE:
+      BACKUP_KEEP_DAYS:
+      BACKUP_TIME:
+      RESTIC_REPOSITORY:
+      RESTIC_PASSWORD:
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
       BACKUP_DIR: /backups
       RESTIC_CACHE_DIR: /tmp/restic
     volumes:

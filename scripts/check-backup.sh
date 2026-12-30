@@ -34,12 +34,16 @@ in_backup() { # docker's own options, then "--", then the command
 }
 backup() { in_backup "$@" -- /bin/sh /backup.sh 2>&1; }
 sql() { docker exec -i "$DB" psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
-copies() { in_backup -- restic snapshots --json | grep -o '"short_id"' | wc -l | tr -d ' '; }
+copies() { in_backup -- restic snapshots --path /finode.sql --json | grep -o '"short_id"' | wc -l | tr -d ' '; }
 dumps() { in_backup -- /bin/sh -c 'ls -A /backups | wc -l' | tr -d ' '; }
 
 for _ in $(seq 1 60); do sql -c 'select 1' >/dev/null 2>&1 && break; sleep 0.5; done
 sql -c "create table transactions (id int primary key, payee text);
-        insert into transactions select n, '$SECRET' from generate_series(1, 5000) n;"
+        insert into transactions select n, '$SECRET' from generate_series(1, 5000) n;
+        create schema auth;
+        create table auth.users (id int primary key, email text, encrypted_password text);
+        create table auth.identities (id int primary key, user_id int references auth.users);
+        insert into auth.users values (1, 'asha@example.com', 'a-password-hash'); insert into auth.identities values (7, 1);"
 
 # Without a place for the copy it is only the dump, as before.
 said=$(backup -e RESTIC_REPOSITORY=) || fail "the dump alone: $said"
@@ -61,7 +65,11 @@ for n in 1 2; do
   [ "$(copies)" = "$n" ] || fail "$(copies) copies after $n"
   sleep 1
 done
-if in_backup -- grep -rqF "Dr Rao" /store; then fail "the copy can be read without the password"; fi
+for word in "Dr Rao" asha@example.com; do
+  if in_backup -- grep -rqF "$word" /store; then fail "the copy can be read without the password"; fi
+done
+# The logins are in the copy only, never in the readable dump on the server.
+if in_backup -- /bin/sh -c 'gzip -dc /backups/*.gz | grep -q asha@example.com'; then fail "the dump on the server has the logins"; fi
 
 # Copies older than BACKUP_KEEP_DAYS go, whichever container made them.
 in_backup -- /bin/sh -c 'echo old | restic backup -q --host another --time "2020-01-01 00:00:00" --stdin --stdin-filename finode.sql'
@@ -82,9 +90,18 @@ rm -r "$broken"
 if said=$(backup -e RESTIC_PASSWORD=wrong); then fail "a wrong password passed: $said"; fi
 [[ $said == *'"backup ok"'*'"severity":"ERROR"'*'"the copy off the server failed"'* ]] || fail "a wrong password said: $said"
 
-# The database is lost, and comes back from the copy alone.
+# Logins that can't be read fail the copy: they would be missed only on the day they are needed.
+sql -c 'alter table auth.users rename to elsewhere'
+if said=$(backup); then fail "a copy without the logins passed: $said"; fi
+[[ $said == *'"the copy off the server failed"'* ]] || fail "a copy without the logins said: $said"
+sql -c 'alter table auth.elsewhere rename to users'
+
+# The database is lost, and comes back from the copy alone: the logins first, since the books point to them.
 was=$(sql -c 'select count(*), md5(string_agg(id || payee, chr(44) order by id)) from transactions')
-sql -c 'drop schema public cascade'
+sql -c 'drop schema public cascade; delete from auth.identities; delete from auth.users'
+in_backup -- restic dump --quiet --path /logins.sql latest logins.sql | sql >/dev/null
+[ "$(sql -c 'select email, encrypted_password, i.id from auth.users u join auth.identities i on i.user_id = u.id')" = \
+  "asha@example.com|a-password-hash|7" ] || fail "the logins did not come back"
 in_backup -- restic dump --quiet latest finode.sql | sql >/dev/null
 [ "$(sql -c 'select count(*), md5(string_agg(id || payee, chr(44) order by id)) from transactions')" = "$was" ] ||
   fail "what came back is not what was lost"

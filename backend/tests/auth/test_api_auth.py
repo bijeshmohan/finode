@@ -3,11 +3,19 @@ The rules and messages live in finode/auth/flows.py."""
 
 from datetime import date
 
+import httpx
 import pytest
 
 from finode.auth import flows as auth_flows
+from finode.auth import identity, session
 from finode.auth.reset import ResetLinkInvalidError
-from finode.auth.session import ACCESS_COOKIE, REFRESH_COOKIE, InvalidCredentialsError, SessionTokens
+from finode.auth.session import (
+    ACCESS_COOKIE,
+    REFRESH_COOKIE,
+    AuthUnavailableError,
+    InvalidCredentialsError,
+    SessionTokens,
+)
 from finode.config import settings
 from finode.routers import auth as auth_router
 
@@ -156,3 +164,56 @@ def test_sign_out_clears_the_cookies(client):
     cookies = cookies_set(response)
     assert any(c.startswith(f"{ACCESS_COOKIE}=") and "Max-Age=0" in c for c in cookies)
     assert any(c.startswith(f"{REFRESH_COOKIE}=") and "Max-Age=0" in c for c in cookies)
+
+
+# ---- signing out ends the session at Supabase ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def ended(monkeypatch: pytest.MonkeyPatch):
+    tokens: list[str] = []
+    monkeypatch.setattr(auth_flows, "end_session", tokens.append)
+    return tokens
+
+
+def test_sign_out_ends_the_session(client, monkeypatch: pytest.MonkeyPatch, ended):
+    monkeypatch.setattr(identity, "verify_supabase_jwt", lambda token: {"sub": "x"})
+    response = client.post("/api/auth/sign-out", headers={**APP, "cookie": f"{ACCESS_COOKIE}=access-1"})
+    assert response.status_code == 204 and ended == ["access-1"]
+
+
+def test_an_expired_session_is_renewed_only_to_end_it(client, monkeypatch: pytest.MonkeyPatch, ended):
+    monkeypatch.setattr(identity, "refresh_session", lambda token: SessionTokens("access-2", "refresh-2", 3600))
+    response = client.post("/api/auth/sign-out", headers={**APP, "cookie": f"{REFRESH_COOKIE}=refresh-1"})
+    assert response.status_code == 204 and ended == ["access-2"]
+    assert not any("access-2" in c or "refresh-2" in c for c in cookies_set(response)), "no new cookies"
+
+
+def test_a_native_app_signs_out_with_its_refresh_token(client, monkeypatch: pytest.MonkeyPatch, ended):
+    monkeypatch.setattr(auth_flows, "refresh_session", lambda token: SessionTokens("access-2", "refresh-2", 3600))
+    assert client.post("/api/auth/token/sign-out", json={"refresh_token": "refresh-1"}).status_code == 204
+    assert ended == ["access-2"]
+
+
+@pytest.mark.parametrize("error", [InvalidCredentialsError, AuthUnavailableError])
+def test_signing_out_never_fails(client, monkeypatch: pytest.MonkeyPatch, error):
+    def fail(token):
+        raise error("no")
+
+    monkeypatch.setattr(auth_flows, "refresh_session", fail)
+    assert client.post("/api/auth/token/sign-out", json={"refresh_token": "gone"}).status_code == 204
+
+
+def test_only_this_session_is_ended(monkeypatch: pytest.MonkeyPatch):
+    calls = []
+
+    def answer(url, **sent):
+        calls.append((url, sent))
+        return httpx.Response(204)
+
+    monkeypatch.setattr(settings, "supabase_url", "https://proj.supabase.co")
+    monkeypatch.setattr(session.httpx, "post", answer)
+    session.end_session("access-1")
+    ((url, sent),) = calls
+    assert url == "https://proj.supabase.co/auth/v1/logout" and sent["params"] == {"scope": "local"}
+    assert sent["headers"]["Authorization"] == "Bearer access-1"

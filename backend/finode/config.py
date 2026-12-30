@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     max_users: int = Field(default=10, ge=0)
     supabase_service_role_key: str | None = None
     signup_code: str | None = None
+    # With an invite code, also email a code that proves the address is theirs. Needs email sending in Supabase and
+    # {{ .Token }} in its "Confirm signup" template (see README). Off only where Supabase cannot send email.
+    signup_confirm_email: bool = True
     # Sign-up for anyone, no invite code: Supabase emails a code that proves the address is theirs. Needs email sending
     # and "Confirm email" on in Supabase, and {{ .Token }} in its "Confirm signup" template (see README).
     open_signup: bool = False
@@ -114,8 +117,17 @@ class Settings(BaseSettings):
     @property
     def signup_enabled(self) -> bool:
         """Sign-up is closed unless it is open to anyone, or an invite code and the admin key are configured."""
-        by_invite = bool(self.signup_code and self.supabase_service_role_key and self.supabase_url)
-        return self.signup_open or by_invite
+        return self.signup_open or self._signup_by_invite
+
+    @property
+    def _signup_by_invite(self) -> bool:
+        return bool(self.signup_code and self.supabase_service_role_key and self.supabase_url)
+
+    @property
+    def signup_emails_code(self) -> bool:
+        """A new account is usable only once the code emailed to its address is entered."""
+        invited = self._signup_by_invite and self.signup_confirm_email and bool(self.supabase_anon_key)
+        return self.signup_open or invited
 
     @property
     def signup_open(self) -> bool:

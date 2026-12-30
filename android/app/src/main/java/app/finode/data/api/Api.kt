@@ -76,6 +76,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Authenticator
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -209,6 +211,16 @@ class Api(
             }
         }
         if (gone) signOut()
+    }
+
+    /** Ends a sign-in at the server as well, so a copy of it is worth nothing. Nobody waits for it: with no network the
+     * phone has still let go of it, and that is what the person asked for. */
+    private fun endAtServer(pair: TokenPair) {
+        val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(pair.refreshToken)).toRequestBody(jsonType)
+        plain.newCall(Request.Builder().url(url("/api/auth/token/sign-out")).post(body).build()).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = Unit
+            override fun onResponse(call: Call, response: Response) = response.close()
+        })
     }
 
     private fun signOutLocally(): Request? {
@@ -512,6 +524,7 @@ class Api(
 
     /** Neither: the phone stays as it was, not signed in. */
     fun keepNeither() {
+        joining?.let { endAtServer(it.pair) }
         joining = null
     }
 
@@ -524,7 +537,8 @@ class Api(
         }
         if (books?.part() == false) throw ApiError("Your books aren't on this phone yet. Try again once they are.")
         cache?.clear()
-        signOutLocally()
+        val ended = synchronized(this@Api) { tokens.load().also { signOutLocally() } }
+        ended?.let(::endAtServer)
         Unit
     }
 

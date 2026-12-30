@@ -81,6 +81,23 @@ def refresh_session(refresh_token: str) -> SessionTokens:
     return _to_tokens(_token_request("refresh_token", {"refresh_token": refresh_token}))
 
 
+def end_session(access_token: str) -> None:
+    """End the session this token belongs to: its refresh token stops working. The access token itself runs out by itself
+    (within the hour), since finode checks tokens without asking Supabase."""
+    try:
+        response = httpx.post(
+            f"{(settings.supabase_url or '').rstrip('/')}/auth/v1/logout",
+            params={"scope": "local"},
+            headers={"apikey": settings.supabase_anon_key or "", "Authorization": f"Bearer {access_token}"},
+            timeout=5,
+        )
+    except httpx.HTTPError:
+        raise AuthUnavailableError("sign-in service is unreachable") from None
+    # 401, 403 and 404: the session is gone already.
+    if response.status_code not in (200, 204, 401, 403, 404):
+        raise AuthUnavailableError("sign-in service returned an unexpected response")
+
+
 def set_auth_cookies(response: Response, tokens: SessionTokens) -> None:
     options: dict[str, Any] = {
         "httponly": True,

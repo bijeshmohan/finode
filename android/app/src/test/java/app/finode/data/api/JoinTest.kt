@@ -10,6 +10,8 @@ import app.finode.data.books.SyncSend
 import app.finode.data.books.SyncSent
 import java.io.File
 import java.util.Base64
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -45,6 +47,8 @@ class JoinTest {
     private inner class Site(var books: Server) : Interceptor {
         val restored = mutableListOf<Map<String, String>>()
         val asked = mutableListOf<String>()
+        /** The sign-ins the phone ended, by their refresh token (nobody waits for the answer, so a test does). */
+        val ended = LinkedBlockingQueue<String>()
         var failRead = false
         /** What the account holds once a file was restored. */
         var after: Server = books
@@ -55,6 +59,10 @@ class JoinTest {
             val (status, body) = runBlocking {
                 when {
                     path == "/api/auth/token" -> 200 to json.encodeToString(TokenPair.serializer(), pair("asha"))
+                    path == "/api/auth/token/sign-out" -> {
+                        ended += json.decodeFromString(RefreshBody.serializer(), Buffer().also(body!!::writeTo).readUtf8()).refreshToken
+                        204 to ""
+                    }
                     path == "/api/restore" -> {
                         restored += (body as MultipartBody).parts.associate { part ->
                             Regex("name=\"(\\w+)\"").find(part.headers.toString())!!.groupValues[1] to Buffer().also(part.body::writeTo).readUtf8()
@@ -146,6 +154,7 @@ class JoinTest {
         assertTrue(api.leftBehind(phones = false).second.decodeToString().contains("Axis"))
         assertTrue(api.leftBehind(phones = true).second.decodeToString().contains("HDFC"))
         api.keepNeither()
+        assertEquals("the sign-in that was not used is ended", "r", site.ended.poll(5, TimeUnit.SECONDS))
         assertTrue(api.ownBooks())
         assertThrows(ApiError::class.java) { runBlocking { api.keep(phones = true) } }
 
@@ -158,6 +167,7 @@ class JoinTest {
 
         // Off again: the books stay, and signing in later finds the same ones and asks nothing.
         api.stopSync()
+        assertEquals("its sign-in is ended at the server too", "r", site.ended.poll(5, TimeUnit.SECONDS))
         assertTrue(api.ownBooks())
         assertNull(kept.pair)
         assertTrue(api.names().contains("Axis"))

@@ -29,6 +29,8 @@ jobs:
       - run: uv run ruff check finode tests migrations scripts
       - run: uv run ruff format --check finode tests migrations scripts
       - run: uv run pyrefly check
+      # Packages with a published hole, the development ones too. It can turn red without a change here: that is the point.
+      - run: make -C .. audit
 
   test:
     name: Tests

@@ -94,7 +94,9 @@ for path in / /profile/data "$script" /sw.js /assets/missing-0000.js; do
   expect_header "$path" "x-content-type-options: nosniff"
   expect_header "$path" "referrer-policy: same-origin"
   expect_header "$path" "x-frame-options: deny"
-  expect_header "$path" "content-security-policy: frame-ancestors 'none'"
+  expect_header "$path" "content-security-policy: default-src 'self'; script-src 'self' 'sha256-"
+  has_line "$(head_of "$path")" "^content-security-policy: .*frame-ancestors 'none'" || fail "$path can be framed"
+  expect_header "$path" "strict-transport-security: max-age=31536000"
 done
 if has_line "$(head_of /)" "^server: nginx/"; then fail "the server names its version"; fi
 

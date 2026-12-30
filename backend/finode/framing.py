@@ -1,9 +1,18 @@
-"""No other site may show finode inside a frame (clickjacking: a hidden finode page under a decoy button). Every
-answer says so, in the old header and the current one. Pure ASGI, so a streamed answer (/mcp) passes untouched."""
+"""The security headers on every answer of the API. No other site may show finode inside a frame (clickjacking: a hidden
+finode page under a decoy button), said in the old header and the current one; no answer is read as another type than it
+says; and behind https a browser never comes back over http. Pure ASGI, so a streamed answer (/mcp) passes untouched. The
+app's pages get theirs from nginx (frontend/nginx-headers.conf)."""
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-HEADERS = [(b"x-frame-options", b"DENY"), (b"content-security-policy", b"frame-ancestors 'none'")]
+from .config import settings
+
+HEADERS = [
+    (b"x-frame-options", b"DENY"),
+    (b"content-security-policy", b"frame-ancestors 'none'"),
+    (b"x-content-type-options", b"nosniff"),
+]
+HTTPS_ONLY = (b"strict-transport-security", b"max-age=31536000")
 
 
 class NoFraming:
@@ -17,7 +26,9 @@ class NoFraming:
 
         async def with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
-                message["headers"] = [*message.get("headers", []), *HEADERS]
+                # Secure cookies are what says that finode is served over https.
+                https = [HTTPS_ONLY] if settings.cookie_secure else []
+                message["headers"] = [*message.get("headers", []), *HEADERS, *https]
             await send(message)
 
         await self.app(scope, receive, with_headers)
