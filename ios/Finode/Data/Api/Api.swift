@@ -115,6 +115,13 @@ actor Api {
         onSession(false)
     }
 
+    /// Ends a sign-in at the server as well, so a copy of it is worth nothing. Nobody waits for it: with no network the
+    /// phone has still let go of it, and that is what the person asked for.
+    private func endAtServer(_ pair: TokenPair) {
+        guard let body = try? Api.encoder.encode(RefreshBody(refreshToken: pair.refreshToken)) else { return }
+        Task { _ = try? await self.send(self.request(self.url("/api/auth/token/sign-out"), method: "POST", body: body)) }
+    }
+
     /// The renewed pair, or nil when the server refused to renew (signed out). No network throws instead: being
     /// offline never signs anyone out.
     private func renew(after sent: String) async throws -> TokenPair? {
@@ -356,14 +363,19 @@ actor Api {
     }
 
     /// Neither: the phone stays as it was, not signed in.
-    func keepNeither() { joining = nil }
+    func keepNeither() {
+        if let joining { endAtServer(joining.pair) }
+        joining = nil
+    }
 
     /// Turns sync off: the books stay on this phone, with what was not sent yet, and the account's stay on the server.
     func stopSync() async throws {
         _ = try? await sendWaiting() // what the server does not get stays here with the rest
         guard try await books.part() else { throw ApiError(message: "Your books aren't on this phone yet. Try again once they are.") }
         cache.clear()
+        let ended = tokens.load()
         signedOut()
+        if let ended { endAtServer(ended) }
     }
 
     private func backupName(_ of: String? = nil) -> String {

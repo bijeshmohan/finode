@@ -1,4 +1,4 @@
-"""Invite-only sign-up: checks the invite code and creates pre-confirmed users through Supabase's admin API (service key, server side only)."""
+"""Invite-only sign-up: checks the invite code and creates users through Supabase's admin API (service key, server side only)."""
 
 import hashlib
 import hmac
@@ -53,8 +53,9 @@ def delete_user(user_id: UUID | str) -> None:
         raise AuthUnavailableError("the sign-in service returned an unexpected response")
 
 
-def create_user(email: str, password: str) -> None:
-    """Create an already-confirmed user through Supabase's admin API.
+def create_user(email: str, password: str, *, confirmed: bool = True) -> None:
+    """Create a user through Supabase's admin API. One that is not `confirmed` cannot sign in until the emailed code is
+    entered (`open_signup.start_invited`).
 
     The service key is only ever sent to Supabase from here, never to the
     browser or into logs.
@@ -64,7 +65,7 @@ def create_user(email: str, password: str) -> None:
     try:
         response = httpx.post(
             f"{(settings.supabase_url or '').rstrip('/')}/auth/v1/admin/users",
-            json={"email": email, "password": password, "email_confirm": True},
+            json={"email": email, "password": password, "email_confirm": confirmed},
             headers=_admin_headers(),
             timeout=10,
         )

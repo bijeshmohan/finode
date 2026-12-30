@@ -88,7 +88,10 @@ def test_a_tap_goes_to_a_month_and_scrolling_only_looks(signed_in_page: Page, ye
 def test_the_bars_grow_when_a_page_is_opened_and_only_then(browser: Browser, signed_in_page: Page, server: str, year):
     # The other tests ask for less motion, which stops this too.
     context = browser.new_context(
-        viewport={"width": 390, "height": 844}, base_url=server, storage_state=signed_in_page.context.storage_state()
+        viewport={"width": 390, "height": 844},
+        base_url=server,
+        storage_state=signed_in_page.context.storage_state(),
+        bypass_csp=True,  # wait_for_function below evals its text in the page, which the app's own policy refuses
     )
     try:
         page = context.new_page()

@@ -6,7 +6,7 @@ finode is a personal money tracker that works like a bank's books (double entry)
 
 **On a phone you can skip this**: the app opens straight into your own empty books, kept on the phone. Make an account only when you want the same books on another phone or on the web: **Settings › Sync**.
 
-On the site, or from **Settings › Sync** in a phone app, choose *Create an account*, and enter your email and a password. finode then emails you a code: type it in and you are signed in. Where sign-up is by invitation, you enter the invite code you were given instead, and no code is emailed. When a test is being run, you also tick a box to confirm you have read the notice (a person runs this, your data is technically reachable by them but not looked at, data may be reset, and nothing here is financial advice).
+On the site, or from **Settings › Sync** in a phone app, choose *Create an account*, and enter your email and a password. finode then emails you a code: type it in and you are signed in. Where sign-up is by invitation, you enter the invite code you were given as well. When a test is being run, you also tick a box to confirm you have read the notice (a person runs this, your data is technically reachable by them but not looked at, data may be reset, and nothing here is financial advice).
 
 If your installation has password reset turned on, the sign-in page has a *Forgot password* link.
 

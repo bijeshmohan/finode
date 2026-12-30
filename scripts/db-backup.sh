@@ -11,7 +11,8 @@
 #                     where the copy goes, what it is encrypted with and what lets us in there, in restic's own
 #                     names (README, "Backups"). Without the first there is no copy.
 #
-# Logins live in Supabase Auth (not in this dump); Supabase keeps those.
+# The people's logins (Supabase Auth's: email addresses and password hashes) are not in this dump, which lies readable on
+# the server. They go into the encrypted copy only, straight from the database and never through a file.
 set -eu
 # A dump cut off halfway is a failure, not a short file.
 set -o pipefail
@@ -53,6 +54,7 @@ dump() {
 copy() {
     if new_store \
         && restic unlock --quiet \
+        && logins \
         && gzip -dc "$1" | restic backup --quiet --host finode --stdin --stdin-filename finode.sql \
         && restic forget --quiet --group-by '' --keep-within "${keep}d" --prune \
         && restic check --quiet --read-data-subset "$(($(date -u +%s) / 86400 % 14 + 1))/14"; then
@@ -61,6 +63,13 @@ copy() {
         say ERROR "the copy off the server failed"
         return 1
     fi
+}
+
+# The logins, before the books: the newest copy in the store stays the books'. restic runs pg_dump itself, so a dump that
+# fails halfway is not kept. The database's address goes in by the environment, which other users can't list.
+logins() {
+    PGDATABASE="$url" restic backup --quiet --host finode --stdin-filename logins.sql --stdin-from-command -- \
+        sh -c 'exec pg_dump --data-only --strict-names --no-owner --no-privileges --table=auth.users --table=auth.identities --dbname="$PGDATABASE"'
 }
 
 # Makes the store the first time. Only restic's own "there is none" (10) does: anything else is a failure to report.

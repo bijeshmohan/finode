@@ -425,7 +425,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign Out */
+        /**
+         * Sign Out
+         * @description Ends the session, here and at Supabase, and clears the cookies.
+         */
         post: operations["sign_out_api_auth_sign_out_post"];
         delete?: never;
         options?: never;
@@ -444,8 +447,8 @@ export interface paths {
         put?: never;
         /**
          * Sign Up
-         * @description 404 unless sign-up is set up on this server. With an invite code the person is signed in at once; where sign-up is
-         *     open to anyone, `check_email` says a code was emailed.
+         * @description 404 unless sign-up is set up on this server. `check_email` says a code was emailed, which finishes it; where the
+         *     server does not check addresses, an invite code signs the person in at once.
          */
         post: operations["sign_up_api_auth_sign_up_post"];
         delete?: never;
@@ -485,7 +488,7 @@ export interface paths {
         put?: never;
         /**
          * Sign Up Confirm
-         * @description Finish an open sign-up with the emailed code and sign in. A wrong or expired code answers `code: code-invalid`.
+         * @description Finish a sign-up with the emailed code and sign in. A wrong or expired code answers `code: code-invalid`.
          */
         post: operations["sign_up_confirm_api_auth_sign_up_confirm_post"];
         delete?: never;
@@ -529,6 +532,26 @@ export interface paths {
          * @description A fresh session for a native app from its refresh token; 401 `code: session-ended` when it no longer works.
          */
         post: operations["token_refresh_api_auth_token_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/token/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Token Sign Out
+         * @description A native app signs out: its session ends at Supabase. 204 whether or not it was still going.
+         */
+        post: operations["token_sign_out_api_auth_token_sign_out_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -587,7 +610,7 @@ export interface paths {
         put?: never;
         /**
          * Token Sign Up Confirm
-         * @description A native app finishes an open sign-up with the emailed code: the new session, as `/auth/token` gives it.
+         * @description A native app finishes a sign-up with the emailed code: the new session, as `/auth/token` gives it.
          */
         post: operations["token_sign_up_confirm_api_auth_token_sign_up_confirm_post"];
         delete?: never;
@@ -7685,6 +7708,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TokenPair"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    token_sign_out_api_auth_token_sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRefresh"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

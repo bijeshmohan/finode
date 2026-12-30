@@ -5,6 +5,7 @@ status, and the seconds to wait when it is a rate limit.
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from sqlmodel import Session, func, select
@@ -19,6 +20,7 @@ from .session import (
     EmailNotConfirmedError,
     InvalidCredentialsError,
     SessionTokens,
+    end_session,
     refresh_session,
     sign_in,
 )
@@ -81,7 +83,7 @@ def password_sign_in(client: str, email: str, password: str) -> SessionTokens:
     except EmailNotConfirmedError:
         # Supabase says so only after the password matched, so this tells a stranger nothing.
         attempts.hit(keys[0])
-        if not settings.signup_open:
+        if not settings.signup_emails_code:
             raise FlowError("Invalid email or password.", 401) from None
         raise FlowError(
             "Enter the code we emailed you to finish signing up.", 403, code="email-not-confirmed"
@@ -100,6 +102,27 @@ def refresh_sign_in(refresh_token: str) -> SessionTokens:
         raise FlowError("Your session has ended. Please sign in again.", 401, code="session-ended") from None
     except AuthUnavailableError as e:
         raise _unavailable(e, "Sign-in is currently unavailable. Please try again later.") from None
+
+
+def sign_out(access_token: str) -> None:
+    """End this one session at Supabase, so a copy of its tokens cannot be renewed. Other devices stay signed in. Never
+    fails: whoever signs out is signed out here, and the log says when Supabase did not hear of it."""
+    try:
+        end_session(access_token)
+    except AuthUnavailableError as e:
+        logger.warning("a session could not be ended: %s", e)
+
+
+def native_sign_out(refresh_token: str) -> None:
+    """The same for a native app, which gives its refresh token: that works when its access token has run out."""
+    try:
+        tokens = refresh_session(refresh_token)
+    except InvalidCredentialsError:
+        return  # it has ended already
+    except AuthUnavailableError as e:
+        logger.warning("a session could not be ended: %s", e)
+        return
+    sign_out(tokens.access_token)
 
 
 def _is_full(db: Session) -> bool:
@@ -126,24 +149,44 @@ def _check_password(password: str, confirm_password: str) -> None:
         raise FlowError("Passwords do not match.", 400)
 
 
-def register_open(db: Session, client: str, email: str, password: str, confirm_password: str, accepted: bool) -> None:
-    """Start an account anyone may make: a code is emailed, and `confirm_register` finishes with it. The answer is the
-    same when the address already has an account."""
-    email = email.strip()
+def _signup_attempt(client: str) -> None:
     key = f"signup:ip:{client}"
     wait = attempts.retry_after(key, settings.signup_attempts, _window())
     if wait:
         raise _too_many(wait)
     attempts.hit(key)
-    _check_new_account(db, email, password, confirm_password, accepted)
+
+
+def _start_with_code(start: Callable[[str, str], None], email: str, password: str) -> None:
     try:
-        open_signup.start(email, password)
+        start(email, password)
     except SignupRejectedError as e:
         raise FlowError(str(e), 400) from None
     except RateLimitedError:
         raise FlowError("Too many attempts. Please try again in a few minutes.", 429) from None
     except AuthUnavailableError as e:
         raise _unavailable(e, "Sign-up is currently unavailable. Please try again later.") from None
+
+
+def register_open(db: Session, client: str, email: str, password: str, confirm_password: str, accepted: bool) -> None:
+    """Start an account anyone may make: a code is emailed, and `confirm_register` finishes with it. The answer is the
+    same when the address already has an account."""
+    email = email.strip()
+    _signup_attempt(client)
+    _check_new_account(db, email, password, confirm_password, accepted)
+    _start_with_code(open_signup.start, email, password)
+
+
+def register_invited(
+    db: Session, client: str, email: str, password: str, confirm_password: str, invite_code: str, accepted: bool
+) -> None:
+    """The same for people with the invite code, which is checked first so nothing reaches Supabase without it."""
+    email = email.strip()
+    _signup_attempt(client)
+    if not invite_code_is_valid(invite_code):
+        raise FlowError("Invalid invite code.", 403)
+    _check_new_account(db, email, password, confirm_password, accepted)
+    _start_with_code(open_signup.start_invited, email, password)
 
 
 def send_code_again(client: str, email: str) -> None:
@@ -166,7 +209,7 @@ def send_code_again(client: str, email: str) -> None:
 
 
 def confirm_register(client: str, email: str, code: str, password: str) -> SessionTokens:
-    """Finish an open sign-up with the emailed code: the account keeps the password sent here, and the person is in."""
+    """Finish a sign-up with the emailed code: the account keeps the password sent here, and the person is in."""
     email = email.strip()
     keys = [f"signup-confirm:ip:{client}", f"signup-confirm:email:{email.lower()}"]
     wait = _wait(keys, settings.login_attempts)
@@ -202,13 +245,10 @@ def register(
     invite_code: str,
     accepted: bool,
 ) -> SessionTokens | None:
-    """Create the account and sign in. None: the account exists but signing in failed ("Please sign in")."""
+    """Create the account and sign in, with no check of the address (FINODE_SIGNUP_CONFIRM_EMAIL off). None: the account
+    exists but signing in failed ("Please sign in")."""
     email = email.strip()
-    key = f"signup:ip:{client}"
-    wait = attempts.retry_after(key, settings.signup_attempts, _window())
-    if wait:
-        raise _too_many(wait)
-    attempts.hit(key)
+    _signup_attempt(client)
 
     # The invite code is checked first so nothing reaches Supabase without it.
     if not invite_code_is_valid(invite_code):

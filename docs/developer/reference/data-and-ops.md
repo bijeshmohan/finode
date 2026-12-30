@@ -70,14 +70,21 @@ so a tab open across a redeploy is not handed HTML as a script. Every answer car
 `Referrer-Policy: same-origin` and the anti-framing headers below. A script at the top (`sw.js`, `workbox-<hash>.js`)
 is a 404 when missing, as under `/assets`; compressed answers carry `Vary: Accept-Encoding`. The image holds no
 settings and no secrets. It is `nginxinc/nginx-unprivileged`, so nginx runs as uid 101 on port 8080. Both images are
-pinned by tag and digest. The API's `HEALTHCHECK` asks for `/api/health`, the app's for its own first page. compose.yaml runs the container `read_only` with `/tmp` in
-memory, `cap_drop: [ALL]` and `no-new-privileges`. `scripts/check-web-image.sh` runs it the same way and checks all of
+pinned by tag and digest. The API's `HEALTHCHECK` asks for `/api/health`, the app's for its own first page. compose.yaml runs both, and `migrate`, `read_only` with `/tmp` in
+memory, `cap_drop: [ALL]` and `no-new-privileges`. `scripts/check-web-image.sh` runs the app's the same way and checks all of
 this, and that the bundle names no host of ours.
 
 No other site may show finode inside a frame (clickjacking). Every answer, from the API (`backend/finode/framing.py`, pure ASGI so
 `/mcp`'s stream passes untouched) and from the `web` image, carries `X-Frame-Options: DENY` and
 `Content-Security-Policy: frame-ancestors 'none'`. `backend/tests/auth/test_framing.py` guards the API; the image check guards
-nginx.
+nginx. Behind https both also say `Strict-Transport-Security` for a year (this address only, not its subdomains; the API
+when `FINODE_COOKIE_SECURE` is on).
+
+The app's pages have a full policy besides (`frontend/nginx-headers.conf`): scripts, styles, pictures and calls only from
+its own address, so a script that got into a page could neither run nor send the books anywhere. `index.html` has one
+script of its own (the theme, before the first paint), allowed by its hash: changing it means changing the hash
+(`backend/tests/guards/test_web_headers.py` names the new one). The browser tests serve the app with the same headers.
+A `style` attribute written in HTML would be refused; React's `style={…}` is not, since it sets the property by script.
 
 The app's service worker (vite-plugin-pwa, `registerType: "prompt"`) caches only the app's own files and leaves every API path to the network. After a redeploy
 it fetches the new version in the background. The new version is put in only once the page is hidden

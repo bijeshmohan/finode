@@ -46,7 +46,7 @@ class SignUp(BaseModel):
 class SignUpResult(BaseModel):
     # False: the account was made but signing in failed; the app asks the person to sign in.
     signed_in: bool
-    # True: a code was emailed, and `/sign-up/confirm` finishes with it (open sign-up).
+    # True: a code was emailed, and `/sign-up/confirm` finishes with it.
     check_email: bool = False
 
 

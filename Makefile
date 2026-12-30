@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install install-backend install-frontend run run-frontend migrate lint format typecheck test worked-examples test-browser coverage check backend-check frontend-check hooks
+.PHONY: help install install-backend install-frontend run run-frontend migrate lint format typecheck test worked-examples test-browser coverage check backend-check frontend-check hooks audit
 
 # The API lives in backend/ (uv), the app in frontend/ (npm). Every target runs from the repository root.
 BACKEND := cd backend &&
@@ -45,6 +45,10 @@ worked-examples:  ## write shared/examples/worked/*.json again after a change to
 
 test-browser:  ## the browser tests in Docker; FINODE_BROWSER=webkit for Safari's engine
 	scripts/browser-tests.sh
+
+audit:  ## known holes in the API's packages (the app's: npm audit, in frontend-check)
+	$(BACKEND) uv export --quiet --frozen --no-emit-project -o /tmp/finode-requirements.txt
+	uvx pip-audit@2.10.1 -r /tmp/finode-requirements.txt --require-hashes --disable-pip
 
 coverage:  ## the API's tests with a coverage report
 	$(BACKEND) uv run pytest -q --cov --cov-report=term-missing:skip-covered

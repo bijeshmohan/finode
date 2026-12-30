@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from finode.auth import open_signup, session
+from finode.auth import open_signup, session, signup
 from finode.auth.session import ACCESS_COOKIE
 from finode.config import Settings, settings
 from finode.models.profile import Profile
@@ -23,6 +23,7 @@ class Supabase:
         self.answers = {
             "settings": (200, CONFIRMS),
             "signup": (200, {"id": "x"}),
+            "admin/users": (200, {"id": "x"}),
             "resend": (200, {}),
             "verify": (200, TOKENS),
             "user": (200, {}),
@@ -35,7 +36,7 @@ class Supabase:
             status, body = self.answers[path]
             return httpx.Response(status, json=body)
 
-        for module in (open_signup, session):
+        for module in (open_signup, session, signup):
             for method in ("get", "post", "put"):
                 monkeypatch.setattr(module.httpx, method, answer)
 
@@ -150,3 +151,55 @@ def test_supabases_refusal_of_a_password_is_said_in_words(client, supabase):
     supabase.answers["signup"] = (422, {"error_code": "weak_password", "msg": "Password is too common."})
     refused = sign_up(client)
     assert refused.status_code == 400 and "too common" in refused.text
+
+
+# ---- by invite, with the emailed code as well -------------------------------------------------------------------
+
+INVITE = "a-long-enough-invite-code"
+
+
+@pytest.fixture
+def invited(supabase, monkeypatch):
+    monkeypatch.setattr(settings, "open_signup", False)
+    monkeypatch.setattr(settings, "signup_code", INVITE)
+    monkeypatch.setattr(settings, "signup_confirm_email", True)
+    monkeypatch.setattr(settings, "supabase_service_role_key", "sb_secret_test_key")
+    supabase.answers["settings"] = (200, {**CONFIRMS, "disable_signup": True})
+    return supabase
+
+
+def test_an_invite_is_checked_by_email_unless_switched_off():
+    assert Settings(_env_file=None).signup_confirm_email is True
+
+
+@pytest.mark.parametrize("path", ["sign-up", "token/sign-up"])
+def test_an_invited_person_gets_a_code_too(client, invited, path):
+    options = client.get("/api/auth/options").json()
+    assert options["signup_enabled"] and not options["signup_open"], "the invite code is still asked for"
+    done = client.post(f"/api/auth/{path}", json={**FORM, "invite_code": INVITE}, headers=APP)
+    assert done.status_code == 201 and done.json()["check_email"] and not done.json()["signed_in"]
+    assert "set-cookie" not in done.headers
+    made = next(body for called, body, _ in invited.calls if called == "admin/users")
+    assert made == {"email": EMAIL, "password": PASSWORD, "email_confirm": False}
+    assert invited.calls[-1][:2] == ("resend", {"type": "signup", "email": EMAIL})
+    assert confirm(client).status_code == 204
+
+
+def test_without_the_invite_code_nothing_reaches_supabase(client, invited):
+    for code in ("", "wrong"):
+        assert sign_up(client, invite_code=code).status_code == 403
+    assert invited.calls == []
+
+
+def test_an_address_with_an_account_answers_the_same(client, invited):
+    invited.answers["admin/users"] = (422, {"error_code": "email_exists", "msg": "already registered"})
+    done = sign_up(client, invite_code=INVITE)
+    assert done.status_code == 201 and done.json() == {"signed_in": False, "check_email": True}
+    assert invited.paths()[-1] == "resend", "one still waiting for its code gets a new one"
+
+
+@pytest.mark.parametrize("wrong", [{"mailer_autoconfirm": True}, {"disable_signup": False}])
+def test_an_invite_refuses_when_supabase_has_another_door(client, invited, wrong):
+    invited.answers["settings"] = (200, {**CONFIRMS, "disable_signup": True, **wrong})
+    assert sign_up(client, invite_code=INVITE).status_code == 503
+    assert "admin/users" not in invited.paths()

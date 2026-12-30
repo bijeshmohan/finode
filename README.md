@@ -68,8 +68,10 @@ the sign-in screen shows no link. To let invited people create accounts:
      never be committed.
 3. Restart (`docker compose up -d --build`) and share the code with the people
    you invite. They enter it on the app's Sign up screen along with an email and password
-   (min. 8 characters); accounts are created pre-confirmed (no email
-   verification) and the user is signed in immediately.
+   (min. 8 characters), then the code finode emails them, which proves the address is theirs.
+   Supabase must be able to send that email: do the email sending and the template of steps 1 and 2 below ("Allow new
+   users to sign up" stays off). Where it can't, `FINODE_SIGNUP_CONFIRM_EMAIL=false` signs them in straight away, with
+   an address nobody checked.
 
 To let **anyone** sign up (what the app stores expect of a published app), with an address they prove is theirs:
 
@@ -89,8 +91,7 @@ Sign-in and sign-up attempts are rate limited per address (see `.env.example`), 
 
 To close sign-up again, remove `FINODE_SIGNUP_CODE` and restart. Code
 guesses are slowed per address (`FINODE_SIGNUP_ATTEMPTS`), but the code must
-still be long and random. An invited person's email address is not verified; password reset is
-below.
+still be long and random. Password reset is below.
 
 The browser keeps the Supabase tokens in `HttpOnly`, `SameSite=Lax` cookies;
 the app's JavaScript never sees them. The JSON API takes either those cookies
@@ -178,12 +179,13 @@ settings and tokens) every night at 03:00 (`BACKUP_TIME`, in `FINODE_TIMEZONE`, 
 `finode-<time>.sql.gz` and keeps 14 days. Each file is checked before it is
 kept; a failed run is logged (`docker compose logs backup`) and leaves the
 older files alone. Set `BACKUP_UID`/`BACKUP_GID` to your own (`id -u`, `id -g`)
-so you own the files. Logins live in Supabase Auth and are not in the dump.
+so you own the files. People's logins (Supabase Auth's: email addresses and password hashes) are not in these files,
+which anyone who gets into the server can read; they are in the encrypted copy below only.
 
 #### A copy off the server
 
 A dump on the same machine does not survive losing the machine. Once `.env` says
-where, each night's dump is also encrypted with [restic](https://restic.net) and
+where, each night's books, and the logins with them, are encrypted with [restic](https://restic.net) and
 stored somewhere else, for as many days as the dumps are kept. Any storage with an
 S3 address will do; choose one that is not the company your server is with.
 Backblaze B2 gives the first 10 GB for free:
@@ -224,6 +226,14 @@ same four settings:
 
 ```bash
 docker compose run --rm --entrypoint restic backup dump latest finode.sql | gzip > finode-latest.sql.gz
+```
+
+Moving to a **new Supabase project**, bring the logins back before the books, which point to them. They go straight in,
+never through a file, and everyone keeps their password (they sign in again, since the new project signs its own tokens).
+Run `alembic`'s migrations only after both. `$URL` is the new project's address:
+
+```bash
+docker compose run --rm -T --entrypoint restic backup dump --path /logins.sql latest logins.sql | psql "$URL" -v ON_ERROR_STOP=1
 ```
 
 #### Restoring
@@ -305,6 +315,7 @@ their defaults:
 - `FINODE_SUPABASE_ANON_KEY` — Supabase anon (public) key, used to sign people in
 - `FINODE_OPEN_SIGNUP` — sign-up for anyone, finished with an emailed code (see above; default `false`)
 - `FINODE_SIGNUP_CODE`, `FINODE_SUPABASE_SERVICE_ROLE_KEY` — enable invite-only sign-up (see above); both are optional
+- `FINODE_SIGNUP_CONFIRM_EMAIL` — an invited person also enters an emailed code (see above), default `true`
 - `FINODE_MAX_USERS`, `FINODE_MAX_…` — how many people may have an account, and what one person may hold (0 = no limit)
 - `FINODE_LOGIN_ATTEMPTS`, `FINODE_SIGNUP_ATTEMPTS`, `FINODE_RESET_ATTEMPTS`, `FINODE_ATTEMPT_WINDOW_MINUTES` — how
   fast attempts may come from one address

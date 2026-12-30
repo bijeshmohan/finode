@@ -17,15 +17,18 @@ from ..auth.flows import (
     FlowError,
     confirm_register,
     finish_reset,
+    native_sign_out,
     password_sign_in,
     refresh_sign_in,
     register,
+    register_invited,
     register_open,
     request_reset,
     send_code_again,
 )
-from ..auth.identity import CurrentUser, check_app_request, require_authenticated_user
-from ..auth.session import SessionTokens, clear_auth_cookies, set_auth_cookies
+from ..auth.flows import sign_out as end_session
+from ..auth.identity import CurrentUser, check_app_request, require_authenticated_user, token_from_cookies
+from ..auth.session import ACCESS_COOKIE, REFRESH_COOKIE, SessionTokens, clear_auth_cookies, set_auth_cookies
 from ..clock import local_today
 from ..config import settings
 from ..dependencies import get_db_session
@@ -93,13 +96,24 @@ def sign_in(data: SignIn, request: Request, response: Response):
 
 @router.post("/sign-up", status_code=201, response_model=SignUpResult, dependencies=from_the_app)
 def sign_up(data: SignUp, request: Request, response: Response, db: Annotated[Session, Depends(get_db_session)]):
-    """404 unless sign-up is set up on this server. With an invite code the person is signed in at once; where sign-up is
-    open to anyone, `check_email` says a code was emailed."""
+    """404 unless sign-up is set up on this server. `check_email` says a code was emailed, which finishes it; where the
+    server does not check addresses, an invite code signs the person in at once."""
     if not settings.signup_enabled:
         raise HTTPException(status_code=404, detail="Not Found")
     try:
         if settings.signup_open:
             register_open(db, client_address(request), data.email, data.password, data.confirm_password, data.accept)
+            return SignUpResult(signed_in=False, check_email=True)
+        if settings.signup_emails_code:
+            register_invited(
+                db,
+                client_address(request),
+                data.email,
+                data.password,
+                data.confirm_password,
+                data.invite_code,
+                data.accept,
+            )
             return SignUpResult(signed_in=False, check_email=True)
         tokens = register(
             db, client_address(request), data.email, data.password, data.confirm_password, data.invite_code, data.accept
@@ -111,12 +125,12 @@ def sign_up(data: SignUp, request: Request, response: Response, db: Annotated[Se
     return SignUpResult(signed_in=tokens is not None)
 
 
-def _require_open_signup() -> None:
-    if not settings.signup_open:
+def _require_emailed_code() -> None:
+    if not settings.signup_emails_code:
         raise HTTPException(status_code=404, detail="Not Found")
 
 
-open_signup = [Depends(_require_open_signup)]
+emailed_code = [Depends(_require_emailed_code)]
 
 
 def _confirmed(data: SignUpConfirm, request: Request) -> SessionTokens:
@@ -133,13 +147,13 @@ def _send_code(data: SignUpCode, request: Request) -> None:
         raise _refused(e) from None
 
 
-@router.post("/sign-up/confirm", status_code=204, dependencies=[*from_the_app, *open_signup])
+@router.post("/sign-up/confirm", status_code=204, dependencies=[*from_the_app, *emailed_code])
 def sign_up_confirm(data: SignUpConfirm, request: Request, response: Response):
-    """Finish an open sign-up with the emailed code and sign in. A wrong or expired code answers `code: code-invalid`."""
+    """Finish a sign-up with the emailed code and sign in. A wrong or expired code answers `code: code-invalid`."""
     set_auth_cookies(response, _confirmed(data, request))
 
 
-@router.post("/sign-up/code", status_code=202, dependencies=[*from_the_app, *open_signup])
+@router.post("/sign-up/code", status_code=202, dependencies=[*from_the_app, *emailed_code])
 def sign_up_code(data: SignUpCode, request: Request):
     """Email a new sign-up code. The same answer whether or not an account is waiting for one."""
     _send_code(data, request)
@@ -170,7 +184,13 @@ def reset(data: ResetPassword, request: Request, response: Response):
 
 
 @router.post("/sign-out", status_code=204, dependencies=from_the_app)
-def sign_out(response: Response):
+def sign_out(request: Request, response: Response):
+    """Ends the session, here and at Supabase, and clears the cookies."""
+    if request.cookies.get(ACCESS_COOKIE) or request.cookies.get(REFRESH_COOKIE):
+        token = token_from_cookies(request)
+        request.state.refreshed_tokens = None  # renewed only to end it: no new cookies
+        if token:
+            end_session(token)
     clear_auth_cookies(response)
 
 
@@ -198,6 +218,17 @@ def token_sign_up(data: SignUp, request: Request, db: Annotated[Session, Depends
         if settings.signup_open:
             register_open(db, client_address(request), data.email, data.password, data.confirm_password, data.accept)
             return TokenSignUpResult(signed_in=False, check_email=True)
+        if settings.signup_emails_code:
+            register_invited(
+                db,
+                client_address(request),
+                data.email,
+                data.password,
+                data.confirm_password,
+                data.invite_code,
+                data.accept,
+            )
+            return TokenSignUpResult(signed_in=False, check_email=True)
         tokens = register(
             db, client_address(request), data.email, data.password, data.confirm_password, data.invite_code, data.accept
         )
@@ -206,13 +237,13 @@ def token_sign_up(data: SignUp, request: Request, db: Annotated[Session, Depends
     return TokenSignUpResult(signed_in=tokens is not None, session=_pair(tokens) if tokens is not None else None)
 
 
-@router.post("/token/sign-up/confirm", response_model=TokenPair, dependencies=open_signup)
+@router.post("/token/sign-up/confirm", response_model=TokenPair, dependencies=emailed_code)
 def token_sign_up_confirm(data: SignUpConfirm, request: Request):
-    """A native app finishes an open sign-up with the emailed code: the new session, as `/auth/token` gives it."""
+    """A native app finishes a sign-up with the emailed code: the new session, as `/auth/token` gives it."""
     return _pair(_confirmed(data, request))
 
 
-@router.post("/token/sign-up/code", status_code=202, dependencies=open_signup)
+@router.post("/token/sign-up/code", status_code=202, dependencies=emailed_code)
 def token_sign_up_code(data: SignUpCode, request: Request):
     """`/auth/sign-up/code` for a native app."""
     _send_code(data, request)
@@ -225,3 +256,9 @@ def token_refresh(data: TokenRefresh):
         return _pair(refresh_sign_in(data.refresh_token))
     except FlowError as e:
         raise _refused(e) from None
+
+
+@router.post("/token/sign-out", status_code=204)
+def token_sign_out(data: TokenRefresh):
+    """A native app signs out: its session ends at Supabase. 204 whether or not it was still going."""
+    native_sign_out(data.refresh_token)
