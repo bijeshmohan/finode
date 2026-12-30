@@ -67,7 +67,7 @@ final class RecordJourney: Journey {
         tap("Done")
         type("Amount for Car", "300")
         tap("Save")
-        try await soon("saved") { try await books.transactions().rows.count == 2 || books.newest().fromLines.count == 2 }
+        try await soon("saved") { try await books.newest().fromLines.count == 2 }
         let e = try await books.newest()
         same(["HDFC": "600", "Wallet": "400"], Dictionary(uniqueKeysWithValues: e.fromLines.map { ($0.name, whole($0.amount)) }))
         same(["Dining": "700", "Fuel": "300"], e.categories.map { Dictionary(uniqueKeysWithValues: $0.parts.map { ($0.name, whole($0.amount)) }) })
