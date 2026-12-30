@@ -47,7 +47,7 @@ enum LastBackup {
     /// "27 December", with the year when it is another one.
     static func line(_ day: String) -> String {
         guard let date = Day(day) else { return "Not yet" }
-        let month = Calendar(identifier: .gregorian).monthSymbols[date.month - 1]
+        let month = monthNames[date.month - 1]
         return "Last on \(date.day) \(month)" + (date.year == Day(local: Date()).year ? "" : " \(date.year)")
     }
 }
