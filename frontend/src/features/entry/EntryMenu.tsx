@@ -45,6 +45,7 @@ export function EntryMenu({ items }: { items: MenuItem[] }) {
         aria-expanded={open}
         onClick={() => {
           const box = button.current?.getBoundingClientRect();
+          /* v8 ignore else -- @preserve: the button is drawn when it is pressed */
           if (box) setAt({ left: box.left, bottom: window.innerHeight - box.top + 8 });
         }}
       >

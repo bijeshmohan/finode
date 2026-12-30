@@ -85,7 +85,7 @@ function FormBody({ start, contactId }: { start: Details | null; contactId: stri
       <InBar>
         <BackLink className={look.back} to={back}>
           <Icon name="back" />
-          {editing ? (start?.name ?? "") : "Contacts"}
+          {start?.name ?? "Contacts"}
         </BackLink>
       </InBar>
       <h1 className={form.title}>{editing ? "Edit contact" : "Add contact"}</h1>

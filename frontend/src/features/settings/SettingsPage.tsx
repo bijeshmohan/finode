@@ -17,11 +17,7 @@ import styles from "./Settings.module.css";
 import { TypeOrderRow } from "./TypeOrderRow";
 import { InBar } from "../../components/TopBar";
 
-const THEMES: [Theme, string][] = [
-  ["auto", "Match device"],
-  ["light", "Light"],
-  ["dark", "Dark"],
-];
+const THEMES: Record<Theme, string> = { auto: "Match device", light: "Light", dark: "Dark" };
 
 function NameRow({ first, last, email }: { first: string; last: string; email: string | null }) {
   const update = useUpdateProfile();
@@ -142,10 +138,10 @@ function CurrencyRow({ code }: { code: string }) {
 function AppearanceRow() {
   const [theme, setTheme] = useState<Theme>(readTheme);
   return (
-    <SettingRow id="appearance" title="Appearance" value={THEMES.find(([t]) => t === theme)?.[1] ?? "Match device"}>
+    <SettingRow id="appearance" title="Appearance" value={THEMES[theme]}>
       <p className={styles.muted}>Applies to this browser only.</p>
       <div className={styles.themes} role="group" aria-label="Theme">
-        {THEMES.map(([value, name]) => (
+        {(Object.entries(THEMES) as [Theme, string][]).map(([value, name]) => (
           <button
             key={value}
             type="button"

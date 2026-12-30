@@ -23,8 +23,8 @@ const METHODS: [Method, string][] = [
 
 /** "Asha", "Asha and Ravi", "Asha, Ravi and Meera". */
 function namesOf(names: string[]): string {
-  if (names.length < 2) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1] ?? ""}`;
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
 }
 
 /** What the server is asked while the bill has an amount and someone to share it with. */

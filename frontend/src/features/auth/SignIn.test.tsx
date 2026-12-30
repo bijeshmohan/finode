@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -155,5 +155,53 @@ describe("signing in", () => {
     expect(screen.getByText(/only the person who runs this finode/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  });
+});
+
+describe("a code that is asked for while signing in", () => {
+  async function signInWith(code: string, more: Answers = {}) {
+    const app = renderApp("/sign-in", {
+      "/api/auth/options": [
+        200,
+        { signup_enabled: false, reset_enabled: false, test_notice: false, support_email: null },
+      ],
+      "/api/auth/sign-in": [403, { detail: { message: "Type the code.", code } }],
+      ...more,
+    });
+    await userEvent.type(await screen.findByLabelText("Email"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "correct horse");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const field = await screen.findByLabelText("Code");
+    return { ...app, field };
+  }
+
+  it("the emailed one can be left, with no old refusal on the form", async () => {
+    await signInWith("email-not-confirmed");
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("the app's is not sent half typed, and without an address to write to only says who can help", async () => {
+    const { fetch, field } = await signInWith("code-needed");
+    await userEvent.type(field, "123");
+    const form = field.closest("form");
+    if (!form) throw new Error("no form");
+    fireEvent.submit(form);
+    expect(fetch.mock.calls.some(([r]) => r.url.endsWith("/sign-in/code"))).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "I can't get a code" }));
+    expect(screen.getByText(/only the person who runs this finode can let you in/)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("with an address to write to, it is there", async () => {
+    await signInWith("code-needed", {
+      "/api/auth/options": [
+        200,
+        { signup_enabled: false, reset_enabled: false, test_notice: false, support_email: "help@example.com" },
+      ],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "I can't get a code" }));
+    expect(screen.getByRole("link", { name: "help@example.com" })).toHaveAttribute("href", "mailto:help@example.com");
   });
 });

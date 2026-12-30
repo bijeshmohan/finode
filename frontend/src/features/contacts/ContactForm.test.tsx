@@ -104,3 +104,18 @@ describe("editing a contact", () => {
     expect(await screen.findByText("Contact saved")).toBeInTheDocument();
   });
 });
+
+describe("a contact's email and note", () => {
+  it("are sent too, and a refusal to save is said", async () => {
+    const { fetch } = renderApp(`/contacts/${ids.alice}/edit`, {
+      ...SIGNED_IN,
+      [`/api/contacts/${ids.alice}`]: (_, request) =>
+        request.method === "PATCH" ? [400, { detail: "that is no address!" }] : [200, { ...ALICE, notes: null }],
+    });
+    await userEvent.type(await screen.findByLabelText("Email (optional)"), "alice");
+    await userEvent.type(screen.getByLabelText("Note (optional)"), "From work");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect((await sent(fetch, "PATCH")).body).toMatchObject({ email: "alice", notes: "From work" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("that is no address!");
+  });
+});

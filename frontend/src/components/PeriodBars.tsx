@@ -116,6 +116,8 @@ export function PeriodBars({
       }}
     >
       {bars.map((bar, i) => {
+        /* v8 ignore next -- @preserve: there is a share for every bar */
+        const share = shares[i] ?? 0;
         const on = bar.id === selected;
         const before = bars[i - 1];
         return (
@@ -135,7 +137,7 @@ export function PeriodBars({
                   {shortAmount(bar.amount, code)}
                 </span>
               )}
-              <span className={styles.fill} style={{ "--share": `${String(shares[i] ?? 0)}%` } as CSSProperties} />
+              <span className={styles.fill} style={{ "--share": `${String(share)}%` } as CSSProperties} />
             </span>
             <span className={styles.name}>{bar.name}</span>
             {years && <span className={styles.year}>{yearUnder(bars, i, first, thisYear)}</span>}

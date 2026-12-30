@@ -20,7 +20,7 @@ import { LoadError } from "../../components/LoadError";
 import { LoadsMore } from "../../components/LoadsMore";
 import { Skeleton } from "../../components/Skeleton";
 import { type HeroOpen, InfoNote, Menu, MenuNote, menuStyles } from "../../components/Menu";
-import { cycleLabel, monthLabel } from "../../lib/dates";
+import { closedDay, cycleLabel, monthLabel } from "../../lib/dates";
 import { formatMoney, withCurrency } from "../../lib/money";
 import { sameAmount } from "../../lib/split";
 import { RegisterList } from "../../components/entries/RegisterList";
@@ -39,14 +39,6 @@ import { useToday } from "../../hooks/session";
 import { billBars, monthBars, PeriodBars } from "../../components/PeriodBars";
 import { FactLine, PageHero } from "../../components/PageHero";
 import { PeriodLine } from "../../components/PeriodLine";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** 05 Nov 2026, as the page writes the day an account was closed. */
-function longDay(iso: string): string {
-  const [year = "", month = "1", day = ""] = iso.split("-");
-  return `${day} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
-}
 
 function AccountMenu({
   view,
@@ -223,7 +215,7 @@ export function AccountPage() {
         {period && !unused && <PeriodLine period={period} count={view.total} noun="transaction" />}
         {view.closed_on && (
           <p className={look.muted}>
-            Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you reopen it.
+            Closed on {closedDay(view.closed_on)}. Its history stays; nothing can be added to it until you reopen it.
           </p>
         )}
         {unused ? null : month ? (
@@ -239,6 +231,7 @@ export function AccountPage() {
               selected={cycle.end}
               onPick={(end) => {
                 const picked = cycle.cycles.find((c) => c.end === end);
+                /* v8 ignore else -- @preserve: only a bill that is drawn is picked */
                 if (picked) pickCycle(picked);
               }}
             />

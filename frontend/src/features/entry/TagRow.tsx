@@ -35,8 +35,7 @@ export function TagRow({ tags, onTags, payee }: Props) {
   });
   const full = tags.length >= MAX_TAGS;
   const toggle = (name: string) => {
-    if (tags.includes(name)) onTags(tags.filter((t) => t !== name));
-    else if (!full) onTags([...tags, name]);
+    onTags(tags.includes(name) ? tags.filter((t) => t !== name) : [...tags, name].slice(0, MAX_TAGS));
   };
   const chip = (name: string) => {
     const on = tags.includes(name);

@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { fromMenu, pickKind } from "../../test/kinds";
 import { type Answers, calledPaths, renderInApp, SIGNED_IN } from "../../test/render";
@@ -448,5 +448,174 @@ describe("the form (2026-12-25)", () => {
     await userEvent.tab();
     expect(screen.queryByRole("region", { name: "The note" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Note" })).toBeInTheDocument();
+  });
+});
+
+describe("what is missing is asked for, and what is done is said", () => {
+  it("nothing is sent without an account", async () => {
+    const { fetch } = await screenWith();
+    await userEvent.type(screen.getByLabelText("Amount"), "30");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("every posting needs an account!");
+    expect(calledPaths(fetch)).not.toContain("/api/entries");
+  });
+
+  it("deleting asks first, and says what the server refused", async () => {
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { fetch } = await screenWith(
+      view({ editing: true, total: "30.00" }),
+      { ...SAVED, "/api/transactions/t1": [409, { detail: "This entry is on a settled bill." }] },
+      "t1",
+    );
+    const remove = screen.getByRole("button", { name: "Delete transaction" });
+    await userEvent.click(remove);
+    expect(calledPaths(fetch)).not.toContain("/api/transactions/t1");
+    ask.mockReturnValue(true);
+    await userEvent.click(remove);
+    expect(await screen.findByRole("alert")).toHaveTextContent("This entry is on a settled bill.");
+    ask.mockRestore();
+  });
+
+  it("the more menu closes when the screen changes its size, and stays for any key but Escape", async () => {
+    await screenWith();
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.keyboard("x");
+    expect(screen.getByRole("group", { name: "More to add" })).toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(screen.queryByRole("group", { name: "More to add" })).not.toBeInTheDocument();
+  });
+
+  it("many rows are drawn closer together", async () => {
+    const line = (choice: string, amount: string) => ({ choice, amount, category_id: null, posted_on: null });
+    await screenWith(
+      view({
+        kind: "other",
+        editing: true,
+        total: "60.00",
+        from_rows: [line(ids.bank, "10.00"), line(ids.card, "20.00"), line(ids.loan, "30.00")],
+        to_rows: [line(ids.fund, "10.00"), line(ids.home, "20.00"), line(ids.food, "30.00")],
+      }),
+      SAVED,
+      "t1",
+    );
+    expect(screen.getByTestId("entry-card").className).toMatch(/dense/);
+  });
+});
+
+describe("where an entry goes back to, and what it says", () => {
+  const shared = { contacts: [{ id: ids.ada, name: "Ada" }] };
+
+  it("a new one goes back where it was opened from; a transfer is just recorded", async () => {
+    const { router } = renderInApp(<EntryScreen form={view()} back="/tags" />, {
+      ...SIGNED_IN,
+      "/api/entries": [201, { transaction_id: "t1", recorded: "transfer" }],
+    });
+    await screen.findByLabelText("Amount");
+    await pickKind("Transfer");
+    await userEvent.type(screen.getByLabelText("Amount"), "50");
+    await choose("From", "Bank");
+    await choose("To", "Amex");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(await screen.findByText("Recorded")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/tags");
+  });
+
+  it("a shared bill keeps being shared when it turns out to be income, and an edit of it says so", async () => {
+    const form = view({
+      ...shared,
+      mode: "split",
+      editing: true,
+      total: "900.00",
+      from_rows: [{ choice: ids.bank, amount: "900.00", category_id: null, posted_on: null }],
+      expense_share: {
+        kind: "expense",
+        method: "equal",
+        self_value: null,
+        contacts: [{ contact_id: ids.ada, value: null }],
+      },
+    });
+    const { fetch } = await screenWith(
+      form,
+      { "/api/entries/t1": [200, { transaction_id: "t1", recorded: "expense" }] },
+      "t1",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(await screen.findByText("Transaction updated")).toBeInTheDocument();
+    expect(await bodySent(fetch)).toMatchObject({ total: "900.00", share: { kind: "expense" } });
+    await pickKind("Income");
+    expect(screen.getByRole("button", { name: "Kind: Income" })).toBeInTheDocument();
+  });
+
+  it("a split across categories waits for the share, and says why it can't be worked out", async () => {
+    const { fetch } = await screenWith(
+      view({
+        ...shared,
+        mode: "split",
+        total: "900.00",
+        from_rows: [{ choice: ids.bank, amount: "900.00", category_id: null, posted_on: null }],
+        to_rows: [
+          { choice: ids.food, amount: "600.00", category_id: null, posted_on: null },
+          { choice: ids.emi, amount: "300.00", category_id: null, posted_on: null },
+        ],
+        expense_share: {
+          kind: "expense",
+          method: "equal",
+          self_value: null,
+          contacts: [{ contact_id: ids.ada, value: null }],
+        },
+      }),
+      { ...SAVED, "/api/views/entry-share-preview": [400, { detail: "the shares come to more than the bill!" }] },
+    );
+    await waitFor(async () => {
+      await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+      expect(screen.getAllByRole("alert").at(-1)).toHaveTextContent("the shares come to more than the bill!");
+    });
+    expect(calledPaths(fetch)).not.toContain("/api/entries");
+  });
+
+  it("a shared income with no amount asks the server nothing yet", async () => {
+    const { fetch } = await screenWith(view({ ...shared, kind: "income", mode: "split" }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calledPaths(fetch).some((path) => path.includes("preview"))).toBe(false);
+  });
+});
+
+describe("a currency with no sign of its own", () => {
+  it("is named after what is over, and a row's amount is tidied as it is left", async () => {
+    await screenWith(view(), { ...SAVED, "/api/profile/": [200, { default_currency: "CHF" }] });
+    await userEvent.type(screen.getByLabelText("Amount"), "1000");
+    await chooseSeveral("Category", "Food", "EMI");
+    await type("Food", "0600.5");
+    await userEvent.tab();
+    expect(screen.getByLabelText("Amount for Food")).toHaveValue("600.50");
+    await type("EMI", "500");
+    expect(await screen.findByText("100.50 CHF over")).toBeInTheDocument();
+  });
+
+  it("before the currency is known, only the figure is said", async () => {
+    await screenWith(view());
+    await userEvent.type(screen.getByLabelText("Amount"), "1000");
+    await chooseSeveral("Category", "Food", "EMI");
+    await type("Food", "1200");
+    expect(await screen.findByText("200 over")).toBeInTheDocument();
+  });
+});
+
+describe("any account on either side", () => {
+  it("a new one made from the To side starts as spending, and from the From side as an account", async () => {
+    await screenWith();
+    await pickKind("Expense");
+    for (const [side, title] of [
+      ["To", "New category"],
+      ["From", "New account"],
+    ] as const) {
+      await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${side}`) }));
+      await userEvent.type(await screen.findByLabelText("Search or add new"), "Brand new");
+      await userEvent.click(await screen.findByRole("button", { name: /Brand new/ }));
+      expect(await screen.findByRole("dialog", { name: title })).toBeInTheDocument();
+      fireEvent(screen.getByRole("dialog", { name: title }), new Event("cancel", { cancelable: true }));
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -73,5 +73,31 @@ describe("Picker", () => {
     const sheet = await screen.findByRole("dialog", { name: "Paid from" });
     expect(within(sheet).getByRole("button", { name: /Food/ }).querySelector("svg")).not.toBeNull();
     expect(within(sheet).getByRole("button", { name: /Bank/ }).querySelector("svg")).toBeNull();
+  });
+});
+
+describe("choosing several", () => {
+  it("one ticked is an ordinary choice, and nothing ticked is still said when it began with several", async () => {
+    const onMany = vi.fn();
+    const onChange = picker({ onMany });
+    await userEvent.click(await screen.findByRole("button", { name: "Select" }));
+    await userEvent.click(screen.getByRole("button", { name: /Bank/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(ids.bank);
+    expect(onMany).not.toHaveBeenCalled();
+  });
+
+  it("starts with the choice already made ticked, but not one that is the other side's", async () => {
+    const onMany = vi.fn();
+    picker({ onMany, value: ids.bank });
+    await userEvent.click(await screen.findByRole("button", { name: "Select" }));
+    expect(screen.getByRole("dialog", { name: "1 selected" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Visa/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onMany).toHaveBeenCalledExactlyOnceWith([ids.bank, ids.card]);
+    cleanup();
+    picker({ onMany, value: ids.bank, otherSide: ids.bank });
+    await userEvent.click(await screen.findByRole("button", { name: "Select" }));
+    expect(screen.getByRole("dialog", { name: "0 selected" })).toBeInTheDocument();
   });
 });

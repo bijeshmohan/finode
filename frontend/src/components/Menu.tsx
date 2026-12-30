@@ -36,6 +36,7 @@ export function InfoNote({ open, onToggle, label, text }: HeldProps & { label: s
       className={styles.holder}
       open={open}
       onToggle={(event) => {
+        /* v8 ignore else -- @preserve: it only tells of a change */
         if (event.currentTarget.open !== open) onToggle(event.currentTarget.open);
       }}
     >

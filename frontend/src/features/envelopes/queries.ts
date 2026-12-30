@@ -1,6 +1,6 @@
 // The Envelopes area's server data: the Envelopes page, one envelope's page, and the changes (fill, move, fill several,
 // adding, changing and deleting an envelope). Every change refreshes all views.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
@@ -36,9 +36,10 @@ export function useEnvelopeInfo(envelopeId: string | undefined) {
   const api = useApi();
   return useQuery({
     queryKey: [...VIEWS, "envelope-info", envelopeId],
-    queryFn: () =>
-      data(api.GET("/api/envelopes/{envelope_id}", { params: { path: { envelope_id: envelopeId ?? "" } } })),
-    enabled: envelopeId !== undefined,
+    queryFn:
+      envelopeId === undefined
+        ? skipToken
+        : () => data(api.GET("/api/envelopes/{envelope_id}", { params: { path: { envelope_id: envelopeId } } })),
   });
 }
 
@@ -75,14 +76,16 @@ export function useMergePreview(envelopeId: string, into: string | null) {
   const api = useApi();
   return useQuery({
     queryKey: [...VIEWS, "envelope-merge", envelopeId, into],
-    queryFn: () =>
-      data(
-        api.POST("/api/envelopes/{envelope_id}/merge", {
-          params: { path: { envelope_id: envelopeId }, query: { dry_run: true } },
-          body: { into: into ?? "" },
-        }),
-      ),
-    enabled: into !== null,
+    queryFn:
+      into === null
+        ? skipToken
+        : () =>
+            data(
+              api.POST("/api/envelopes/{envelope_id}/merge", {
+                params: { path: { envelope_id: envelopeId }, query: { dry_run: true } },
+                body: { into },
+              }),
+            ),
   });
 }
 

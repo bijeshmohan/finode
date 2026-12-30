@@ -295,3 +295,81 @@ describe("Your data", () => {
     expect(screen.getAllByRole("button", { name: "Delete my account" })).toHaveLength(1);
   });
 });
+
+describe("what else can happen with one's data", () => {
+  it("nothing is erased unless confirmed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { fetch } = open();
+    await rowOpen(/^Erase my books/);
+    await userEvent.click(lastButton("Erase my books"));
+    expect(calls(fetch, "/api/erase")).toHaveLength(0);
+  });
+
+  it("a delete that was refused keeps what is held", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { queryClient } = open(
+      { "/api/delete-account": [400, { detail: "Type it to confirm." }] },
+      OPTIONS,
+      holdSome,
+    );
+    await rowOpen(/^Delete my account/);
+    await userEvent.click(lastButton("Delete my account"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Type it to confirm.");
+    expect(queryClient.getQueryState(["tags"])?.isInvalidated).toBe(false);
+  });
+
+  it("a preview that names nothing new says only what it holds", async () => {
+    const bare = {
+      ...READY,
+      new_accounts: undefined,
+      new_categories: undefined,
+      warnings: undefined,
+      errors: undefined,
+    };
+    open({ "/api/import": [200, bare] });
+    await rowOpen(/^Import/);
+    chooseFile("Ledger file", "books.ledger", "x");
+    await userEvent.click(screen.getByRole("button", { name: "Preview import" }));
+    expect(await screen.findByText("Ready to import")).toBeInTheDocument();
+    expect(screen.queryByText("New accounts and categories")).not.toBeInTheDocument();
+  });
+
+  it("new categories alone are listed too", async () => {
+    open({ "/api/import": [200, { ...READY, new_accounts: [] }] });
+    await rowOpen(/^Import/);
+    chooseFile("Ledger file", "books.ledger", "x");
+    await userEvent.click(screen.getByRole("button", { name: "Preview import" }));
+    expect(await screen.findByText("New accounts and categories")).toBeInTheDocument();
+  });
+
+  it("an import whose answer lists no errors refreshes everything held", async () => {
+    const bare = { ...READY, errors: undefined };
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { router } = open({ "/api/import": [200, bare] });
+    await rowOpen(/^Import/);
+    chooseFile("Ledger file", "books.ledger", "x");
+    await userEvent.click(screen.getByRole("button", { name: "Preview import" }));
+    await screen.findByText("Ready to import");
+    await userEvent.click(screen.getByRole("button", { name: /^Import 12/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/envelopes");
+    });
+  });
+
+  it("a refusal in no known shape says something went wrong", async () => {
+    open({ "/api/restore": [400, { detail: { errors: "broken" } }] });
+    await rowOpen(/^Backup/);
+    chooseFile("Backup file", "x.json", "{}");
+    await userEvent.click(screen.getByRole("button", { name: "Preview restore" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
+  });
+
+  it("a file taken away again is asked for", async () => {
+    open();
+    await rowOpen(/^Import/);
+    chooseFile("Ledger file", "books.ledger", "x");
+    fireEvent.change(screen.getByLabelText("Ledger file"), { target: { files: [] } });
+    await userEvent.click(screen.getByRole("button", { name: "Preview import" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a file first.");
+  });
+});

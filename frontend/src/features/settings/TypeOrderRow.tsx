@@ -23,6 +23,7 @@ function moved(order: TypeKey[], index: number, step: -1 | 1): TypeKey[] {
   const other = index + step;
   const here = next[index];
   const there = next[other];
+  /* v8 ignore next -- @preserve: no button moves a type past either end */
   if (here === undefined || there === undefined) return order;
   next[index] = there;
   next[other] = here;
@@ -43,7 +44,7 @@ export function TypeOrderRow() {
         {order.map((key, index) => (
           <li key={key}>
             <span className={styles.orderName}>
-              <CategoryIcon name={accountTypeIcons[key] ?? "tag"} />
+              <CategoryIcon name={accountTypeIcons[key]} />
               {NAMES[key]}
             </span>
             <span className={styles.orderButtons}>

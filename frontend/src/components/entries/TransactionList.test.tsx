@@ -104,3 +104,21 @@ describe("TransactionList", () => {
     expect(entry.querySelector('[data-icon="credit-card"]')).not.toBeNull();
   });
 });
+
+describe("rows that came out of order", () => {
+  it("still stand under their days, newest first, and a row with nothing more to say has no second line", async () => {
+    renderInApp(
+      <TransactionList
+        rows={[
+          row({ id: "a", title: "Old", date: "2026-11-11" }),
+          row({ id: "b", title: "New", date: "2026-11-13", line: [] }),
+          row({ id: "c", title: "Mid", date: "2026-11-12" }),
+        ]}
+        days={[]}
+        onOpen={vi.fn()}
+      />,
+    );
+    const days = await screen.findAllByRole("heading", { level: 3 });
+    expect(days.map((d) => d.textContent)).toEqual(["Today", "Yesterday", expect.stringContaining("11 Nov")]);
+  });
+});

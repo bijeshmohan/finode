@@ -112,6 +112,7 @@ export function AmountField({
         value={value}
         onChange={(event) => {
           const raw = event.target.value;
+          /* v8 ignore next -- @preserve: a text field always has its cursor somewhere */
           const at = event.target.selectionStart ?? raw.length;
           const clean = cleanAmount(raw, places);
           const next = groupAsTyped ? groupAmount(clean, grouping) : clean;

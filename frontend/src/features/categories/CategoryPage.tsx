@@ -20,7 +20,7 @@ import { Menu, MenuNote, menuStyles } from "../../components/Menu";
 import { monthBars, PeriodBars } from "../../components/PeriodBars";
 import { PeriodLine } from "../../components/PeriodLine";
 import look from "../../components/Page.module.css";
-import { monthLabel } from "../../lib/dates";
+import { closedDay, monthLabel } from "../../lib/dates";
 import { formatMoney } from "../../lib/money";
 import { safeNext } from "../../lib/safeNext";
 import { RegisterList } from "../../components/entries/RegisterList";
@@ -29,13 +29,6 @@ import { useOpenEntry } from "../../components/entries/useOpenEntry";
 import { type CategoryView, listOf, useCategory, useCategoryChange } from "./queries";
 import { useTabTitle } from "../../hooks/title";
 import { useGoBack } from "../../hooks/trail";
-
-const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function longDay(iso: string): string {
-  const [year = "", month = "1", day = ""] = iso.split("-");
-  return `${day} ${SHORT[Number(month) - 1] ?? ""} ${year}`;
-}
 
 function CategoryMenu({
   view,
@@ -197,7 +190,7 @@ export function CategoryPage() {
         )}
         {view.closed_on && (
           <p className={look.muted}>
-            Closed on {longDay(view.closed_on)}. Its history stays; nothing can be added to it until you restore it.
+            Closed on {closedDay(view.closed_on)}. Its history stays; nothing can be added to it until you restore it.
           </p>
         )}
         {error && (

@@ -40,9 +40,10 @@ export function startRows(
   return chosen.map((r, index): RowState => {
     const touched = r.amount !== null && !(all && index === chosen.length - 1);
     return {
+      /* v8 ignore next -- @preserve: only rows with a choice are left */
       ...rowFor(r.choice ?? ""),
       postedOn: r.posted_on,
-      amount: touched ? groupAmount((r.amount ?? "").replace(/\.0+$/, ""), grouping) : "",
+      amount: r.amount !== null && touched ? groupAmount(r.amount.replace(/\.0+$/, ""), grouping) : "",
       touched,
     };
   });

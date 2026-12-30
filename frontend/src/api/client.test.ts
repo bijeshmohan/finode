@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, data, makeClient } from "./client";
+import { leaveTo } from "../hooks/leave";
+import { ApiError, data, goToSignIn, makeClient } from "./client";
 import { messageOf } from "./messages";
 import { queryClient, retry } from "./queryClient";
+
+vi.mock("../hooks/leave", () => ({ leaveTo: vi.fn(), reload: vi.fn() }));
 
 function stubFetch(status: number, body: unknown) {
   const seen: Request[] = [];
@@ -101,5 +104,24 @@ describe("the query client", () => {
     expect(retry(0, new ApiError(503, "down"))).toBe(true);
     expect(retry(0, new TypeError("Failed to fetch"))).toBe(true);
     expect(retry(2, new TypeError("Failed to fetch"))).toBe(false);
+  });
+});
+
+describe("a session that ended", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+    vi.mocked(leaveTo).mockClear();
+  });
+
+  it("goes to sign in, and comes back to the same place after", () => {
+    window.history.replaceState(null, "", "/accounts/a1?month=2026-11#bill");
+    goToSignIn();
+    expect(leaveTo).toHaveBeenCalledExactlyOnceWith("/sign-in?next=%2Faccounts%2Fa1%3Fmonth%3D2026-11%23bill");
+  });
+
+  it("stays on the sign-in page when it is already there", () => {
+    window.history.replaceState(null, "", "/sign-in?next=%2Ftags");
+    goToSignIn();
+    expect(leaveTo).not.toHaveBeenCalled();
   });
 });

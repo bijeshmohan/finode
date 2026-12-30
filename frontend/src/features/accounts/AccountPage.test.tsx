@@ -2,9 +2,11 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { renderApp, SIGNED_IN } from "../../test/render";
+import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
+import { sentTo } from "../../test/sent";
+import { row } from "../../test/transactions";
 import { scrolling } from "../../test/scroll";
-import { account, entry, ids } from "../../test/accounts";
+import { account, card, entry, ids } from "../../test/accounts";
 
 const PAGE = `/api/views/accounts/${ids.hdfc}`;
 
@@ -123,5 +125,107 @@ describe("an account's page", () => {
     expect(await screen.findByRole("heading", { name: "This account is gone" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to Accounts" })).toHaveAttribute("href", "/accounts");
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a closed account", () => {
+  const REOPEN = `/api/accounts/${ids.hdfc}/reopen`;
+  const open = (over: Parameters<typeof account>[0], more: Answers) =>
+    renderApp(`/accounts/${ids.hdfc}`, {
+      ...SIGNED_IN,
+      [PAGE]: [200, account({ closed_on: "2026-11-05", ...over })],
+      ...more,
+    });
+
+  it("says when it was closed, and opens again from its menu", async () => {
+    const { fetch } = open({}, { [REOPEN]: [200, {}] });
+    expect(await screen.findByText(/^Closed on 05 Nov 2026\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("More actions"));
+    expect(screen.getByText("Reopen HDFC to use it again.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Reopen account" }));
+    expect(await screen.findByText("Account reopened")).toBeInTheDocument();
+    await sentTo(fetch, "POST", REOPEN);
+  });
+
+  it("with others inside speaks of them all, and says a refusal", async () => {
+    open({ has_children: true }, { [REOPEN]: [400, { detail: "reopen Cash first!" }] });
+    await userEvent.click(await screen.findByLabelText("More actions"));
+    expect(screen.getByText("Reopen HDFC and everything inside it to use them again.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Reopen account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("reopen Cash first!");
+  });
+});
+
+describe("what else an account's page says", () => {
+  const open = (view: ReturnType<typeof account>, more: Answers = {}) =>
+    renderApp(`/accounts/${ids.hdfc}`, { ...SIGNED_IN, [PAGE]: [200, view], ...more });
+
+  it("closing one with others inside names them, and not confirming closes nothing", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { fetch } = open(account({ has_children: true, balance: "0" }));
+    await userEvent.click(await screen.findByLabelText("More actions"));
+    expect(screen.getByText(/Closing it and everything inside it removes them from your lists/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close account" }));
+    expect(fetch.mock.calls.some(([r]) => r.method === "POST")).toBe(false);
+  });
+
+  it("its note opens beside the name", async () => {
+    open(account({ details: "Salary comes here", badge: "closed" }));
+    await userEvent.click(await screen.findByLabelText("About HDFC"));
+    expect(screen.getByText("Salary comes here")).toBeInTheDocument();
+    expect(screen.getByText("closed")).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("About HDFC"));
+    await waitFor(() => {
+      expect(screen.getByText("Salary comes here").closest("details")?.open).toBe(false);
+    });
+  });
+
+  it("with others under it lists them, and says what is on itself and what is coming up", async () => {
+    open(
+      account({
+        is_group: true,
+        cards: [card()],
+        direct: "120.00",
+        balance_after: "4700.00",
+        upcoming: [{ ...row({ id: "u1", title: "Rent", date: "2026-11-20" }), income: false }],
+        upcoming_total: "-300.00",
+      }),
+    );
+    expect(await screen.findByText(/120 posted directly to HDFC/)).toBeInTheDocument();
+    expect(screen.getByText(/4,700 after the 1 coming/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Accounts" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /HDFC/ })).toHaveAttribute("href", `/accounts/${ids.hdfc}`);
+  });
+
+  it("a card without its bill days offers to add them", async () => {
+    open(account({ can_set_days: true }));
+    expect(await screen.findByRole("link", { name: "Add the bill days" })).toHaveAttribute(
+      "href",
+      `/accounts/${ids.hdfc}/edit`,
+    );
+  });
+
+  it("an entry opens over the page, and a closed way in offers nothing to record", async () => {
+    const { router } = open(account({ entries: [entry("t1")] }), { "/api/views/transactions/t1": "never" });
+    await userEvent.click(await screen.findByRole("button", { name: /Swiggy/ }));
+    expect(router.state.location.search).toContain("t1");
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("one that never had an entry, and has no icon, shows no figure", async () => {
+    const month = {
+      month: "2026-11",
+      current: true,
+      owed: false,
+      opening: "0",
+      closing: "0",
+      money_in: "0",
+      money_out: "0",
+      next: null,
+    };
+    open(account({ month, icon: null, new_transaction_url: null }));
+    expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Record a transaction" })).not.toBeInTheDocument();
   });
 });

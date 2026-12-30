@@ -144,4 +144,45 @@ describe("a card's page, one billing cycle at a time", () => {
     expect(hero()).toHaveTextContent("Was due 20 Oct");
     expect(within(hero()).queryByRole("link", { name: "Pay bill" })).not.toBeInTheDocument();
   });
+
+  const show = (view: AccountView) =>
+    renderApp(`/accounts/${ids.visa}?cycle=${view.cycle?.end ?? ""}`, { ...SIGNED_IN, [PAGE]: [200, view] });
+
+  it("a bill that is late says since when, and one due soon still says when", async () => {
+    show({ ...card(THIS, "Swiggy"), bill: { ...BILL, days_to_due: -2, due_date: "2026-11-11" } });
+    expect(await screen.findByText(/bill overdue since 11 Nov/)).toBeInTheDocument();
+    show({ ...card(THIS, "Swiggy"), bill_soon: true });
+    expect(await screen.findByText(/bill due 20 Nov/)).toBeInTheDocument();
+  });
+
+  it("a bill paid in full says so, with what its rounding came to", async () => {
+    show({ ...card({ ...LAST, statement_balance: null }, "Croma"), bill: { ...BILL, bill: "0", rounded_by: "0.40" } });
+    expect(await screen.findByText(/nothing left to pay/)).toBeInTheDocument();
+    expect(hero()).toHaveTextContent(/0\.40\srounded/);
+    expect(within(hero()).queryByRole("link", { name: "Pay bill" })).not.toBeInTheDocument();
+  });
+
+  it("this cycle of a card with no bill says only what was spent", async () => {
+    show({ ...card(THIS, "Swiggy"), bill: null });
+    expect(await screen.findByText("Spent so far")).toBeInTheDocument();
+    expect(hero()).not.toHaveTextContent("in all");
+  });
+
+  it.each([
+    [THIS, "Nothing in this cycle yet"],
+    [LAST, "Nothing in this cycle"],
+  ])("a cycle with nothing in it leads to the nearest one that has", async (cycle, title) => {
+    show({ ...card(cycle, ""), entries: [], nearest: "2026-09-12" });
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Go to / })).toHaveAttribute(
+      "href",
+      `/accounts/${ids.visa}?cycle=2026-10-01`,
+    );
+  });
+
+  it("and to none when that one is before the first bill", async () => {
+    show({ ...card(THIS, ""), entries: [], nearest: "2020-01-01" });
+    expect(await screen.findByRole("heading", { name: "Nothing in this cycle yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Go to / })).not.toBeInTheDocument();
+  });
 });

@@ -52,7 +52,10 @@ function Body({ onClose, pots, ...start }: Omit<MoveSheetProps, "open" | "title"
   const [picking, setPicking] = useState<"From" | "To" | null>(null);
   const [short, setShort] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const pot = (id: string | null) => pots.find((p) => p.id === id);
+  const nameOf = (id: string | null) => {
+    /* v8 ignore next -- @preserve: every envelope that can be chosen is one of the pots */
+    return pots.find((p) => p.id === id)?.name ?? "Unallocated";
+  };
   const groups = [
     {
       title: "Envelopes",
@@ -66,12 +69,12 @@ function Body({ onClose, pots, ...start }: Omit<MoveSheetProps, "open" | "title"
         type="button"
         className={form.pick}
         aria-haspopup="dialog"
-        aria-label={`${label}: ${pot(value)?.name ?? "Unallocated"}`}
+        aria-label={`${label}: ${nameOf(value)}`}
         onClick={() => {
           setPicking(label);
         }}
       >
-        <span>{pot(value)?.name ?? "Unallocated"}</span>
+        <span>{nameOf(value)}</span>
       </button>
     </div>
   );
@@ -123,7 +126,7 @@ function Body({ onClose, pots, ...start }: Omit<MoveSheetProps, "open" | "title"
       />
       {short && (
         <p className={form.error} role="alert">
-          That is more than {pot(from)?.name ?? "the envelope"} holds: it will be short. Move it anyway?
+          That is more than {nameOf(from)} holds: it will be short. Move it anyway?
         </p>
       )}
       {problem && (

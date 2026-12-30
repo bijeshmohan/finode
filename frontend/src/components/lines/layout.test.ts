@@ -153,3 +153,25 @@ describe("the rest", () => {
     expect(body(three).problem).toBe("Enter an amount for Food, or take it off.");
   });
 });
+
+describe("an amount that is missing", () => {
+  it("is asked for by the side's name when nothing is chosen, and by the envelope's", () => {
+    const gone = entry({ credit: [row(ids.bank)], debit: [row("closed"), row(ids.emi)] });
+    expect(body(gone).problem).toMatch(/^Enter an amount for .+, or take it off\.$/);
+    const two = entry({ credit: [row(ids.bank)], debit: [row(ids.food)], envelopes: [row(FOOD), row(HOME)] });
+    expect(body(two).problem).toMatch(/^Enter an amount for .+, or take it off\.$/);
+    const unknown = entry({ credit: [row(ids.bank)], debit: [row(ids.food)], envelopes: [row("gone"), row(HOME)] });
+    expect(body(unknown).problem).toBe("Enter an amount for the envelope, or take it off.");
+  });
+
+  it("a part never typed for a share keeps saying so when its rows change", () => {
+    const state = entry({ total: "", credit: [row(ids.bank)], debit: [row(ids.food)] });
+    const laid = lay(state);
+    const typed = { ...state, typedFor: { debit: "500" } };
+    expect(withRows(typed, "debit", { ...laid, typesFor: { ...laid.typesFor, debit: "" } }, (r) => r).typedFor).toEqual(
+      {
+        debit: "500",
+      },
+    );
+  });
+});

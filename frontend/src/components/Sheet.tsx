@@ -110,6 +110,7 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
 
   useEffect(() => {
     const element = dialog.current;
+    /* v8 ignore next -- @preserve: the dialog is always drawn */
     if (!element) return;
     if (open && !element.open) {
       if (panel) element.show();
@@ -156,8 +157,7 @@ export function Sheet({ open, onClose, title, showTitle = true, panelOnWide = fa
       data-typing={typing ? "" : undefined}
       onPointerDownCapture={(event) => {
         // Only this sheet's own Save: a press in a sheet opened from inside this one passes through here too.
-        const target = event.target instanceof Element ? event.target : null;
-        const button = target?.closest<HTMLButtonElement>('button[type="submit"]') ?? null;
+        const button = (event.target as Element).closest<HTMLButtonElement>('button[type="submit"]');
         pressedSubmit.current = button?.closest("dialog") === event.currentTarget ? button : null;
       }}
       onPointerDown={(event) => {

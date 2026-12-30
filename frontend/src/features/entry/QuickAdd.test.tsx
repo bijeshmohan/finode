@@ -126,3 +126,22 @@ describe("adding from the picker", () => {
     expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Account");
   });
 });
+
+describe("the kind a new account starts with", () => {
+  it("is the first there is when the side's own is not offered", async () => {
+    await screenWith(
+      view({ account_types: [{ key: "liabilities.cards", name: "Credit", icon: "credit-card", root: "Liabilities" }] }),
+      {},
+    );
+    const sheet = await openNew("From", "account");
+    expect(within(sheet).getByRole("radio", { name: "Credit" })).toBeInTheDocument();
+  });
+
+  it("with no kinds to give, nothing is sent", async () => {
+    const { fetch } = await screenWith(view({ account_types: [] }), {});
+    const sheet = await openNew("From", "account");
+    await userEvent.type(within(sheet).getByLabelText("Name"), "Pluxee");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Add account" }));
+    expect(fetch.mock.calls.some(([r]) => new URL(r.url).pathname === "/api/accounts/")).toBe(false);
+  });
+});

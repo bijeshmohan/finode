@@ -54,6 +54,7 @@ export function useFreshPreview(ask: SharePreviewAsk | null) {
   const query = useQuery({
     queryKey: [...VIEWS, "share-preview", asked],
     queryFn: () => {
+      /* v8 ignore next -- @preserve: `enabled` keeps it from asking */
       if (asked === null) throw new Error("nothing to preview");
       return data(api.POST("/api/views/entry-share-preview", { body: asked }));
     },

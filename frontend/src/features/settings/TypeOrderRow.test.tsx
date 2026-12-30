@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
+import { sentTo } from "../../test/sent";
 
 const START = ["assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan"];
 const MOVED = ["liabilities.cards", "assets.cash", "assets.investment", "liabilities.loan"];
@@ -71,5 +72,14 @@ describe("the order of the account types", () => {
     await userEvent.click(within(list).getByRole("button", { name: "Move Credit up" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("give each of the account types once!");
     expect(names(list)).toEqual(["Cash", "Credit", "Reserve", "Loan"]);
+  });
+});
+
+describe("moving a type down", () => {
+  it("swaps it with the one under it", async () => {
+    const { fetch } = open({ "/api/profile/": [200, profile(START)] });
+    const list = await screen.findByRole("list", { name: "Order of account types" });
+    await userEvent.click(within(list).getByRole("button", { name: "Move Cash down" }));
+    expect(await sentTo(fetch, "PATCH", "/api/profile/")).toEqual({ account_type_order: MOVED });
   });
 });

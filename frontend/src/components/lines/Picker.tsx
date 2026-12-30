@@ -25,8 +25,6 @@ interface PickerProps {
   taken?: string[];
   /** The names of the sheet's search field; "Search or add new" where a new one can be made from what was typed. */
   searchLabel?: string;
-  /** A word after each option's figure ("120 left", on Move money). */
-  suffix?: string;
   /** What an option holds, drawn by the caller (an envelope's "₹6,000 left"). */
   figure?: (option: PickGroup["options"][number]) => ReactNode;
   /** Offer to make a new one ("＋ New account"): what is made, and what to do when it is pressed. */
@@ -52,7 +50,6 @@ export function Picker({
   taken = [],
   searchLabel = "Search",
   clearable,
-  suffix,
   figure,
   onNew,
   onMany,
@@ -79,6 +76,7 @@ export function Picker({
 
   const tick = (id: string) => {
     setTicked((now) => {
+      /* v8 ignore next -- @preserve: only a sheet that is choosing several has ticks */
       const was = now ?? [];
       return was.includes(id) ? was.filter((t) => t !== id) : [...was, id];
     });
@@ -87,7 +85,8 @@ export function Picker({
     const chosen = order.filter((id) => ticked?.includes(id));
     setSearch("");
     setTicked(null);
-    if (chosen.length === 1 && !startTicked) onChange(chosen[0] ?? null);
+    const [first] = chosen;
+    if (first !== undefined && chosen.length === 1 && !startTicked) onChange(first);
     else onMany?.(chosen);
     onClose();
   };
@@ -174,10 +173,7 @@ export function Picker({
                 {figure
                   ? figure(option)
                   : option.balance !== null && (
-                      <span className={styles.balance}>
-                        {formatMoney(option.balance, grouping)}
-                        {suffix ? ` ${suffix}` : ""}
-                      </span>
+                      <span className={styles.balance}>{formatMoney(option.balance, grouping)}</span>
                     )}
               </button>
             ))}

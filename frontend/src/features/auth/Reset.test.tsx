@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { type Answers, calledPaths, renderApp, SIGNED_IN } from "../../test/render";
+import { sentTo } from "../../test/sent";
 
 const ON: Answers = { "/api/auth/options": [200, { signup_enabled: false, reset_enabled: true, test_notice: false }] };
 
@@ -78,5 +79,56 @@ describe("choosing a new password", () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(calledPaths(fetch).filter((p) => p === "/api/auth/reset")).toHaveLength(1);
+  });
+});
+
+describe("a new password with two-step sign-in", () => {
+  const NEEDS: Answers = {
+    ...ON,
+    "/api/auth/reset": [403, { detail: { message: "Type the code.", code: "code-needed" } }],
+  };
+
+  it("asks for the code, and sends it with the password chosen", async () => {
+    const { fetch } = renderApp("/reset?token_hash=abc", {
+      ...SIGNED_IN,
+      ...NEEDS,
+      "/api/auth/reset/code": [204, null],
+    });
+    await choose();
+    await userEvent.type(await screen.findByLabelText("Code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await sentTo(fetch, "POST", "/api/auth/reset/code")).toEqual({
+      password: "correct horse",
+      confirm_password: "correct horse",
+      code: "123456",
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("Your password was changed.");
+  });
+
+  it("going back starts with a new link", async () => {
+    const { router } = renderApp("/reset?token_hash=abc", NEEDS);
+    await choose();
+    await userEvent.click(await screen.findByRole("button", { name: "Back" }));
+    expect(router.state.location.pathname).toBe("/forgot");
+  });
+});
+
+describe("a new password that is refused", () => {
+  it("stays on the form with the server's words", async () => {
+    const { router } = renderApp("/reset?token_hash=abc", {
+      ...ON,
+      "/api/auth/reset": [400, { detail: "Too short." }],
+    });
+    await choose();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too short.");
+    expect(router.state.location.pathname).toBe("/reset");
+  });
+
+  it("where resets were switched off meanwhile, leads to signing in", async () => {
+    const { router } = renderApp("/reset?token_hash=abc", { ...ON, "/api/auth/reset": [404, { detail: "Not Found" }] });
+    await choose();
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe("/sign-in");
+    });
   });
 });

@@ -131,6 +131,13 @@ describe("signing up", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
+    it("going back leaves the form as it was typed", async () => {
+      renderApp("/sign-up", OPEN);
+      await toTheCode();
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(await screen.findByLabelText("Email")).toHaveValue("new@example.com");
+    });
+
     it("signing in before the code asks for it", async () => {
       renderApp("/sign-in", {
         ...OPEN,

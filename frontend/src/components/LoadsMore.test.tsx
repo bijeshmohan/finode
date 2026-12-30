@@ -61,3 +61,26 @@ describe("the end of a list with more to come", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("the end of a list still off the screen", () => {
+  it("asks for nothing when the browser says it is not in view", () => {
+    let say: (entries: { isIntersecting: boolean }[]) => void = () => undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: typeof say) {
+          say = callback;
+        }
+        observe() {
+          say([{ isIntersecting: false }]);
+        }
+        disconnect() {
+          /* nothing to stop */
+        }
+      },
+    );
+    const paged = list();
+    render(<LoadsMore list={paged} />);
+    expect(paged.fetchNextPage).not.toHaveBeenCalled();
+  });
+});

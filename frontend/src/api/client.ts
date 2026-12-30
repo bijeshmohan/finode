@@ -2,6 +2,7 @@
 // X-Finode header the API asks of every change (see docs/architecture/mcp-and-auth.md, "Cookie sessions on /api").
 import createClient, { type Client, type Middleware } from "openapi-fetch";
 
+import { leaveTo } from "../hooks/leave";
 import { appVersion } from "../lib/version";
 import type { paths } from "./schema";
 
@@ -52,10 +53,11 @@ export async function data<T>(call: Promise<{ data?: T; error?: unknown; respons
   return body as T;
 }
 
-function goToSignIn(): void {
-  if (window.location.pathname === "/sign-in") return;
-  const next = window.location.pathname + window.location.search + window.location.hash;
-  window.location.assign(`/sign-in?next=${encodeURIComponent(next)}`);
+export function goToSignIn(): void {
+  const { pathname, search, hash } = window.location;
+  if (pathname === "/sign-in") return;
+  const next = pathname + search + hash;
+  leaveTo(`/sign-in?next=${encodeURIComponent(next)}`);
 }
 
 // The app and the API share one address: every call is to /api on the page's own origin.

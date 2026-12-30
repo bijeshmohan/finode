@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Sheet } from "./Sheet";
 
@@ -177,5 +177,113 @@ describe("Sheet", () => {
     fireEvent.pointerDown(screen.getByRole("dialog"));
     fireEvent.click(screen.getByRole("dialog"));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a sheet that is a panel at the side of a wide screen", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const panel = (onClose: () => void) => (
+    <Sheet open onClose={onClose} title="Coffee" panelOnWide>
+      details
+    </Sheet>
+  );
+
+  it("leaves the page beside it in use, and closes with its cross or Escape, not a click elsewhere", () => {
+    const onClose = vi.fn();
+    const { unmount } = render(panel(onClose));
+    const dialog = screen.getByRole("dialog", { name: "Coffee" });
+    expect(dialog).toHaveAttribute("data-side-panel");
+    fireEvent.click(dialog);
+    fireEvent.keyDown(document, { key: "a" });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    unmount();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("typing in a sheet", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it("is over a moment after the field is left", () => {
+    vi.useFakeTimers();
+    render(
+      <Sheet open onClose={vi.fn()} title="Coffee">
+        <input aria-label="Amount" />
+        <button type="button">Other</button>
+      </Sheet>,
+    );
+    const dialog = screen.getByRole("dialog");
+    fireEvent.focusIn(screen.getByRole("button", { name: "Other" }));
+    expect(dialog).not.toHaveAttribute("data-typing");
+    fireEvent.focusIn(screen.getByLabelText("Amount"));
+    fireEvent.focusOut(screen.getByRole("button", { name: "Other" }));
+    fireEvent.focusOut(screen.getByLabelText("Amount"));
+    expect(dialog).toHaveAttribute("data-typing");
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(dialog).not.toHaveAttribute("data-typing");
+  });
+
+  it("a tap on the dimmed area puts the keyboard away even when the field went away under the finger", () => {
+    const onClose = vi.fn();
+    render(
+      <Sheet open onClose={onClose} title="Coffee">
+        <input aria-label="Amount" />
+      </Sheet>,
+    );
+    const field = screen.getByLabelText("Amount");
+    field.focus();
+    fireEvent.pointerDown(screen.getByRole("dialog"));
+    field.blur();
+    fireEvent.click(screen.getByRole("dialog"));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)", "0.75rem"],
+    ["Mozilla/5.0 (Linux; Android 16)", "0px"],
+  ])("the sheet stands on the keyboard: %s", async (agent, bar) => {
+    vi.useFakeTimers();
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0 });
+    vi.stubGlobal("visualViewport", viewport);
+    vi.resetModules();
+    const { Sheet: Fresh } = await import("./Sheet");
+    render(
+      <Fresh open onClose={vi.fn()} title="Coffee">
+        <input aria-label="Amount" />
+      </Fresh>,
+    );
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue("--kb")).toBe("0px");
+    act(() => {
+      screen.getByLabelText("Amount").focus();
+    });
+    viewport.height = window.innerHeight - 300;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(root.getPropertyValue("--kb")).toBe("300px");
+    expect(root.getPropertyValue("--kb-bar")).toBe(bar);
+    expect(root.getPropertyValue("--vvh")).toBe(`${String(viewport.height)}px`);
+    act(() => {
+      screen.getByLabelText("Amount").blur();
+      vi.advanceTimersByTime(700);
+    });
+    expect(root.getPropertyValue("--kb")).toBe("0px");
   });
 });

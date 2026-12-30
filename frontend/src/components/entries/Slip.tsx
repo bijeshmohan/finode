@@ -39,7 +39,7 @@ interface Item {
   name: string;
   sub?: string | undefined;
   /** Shown when the group has several lines, or this one is not the entry's whole amount. */
-  amount?: string | undefined;
+  amount: string;
   sign?: Sign;
   to?: string | undefined;
   onClick?: (() => void) | undefined;
@@ -79,7 +79,7 @@ function accountItem(line: Line, today: string): Item {
   if (line.contact_id) to = `/contacts/${line.contact_id}`;
   else if (line.account_id && line.icon !== OPENING) to = `/accounts/${line.account_id}`;
   return {
-    key: `${line.account_id ?? line.name}-${line.amount}`,
+    key: `${String(line.account_id)}-${line.name}-${line.amount}`,
     icon: lineIcon(line),
     name: line.name,
     sub: line.posted_on ? `on ${shortDate(line.posted_on, today)}` : undefined,
@@ -107,7 +107,7 @@ function ItemRow({ item, withAmount }: { item: Item; withAmount: boolean }) {
         <span className={item.missing ? styles.quiet : styles.name}>{item.name}</span>
         {item.sub && <span className={styles.sub}>{item.sub}</span>}
       </span>
-      {withAmount && item.amount !== undefined && (
+      {withAmount && (
         <span className={`${styles.amount} ${item.sign === "+" ? styles.income : ""}`.trim()}>
           <SignedAmount value={size(item.amount)} sign={item.sign ?? ""} />
         </span>
@@ -151,7 +151,7 @@ interface SlipProps {
 export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
   const today = useToday();
   const cash = useSignedMoney();
-  const money = (amount: string) => cash(size(amount), amount.startsWith("-") ? "−" : "");
+  const money = (amount: string) => cash(amount, "");
   const { row, categories: c, envelopes: e } = d;
   const month = row.date.slice(0, 7);
 
@@ -290,7 +290,7 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
               <ItemRow
                 key={item.key}
                 item={item}
-                withAmount={always || items.length > 1 || !sameAmount(size(item.amount ?? ""), size(row.amount))}
+                withAmount={always || items.length > 1 || !sameAmount(size(item.amount), size(row.amount))}
               />
             ))}
             {label === "Category" && !c.editable && c.reason && <p className={styles.reason}>{c.reason}</p>}

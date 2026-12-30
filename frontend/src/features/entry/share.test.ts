@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { expenseBody, incomeBody } from "./share";
+import { expenseBody, incomeBody, startExpense, startIncome } from "./share";
 
 const bill = {
   contacts: [{ contactId: "ada", value: "1" }],
@@ -26,5 +26,40 @@ describe("what a Split sends", () => {
         contacts: [{ contactId: "ada", theirs: "−4,000", received: "" }],
       }),
     ).toMatchObject({ contacts: [{ contact_id: "ada", theirs: "-4000", received: null }] });
+  });
+});
+
+describe("a Split opened again", () => {
+  it("starts from what was recorded, with nothing for what was never typed", () => {
+    expect(
+      startExpense(
+        { kind: "expense", method: "exact", self_value: "1500", contacts: [{ contact_id: "ada", value: null }] },
+        "indian",
+      ),
+    ).toEqual({ method: "exact", selfValue: "1,500", contacts: [{ contactId: "ada", value: "" }] });
+    expect(
+      startIncome(
+        {
+          kind: "income",
+          category_id: "salary",
+          account_id: "bank",
+          contacts: [{ contact_id: "ada", theirs: "4000", received: null }],
+        },
+        "indian",
+      ),
+    ).toEqual({
+      categoryId: "salary",
+      accountId: "bank",
+      contacts: [{ contactId: "ada", theirs: "4,000", received: "" }],
+    });
+  });
+
+  it("starts with nobody when the server names nobody", () => {
+    expect(startExpense({ kind: "expense", method: "equal" }, "indian")).toEqual({
+      method: "equal",
+      selfValue: "",
+      contacts: [],
+    });
+    expect(startIncome({ kind: "income" }, "indian")).toEqual({ categoryId: null, accountId: null, contacts: [] });
   });
 });

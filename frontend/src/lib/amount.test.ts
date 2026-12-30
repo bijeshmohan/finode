@@ -48,3 +48,9 @@ describe("groupAmount", () => {
     expect(groupingFor(null)).toBe("western");
   });
 });
+
+describe("tidying what was typed without a whole part", () => {
+  it("puts the nought before the point", () => {
+    expect(tidyAmount(".5", 2)).toBe("0.50");
+  });
+});

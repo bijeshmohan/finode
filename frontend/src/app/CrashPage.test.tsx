@@ -1,10 +1,11 @@
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { reload } from "../hooks/leave";
 import { readCrashChoice } from "../lib/crashes";
 import { calledPaths, renderApp, SIGNED_IN } from "../test/render";
+import { PlainCrashPage } from "./CrashPage";
 
 vi.mock("../hooks/leave", () => ({ reload: vi.fn(), leaveTo: vi.fn() }));
 // A page that stops working as it is drawn, somewhere else each time (a report is sent once per place).
@@ -78,5 +79,54 @@ describe("a page that stops working", () => {
     await waitFor(() => {
       expect(calledPaths(fetch)).toContain("/api/crashes");
     });
+  });
+});
+
+describe("what is told of an error, and what is not", () => {
+  const at = (n: number) =>
+    `Error: x\n    at tap (${window.location.origin}/assets/index-B1x.js:${String(n)}:${String(line)})`;
+  const crashes = (fetch: ReturnType<typeof renderApp>["fetch"]) =>
+    calledPaths(fetch).filter((p) => p === "/api/crashes").length;
+  function refuse(reason: unknown) {
+    window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason }));
+  }
+
+  it("a promise that failed is told of once, a lost connection never", async () => {
+    localStorage.setItem("finode_crash_reports", "on");
+    const { fetch } = renderApp("/settings", ANSWERS);
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    refuse(new TypeError("Failed to fetch"));
+    // Not finode's own code: an extension's, or a thrown text.
+    refuse("thrown text");
+    const error = new Error("x");
+    error.stack = at(20);
+    refuse(error);
+    refuse(error);
+    await waitFor(() => {
+      expect(crashes(fetch)).toBe(1);
+    });
+  });
+
+  it("a report that cannot be sent is dropped", async () => {
+    localStorage.setItem("finode_crash_reports", "on");
+    const { fetch } = renderApp("/settings", { ...ANSWERS, "/api/crashes": new TypeError("Failed to fetch") });
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    const error = new Error("x");
+    error.stack = at(30);
+    refuse(error);
+    await waitFor(() => {
+      expect(crashes(fetch)).toBe(1);
+    });
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+  });
+});
+
+describe("a page outside the app's frame that stops working", () => {
+  it("says the books are safe and offers to load it again, asking nothing", async () => {
+    render(<PlainCrashPage />);
+    expect(screen.getByText("Your books are safe.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send and reload" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

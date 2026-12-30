@@ -182,3 +182,38 @@ describe("AI assistants", () => {
     expect(screen.getByText(/claude mcp add/)).toHaveTextContent("Bearer YOUR_TOKEN");
   });
 });
+
+describe("changing what an assistant may do", () => {
+  const TOKENS = `/api/assistants/tokens/${TOKEN.id}`;
+  const APPS = `/api/assistants/apps/${APP.id}`;
+
+  it("makes an app read only at once, and lets a token change accounts after asking", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { fetch } = open({ [`${APPS}/access`]: [200, {}], [`${TOKENS}/access`]: [200, {}] });
+    await userEvent.click(within(await item("Claude")).getByRole("button", { name: "Make read only" }));
+    expect(await sent(fetch, `${APPS}/access`)).toEqual({ scope: "read" });
+    await userEvent.click(within(await item("Claude Desktop")).getByRole("button", { name: "Allow account changes" }));
+    expect(await sent(fetch, `${TOKENS}/access`)).toEqual({ scope: "manage" });
+  });
+
+  it("nothing changes unless confirmed", async () => {
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { fetch } = open();
+    const token = within(await item("Claude Desktop"));
+    for (const name of ["Allow changes", "Allow account changes", "Revoke"])
+      await userEvent.click(token.getByRole("button", { name }));
+    await userEvent.click(within(await item("Claude")).getByRole("button", { name: "Disconnect" }));
+    expect(ask).toHaveBeenCalledTimes(4);
+    expect(fetch.mock.calls.some(([r]) => r.method === "POST")).toBe(false);
+  });
+
+  it("a refusal is said, and an access of no known name is shown as it is", async () => {
+    open(
+      { [`${APPS}/access`]: [400, { detail: "not now!" }] },
+      view({ apps: [{ ...APP, scope: "manage" }], tokens: [{ ...TOKEN, scope: "admin" }] }),
+    );
+    expect(await item("Claude Desktop")).toHaveTextContent("admin");
+    await userEvent.click(within(await item("Claude")).getByRole("button", { name: "Make read only" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("not now!");
+  });
+});

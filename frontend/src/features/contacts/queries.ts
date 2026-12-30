@@ -1,7 +1,7 @@
 // The Contacts pages' server data: the list, a contact's page and one of their entries, and the changes (reversing an
 // entry, archiving, restoring, removing, adding and editing a contact, an opening balance). Every change refreshes all
 // views.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
@@ -100,8 +100,10 @@ export function useContactDetails(contactId: string | undefined) {
   const api = useApi();
   return useQuery({
     queryKey: [...VIEWS, "contact-details", contactId ?? ""],
-    queryFn: () => data(api.GET("/api/contacts/{contact_id}", { params: { path: { contact_id: contactId ?? "" } } })),
-    enabled: contactId !== undefined,
+    queryFn:
+      contactId === undefined
+        ? skipToken
+        : () => data(api.GET("/api/contacts/{contact_id}", { params: { path: { contact_id: contactId } } })),
     staleTime: 0,
   });
 }

@@ -72,6 +72,7 @@ function rescaled(rows: RowState[], from: string, whole: string, places: number)
     whole,
     places,
   );
+  /* v8 ignore next -- @preserve: there is an amount for every row */
   return rows.map((r, index) => (r.touched ? { ...r, amount: amounts[index] ?? "" } : r));
 }
 
@@ -145,6 +146,7 @@ export function layOut(state: LinesState, groups: PickGroup[], places: number, b
 /** A part's rows with the amounts that are drawn. */
 export function asDrawn(now: LinesState, part: Part, laid: Layout): RowState[] {
   if (!laid.scaled.includes(part)) return now[part];
+  /* v8 ignore next -- @preserve: every row is laid out */
   return now[part].map((r) => ({ ...r, amount: laid[part].find((d) => d.key === r.key)?.amount ?? r.amount }));
 }
 

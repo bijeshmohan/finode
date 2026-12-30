@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { chooseTheme, readTheme } from "./theme";
 
@@ -29,5 +29,23 @@ describe("the theme", () => {
   it("something else in storage is matching the device", () => {
     localStorage.setItem("finode_theme", "purple");
     expect(readTheme()).toBe("auto");
+  });
+});
+
+describe("a browser that keeps nothing (a private window)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("matches the device, and a choice still holds for this visit", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    expect(readTheme()).toBe("auto");
+    chooseTheme("dark");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 });
