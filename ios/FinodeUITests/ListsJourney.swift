@@ -11,7 +11,7 @@ final class ListsJourney: Journey {
         tap("Transactions", "Filter")
         type("Search", "nothing like it")
         shows("No match for “nothing like it”.")
-        type("Search", "")
+        tap("close")
         tap("HDFC", part: true)
         tap("Category")
         tap("Dining", part: true)
@@ -48,17 +48,30 @@ final class ListsJourney: Journey {
         shows("Your first transaction was on", part: true)
     }
 
-    func testALongMonthIsReadAsItIsScrolled() async throws {
+    private func longMonth() async throws {
         try await household { api in for n in 0..<70 { try await api.spend("Tea \(n)", "\(n + 1)") } }
         start()
+    }
+
+    /// Down to the first of the seventy, which comes only as the list is scrolled.
+    private func toTheFirst(line: UInt = #line) {
+        let first = app.staticTexts["Tea 0"]
+        for _ in 0..<12 where !first.exists { app.swipeUp(velocity: .fast) }
+        XCTAssertTrue(first.waitForExistence(timeout: 5), line: line)
+    }
+
+    func testALongMonthIsReadAsItIsScrolled() async throws {
+        try await longMonth()
         tap("Transactions")
         shows("Tea 69", part: true)
-        for _ in 0..<12 where !app.staticTexts["Tea 0"].exists { app.swipeUp(velocity: .fast) }
-        XCTAssertTrue(app.staticTexts["Tea 0"].waitForExistence(timeout: 5))
+        toTheFirst()
+    }
+
+    func testAnAccountsLongMonthIsReadAsItIsScrolled() async throws {
+        try await longMonth()
         tap("Accounts")
         tap("HDFC", part: true)
-        for _ in 0..<12 where !app.staticTexts["Tea 0"].exists { app.swipeUp(velocity: .fast) }
-        XCTAssertTrue(app.staticTexts["Tea 0"].waitForExistence(timeout: 5))
+        toTheFirst()
     }
 
     func testATagIsRenamedMergedAndDeletedFromItsPage() async throws {
@@ -71,7 +84,7 @@ final class ListsJourney: Journey {
         go("Tags")
         tap("treat", part: true)
         tap("More", "Rename or merge")
-        app.alerts.textFields.firstMatch.typeText("dinner out")
+        type("Name", "dinner out")
         tap("Rename")
         try await soon("renamed") { try await Set(books.tags().map(\.tag)) == ["trip", "dinner-out"] }
         tap("More", "Filter", "Clear all")

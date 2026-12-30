@@ -8,9 +8,16 @@ class Journey: XCTestCase {
     let app = XCUIApplication()
     private(set) var site: Site!
     private var folder: URL!
+    /// Something was not so: what comes after it is let go. (Stopping at once, `continueAfterFailure = false`, leaves an
+    /// async test hanging until its time is up.)
+    nonisolated(unsafe) private var broken = false
+
+    nonisolated override func record(_ issue: XCTIssue) {
+        super.record(issue)
+        broken = true
+    }
 
     override func setUp() async throws {
-        continueAfterFailure = false
         folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         site = try await Site()
@@ -65,7 +72,7 @@ class Journey: XCTestCase {
     func start(again: Bool = false) {
         app.launchEnvironment = ["FINODE_TEST_BOOKS": file.path, "FINODE_TEST_SERVER": site.address]
         if again { app.launchEnvironment["FINODE_TEST_AGAIN"] = "1" }
-        app.launchArguments = ["-AppleLanguages", "(en-IN)", "-AppleLocale", "en_IN"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
         app.launch()
     }
 
@@ -105,9 +112,19 @@ class Journey: XCTestCase {
 
     /// How far down the list in front is, "0%" to "100%"; nil: nothing scrolls. Swiped past its end, a sheet goes away.
     private var far: String? {
-        let bars = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Vertical scroll bar'"))
-        let count = bars.count
-        return count == 0 ? nil : bars.element(boundBy: count - 1).value as? String
+        var last: String?
+        look { if $0.label.hasPrefix("Vertical scroll bar") { last = $0.value as? String } }
+        return last
+    }
+
+    /// Every element on screen, read in one go: asking for each takes a while.
+    private func look(_ at: (XCUIElementSnapshot) -> Void) {
+        guard let whole = try? app.snapshot() else { return }
+        func walk(_ one: XCUIElementSnapshot) {
+            at(one)
+            one.children.forEach(walk)
+        }
+        walk(whole)
     }
 
     /// Down the list in front to its end, then up to its top, until `found`.
@@ -128,7 +145,7 @@ class Journey: XCTestCase {
     @discardableResult
     func shows(_ words: String, part: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let one = app.descendants(matching: .any).matching(called(words, part)).firstMatch
-        if there(one, within: 5) { return one }
+        if broken || there(one, within: 5) { return one }
         let seen = screen()
         if scroll({ there(one, within: 0.5) ? one : nil }) == nil { fail("“\(words)” is not there.", seen, file, line) }
         return one
@@ -136,21 +153,18 @@ class Journey: XCTestCase {
 
     func gone(_ words: String, part: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let one = app.descendants(matching: .any).matching(called(words, part)).firstMatch
-        if !one.waitForNonExistence(timeout: 8) { fail("“\(words)” is still there.", nil, file, line) }
+        if !broken, !one.waitForNonExistence(timeout: 8) { fail("“\(words)” is still there.", nil, file, line) }
     }
 
     private static let taps: [XCUIElement.ElementType] = [.button, .menuItem, .switch, .cell, .link, .segmentedControl, .textField, .secureTextField, .textView, .searchField, .staticText, .other]
 
-    /// What kinds of element are called that, read in one go: asking for each kind takes a while.
+    /// What kinds of element are called that.
     private func kinds(_ words: String, _ part: Bool) -> Set<XCUIElement.ElementType> {
-        guard let whole = try? app.snapshot() else { return [] }
         var found: Set<XCUIElement.ElementType> = []
-        func walk(_ one: XCUIElementSnapshot) {
+        look { one in
             let said = [one.label, one.value as? String, one.placeholderValue].compactMap { $0 }
             if said.contains(where: { part ? $0.contains(words) : $0 == words }) { found.insert(one.elementType) }
-            one.children.forEach(walk)
         }
-        walk(whole)
         return found
     }
 
@@ -168,6 +182,7 @@ class Journey: XCTestCase {
     }
 
     private func find(_ words: String, _ part: Bool, _ types: [XCUIElement.ElementType], _ file: StaticString, _ line: UInt) -> XCUIElement? {
+        guard !broken else { return nil }
         let any = app.descendants(matching: .any).matching(called(words, part)).firstMatch
         let end = Date(timeIntervalSinceNow: 5)
         repeat {
@@ -195,19 +210,31 @@ class Journey: XCTestCase {
 
     /// Types into the field called that, in place of what is there.
     func type(_ field: String, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        guard let one = find(field, false, [.textField, .secureTextField, .textView, .searchField], file, line) else { return }
-        one.tap()
-        if !there(app.keyboards.firstMatch, within: 3) { one.tap() }
-        let there = one.value as? String ?? ""
-        if !there.isEmpty, there != one.placeholderValue { one.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: there.count)) }
-        if !text.isEmpty { one.typeText(text) }
+        guard let named = find(field, false, [.textField, .secureTextField, .textView, .searchField], file, line) else { return }
+        // By its place from here on: a filled field no longer says what it is for.
+        let all = app.descendants(matching: named.elementType), at = named.frame
+        guard let one = (0..<all.count).map({ all.element(boundBy: $0) }).first(where: { $0.frame == at }) else { return }
+        let words = text.trimmingCharacters(in: .newlines)
+        for _ in 0..<3 {
+            one.tap()
+            _ = there(app.keyboards.firstMatch, within: 3)
+            let tip = app.keyboards.buttons["Continue"] // iOS tells of its keyboard over the keys, once
+            if tip.exists { tip.tap() }
+            let now = one.value as? String ?? ""
+            if !now.isEmpty, now != field { one.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: now.count)) }
+            if text.isEmpty { return }
+            one.typeText(words)
+            // Keys are lost while the keyboard is changing over from another field.
+            if words != text || (one.value as? String)?.count ?? 0 >= words.count { break }
+        }
+        if words != text { one.typeText("\n") }
     }
 
-    func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
+    func back() { if !broken { app.navigationBars.buttons.element(boundBy: 0).tap() } }
 
     /// Away from the number pad, which has no key for it.
     func rest() {
-        guard app.keyboards.firstMatch.exists else { return }
+        guard !broken, app.keyboards.firstMatch.exists else { return }
         app.swipeDown(velocity: .slow)
     }
 
@@ -230,11 +257,11 @@ class Journey: XCTestCase {
 
     /// Waits for the books to say so: finode saves on its own time.
     func soon(_ what: String, file: StaticString = #filePath, line: UInt = #line, _ holds: () async throws -> Bool) async throws {
-        for _ in 0..<40 {
+        for _ in 0..<40 where !broken {
             if try await holds() { return }
             try await Task.sleep(for: .milliseconds(200))
         }
-        fail("\(what): not so.", nil, file, line)
+        if !broken { fail("\(what): not so.", nil, file, line) }
     }
 }
 
