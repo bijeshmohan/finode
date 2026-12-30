@@ -8,17 +8,9 @@ from uuid import UUID
 
 from ..schemas import AccountRead
 from ..schemas.category import CategoryRead
-from .categories import CategoryIndex
+from .categories import ROOT_ALIASES, CategoryIndex
 
 SEPARATORS = re.compile(r"\s*(?::|›|>|/)\s*")
-ROOT_ALIASES = {
-    "asset": "assets",
-    "liability": "liabilities",
-    "expense": "expenses",
-    "revenue": "income",
-    "revenues": "income",
-    "incomes": "income",
-}
 
 
 @dataclass
@@ -172,8 +164,7 @@ class Places:
         except ValueError as e:
             problems.append(str(e))
         try:
-            kind, name = self._category_text(text)
-            category = self.categories.find(name, kind=kind, open_only=True)
+            category = self.categories.find(text, open_only=True)
             root = "Expenses" if category.kind == "expense" else "Income"
             found.append(Place(f"{root}:{category.name}", self.roots[root], category.id))
         except ValueError as e:
@@ -192,13 +183,3 @@ class Places:
         raise ValueError(
             f"nothing matches '{text}'.{suggestion} Give an account path (list_accounts) or a category (list_categories)!"
         )
-
-    @staticmethod
-    def _category_text(text: str) -> tuple[str | None, str]:
-        """A category named like a journal account (Expenses:Food, Income:Salary) is the category below that root."""
-        parts = [s for s in SEPARATORS.split(text) if s]
-        if len(parts) > 1:
-            root = ROOT_ALIASES.get(parts[0].casefold(), parts[0].casefold())
-            if root in ("expenses", "income"):
-                return ("expense" if root == "expenses" else "income"), ":".join(parts[1:])
-        return None, text
