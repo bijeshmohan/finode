@@ -1,9 +1,15 @@
 package app.finode.ui.settings
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
 import app.finode.data.api.NewAccount
 import app.finode.data.api.Site
 import app.finode.data.books.Server
 import app.finode.ui.app.Journey
+import java.io.ByteArrayInputStream
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -13,6 +19,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 /** Sync, from making an account to turning it off: signing in and up, two-step sign-in, and which books are kept. */
 class SyncJourneyTest : Journey() {
@@ -272,5 +280,69 @@ class SyncJourneyTest : Journey() {
         said("Sync is on")
         assertTrue("the account has the phone's books", site.books.all("accounts").toString().contains("HDFC"))
         assertTrue(read { accounts() }.toString().contains("HDFC"))
+    }
+
+    /** What the phone's own file picker gives back. */
+    private fun pick(name: String) {
+        val app = RuntimeEnvironment.getApplication()
+        val uri = Uri.parse("content://files/$name")
+        shadowOf(app.contentResolver).registerInputStreamSupplier(uri) { ByteArrayInputStream("date,payee".encodeToByteArray()) }
+        val phone = shadowOf(screenOfPhone())
+        val asked = phone.nextStartedActivityForResult
+        compose.runOnUiThread { phone.receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(uri)) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `with sync on a file is imported by the server, once it was looked at`() {
+        signedIn()
+        back()
+        tap("Import")
+        site.answers["POST /api/import"] = 500 to "{}"
+        pick("bank.csv")
+        shows("finode is having trouble. Please try again.")
+        site.answers["POST /api/import"] = 200 to """{"errors": ["Row 2 has no date."]}"""
+        tap("Import")
+        pick("bank.csv")
+        shows("This file can't be imported:")
+        tap("Close sheet")
+        site.answers["POST /api/import"] =
+            200 to """{"transactions": 3, "date_from": "2026-09-01", "date_to": "2026-09-09", "new_accounts": ["Axis"], "new_categories": ["Fun"], "warnings": ["One row was left out."]}"""
+        tap("Import")
+        pick("bank.csv")
+        for (line in listOf("3 entries, 2026-09-01 to 2026-09-09", "New accounts: Axis", "New categories: Fun", "One row was left out.")) shows(line)
+        site.answers["POST /api/import?dry_run=false"] = 200 to """{"errors": ["The books changed meanwhile."]}"""
+        tap("Import")
+        shows("The books changed meanwhile.")
+        site.answers["POST /api/import?dry_run=false"] = 200 to """{"transactions": 3}"""
+        tap("Import")
+        said("Imported 3 entries")
+    }
+
+    @Test
+    fun `the account is deleted on the web, and then nothing of it stays here`() {
+        signedIn()
+        back()
+        tap("AI assistants")
+        assertTrue(handedOver().data.toString().endsWith("/profile/assistants"))
+        tap("Delete your account")
+        assertTrue(handedOver().data.toString().endsWith("/profile/data#delete-account"))
+        site.answers["POST /api/auth/token/refresh"] = 401 to "{}"
+        val lifecycle = screenOfPhone().lifecycle as LifecycleRegistry
+        for (event in listOf(Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_RESUME)) compose.runOnUiThread { lifecycle.handleLifecycleEvent(event) }
+        compose.waitUntil(5_000) { !api.signedIn.value }
+        shows("Your books are only on this phone.", part = true)
+    }
+
+    @Test
+    fun `with no authenticator app the key is there to copy`() {
+        site.answers["GET /api/auth/two-step"] = 200 to """{"on": false}"""
+        site.answers["POST /api/auth/two-step/start"] = 200 to """{"factor_id": "f", "secret": "ABCDEFGH", "uri": "otpauth://totp/finode"}"""
+        signedIn()
+        tap("Two-step sign-in")
+        shows("ABCD EFGH", part = true)
+        shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+        tap("Add to your authenticator app")
+        shows("There is no authenticator app on this phone yet.", part = true)
     }
 }

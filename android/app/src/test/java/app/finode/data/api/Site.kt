@@ -30,6 +30,13 @@ internal class Site(var books: Server = empty()) : ExternalResource() {
     /** What was asked, in order ("POST /api/…?dry_run=true"), and what came with it. */
     val asked = CopyOnWriteArrayList<Pair<String, String>>()
 
+    /** Whose sign-in each of [asked] came with; null for nobody's. */
+    val signedBy = CopyOnWriteArrayList<String?>()
+
+    /** Sign-ins that have run out, by how they begin. */
+    @Volatile
+    var refuse: String? = null
+
     /** No network. */
     @Volatile
     var gone = false
@@ -41,7 +48,10 @@ internal class Site(var books: Server = empty()) : ExternalResource() {
                 val query = request.url.encodedQuery?.takeIf { request.url.encodedPath != "/api/sync" }?.let { "?$it" }.orEmpty()
                 val what = "${request.method} ${request.url.encodedPath}"
                 asked += what + query to body
-                val (status, text) = answers[what + query] ?: answers[what] ?: usual(what, request, body)
+                val token = request.headers["Authorization"]?.removePrefix("Bearer ")
+                signedBy.add(token)
+                val out = refuse?.let { token?.startsWith(it) } == true
+                val (status, text) = if (out) 401 to "{}" else answers[what + query] ?: answers[what] ?: usual(what, request, body)
                 return MockResponse(code = status, body = text)
             }
         }

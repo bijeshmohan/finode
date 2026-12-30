@@ -151,4 +151,5 @@ dependencies {
     testImplementation(libs.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.serialization.json)
+    testImplementation(libs.work.testing)
 }

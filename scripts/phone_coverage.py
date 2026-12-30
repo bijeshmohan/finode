@@ -5,7 +5,8 @@
 
 Android's report is JaCoCo's XML (`./gradlew createDebugUnitTestCoverageReport`); the iPhone's is the result bundle of
 `xcodebuild test -enableCodeCoverage YES` and needs a Mac (`xcrun xccov`). Only lines are counted: a branch in Compose or
-SwiftUI code is mostly the compiler's own.
+SwiftUI code is mostly the compiler's own, and so is a line that holds only brackets, `else` or an annotation (the end of a
+`@Serializable` class has code that Kotlin wrote).
 """
 
 import argparse
@@ -16,7 +17,15 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+
 Lines = dict[int, bool]  # a line that can run, and whether it did
+
+
+def written(source: Path, lines: Lines) -> Lines:
+    """The lines somebody wrote something on, without those that only close or open what others say."""
+    text = source.read_text().splitlines()
+    return {n: ran for n, ran in lines.items() if ran or not re.fullmatch(r"\s*(@\w+)?[\s(){}\[\],]*(else)?[\s{]*", text[n - 1])}
 
 
 def android(report: Path) -> dict[str, Lines]:
@@ -25,7 +34,8 @@ def android(report: Path) -> dict[str, Lines]:
         for source in package.iter("sourcefile"):
             lines = {int(line.attrib["nr"]): int(line.attrib["ci"]) > 0 for line in source.iter("line")}
             if lines:
-                files[f"{package.attrib['name'].removeprefix('app/finode').strip('/')}/{source.attrib['name']}"] = lines
+                name = f"{package.attrib['name'].removeprefix('app/finode')}/{source.attrib['name']}".strip("/")
+                files[name] = written(ROOT / "android/app/src/main/java/app/finode" / name, lines)
     return files
 
 
@@ -40,7 +50,7 @@ def ios(result: Path) -> dict[str, Lines]:
         if not name.startswith(("Finode/", "Shared/", "FinodeWidgets/")):
             continue
         counted = re.findall(r"^\s*(\d+):\s*(\d+)", xccov("--archive", "--file", path), re.MULTILINE)
-        files[name] = {int(line): int(times) > 0 for line, times in counted}
+        files[name] = written(ROOT / "ios" / name, {int(line): int(times) > 0 for line, times in counted})
     return files
 
 

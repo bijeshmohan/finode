@@ -104,7 +104,7 @@ abstract class Journey {
     @get:Rule(order = 1)
     internal val site = Site().apply { gone = true }
 
-    protected val api: Api by lazy {
+    protected open val api: Api by lazy {
         Api(
             site.address,
             signIn,
@@ -224,7 +224,7 @@ abstract class Journey {
         press(what, words)
     }
 
-    private fun press(what: SemanticsMatcher, words: String) {
+    protected fun press(what: SemanticsMatcher, words: String) {
         find(what, words).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
