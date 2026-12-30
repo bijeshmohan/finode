@@ -78,9 +78,23 @@ describe("what the envelopes can cover", () => {
     expect(body(state).envelopes).toEqual([]);
   });
 
-  it("an entry with a contact says nothing of envelopes", () => {
-    const state = entry({ kind: "transfer", credit: [row(ids.bank)], debit: [row(ids.ada)] });
+  it("money with a contact inside the budget says nothing of envelopes", () => {
+    const state = entry({ kind: "transfer", credit: [row(ids.bank)], debit: [row(ids.ada)], envelopes: [row(FOOD)] });
     expect(body(state).envelopes).toBeNull();
+  });
+
+  it("kept outside the budget, lending is paid from envelopes and borrowing lands in Unallocated", () => {
+    const lend = entry({ kind: "transfer", outside: true, credit: [row(ids.bank)], debit: [row(ids.ada)] });
+    expect(lay(lend)).toMatchObject({ way: "out", whole: { envelopes: "750.00" } });
+    expect(body(lend).envelopes).toEqual([]);
+    expect(body({ ...lend, envelopes: [row(FOOD)] }).envelopes).toEqual([{ envelope_id: FOOD, amount: "750.00" }]);
+    expect(lay({ ...lend, credit: lend.debit, debit: lend.credit }).way).toBe("in");
+    // No account of one's own yet: the row is there from the start.
+    expect(lay({ ...lend, credit: [] }).way).toBe("out");
+    expect(lay({ ...lend, credit: lend.debit, debit: [] }).way).toBe("in");
+    expect(lay({ ...lend, credit: [], debit: [] }).way).toBeNull();
+    // From a fund the budget never sees it.
+    expect(lay({ ...lend, credit: [row(ids.fund)] }).way).toBeNull();
   });
 });
 

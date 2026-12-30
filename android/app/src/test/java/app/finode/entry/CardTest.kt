@@ -132,6 +132,25 @@ class CardTest {
     }
 
     @Test
+    fun moneyWithAContactHasEnvelopesOnlyOutsideTheBudget() {
+        val lend = EntryCard(Kind.TRANSFER, "500", listOf(row("bank")), listOf(row("asha")), listOf(row("fun")))
+        fun way(card: EntryCard) = layOut(card, CARD_GROUPS, outside = true).way
+        fun said(card: EntryCard, outside: Boolean = true) =
+            (draft(card, layOut(card, CARD_GROUPS, outside = outside), CARD_GROUPS, envelopes) as Draft.Ready).envelopes?.map { "${it.envelopeId} ${it.amount}" }
+        assertEquals(null, said(lend, outside = false))
+        assertEquals(listOf("fun 500"), said(lend))
+        assertEquals(Way.OUT, way(lend))
+        assertEquals(Way.INTO, way(lend.swapped()))
+        assertEquals(emptyList<String>(), said(lend.swapped()))
+        // No account of one's own yet: the row is there from the start.
+        assertEquals(Way.OUT, way(lend.copy(from = emptyList())))
+        assertEquals(Way.INTO, way(lend.swapped().copy(to = emptyList())))
+        // From a fund the budget never sees it.
+        assertEquals(null, way(lend.copy(from = listOf(row("fund")))))
+        assertEquals(emptyList<String>(), said(lend.copy(from = listOf(row("fund")))))
+    }
+
+    @Test
     fun anotherKindKeepsWhatItOffers() {
         val card = EntryCard(total = "30", from = listOf(row("bank")), to = listOf(row("food")), envelopes = listOf(row("fun"))).turned(Kind.TRANSFER, CARD_GROUPS)
         assertEquals(EntryCard(Kind.TRANSFER, "30", listOf(row("bank"))), card)

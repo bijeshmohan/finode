@@ -26,6 +26,7 @@ from ...schemas.contact import (
     TransferCreate,
     TransferRead,
 )
+from ...schemas.envelope import EnvelopePart
 from ...schemas.transaction import PostingCreate, TransactionCreate, TransactionRead, TransactionUpdate
 from ..ledger.transaction import TransactionService
 from .contact import PAYABLE, RECEIVABLE, ContactService, role
@@ -101,9 +102,14 @@ class TransferService:
         return [other, mine] if sent else [mine, other]
 
     def record(
-        self, contact_id: UUID, data: TransferCreate, key: str | None = None, transaction_id: UUID | None = None
+        self,
+        contact_id: UUID,
+        data: TransferCreate,
+        key: str | None = None,
+        transaction_id: UUID | None = None,
+        envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> TransferRead:
-        """`transaction_id` is the id a phone already gave the entry."""
+        """`transaction_id` is the id a phone already gave the entry; `envelopes` pay for what leaves the budget."""
         if key and (found := self.ob.request(key)) is not None:
             return self._replay(found.transaction_id, contact_id, data)
         contact = self.contacts.active(contact_id)
@@ -120,6 +126,7 @@ class TransferService:
                     payee=contact.name,
                     comment=data.description,
                     postings=self._postings(contact.id, data, account_id),
+                    envelopes=envelopes or [],
                 ),
                 commit=False,
                 transaction_id=transaction_id,
@@ -148,7 +155,12 @@ class TransferService:
             raise InvalidTransferPurposeError("only a gift has a category: a loan is not spending or income!")
 
     def move(
-        self, contact_id: UUID, data: TransferCreate, key: str | None = None, transaction_id: UUID | None = None
+        self,
+        contact_id: UUID,
+        data: TransferCreate,
+        key: str | None = None,
+        transaction_id: UUID | None = None,
+        envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> UUID:
         """Money that went to or came from a contact, as the "+" screen records it. Money coming from someone who owes you
         pays that back first (and going to someone you owe pays what you owe first); only the rest, or all of it when
@@ -161,7 +173,7 @@ class TransferService:
             Decimal(0),
         )
         if owed <= 0:
-            return self.record(contact_id, data, key, transaction_id).id
+            return self.record(contact_id, data, key, transaction_id, envelopes).id
         return self.settlements.record(
             contact_id,
             SettlementCreate(
@@ -176,6 +188,7 @@ class TransferService:
             ),
             key,
             transaction_id,
+            envelopes,
         ).id
 
     def name_gift(self, transaction_id: UUID, contact_id: UUID | None, direction: str) -> None:
@@ -275,10 +288,12 @@ class TransferService:
         data: TransferCreate,
         tags: builtins.list[str],
         related_id: UUID | None,
+        envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> TransferRead:
-        """Make an existing entry a loan or a borrowing with a contact, in place: the entry keeps its id, tags and related
-        link; its lines move to the contact's account, and it gets the activity row and the obligation. An entry that
-        already is a loan or borrowing may change contact, side, amount, account, day or note, until anything is paid back."""
+        """Make an existing entry a loan or a borrowing with a contact, in place: the entry keeps its id, tags, related
+        link and (unless `envelopes` says others) its envelopes; its lines move to the contact's account, and it gets the
+        activity row and the obligation. An entry that already is a loan or borrowing may change contact, side, amount,
+        account, day or note, until anything is paid back."""
         if data.purpose not in ("loan", "borrowing"):
             raise InvalidTransferPurposeError("only a loan or a borrowing can be made from an entry!")
         contact = self.contacts.active(contact_id)
@@ -286,18 +301,17 @@ class TransferService:
         account_id = self.contacts.own_account(data.account_id)
         try:
             party, obligation = self._loan_rows(transaction_id, lock=True)
-            self.transactions.update(
-                transaction_id,
-                TransactionUpdate(
-                    date=data.date,
-                    payee=contact.name,
-                    comment=data.description,
-                    postings=self._postings(contact.id, data, account_id),
-                    tags=tags,
-                    related_id=related_id,
-                ),
-                commit=False,
+            changes = TransactionUpdate(
+                date=data.date,
+                payee=contact.name,
+                comment=data.description,
+                postings=self._postings(contact.id, data, account_id),
+                tags=tags,
+                related_id=related_id,
             )
+            if envelopes is not None:
+                changes.envelopes = envelopes
+            self.transactions.update(transaction_id, changes, commit=False)
             owed = RECEIVABLE if data.direction == "sent" else PAYABLE
             if party is None:
                 self.ob.add_party(contact.id, transaction_id, data.purpose, data.direction)

@@ -61,6 +61,7 @@ def test_with_everyone_archived_they_can_still_be_reached(signed_in_page: Page, 
 def test_lend_from_a_contacts_page(signed_in_page: Page, api: Api, books):
     page = signed_in_page
     who = alice_of(api)
+    family = api.post("/envelopes/", name="Family")
     page.goto(f"/contacts/{who['id']}")
     expect(page.locator("main h1")).to_have_text("Alice")
     expect(page.get_by_role("heading", name="Nothing with Alice yet")).to_be_visible()
@@ -69,13 +70,40 @@ def test_lend_from_a_contacts_page(signed_in_page: Page, api: Api, books):
     page.get_by_label("Amount", exact=True).fill("500")
     expect(side(page, "To")).to_contain_text("Alice")  # the short-hand filled the contact in
     choose(page, "From", "Checking")
-    expect(note(page)).to_have_text("Alice will owe you this. It is not spending, so your budgets stay as they are.")
+    # Lent from their page, it starts outside the budget (the owner's rule, 2026-12-30).
+    expect(page.get_by_role("switch", name="Inside budget")).not_to_be_checked()
+    choose(page, "Envelope", "Family")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(f"**/contacts/{who['id']}")
-    expect(page.get_by_text("Alice owes you")).to_be_visible()
+    expect(page.get_by_text("Alice owes you", exact=True)).to_be_visible()
     expect(figure(page)).to_contain_text("500")
     checking = next(a for a in api.get("/accounts/") if a["name"] == "Checking")
     assert float(checking["balance"]) == 4500
+    now = api.get(f"/contacts/{who['id']}")
+    assert (float(now["receivable"]), float(now["receivable_outside"])) == (0, 500)
+    held = next(e for e in api.get("/views/envelopes")["short"] if e["envelope_id"] == family["id"])
+    assert float(held["balance"]) == -500
+
+
+def test_borrow_from_a_contacts_page_can_be_put_inside_the_budget(signed_in_page: Page, api: Api, books):
+    page = signed_in_page
+    who = alice_of(api)
+    page.goto(f"/contacts/{who['id']}")
+    page.get_by_role("link", name="Borrow", exact=True).click()
+    page.wait_for_url("**/transactions/new**")
+    page.get_by_label("Amount", exact=True).fill("500")
+    choose(page, "To", "Checking")
+    inside = page.get_by_role("switch", name="Inside budget")
+    expect(inside).not_to_be_checked()
+    expect(side(page, "Envelope")).to_contain_text("Unallocated")
+    inside.click()
+    expect(inside).to_be_checked()
+    expect(side(page, "Envelope")).to_have_count(0)
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
+    page.wait_for_url(f"**/contacts/{who['id']}")
+    expect(page.get_by_text("You owe Alice", exact=True)).to_be_visible()
+    now = api.get(f"/contacts/{who['id']}")
+    assert (float(now["payable"]), float(now["payable_outside"])) == (500, 0)
 
 
 def test_settle_opens_the_add_screen_with_what_is_owed(signed_in_page: Page, api: Api, books):
@@ -105,13 +133,13 @@ def test_lending_from_the_add_screen_with_a_transfer(signed_in_page: Page, api: 
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("300")
     pick_kind(page, "Transfer")
-    # Nobody on it yet: the note is hidden, but its live region is already in the page, so a screen reader reads the
-    # note out when it appears.
+    # The note is hidden, but its live region is already in the page, so a screen reader reads it out when it appears.
     expect(note(page)).to_be_hidden()
     expect(note(page)).to_have_attribute("aria-live", "polite")
     choose(page, "From", "Checking")
     choose(page, "To", "Alice")
-    expect(note(page)).to_have_text("Alice will owe you this. It is not spending, so your budgets stay as they are.")
+    expect(note(page)).to_be_hidden()  # a new loan: nothing is paid back
+    expect(page.get_by_role("switch", name="Inside budget")).to_be_checked()
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions$"))
     assert float(api.get(f"/contacts/{who['id']}")["receivable"]) == 300
@@ -131,7 +159,8 @@ def test_an_expense_edited_into_a_loan_says_so(signed_in_page: Page, api: Api, b
     page.goto(f"/transactions/{entry['id']}/edit")
     pick_kind(page, "Transfer")
     choose(page, "To", "Alice")
-    expect(note(page)).to_have_text("Alice will owe you this. It is not spending, so your budgets stay as they are.")
+    expect(note(page)).to_be_hidden()  # a new loan: nothing is paid back
+    expect(page.get_by_role("switch", name="Inside budget")).to_be_checked()
     page.get_by_role("button", name="Save changes").click()
     page.wait_for_url(lambda url: "/edit" not in url)
     assert float(api.get(f"/contacts/{who['id']}")["receivable"]) == 300

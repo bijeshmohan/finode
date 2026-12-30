@@ -15,7 +15,7 @@ struct Dealings {
     private static let mostName = 30
     private static let saved = Refused("this was already saved: check it before saving it again!")
     private static let paidBack = Refused("something was paid back against this: reverse that first!")
-    private static let withAContact = "money moved to or from a contact"
+    private static let withAContact = "money moved to or from a contact inside the budget"
     private static let lent: Set<String> = ["loan", "borrowing"]
 
     init(rows: Rows, now: Date, today: String) {
@@ -282,7 +282,7 @@ struct Dealings {
         } else if !named(form).isEmpty {
             if !form.tags.isEmpty || form.relatedId != nil { throw Refused("tags and related entries are not available for money moved to or from a contact!") }
             let (contact, money) = try transfer(form)
-            try move(id, contact, money)
+            try move(id, contact, money, form.envelopes)
         } else {
             let way = try gift(form)
             rows = try writing().ordinary(fresh, form)
@@ -297,7 +297,6 @@ struct Dealings {
             try release(entry.id, purposes)
             try self.share(entry, form, share, onto: true)
         } else if !named(form).isEmpty {
-            try noEnvelopes(form, Dealings.withAContact)
             if !purposes.isSubset(of: Dealings.lent) { try release(entry.id, purposes) }
             let (contact, money) = try transfer(form)
             try lend(entry, contact, money, form)
@@ -402,7 +401,8 @@ struct Dealings {
 
     /// The loan or borrowing a form describes: a person on one side, one of the person's accounts on the other.
     private func transfer(_ form: EntryForm) throws -> (KeptContact, Money) {
-        try noEnvelopes(form, Dealings.withAContact)
+        // Kept outside, it leaves the budget or comes into it: envelopes pay for it or get it back.
+        if !form.outside { try noEnvelopes(form, Dealings.withAContact) }
         let contacts = named(form)
         let theirs = form.rows.filter { $0.choice.map(contacts.contains) == true }, mine = form.rows.filter { $0.choice.map(contacts.contains) != true }
         guard theirs.count == 1, mine.count == 1, let contact = theirs[0].choice, let account = mine[0].choice, theirs[0].side != mine[0].side else {
@@ -415,10 +415,10 @@ struct Dealings {
     }
 
     /// Money from someone who owes pays that back first, and to someone who is owed likewise; only the rest is new.
-    private mutating func move(_ id: String, _ contact: KeptContact, _ money: Money) throws {
+    private mutating func move(_ id: String, _ contact: KeptContact, _ money: Money, _ envelopes: [EnvelopePartBody]?) throws {
         let owed = open(contact.id, money.clears, outside: money.outside).map(\.amount).total()
-        if owed > 0 { return try settle(id, contact, money, excess: money.amount > owed ? money.purpose : nil) }
-        try write(blank(id, money.date, payee: contact.name, comment: money.description), try lines(contact, money))
+        if owed > 0 { return try settle(id, contact, money, excess: money.amount > owed ? money.purpose : nil, envelopes) }
+        try write(blank(id, money.date, payee: contact.name, comment: money.description), try lines(contact, money), envelopes: envelopes)
         try dealt(contact.id, id, money.purpose, money.direction)
         owe(contact.id, id, money.purpose, money.leaves, money.amount, outside: money.outside)
         try evenOut([contact.id])
@@ -442,7 +442,7 @@ struct Dealings {
         changed.payee = contact.name
         changed.comment = money.description
         changed.relatedId = form.relatedId
-        try write(changed, try lines(contact, money), tags: form.tags)
+        try write(changed, try lines(contact, money), tags: form.tags, envelopes: form.envelopes)
         if made.isEmpty {
             try dealt(contact.id, entry.id, money.purpose, money.direction)
             owe(contact.id, entry.id, money.purpose, money.leaves, money.amount, outside: money.outside)
@@ -464,7 +464,7 @@ struct Dealings {
     }
 
     /// Clears what is owed, the oldest first. `excess`: what more than that is (a new loan or borrowing).
-    private mutating func settle(_ id: String, _ contact: KeptContact, _ money: Money, excess: String?) throws {
+    private mutating func settle(_ id: String, _ contact: KeptContact, _ money: Money, excess: String?, _ envelopes: [EnvelopePartBody]? = nil) throws {
         let cleared = take(money.amount, of: open(contact.id, money.clears, outside: money.outside))
         let held = cleared.map(\.amount).total()
         let rest = money.amount - held
@@ -476,7 +476,7 @@ struct Dealings {
         let theirs = money.sent ? "debit" : "credit"
         if held > 0 { lines.append(line(try account(contact, receivable: !money.sent, outside: money.outside), theirs, held)) }
         if rest > 0 { lines.append(line(try account(contact, receivable: money.sent, outside: money.outside), theirs, rest)) }
-        try write(blank(id, money.date, payee: contact.name, comment: money.description), lines)
+        try write(blank(id, money.date, payee: contact.name, comment: money.description), lines, envelopes: envelopes)
         try dealt(contact.id, id, "settlement", money.direction)
         clear(id, cleared)
         if rest > 0, let excess { owe(contact.id, id, excess, money.leaves, rest, outside: money.outside) }

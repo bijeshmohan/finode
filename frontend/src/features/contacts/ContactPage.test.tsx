@@ -89,7 +89,7 @@ describe("a contact's page", () => {
     expect(await screen.findByText("All settled up")).toBeInTheDocument();
   });
 
-  it("offers the short-hands to the Add screen, Settle only while something is owed", async () => {
+  it("offers the short-hands to the Add screen, Lend and Borrow outside the budget, Settle only while something is owed", async () => {
     open();
     const go = `&back=/contacts/${ids.alice}`;
     expect(await screen.findByRole("link", { name: "Expense" })).toHaveAttribute(
@@ -98,11 +98,11 @@ describe("a contact's page", () => {
     );
     expect(screen.getByRole("link", { name: "Lend" })).toHaveAttribute(
       "href",
-      `/transactions/new?move=lend&with=${ids.alice}${go}`,
+      `/transactions/new?move=lend&with=${ids.alice}&outside=1${go}`,
     );
     expect(screen.getByRole("link", { name: "Borrow" })).toHaveAttribute(
       "href",
-      `/transactions/new?move=borrow&with=${ids.alice}${go}`,
+      `/transactions/new?move=borrow&with=${ids.alice}&outside=1${go}`,
     );
     expect(screen.getByRole("link", { name: "Settle" })).toHaveAttribute(
       "href",

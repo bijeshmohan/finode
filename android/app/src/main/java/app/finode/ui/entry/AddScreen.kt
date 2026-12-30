@@ -242,7 +242,7 @@ private fun EntryEditor(
     var payee by rememberSaveable { mutableStateOf(form.payee) }
     var note by rememberSaveable { mutableStateOf(form.comment) }
     var tags by rememberSaveable { mutableStateOf(form.tags.joinToString(", ")) }
-    // Money lent to or borrowed from a contact kept outside the budget (a large loan): their Outside account.
+    // Money lent to or borrowed from a contact kept outside the budget: their Outside account.
     var outside by rememberSaveable { mutableStateOf(form.outside) }
     var related by remember { mutableStateOf(form.related) }
     // A person named after "@" on an expense or an income: a gift to or from them, nothing owed.
@@ -303,7 +303,7 @@ private fun EntryEditor(
     val worked = preview.takeIf { previewOf == previewKey }
     // What is yours of a bill; empty until the server has said.
     val share = if (sharesBill) BillShare(worked?.expense?.userShare.orEmpty(), worked?.expense?.othersOwe.orEmpty()) else null
-    val laid = layOut(card, groups, share).let { if (sharedIncome) it.copy(way = null, contact = true) else it }
+    val laid = layOut(card, groups, share, outside).let { if (sharedIncome) it.copy(way = null, contact = true) else it }
     // Every account, category and envelope the form offers.
     val known = remember(form) { (groups.flatMap { it.options } + envelopes).map { it.id }.toSet() }
 
@@ -505,8 +505,6 @@ private fun EntryEditor(
                     },
                 )
             }
-            // A large loan kept apart from the budget.
-            if (canOutside) add(MenuLine("Outside the budget", "budget", on = outside) { outside = !outside })
         },
         onClose = { onBack?.invoke() },
         onKind = { turn(it) },
@@ -556,6 +554,8 @@ private fun EntryEditor(
             card, laid, groups, envelopes, books, shared, typing,
             onAmount = { part, id, typed -> card = card.asDrawn(part, laid).changed(part, id) { it.copy(amount = typed) } },
             onPick = { part, at -> pick(part, at.id.takeIf { at.choice != null }) },
+            inside = if (canOutside) !outside else null,
+            onInside = { outside = !it },
         )
         FactsCard(
             date = if (date == books.today) "Today" else dateChip(date, books.today),
@@ -578,7 +578,6 @@ private fun EntryEditor(
                 rest()
                 panel = Panel.RELATED
             },
-            onInside = if (canOutside && outside) ({ outside = false }) else null,
         )
     }
     panel?.let { which ->

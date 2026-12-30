@@ -71,7 +71,7 @@ fun started(form: EntryFormView): EntryCard {
     )
     // The envelopes may cover only some of what they could: they start against all of it.
     val bill = billOf(form)
-    val covers = layOut(card, form.groups, bill).whole.getValue(Part.ENVELOPES)
+    val covers = layOut(card, form.groups, bill, form.outside).whole.getValue(Part.ENVELOPES)
     val envelopes = form.envelopes.mapTo(mutableSetOf()) { it.id }
     return card.copy(
         envelopes = startRows(form.envelopeRows.map { FormRow(it.envelopeId, it.amount) }, covers) { it in envelopes },

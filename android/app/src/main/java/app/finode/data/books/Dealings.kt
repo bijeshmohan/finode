@@ -241,7 +241,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         } else if (named(form).isNotEmpty()) {
             if (form.tags.isNotEmpty() || form.relatedId != null) throw Refused("tags and related entries are not available for money moved to or from a contact!")
             val (contact, money) = transfer(form)
-            move(id, contact, money)
+            move(id, contact, money, form.envelopes)
         } else {
             val (gift, way) = gift(form)
             rows = writing().ordinary(fresh, form)
@@ -256,7 +256,6 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
             release(entry.id, purposes)
             share(entry, form, form.share, onto = true)
         } else if (named(form).isNotEmpty()) {
-            noEnvelopes(form, WITH_A_CONTACT)
             if (!LENT.containsAll(purposes)) release(entry.id, purposes)
             val (contact, money) = transfer(form)
             lend(entry, contact, money, form)
@@ -346,7 +345,8 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
 
     /** The loan or borrowing a form describes: a person on one side, one of the person's accounts on the other. */
     private fun transfer(form: EntryForm): Pair<ContactRow, Money> {
-        noEnvelopes(form, WITH_A_CONTACT)
+        // Kept outside, it leaves the budget or comes into it: envelopes pay for it or get it back.
+        if (!form.outside) noEnvelopes(form, WITH_A_CONTACT)
         val contacts = named(form)
         val (theirs, mine) = form.rows.partition { it.choice in contacts }
         val their = theirs.singleOrNull()
@@ -361,10 +361,10 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     }
 
     /** Money from someone who owes pays that back first, and to someone who is owed likewise; only the rest is new. */
-    private fun move(id: String, contact: ContactRow, money: Money) {
+    private fun move(id: String, contact: ContactRow, money: Money, envelopes: List<EnvelopePartBody>?) {
         val owed = open(contact.id, if (money.sent) PAYABLE else RECEIVABLE, money.outside).sum()
-        if (owed.signum() > 0) return settle(id, contact, money, excess = money.purpose.takeIf { money.amount > owed })
-        write(EntryRow(id, money.date, contact.name, money.description, created = writing().moment(0)), lines(contact, money))
+        if (owed.signum() > 0) return settle(id, contact, money, excess = money.purpose.takeIf { money.amount > owed }, envelopes)
+        write(EntryRow(id, money.date, contact.name, money.description, created = writing().moment(0)), lines(contact, money), envelopes = envelopes)
         dealt(contact.id, id, money.purpose, money.direction)
         owe(contact.id, id, money.purpose, if (money.sent) RECEIVABLE else PAYABLE, money.amount, money.outside)
         evenOut(listOf(contact.id))
@@ -394,6 +394,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
             entry.copy(date = money.date, payee = contact.name, comment = money.description, relatedId = form.relatedId),
             lines(contact, money),
             form.tags,
+            form.envelopes,
         )
         val direction = if (money.sent) RECEIVABLE else PAYABLE
         if (made.isEmpty()) {
@@ -415,7 +416,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     }
 
     /** Clears what is owed, the oldest first. [excess]: what more than that is (a new loan or borrowing). */
-    private fun settle(id: String, contact: ContactRow, money: Money, excess: String?) {
+    private fun settle(id: String, contact: ContactRow, money: Money, excess: String?, envelopes: List<EnvelopePartBody>? = null) {
         val owed = open(contact.id, if (money.sent) PAYABLE else RECEIVABLE, money.outside)
         val cleared = owed.take(money.amount)
         val held = cleared.sum()
@@ -429,7 +430,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
             if (held.signum() > 0) add(line(account(contact, receivable = !money.sent, money.outside), if (money.sent) "debit" else "credit", held))
             if (rest.signum() > 0) add(line(account(contact, receivable = money.sent, money.outside), if (money.sent) "debit" else "credit", rest))
         }
-        write(EntryRow(id, money.date, contact.name, money.description, created = writing().moment(0)), lines)
+        write(EntryRow(id, money.date, contact.name, money.description, created = writing().moment(0)), lines, envelopes = envelopes)
         dealt(contact.id, id, "settlement", money.direction)
         clear(id, cleared)
         if (rest.signum() > 0) owe(contact.id, id, excess!!, if (money.sent) RECEIVABLE else PAYABLE, rest, money.outside)
@@ -686,7 +687,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         private const val STEP_NANOS = 50_000L
         private const val SAVED = "this was already saved: check it before saving it again!"
         private const val PAID_BACK = "something was paid back against this: reverse that first!"
-        private const val WITH_A_CONTACT = "money moved to or from a contact"
+        private const val WITH_A_CONTACT = "money moved to or from a contact inside the budget"
         private val HUNDRED = BigDecimal(100)
         private val LENT = setOf("loan", "borrowing")
         private val TYPES = listOf("assets.cash", "liabilities.cards", "assets.investment", "liabilities.loan")

@@ -105,6 +105,7 @@ class ContactsJourneyTest : Journey() {
         household()
         with("Asha")
         tap("Lend")
+        tap("Inside budget") // from a contact's page it starts outside
         type("Amount", "1000")
         tap("From: Account")
         tap("HDFC")

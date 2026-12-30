@@ -71,9 +71,7 @@ export function contactNote(
   const owed = toThem ? (owes.lt(0) ? owes.neg() : new Big(0)) : owes.gt(0) ? owes : new Big(0);
   const paid = more(amount) ?? more(total) ?? new Big(0);
   if (owed.eq(0)) {
-    return toThem
-      ? `${name} will owe you this. It is not spending, so your budgets stay as they are.`
-      : `You will owe ${name} this. It is not income, so your budgets stay as they are.`;
+    return ""; // a new loan or borrowing: the form's own rows say it
   }
   if (paid.eq(0)) {
     return toThem

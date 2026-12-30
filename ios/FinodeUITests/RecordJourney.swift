@@ -104,10 +104,12 @@ final class RecordJourney: Journey {
         tap("HDFC", part: true)
         tap("To: Account")
         tap("Asha", part: true)
-        tap("More", "Outside the budget")
-        shows("Outside")
-        tap("Count it in the budget")
-        tap("More", "Outside the budget")
+        gone("Envelope: Optional", part: true)
+        turn("Inside budget")
+        shows("Envelope: Optional", part: true)
+        turn("Inside budget")
+        gone("Envelope: Optional", part: true)
+        turn("Inside budget")
         tap("Save")
         try await soon("lent") { try await whole(books.contact(books.person(named: "Asha")).receivableOutside ?? "") == "5000" }
     }

@@ -186,8 +186,8 @@ internal fun typedFigure(amount: String, books: Books): String {
     return if ("." in amount) grouped + "." + amount.substringAfter(".") else grouped
 }
 
-/** Something an entry may also say, on the toolbar or in its "…" menu; [on]: ticked, for what is simply on or off. */
-internal data class MenuLine(val label: String, val icon: String, val on: Boolean = false, val onClick: () -> Unit)
+/** Something an entry may also say, on the toolbar or in its "…" menu. */
+internal data class MenuLine(val label: String, val icon: String, val onClick: () -> Unit)
 
 /** The record page (2026-12-25, the owner's choice, the plain form, project files record-page-slip/), Google's full-screen
  * form in the app's own colours: Close, the kind (a menu, with its round mark, the page's only colour) and Save at the top;
@@ -308,7 +308,6 @@ private fun MoreMenu(lines: List<MenuLine>) {
                 DropdownMenuItem(
                     text = { Text(line.label) },
                     leadingIcon = { FinIcon(line.icon, size = 20.dp) },
-                    trailingIcon = if (line.on) ({ FinIcon("check", size = 20.dp, label = "On") }) else null,
                     onClick = {
                         open = false
                         line.onClick()

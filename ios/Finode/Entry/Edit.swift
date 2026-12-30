@@ -67,7 +67,7 @@ func started(_ form: EntryFormView) -> EntryCard {
     }
     // The envelopes may cover only some of what they could: they start against all of it.
     let bill = bill(of: form)
-    let covers = layOut(card, form.groups, bill: bill).whole[.envelopes]
+    let covers = layOut(card, form.groups, bill: bill, outside: form.outside ?? false).whole[.envelopes]
     let envelopes = Set((form.envelopes ?? []).map(\.id))
     card.envelopes = startRows((form.envelopeRows ?? []).map { FormRow(choice: $0.envelopeId, amount: $0.amount) }, whole: covers,
                                offers: envelopes.contains)

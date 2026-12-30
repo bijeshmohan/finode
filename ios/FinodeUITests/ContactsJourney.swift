@@ -75,6 +75,7 @@ final class ContactsJourney: Journey {
         try await household()
         with("Asha")
         tap("Lend")
+        turn("Inside budget") // from a contact's page it starts outside
         type("Amount", "1000")
         tap("From: Account")
         tap("HDFC", part: true)

@@ -158,3 +158,18 @@
   width: 1.15rem;
   height: 1.15rem;
 }
+/* Where money with a contact is kept: the whole row turns its switch. */
+.inside {
+  align-items: center;
+  width: 100%;
+  min-height: var(--row-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-input);
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+}
