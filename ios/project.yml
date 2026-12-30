@@ -100,6 +100,21 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).FinodeTests
         GENERATE_INFOPLIST_FILE: true
+  # The widgets: an extension can't be imported, so what it draws is built into its tests. They run inside the app, whose
+  # group they read the snapshot from.
+  FinodeWidgetsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - FinodeWidgetsTests
+      - FinodeWidgets/FinodeWidgets.swift
+      - Shared
+    dependencies:
+      - target: Finode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).FinodeWidgetsTests
+        GENERATE_INFOPLIST_FILE: true
   # The whole app, used as a person does. The tests run in a process of their own, so they are built with the app's data
   # to fill the books before finode opens and to read them afterwards.
   FinodeUITests:
@@ -126,8 +141,9 @@ schemes:
       targets:
         Finode: all
         FinodeTests: [test]
+        FinodeWidgetsTests: [test]
         FinodeUITests: [test]
     test:
-      # Only what a person gets is counted.
-      coverageTargets: [Finode, FinodeWidgets]
-      targets: [FinodeTests, FinodeUITests]
+      # Only what a person gets is counted (scripts/phone_coverage.py); the widgets are run in their own tests' target.
+      coverageTargets: [Finode, FinodeWidgets, FinodeWidgetsTests]
+      targets: [FinodeTests, FinodeWidgetsTests, FinodeUITests]

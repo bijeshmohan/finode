@@ -1,0 +1,148 @@
+import SwiftUI
+import XCTest
+@testable import Finode
+
+/// What the phone itself keeps for finode: the sign-in in the Keychain, what waits to be sent as the app is left, the
+/// widgets' words, and where a long press on the icon goes.
+@MainActor
+final class AroundTests: XCTestCase {
+    private var site: Site!
+    private var api: Api!
+
+    override func setUp() async throws {
+        site = try await Site()
+        site.books = try Server("household")
+        TokenStore().clear()
+        ViewCache().clear()
+        api = Api(base: URL(string: site.address)!, changes: Changes(), booksFile: noBooks()) { _ in }
+    }
+
+    override func tearDown() async throws {
+        TokenStore().clear()
+        ViewCache().clear()
+        site.close()
+        QuickActions.shared.pending = nil
+        UserDefaults.standard.removeObject(forKey: AppLock.key)
+    }
+
+    private func pair(_ access: String) throws -> TokenPair { try Api.decoder.decode(TokenPair.self, from: Data(Site.pair(access: access).utf8)) }
+
+    /// Waits for what finode does on its own time.
+    private func soon(_ what: String, line: UInt = #line, _ holds: () async -> Bool) async throws {
+        for _ in 0..<50 {
+            if await holds() { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTFail("\(what): not so", line: line)
+    }
+
+    func testTheSignInIsKeptReplacedAndForgotten() throws {
+        XCTAssertNil(TokenStore().load())
+        TokenStore().save(try pair("one"))
+        XCTAssertEqual(TokenStore().load()?.accessToken, "one")
+        TokenStore().save(try pair("two"))
+        XCTAssertEqual(TokenStore().load()?.accessToken, "two")
+        TokenStore().clear()
+        XCTAssertNil(TokenStore().load())
+    }
+
+    func testWhatWaitsIsSentAsTheAppIsLeft() async throws {
+        TokenStore().save(try pair("one"))
+        let read = try await api.refreshBooks()
+        XCTAssertTrue(read)
+        site.gone = true
+        try await api.newEnvelope(NewEnvelope(name: "Gifts"))
+        XCTAssertFalse(api.changes.unsent.isEmpty)
+        await BackgroundSend.run(api)
+        XCTAssertFalse(api.changes.unsent.isEmpty, "No network: it waits on")
+
+        site.gone = false
+        BackgroundSend.leaving(api: api)
+        try await soon("sent") { self.api.changes.unsent.isEmpty }
+        XCTAssertTrue(site.asked.contains { $0.hasPrefix("POST /api/sync") })
+
+        let asked = site.asked.count
+        BackgroundSend.leaving(api: api)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(site.asked.count, asked, "Nothing waits, so nothing is asked")
+    }
+
+    func testWithoutASignInNothingIsSent() async {
+        await BackgroundSend.run(api)
+        XCTAssertEqual(site.asked, [])
+    }
+
+    func testTheWidgetsAreToldWhatTheBooksSay() async throws {
+        let group = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "FinodeAppGroup") as? String)
+        let store = try XCTUnwrap(UserDefaults(suiteName: group))
+        store.removeObject(forKey: "widgetSnapshot")
+        defer { store.removeObject(forKey: "widgetSnapshot") }
+        let books = Books(today: "2026-09-10", currency: "INR")
+
+        await WidgetFeed.refresh(api: api, books: books)
+        XCTAssertNil(WidgetSnapshot.load(), "What can't be read changes nothing")
+
+        let day = try XCTUnwrap((try workedExample("household")["days"] as? [[String: Any]])?.first { $0["today"] as? String == "2026-09-10" })
+        for page in try XCTUnwrap(day["pages"] as? [[String: Any]]) where ["/api/views/home", "/api/views/coming-up"].contains(page["path"] as? String) {
+            site["GET \(page["path"]!)"] = (200, String(decoding: try JSONSerialization.data(withJSONObject: page["answer"]!), as: UTF8.self))
+        }
+        site["GET /api/sync"] = (404, "{}")
+        TokenStore().save(try pair("one"))
+        await WidgetFeed.refresh(api: api, books: books)
+        let said = try XCTUnwrap(WidgetSnapshot.load())
+        XCTAssertEqual(said.month, "September")
+        XCTAssertTrue(said.figure.hasPrefix("₹"), said.figure)
+        XCTAssertEqual(said.coming.count, min(3, said.comingCount))
+        XCTAssertTrue(said.coming.allSatisfy { !$0.title.isEmpty && $0.amount.contains("₹") })
+    }
+
+    func testAnIconOfEveryShapeIsDrawn() {
+        let shapes: [(String, CGRect)] = [
+            (#"<ellipse cx="10" cy="8" rx="4" ry="2"/>"#, CGRect(x: 6, y: 6, width: 8, height: 4)),
+            (#"<rect x="2" y="3" width="10" height="5" ry="1"/>"#, CGRect(x: 2, y: 3, width: 10, height: 5)),
+            (#"<line x1="1" y1="2" x2="9" y2="4"/>"#, CGRect(x: 1, y: 2, width: 8, height: 2)),
+            (#"<polyline points="1 2 5 6 9 2"/>"#, CGRect(x: 1, y: 2, width: 8, height: 4)),
+            (#"<polygon points="1,2 5,6 9,2"/>"#, CGRect(x: 1, y: 2, width: 8, height: 4)),
+            (#"<path d="M2 2H10V6h-4v4q2 2 4 0T14 10S16 12 18 10z"/>"#, CGRect(x: 2, y: 2, width: 16, height: 9)),
+        ]
+        for (markup, box) in shapes {
+            let drawn = SVGMarkup.path(markup).boundingRect
+            for (one, other) in [(drawn.minX, box.minX), (drawn.minY, box.minY), (drawn.width, box.width), (drawn.height, box.height)] {
+                XCTAssertEqual(one, other, accuracy: 1.1, markup)
+            }
+        }
+        XCTAssertTrue(SVGMarkup.path(#"<polygon points=""/>"#).isEmpty)
+        XCTAssertEqual(IconBook.path("no such icon").boundingRect, IconBook.path("circle-dashed").boundingRect)
+        XCTAssertEqual(IconBook.tint("no such icon"), "slate")
+    }
+
+    func testALongPressOnTheIconIsPassedOn() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        var done = false
+        QuickActionScene().windowScene(scene, performActionFor: UIApplicationShortcutItem(type: "transactions", localizedTitle: "Transactions")) { done = $0 }
+        XCTAssertTrue(done)
+        try await soon("passed on") { QuickActions.shared.pending == "transactions" }
+    }
+
+    func testTheLockAsksOnceByItself() async {
+        UserDefaults.standard.set(true, forKey: AppLock.key)
+        let lock = AppLock()
+        XCTAssertTrue(lock.locked && !lock.asked)
+        // A simulator has no passcode and no face enrolled: the question ends without unlocking.
+        await lock.unlockOnce()
+        XCTAssertTrue(lock.asked)
+        XCTAssertFalse(lock.unlocking)
+        await lock.unlockOnce()
+        XCTAssertFalse(AppLock.method.isEmpty)
+    }
+
+    func testTheLockScreenSaysHowToOpenTheBooksOnceTheQuestionEnded() async throws {
+        UserDefaults.standard.set(true, forKey: AppLock.key)
+        let lock = AppLock()
+        func picture() throws -> Data { try XCTUnwrap(ImageRenderer(content: LockScreen(lock: lock).frame(width: 390, height: 700)).uiImage?.pngData()) }
+        let asking = try picture()
+        await lock.unlock()
+        XCTAssertTrue(lock.locked, "A simulator has no passcode and no face to give")
+        XCTAssertNotEqual(asking, try picture())
+    }
+}
