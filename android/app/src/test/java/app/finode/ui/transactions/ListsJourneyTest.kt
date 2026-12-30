@@ -34,8 +34,11 @@ class ListsJourneyTest : Journey() {
         shows("Chosen")
         tap("Show results")
         gone("Shell", part = true)
-        for (what in listOf("Account", "Category", "Merchant")) tap("Clear $what")
-        tap("Clear Tag")
+        for (what in listOf("Account", "Category", "Merchant", "Tag")) {
+            tap("Clear $what")
+            // The list is read again under the finger: one row at a time.
+            gone("$what: ", part = true)
+        }
         shows("Shell", part = true)
         tap("Filter")
         tap("Wallet", part = true)

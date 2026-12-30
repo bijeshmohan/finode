@@ -3,6 +3,7 @@ package app.finode.ui.app
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Looper
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -15,11 +16,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -28,6 +29,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import app.finode.data.api.Api
 import app.finode.data.api.ContactWrite
 import app.finode.data.api.EntryForm
@@ -43,6 +46,7 @@ import app.finode.data.api.TokenPair
 import app.finode.data.books.SqliteShelf
 import app.finode.ui.components.FinodeTheme
 import java.io.File
+import java.time.Duration
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.rules.ExternalResource
@@ -66,6 +70,8 @@ abstract class Journey {
     val activity = object : ExternalResource() {
         override fun before() {
             val app = RuntimeEnvironment.getApplication()
+            // The app starts it by itself; a test's own application does not.
+            if (!WorkManager.isInitialized()) WorkManager.initialize(app, Configuration.Builder().build())
             val component = ComponentName(app, ComponentActivity::class.java)
             shadowOf(app.packageManager).addOrUpdateActivity(ActivityInfo().apply {
                 packageName = component.packageName
@@ -73,6 +79,9 @@ abstract class Journey {
                 theme = android.R.style.Theme_Material_Light_NoActionBar
             })
         }
+
+        // Compose keeps one dispatcher for all tests: a frame it still waits for here would keep the next test's from coming.
+        override fun after() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
     }
 
     @get:Rule(order = 1)
@@ -205,28 +214,24 @@ abstract class Journey {
     /** Waits for it to be gone. */
     protected fun gone(words: String, part: Boolean = false) = compose.waitUntil(10_000) { count(named(words, part)) == 0 }
 
-    /** Taps what is called that, or what a screen reader says a tap on it does. */
+    /** Taps what is called that, or what a screen reader says a tap on it does. Asked of the part itself, not of a place on
+     * the screen: a list read again under the finger, or a sheet still sliding up, would take the tap for something else. */
     protected fun tap(words: String, part: Boolean = false) {
-        // What stands behind a sheet is called that all over, and its middle may be under the sheet.
-        if (words == "Close sheet") return choose(words)
         val does = SemanticsMatcher("a tap does “$words”") { it.config.getOrNull(SemanticsActions.OnClick)?.label == words }
-        val what = (named(words, part) or does) and hasClickAction()
+        val what = (named(words, part) or does) and hasClickAction() and isEnabled()
         // The page may be read again between finding it and tapping it.
-        repeat(3) { if (runCatching { find(what, words).performClick() }.isSuccess) return compose.waitForIdle() }
-        find(what, words).performClick()
-        compose.waitForIdle()
+        repeat(3) { if (runCatching { press(what, words) }.isSuccess) return }
+        press(what, words)
     }
 
-    /** Does what a tap would, wherever on the screen it is. */
-    protected fun choose(words: String) {
-        find(named(words, part = true) and hasClickAction(), words).performSemanticsAction(SemanticsActions.OnClick)
+    private fun press(what: SemanticsMatcher, words: String) {
+        find(what, words).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
 
     /** Ticks the last box on screen. */
     protected fun toggle() {
-        find(isToggleable(), "a box to tick").performClick()
-        compose.waitForIdle()
+        press(isToggleable(), "a box to tick")
     }
 
     /** Touches and holds. */
