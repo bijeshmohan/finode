@@ -34,7 +34,7 @@ jobs:
           # A repository variable pointing at the server, so the APK works on a phone; else the emulator's localhost.
           ORG_GRADLE_PROJECT_finodeApiUrl: ${{ vars.FINODE_API_URL || 'http://10.0.2.2:8000' }}
       - name: What the unit tests run
-        run: python3 ../scripts/phone_coverage.py android "$(find app/build/reports/coverage -name report.xml | head -1)"
+        run: python3 ../scripts/phone_coverage.py android "$(find app/build/reports/coverage -name report.xml | head -1)" --floor 99
       # What Google Play would get, but for the signature: shrunk by R8, and checked by lint as a release.
       - run: ./gradlew --no-daemon bundleRelease assembleRelease lintRelease
         env:
