@@ -97,7 +97,7 @@ final class SyncJourney: Journey {
         tap("Sign in")
         credentials()
         shows("Wrong email or password.")
-        for page in ["Forgotten your password?", "Privacy policy", "Help"] { tap(page, "Done") }
+        for page in ["Forgotten your password?", "Privacy policy", "Help"] { visits(page) }
         site["POST /api/auth/token"] = (403, #"{"detail": {"message": "Confirm it.", "code": "email-not-confirmed"}}"#)
         type("Password", "long enough\n")
         shows("Enter the code we emailed to asha@example.com.")

@@ -16,7 +16,7 @@ final class AccountsJourney: Journey {
         shows("Net worth")
         tap("How net worth is worked out")
         shows("Every account at what was paid, Reserve, Loan and contacts included.")
-        tap("Close")
+        tap("dismiss popup")
     }
 
     func testACardIsMadeWithItsBillDaysChangedAndItsBillPaid() async throws {

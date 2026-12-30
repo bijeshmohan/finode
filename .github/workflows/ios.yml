@@ -125,4 +125,4 @@ jobs:
           pattern: ios-ran-*
           path: ran
       - name: What the tests run
-        run: python3 scripts/phone_coverage.py saved ran/*/*.json
+        run: python3 scripts/phone_coverage.py saved $(find ran -name '*.json')

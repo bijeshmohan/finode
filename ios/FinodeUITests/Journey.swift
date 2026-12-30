@@ -72,7 +72,7 @@ class Journey: XCTestCase {
     func start(again: Bool = false) {
         app.launchEnvironment = ["FINODE_TEST_BOOKS": file.path, "FINODE_TEST_SERVER": site.address]
         if again { app.launchEnvironment["FINODE_TEST_AGAIN"] = "1" }
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_IN"]
         app.launch()
     }
 
@@ -130,12 +130,15 @@ class Journey: XCTestCase {
     /// Down the list in front to its end, then up to its top, until `found`.
     private func scroll<Found>(_ found: () -> Found?) -> Found? {
         for down in [true, false] {
-            for _ in 0..<6 {
+            var stood = 0
+            for _ in 0..<8 {
                 let before = far
                 if before == nil || before == (down ? "100%" : "0%") { break }
                 if down { app.swipeUp() } else { app.swipeDown() }
                 if let one = found() { return one }
-                if far == before { break }
+                // A half-open sheet opens fully first, and its list stays where it was.
+                if far == before { stood += 1 }
+                if stood == 2 { break }
             }
         }
         return nil
@@ -190,12 +193,30 @@ class Journey: XCTestCase {
         } while Date() < end
         let seen = screen()
         if let one = scroll({ any.exists ? reach(words, part, types) : nil }) { return one }
+        // What another app draws in this one (the share sheet) says it can't be reached, and can.
+        let drawn = app.buttons.matching(called(words, part)).firstMatch
+        if types.contains(.button), drawn.exists { return drawn }
         fail("“\(words)” can't be tapped.", seen, file, line)
         return nil
     }
 
     func tap(_ words: String, part: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
-        find(words, part, Self.taps, file, line)?.tap()
+        guard let one = find(words, part, Self.taps, file, line) else { return }
+        if one.isHittable { one.tap() } else { one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    }
+
+    /// Opens a page of the web, which Safari shows over finode, and closes it.
+    func visits(_ page: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(page, file: file, line: line)
+        guard !broken else { return }
+        let close = NSPredicate(format: "label IN {'Done', 'Close', 'close'}")
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
+        let places = [app.buttons.matching(close).firstMatch, safari.buttons.matching(close).firstMatch]
+        for _ in 0..<60 {
+            if let one = places.first(where: { $0.exists }) { return one.tap() }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        fail("The page “\(page)” can't be closed.", "\(screen())\nSafari:\n\(safari.debugDescription.prefix(4000))", file, line)
     }
 
     /// Several, one after another.

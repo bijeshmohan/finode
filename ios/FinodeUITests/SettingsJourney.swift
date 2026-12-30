@@ -60,9 +60,7 @@ final class SettingsJourney: Journey {
         tap("Import", part: true)
         shows("Sync your books")
         back()
-        tap("Help")
-        tap("Done")
-        tap("Privacy policy")
-        tap("Done")
+        visits("Help")
+        visits("Privacy policy")
     }
 }
