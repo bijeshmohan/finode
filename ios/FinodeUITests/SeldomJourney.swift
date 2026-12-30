@@ -1,0 +1,87 @@
+import XCTest
+
+/// What few do, and seldom: a file taken in, the types put in another order, an entry of a day to come.
+final class SeldomJourney: Journey {
+    func testABackupIsRestoredOnlyIntoEmptyBooks() async throws {
+        let other = Api(base: URL(string: site.address)!, changes: Changes(), booksFile: try written("other.db", Data())) { _ in }
+        let opened = await other.open(currency: "INR")
+        XCTAssertTrue(opened)
+        try await other.newAccount(NewAccount(name: "Purse", type: "assets.cash", balance: "75", statementDay: nil, dueDay: nil))
+        let backup = try await other.backup()
+        start(file: try written(backup.name, backup.file))
+        go("Settings")
+        tap("Restore a backup")
+        shows("1 entries, 0 tags", part: true)
+        tap("Cancel")
+        tap("Restore a backup")
+        tap("Restore")
+        try await soon("restored") { try await books.accounts().kinds.flatMap(\.cards).map(\.name) == ["Purse"] }
+        tap("Restore a backup")
+        shows("This file can't be restored")
+        shows("There is something in your books already. A backup opens only in empty ones.")
+        tap("Cancel")
+        shows("Your data")
+    }
+
+    func testAFileThatIsNoBackupIsRefused() async throws {
+        start(file: try written("holiday.json", Data("not books".utf8)))
+        go("Settings")
+        tap("Restore a backup")
+        shows("This file can't be restored")
+        tap("Cancel")
+        shows("Your data")
+    }
+
+    func testAnotherProgramsFileIsReadByTheServer() async throws {
+        let found = #"{"errors": [], "warnings": ["1 line was skipped"], "new_accounts": ["HDFC"], "new_categories": ["Food"], "transactions": 2, "date_from": "2026-01-01", "date_to": "2026-02-01"}"#
+        site["POST /api/import"] = (200, found)
+        start(file: try written("bank.csv", Data("date,amount".utf8)))
+        go("Settings")
+        tap("Sync", part: true)
+        tap("Sign in")
+        type("Email", "asha@example.com")
+        type("Password", "long enough\n")
+        shows("Signed in as", part: true)
+        noPassword(within: 2)
+        back()
+        tap("Import")
+        shows("2 entries, 2026-01-01 to 2026-02-01")
+        shows("New accounts: HDFC")
+        shows("New categories: Food")
+        shows("1 line was skipped")
+        site["POST /api/import"] = (200, found.replacingOccurrences(of: #""errors": []"#, with: #""errors": ["Line 3 has no date"]"#))
+        press("Import")
+        shows("Line 3 has no date")
+        site["POST /api/import"] = (200, found)
+        press("Import")
+        gone("New accounts: HDFC")
+        site["POST /api/import"] = (500, "{}")
+        tap("Import")
+        shows("finode is having trouble. Please try again.")
+        for page in ["AI assistants", "Delete your account"] { visits(page) }
+    }
+
+    func testTheTypesArePutInAnotherOrder() async throws {
+        try await household()
+        start()
+        go("Settings")
+        tap("Order of account types")
+        shows("Loan", part: true)
+        let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
+        let last = handles.element(boundBy: handles.count - 1), first = handles.element(boundBy: 0)
+        last.press(forDuration: 0.6, thenDragTo: first)
+        try await soon("Loan moved up") { try await books.profile().accountTypeOrder.last != "liabilities.loan" && !(books.profile().accountTypeOrder.isEmpty) }
+    }
+
+    func testAnEntryOfADayToComeWaitsAboveTheOthers() async throws {
+        let later = ago(-2)
+        try await household { try await $0.spend("Dentist", "800", date: later) }
+        start()
+        tab("Transactions")
+        tap("1 upcoming", part: true)
+        tap("Dentist", part: true)
+        shows("Dining", part: true)
+        tap("More", "Delete", "Cancel")
+        shows("Dining", part: true)
+    }
+}

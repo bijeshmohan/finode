@@ -93,8 +93,8 @@ final class RecordJourney: Journey {
         shows("To: Visa")
         tap("Date: Today", "Date: Today")
         tap("More", "Posting day")
-        shows("Visa", part: true)
-        tap("Done")
+        tap("Visa posts it on another day", "Same day as the entry", "Visa posts it on another day", "Done")
+        shows("Posts", part: true)
         tap("Save")
         try await soon("saved") { try await books.newest().toLines.map(\.name) == ["Visa"] }
     }

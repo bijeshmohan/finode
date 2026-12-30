@@ -113,10 +113,10 @@ struct SettingsScreen: View {
                     Button { share { try await api.backup() } then: { backedUp = Day(local: Date()).iso } } label: {
                         SettingLine(name: "Back up", line: LastBackup.line(backedUp))
                     }
-                    Button("Restore a backup") { restoring = true; choosing = true }
+                    Button("Restore a backup") { choose(restore: true) }
                     // Another program's file is read by the server.
                     if synced {
-                        Button("Import") { restoring = false; choosing = true }
+                        Button("Import") { choose(restore: false) }
                     } else {
                         NavigationLink(value: Page.sync) { SettingLine(name: "Import", line: "Needs sync") }
                     }
@@ -218,6 +218,15 @@ struct SettingsScreen: View {
             }
             busy = false
         }
+    }
+
+    /// The phone's own page for choosing a file, which a whole-app test can't use: it says which one it means.
+    private func choose(restore: Bool) {
+        restoring = restore
+        #if DEBUG
+        if let file = ProcessInfo.processInfo.environment["FINODE_TEST_FILE"] { return check(URL(fileURLWithPath: file), restore: restore) }
+        #endif
+        choosing = true
     }
 
     /// Reads the chosen file and asks what importing or restoring it would do.

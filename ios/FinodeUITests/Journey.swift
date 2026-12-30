@@ -68,9 +68,17 @@ class Journey: XCTestCase {
 
     // MARK: The app
 
-    /// Opens finode; `again`: as it was left, not as if for the first time.
-    func start(again: Bool = false) {
+    /// A file in this test's folder, for finode to be given (`start(file:)`).
+    func written(_ name: String, _ data: Data) throws -> URL {
+        let file = folder.appendingPathComponent(name)
+        try data.write(to: file)
+        return file
+    }
+
+    /// Opens finode; `again`: as it was left, not as if for the first time; `file`: the one chosen when it asks for one.
+    func start(again: Bool = false, file chosen: URL? = nil) {
         app.launchEnvironment = ["FINODE_TEST_BOOKS": file.path, "FINODE_TEST_SERVER": site.address]
+        if let chosen { app.launchEnvironment["FINODE_TEST_FILE"] = chosen.path }
         if again { app.launchEnvironment["FINODE_TEST_AGAIN"] = "1" }
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_IN"]
         app.launch()
