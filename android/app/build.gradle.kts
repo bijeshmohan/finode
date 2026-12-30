@@ -1,3 +1,5 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -74,6 +76,8 @@ android {
         // Play: neither opens the other's books.
         debug {
             applicationIdSuffix = ".dev"
+            // What the unit tests run (scripts/phone_coverage.py reads it): createDebugUnitTestCoverageReport.
+            enableUnitTestCoverage = true
         }
         release {
             signingConfig = signingConfigs.findByName("play")
@@ -92,10 +96,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testCoverage {
+        jacocoVersion = "0.8.14"
+    }
+
     testOptions {
         // TitleGapTest draws pages, which read the app's own resources and icons.
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            // Robolectric loads the app's classes itself, without a place on disk: counted all the same.
+            it.extensions.findByType<JacocoTaskExtension>()?.apply {
+                isIncludeNoLocationClasses = true
+                excludes = listOf("jdk.internal.*")
+            }
             // Say in the log what was expected and what came.
             it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             // The cases the web app and the server are held to: the Android app's formatting answers the same.

@@ -3,9 +3,9 @@ name: iOS
 on:
   push:
     branches: [main, develop]
-    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", "scripts/phone_coverage.py", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", "scripts/phone_coverage.py", ".github/workflows/ios.yml"]
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -49,8 +49,11 @@ jobs:
       - run: >
           xcodebuild test -project Finode.xcodeproj -scheme Finode
           -destination "id=${{ steps.sim.outputs.id }}"
+          -enableCodeCoverage YES -resultBundlePath build/tests.xcresult
           CODE_SIGNING_ALLOWED=NO
           FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"
+      - name: What the unit tests run
+        run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult
       # What the store would get, but for the signature: the release build for a phone, and what App Store Connect
       # refuses an upload for.
       - name: Release build

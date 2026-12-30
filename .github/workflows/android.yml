@@ -3,9 +3,9 @@ name: Android
 on:
   push:
     branches: [main, develop]
-    paths: ["android/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/icons.json", "shared/icons/category-icons.json", ".github/workflows/android.yml"]
+    paths: ["android/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/icons.json", "shared/icons/category-icons.json", "scripts/phone_coverage.py", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/icons.json", "shared/icons/category-icons.json", ".github/workflows/android.yml"]
+    paths: ["android/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/icons.json", "shared/icons/category-icons.json", "scripts/phone_coverage.py", ".github/workflows/android.yml"]
 
 concurrency:
   group: android-${{ github.ref }}
@@ -29,10 +29,12 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
       # The runner has the Android SDK; AGP fetches any missing platform itself.
-      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug
+      - run: ./gradlew --no-daemon createDebugUnitTestCoverageReport assembleDebug lintDebug
         env:
           # A repository variable pointing at the server, so the APK works on a phone; else the emulator's localhost.
           ORG_GRADLE_PROJECT_finodeApiUrl: ${{ vars.FINODE_API_URL || 'http://10.0.2.2:8000' }}
+      - name: What the unit tests run
+        run: python3 ../scripts/phone_coverage.py android "$(find app/build/reports/coverage -name report.xml | head -1)"
       # What Google Play would get, but for the signature: shrunk by R8, and checked by lint as a release.
       - run: ./gradlew --no-daemon bundleRelease assembleRelease lintRelease
         env:
