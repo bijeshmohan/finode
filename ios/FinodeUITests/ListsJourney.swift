@@ -40,11 +40,11 @@ final class ListsJourney: Journey {
         try await household { try await $0.spend("Old", "10", date: old) }
         start()
         tap("Transactions")
-        tap(monthName(between), part: true)
+        tap(bar(between), part: true)
         shows("The last one before it was on", part: true)
         tap("Go to", part: true)
         shows("Old", part: true)
-        tap(monthName(before), part: true)
+        tap(bar(before), part: true)
         shows("Your first transaction was on", part: true)
     }
 

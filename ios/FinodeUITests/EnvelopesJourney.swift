@@ -6,7 +6,6 @@ final class EnvelopesJourney: Journey {
         start()
         tap("Add account", "Add account")
         shows("Choose a type")
-        tap("Type", part: true)
         tap("Cash")
         tap("Add account")
         shows("Give it a name")
@@ -146,7 +145,7 @@ final class EnvelopesJourney: Journey {
         try await household { try await $0.spend("Old", "10", envelope: "Food", date: old) }
         start()
         tap("Food", part: true)
-        tap("\(monthName(old)) \(old.prefix(4))", part: true)
+        tap(bar(old), part: true)
         shows("Old", part: true)
         tap("Envelopes")
         tap("Coming up")

@@ -70,12 +70,13 @@ class Journey: XCTestCase {
     }
 
     private func called(_ words: String, _ part: Bool) -> NSPredicate {
-        part ? NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)
-            : NSPredicate(format: "label == %@ OR value == %@ OR placeholderValue == %@", words, words, words)
+        NSPredicate(format: part ? "label CONTAINS %@ OR value CONTAINS %@ OR placeholderValue CONTAINS %@"
+                        : "label == %@ OR value == %@ OR placeholderValue == %@", words, words, words)
     }
 
-    private func fail(_ says: String, _ file: StaticString, _ line: UInt) {
-        XCTFail("\(says) On screen:\n\(screen())", file: file, line: line)
+    /// `seen`: what was on screen when it was not found, before scrolling for it.
+    private func fail(_ says: String, _ seen: String? = nil, _ file: StaticString, _ line: UInt) {
+        XCTFail("\(says) On screen:\n\(seen ?? screen())", file: file, line: line)
     }
 
     /// What is written on the screen, for when what was looked for is not there.
@@ -92,29 +93,71 @@ class Journey: XCTestCase {
         return lines.joined(separator: "\n")
     }
 
+    /// Looks at once and then every moment: XCTest's own wait looks only after a second.
+    private func there(_ one: XCUIElement, within time: TimeInterval) -> Bool {
+        let end = Date(timeIntervalSinceNow: time)
+        repeat {
+            if one.exists { return true }
+            Thread.sleep(forTimeInterval: 0.15)
+        } while Date() < end
+        return false
+    }
+
+    /// How far down the list in front is, "0%" to "100%"; nil: nothing scrolls. Swiped past its end, a sheet goes away.
+    private var far: String? {
+        let bars = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Vertical scroll bar'"))
+        let count = bars.count
+        return count == 0 ? nil : bars.element(boundBy: count - 1).value as? String
+    }
+
+    /// Down the list in front to its end, then up to its top, until `found`.
+    private func scroll<Found>(_ found: () -> Found?) -> Found? {
+        for down in [true, false] {
+            for _ in 0..<6 {
+                let before = far
+                if before == nil || before == (down ? "100%" : "0%") { break }
+                if down { app.swipeUp() } else { app.swipeDown() }
+                if let one = found() { return one }
+                if far == before { break }
+            }
+        }
+        return nil
+    }
+
     /// Waits for it to be there, scrolling to it where the list is longer than the screen.
     @discardableResult
     func shows(_ words: String, part: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        let all = app.descendants(matching: .any).matching(called(words, part))
-        if all.firstMatch.waitForExistence(timeout: 5) { return all.firstMatch }
-        for down in [true, true, true, true, false, false, false, false, false] {
-            if down { app.swipeUp(velocity: .fast) } else { app.swipeDown(velocity: .fast) }
-            if all.firstMatch.waitForExistence(timeout: 0.7) { return all.firstMatch }
-        }
-        fail("“\(words)” is not there.", file, line)
-        return all.firstMatch
+        let one = app.descendants(matching: .any).matching(called(words, part)).firstMatch
+        if there(one, within: 5) { return one }
+        let seen = screen()
+        if scroll({ there(one, within: 0.5) ? one : nil }) == nil { fail("“\(words)” is not there.", seen, file, line) }
+        return one
     }
 
     func gone(_ words: String, part: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let one = app.descendants(matching: .any).matching(called(words, part)).firstMatch
-        if !one.waitForNonExistence(timeout: 8) { fail("“\(words)” is still there.", file, line) }
+        if !one.waitForNonExistence(timeout: 8) { fail("“\(words)” is still there.", nil, file, line) }
     }
 
-    private static let taps: [XCUIElement.ElementType] = [.button, .menuItem, .switch, .cell, .link, .segmentedControl, .textField, .secureTextField, .textView, .staticText, .other]
+    private static let taps: [XCUIElement.ElementType] = [.button, .menuItem, .switch, .cell, .link, .segmentedControl, .textField, .secureTextField, .textView, .searchField, .staticText, .other]
+
+    /// What kinds of element are called that, read in one go: asking for each kind takes a while.
+    private func kinds(_ words: String, _ part: Bool) -> Set<XCUIElement.ElementType> {
+        guard let whole = try? app.snapshot() else { return [] }
+        var found: Set<XCUIElement.ElementType> = []
+        func walk(_ one: XCUIElementSnapshot) {
+            let said = [one.label, one.value as? String, one.placeholderValue].compactMap { $0 }
+            if said.contains(where: { part ? $0.contains(words) : $0 == words }) { found.insert(one.elementType) }
+            one.children.forEach(walk)
+        }
+        walk(whole)
+        return found
+    }
 
     /// The one to tap: the last that a finger can reach, since a sheet or a menu comes after the page under it.
     private func reach(_ words: String, _ part: Bool, _ types: [XCUIElement.ElementType]) -> XCUIElement? {
-        for type in types {
+        let there = kinds(words, part)
+        for type in types where there.contains(type) {
             let all = app.descendants(matching: type).matching(called(words, part))
             for i in stride(from: min(all.count, 6) - 1, through: 0, by: -1) {
                 let one = all.element(boundBy: i)
@@ -125,18 +168,14 @@ class Journey: XCTestCase {
     }
 
     private func find(_ words: String, _ part: Bool, _ types: [XCUIElement.ElementType], _ file: StaticString, _ line: UInt) -> XCUIElement? {
-        let all = app.descendants(matching: .any).matching(called(words, part))
-        _ = all.firstMatch.waitForExistence(timeout: 5)
-        for _ in 0..<4 {
-            if let one = reach(words, part, types) { return one }
-            if !all.firstMatch.exists { break }
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        for down in [true, true, true, true, false, false, false, false, false] {
-            if down { app.swipeUp() } else { app.swipeDown() }
-            if let one = reach(words, part, types) { return one }
-        }
-        fail("“\(words)” can't be tapped.", file, line)
+        let any = app.descendants(matching: .any).matching(called(words, part)).firstMatch
+        let end = Date(timeIntervalSinceNow: 5)
+        repeat {
+            if there(any, within: end.timeIntervalSinceNow), let one = reach(words, part, types) { return one }
+        } while Date() < end
+        let seen = screen()
+        if let one = scroll({ any.exists ? reach(words, part, types) : nil }) { return one }
+        fail("“\(words)” can't be tapped.", seen, file, line)
         return nil
     }
 
@@ -156,9 +195,9 @@ class Journey: XCTestCase {
 
     /// Types into the field called that, in place of what is there.
     func type(_ field: String, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        guard let one = find(field, false, [.textField, .secureTextField, .textView], file, line) else { return }
+        guard let one = find(field, false, [.textField, .secureTextField, .textView, .searchField], file, line) else { return }
         one.tap()
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { one.tap() }
+        if !there(app.keyboards.firstMatch, within: 3) { one.tap() }
         let there = one.value as? String ?? ""
         if !there.isEmpty, there != one.placeholderValue { one.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: there.count)) }
         if !text.isEmpty { one.typeText(text) }
@@ -167,7 +206,10 @@ class Journey: XCTestCase {
     func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
     /// Away from the number pad, which has no key for it.
-    func rest() { if app.keyboards.firstMatch.exists { app.swipeDown() } }
+    func rest() {
+        guard app.keyboards.firstMatch.exists else { return }
+        app.swipeDown(velocity: .slow)
+    }
 
     /// From any main page to a place in the side panel.
     func go(_ place: String) {
@@ -192,7 +234,7 @@ class Journey: XCTestCase {
             if try await holds() { return }
             try await Task.sleep(for: .milliseconds(200))
         }
-        fail("\(what): not so.", file, line)
+        fail("\(what): not so.", nil, file, line)
     }
 }
 
@@ -232,6 +274,9 @@ extension Api {
         return try await category(named: name)
     }
 }
+
+/// What a day's month is called among the bars: "December 2026".
+func bar(_ day: String) -> String { "\(monthName(day)) \(day.prefix(4))" }
 
 /// An amount without its decimals.
 func whole(_ amount: String) -> String { String(amount.prefix { $0 != "." }) }

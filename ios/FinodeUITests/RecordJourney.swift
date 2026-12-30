@@ -122,7 +122,6 @@ final class RecordJourney: Journey {
         tap("From: Account")
         type("Search or add new", "Meal card")
         tap("New account “Meal card”")
-        tap("Type", part: true)
         tap("Cash")
         type("Name", "Meal card")
         type("Balance today", "300")
