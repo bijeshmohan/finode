@@ -157,6 +157,11 @@ describe("Settings", () => {
     );
   });
 
+  it("says when two-step sign-in is off", async () => {
+    open({ "/api/auth/two-step": [200, { on: false }] });
+    expect(await screen.findByRole("link", { name: /^Two-step sign-in\s*Off$/ })).toBeInTheDocument();
+  });
+
   it("asks before signing out the other devices", async () => {
     const { fetch, router } = open({ "/api/auth/sign-out-others": [204, null] });
     await userEvent.click(await screen.findByRole("button", { name: "Sign out other devices" }));

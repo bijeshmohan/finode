@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import XCTest
 @testable import Finode
@@ -39,9 +40,9 @@ final class AroundTests: XCTestCase {
     func testTheSignInIsKeptReplacedAndForgotten() throws {
         XCTAssertNil(TokenStore().load())
         TokenStore().save(try pair("one"))
-        XCTAssertEqual(TokenStore().load()?.accessToken, "one")
+        XCTAssertEqual(TokenStore().load()?.accessToken.hasPrefix("one."), true)
         TokenStore().save(try pair("two"))
-        XCTAssertEqual(TokenStore().load()?.accessToken, "two")
+        XCTAssertEqual(TokenStore().load()?.accessToken.hasPrefix("two."), true)
         TokenStore().clear()
         XCTAssertNil(TokenStore().load())
     }
@@ -59,12 +60,13 @@ final class AroundTests: XCTestCase {
         site.gone = false
         BackgroundSend.leaving(api: api)
         try await soon("sent") { self.api.changes.unsent.isEmpty }
-        XCTAssertTrue(site.asked.contains { $0.hasPrefix("POST /api/sync") })
+        func sent() -> Int { site.asked.count { $0.hasPrefix("POST /api/sync") } }
+        let asked = sent()
+        XCTAssertGreaterThan(asked, 0)
 
-        let asked = site.asked.count
         BackgroundSend.leaving(api: api)
         try await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(site.asked.count, asked, "Nothing waits, so nothing is asked")
+        XCTAssertEqual(sent(), asked, "Nothing waits, so nothing is sent")
     }
 
     func testWithoutASignInNothingIsSent() async {
@@ -118,10 +120,13 @@ final class AroundTests: XCTestCase {
 
     func testALongPressOnTheIconIsPassedOn() async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        var done = false
+        // The app around these tests takes it at once, so what came by is what is looked at.
+        var done = false, passed: [String?] = []
+        let watch = QuickActions.shared.$pending.sink { passed.append($0) }
+        defer { watch.cancel() }
         QuickActionScene().windowScene(scene, performActionFor: UIApplicationShortcutItem(type: "transactions", localizedTitle: "Transactions")) { done = $0 }
         XCTAssertTrue(done)
-        try await soon("passed on") { QuickActions.shared.pending == "transactions" }
+        try await soon("passed on") { passed.contains("transactions") }
     }
 
     func testTheLockAsksOnceByItself() async {

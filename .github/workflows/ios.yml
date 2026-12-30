@@ -73,16 +73,16 @@ jobs:
             grep -qF "$line" <<< "$settings" || { echo "no: $line"; exit 1; }
           done
 
-  # The whole app used as a person does (ios/FinodeUITests). Each part takes every third of its files, so a new one is
-  # taken by itself; more than three would leave no Mac for another pull request.
+  # The whole app used as a person does (ios/FinodeUITests). Each part takes every second of its files, so a new one is
+  # taken by itself. Not more parts: GitHub has few of these Macs, and cancels a job that found none for 20 minutes.
   whole:
-    name: iOS whole-app tests (${{ matrix.part }} of 3)
+    name: iOS whole-app tests (${{ matrix.part }} of 2)
     runs-on: xcode-27
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     defaults:
       run:
         working-directory: ios
@@ -93,7 +93,7 @@ jobs:
       - name: Which files
         id: which
         run: |
-          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 3 == ${{ matrix.part }} % 3' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
           echo "$only"
           echo "only=$only" >> "$GITHUB_OUTPUT"
       - run: >

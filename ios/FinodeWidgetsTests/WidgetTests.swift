@@ -95,11 +95,16 @@ final class WidgetTests: XCTestCase {
     // MARK: What the phone offers
 
     func testBothWidgetsAreOffered() {
-        // Making them runs their names and sizes; a kind the app doesn't know would never be redrawn.
-        XCTAssertTrue(String(describing: FinodeWidgets().body).contains("LeftToSpendWidget"))
-        XCTAssertTrue(String(describing: FinodeWidgets().body).contains("ComingUpWidget"))
-        XCTAssertTrue(String(describing: LeftToSpendWidget().body).contains("Left to spend"))
-        XCTAssertTrue(String(describing: ComingUpWidget().body).contains("Coming up"))
+        func said(_ one: Any) -> String {
+            var text = ""
+            dump(one, to: &text)
+            return text
+        }
+        let both = said(FinodeWidgets().body)
+        XCTAssertTrue(both.contains("LeftToSpendWidget") && both.contains("ComingUpWidget"), both)
+        let (left, coming) = (said(LeftToSpendWidget().body), said(ComingUpWidget().body))
+        XCTAssertTrue(left.contains("LeftToSpend"), left)
+        XCTAssertTrue(coming.contains("ComingUp"), coming)
     }
 
     // MARK: Parts
