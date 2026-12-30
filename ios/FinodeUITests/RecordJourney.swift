@@ -65,6 +65,7 @@ final class RecordJourney: Journey {
         type("Amount for HDFC", "600")
         tap("Category: Optional", "Select", "Dining", "Fuel", "Done")
         type("Amount for Dining", "700")
+        rest() // the number pad lies over the envelopes
         tap("Envelope: Optional", "Select")
         tap("Food", part: true)
         tap("Car", part: true)

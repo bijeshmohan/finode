@@ -314,7 +314,8 @@ class Journey: XCTestCase {
     /// Waits for the books to say so: finode saves on its own time.
     func soon(_ what: String, file: StaticString = #filePath, line: UInt = #line, _ holds: () async throws -> Bool) async throws {
         for _ in 0..<40 where !broken {
-            if try await holds() { return }
+            // What is asked for may not be there yet at all.
+            if (try? await holds()) == true { return }
             try await Task.sleep(for: .milliseconds(200))
         }
         if !broken { fail("\(what): not so.", nil, file, line) }
