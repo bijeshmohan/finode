@@ -72,7 +72,8 @@ Write the function in `backend/finode/mcp_server/tools.py`, using `with services
 5. A new table with a `user_id` column is erased automatically by `EraseService`; a table without one will not be. Its migration also turns on row level security on Postgres (`backend/tests/guards/test_closed_tables.py`), and it is either synced to the phones (`SYNCED` in `models/sync_triggers.py`, with its triggers) or left out with a reason (`backend/tests/guards/test_sync_coverage.py`).
 6. A migration test (`backend/tests/migrations/test_migration_*.py`) for anything that moves data.
 7. If what a page answers changed, write the worked examples again (`make worked-examples`) and read the difference: the phone apps are held to them.
-8. **Take a backup before deploying a migration:** `docker compose run --rm -e BACKUP_ONCE=1 backup`.
+8. Draw the schema page again (`make schema-docs`); a new table is first added to its area in `backend/scripts/export_schema_docs.py`. `backend/tests/guards/test_schema_docs.py` fails until you do. `backend/tests/migrations/test_migrations_match_models.py` fails while the model and the migrations differ.
+9. **Take a backup before deploying a migration:** `docker compose run --rm -e BACKUP_ONCE=1 backup`.
 
 ## How to add a setting
 

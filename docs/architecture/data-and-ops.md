@@ -4,29 +4,7 @@
 
 Production uses **Supabase Postgres**; tests use an in-memory SQLite database per test (`backend/tests/conftest.py` builds the schema directly and overrides `get_db_session`). Every table has a `user_id` column holding its owner's Supabase user id.
 
-```mermaid
-erDiagram
-    PROFILES ||--o| BOOKS : "keeps (one for now)"
-    BOOKS ||--o{ ACCOUNTS : holds
-    BOOKS ||--o{ TRANSACTIONS : holds
-    ACCOUNTS ||--o{ ACCOUNTS : "parent_id"
-    ACCOUNTS ||--o{ POSTINGS : receives
-    TRANSACTIONS ||--|{ POSTINGS : has
-    TRANSACTIONS ||--o{ TRANSACTION_TAGS : carries
-    TAGS ||--o{ TRANSACTION_TAGS : "is on"
-    BOOKS ||--o{ ENVELOPES : holds
-    BOOKS ||--o{ MOVES : holds
-    MOVES ||--|{ LEGS : has
-    ENVELOPES ||--o{ LEGS : receives
-    TRANSACTIONS ||--o| MOVES : "crosses the budget's edge as"
-    CONTACTS ||--o{ ACCOUNTS : "owes and is owed on"
-    CONTACTS ||--o{ OBLIGATIONS : "still to settle"
-    OBLIGATIONS ||--o{ SETTLEMENTS : "cleared by"
-    TRANSACTIONS ||--o| SPLITS : "a shared bill is"
-    SPLITS ||--|{ SHARES : "divided into"
-    PROFILES ||--o{ API_TOKENS : has
-    PROFILES ||--o{ OAUTH_GRANTS : has
-```
+**[The database schema](../developer/reference/schema.md)** has the diagrams: how the tables connect, and every table with its columns, keys and rules. It is drawn from the models, so it is the only diagram of the tables to keep.
 
 | Table | Holds |
 |---|---|
@@ -41,6 +19,7 @@ erDiagram
 | `splits`, `shares` | a bill shared with contacts, and each one's part |
 | `requests` | the keys clients send so that a repeated request about a contact is done once |
 | `sync_states`, `sync_changes`, `receipts`, `merges`, `edits` | what keeps the phones in step (see [Sync](../developer/reference/sync.md)) |
+| `locks` | who has two-step sign-in on (see [MCP and authentication](mcp-and-auth.md)) |
 | `api_tokens`, `oauth_grants` | assistant access (see [MCP and authentication](mcp-and-auth.md)) |
 
 The `users` model in `models/auth.py` only mirrors Supabase's `auth.users` so foreign keys can point at it; Supabase owns that table.
