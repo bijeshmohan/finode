@@ -58,7 +58,9 @@ final class ContactsJourney: Journey {
 
     func testSomeoneNeverDealtWithIsRemovedSomeoneDealtWithIsArchived() async throws {
         try await household { api in
-            try await api.addOpening(try await api.person(named: "Asha"), OpeningBalance(direction: "receivable", amount: "100", date: await api.today()))
+            let asha = try await api.person(named: "Asha")
+            try await api.addOpening(asha, OpeningBalance(direction: "receivable", amount: "100", date: await api.today()))
+            try await api.forgive(asha, Forgive(direction: "receivable", amount: "100", categoryId: nil, date: await api.today()))
         }
         with("Ravi")
         shows("Nothing with Ravi yet")

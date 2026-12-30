@@ -34,7 +34,7 @@ final class SettingsJourney: Journey {
         shows("Not yet", part: true)
         tap("Back up", part: true)
         tap("Close")
-        shows("Last on", part: true)
+        shows("Not yet", part: true) // closed without keeping the file anywhere
         tap("Export")
         tap("Spreadsheet", part: true)
         tap("Close")

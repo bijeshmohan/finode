@@ -99,6 +99,13 @@ final class AroundTests: XCTestCase {
         XCTAssertTrue(said.coming.allSatisfy { !$0.title.isEmpty && $0.amount.contains("₹") })
     }
 
+    func testTheLastBackupIsSaidByItsDay() {
+        let today = Day(local: Date())
+        XCTAssertEqual(LastBackup.line(""), "Not yet")
+        XCTAssertEqual(LastBackup.line("\(today.year)-02-03"), "Last on 3 February")
+        XCTAssertEqual(LastBackup.line("2020-11-30"), "Last on 30 November 2020")
+    }
+
     func testBillRemindersFollowTheToDoListWhileTheyAreOn() async throws {
         defer { UserDefaults.standard.removeObject(forKey: BillReminders.key) }
         let center = UNUserNotificationCenter.current()
