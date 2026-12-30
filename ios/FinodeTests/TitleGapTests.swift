@@ -147,6 +147,26 @@ final class TitleGapTests: XCTestCase {
         XCTAssertEqual(onTransactions, whole, accuracy: whole * 0.04, "Transactions")
     }
 
+    /// The six boxes for a code are drawn whole (2026-12-30): in a row, iOS had cut the outer corners off the first and the
+    /// last one to the shape of a card. Just inside each outer corner there is box, just at it paper.
+    func testTheBoxesForACodeKeepTheirCorners() async throws {
+        let page = Form { CodeSection(label: "Code", code: .constant("")) { Text("Type the code.") } }.pageList()
+        let window = try await show(page)
+        let field = try XCTUnwrap(views(UITextField.self, in: window).first)
+        let middle = field.convert(field.bounds, to: window)
+        let (left, right) = (CGFloat(16), window.bounds.width - 16)
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        func grey(_ x: CGFloat, _ y: CGFloat) throws -> Int { Int(try XCTUnwrap(greys(picture, CGRect(x: x, y: y, width: 1, height: 1)).0.first)) }
+        // A box is 52 points tall at the usual text size, and its corners are rounded by 12.
+        for (side, inward) in [(left, CGFloat(1)), (right, -1)] {
+            let inside = try grey(side + 20 * inward, middle.midY)
+            for (edge, down) in [(middle.midY - 26, CGFloat(1)), (middle.midY + 26, -1)] {
+                XCTAssertEqual(try grey(side + 6 * inward, edge + 6 * down), inside, accuracy: 3, "\(side), \(edge)")
+                XCTAssertGreaterThan(abs(try grey(side + 1.5 * inward, edge + 1.5 * down) - inside), 4, "\(side), \(edge)")
+            }
+        }
+    }
+
     // MARK: - Parts
 
     /// How many pixels are in ink in the first 8 points of what a page starts with, as tall as the digits over a bar.

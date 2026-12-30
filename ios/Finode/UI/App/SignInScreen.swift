@@ -140,10 +140,8 @@ struct SignInScreen: View {
 
     /// Two-step sign-in: what the authenticator app shows.
     @ViewBuilder private var secondStepSections: some View {
-        Section {
-            CodeField(label: "Code", code: $code, start: true).onPaper()
-        } header: {
-            Text("Open your authenticator app and type the code for finode.").font(.body).textCase(nil)
+        CodeSection(label: "Code", code: $code, start: true) {
+            Text("Open your authenticator app and type the code for finode.").font(.body)
         }
         Section {
             Button(action: giveCode) {
