@@ -5,8 +5,15 @@
 // The API the app talks to: the simulator reaches a local `make run` at localhost. In an xcconfig `//` starts a
 // comment, so an address is written with `/$()/`.
 FINODE_API_URL = http:/$()/localhost:8000
-// The app's identifier. Change it only when your Apple ID cannot sign this one.
-FINODE_BUNDLE_ID = app.finode
+// The app's identifier and name. What Xcode runs (Debug) is an app of its own, finode Dev, beside the one from TestFlight
+// or the App Store (Release): neither opens the other's books. Set FINODE_BUNDLE_ID in Local.xcconfig only when your
+// Apple ID cannot sign these; both kinds of build then have the one you set.
+FINODE_BUNDLE_ID_Debug = app.finode.dev
+FINODE_BUNDLE_ID_Release = app.finode
+FINODE_BUNDLE_ID = $(FINODE_BUNDLE_ID_$(CONFIGURATION))
+FINODE_NAME_Debug = finode Dev
+FINODE_NAME_Release = finode
+FINODE_NAME = $(FINODE_NAME_$(CONFIGURATION))
 // The Apple team that signs the app for an iPhone; the simulator needs none.
 DEVELOPMENT_TEAM =
 

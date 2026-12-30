@@ -71,3 +71,11 @@ jobs:
           test "$(value "$app" CFBundleVersion)" = "$(value "$widgets" CFBundleVersion)"
           test "$(value "$app" ITSAppUsesNonExemptEncryption)" = false
           test "$(value "$app" FinodeAPIURL)" = https://finode.example
+          test "$(value "$app" CFBundleIdentifier)" = app.finode
+          test "$(value "$app" CFBundleDisplayName)" = finode
+      - name: Check that what Xcode runs is an app of its own
+        run: |
+          settings=$(xcodebuild -project Finode.xcodeproj -target Finode -configuration Debug -showBuildSettings)
+          for line in "PRODUCT_BUNDLE_IDENTIFIER = app.finode.dev" "FINODE_NAME = finode Dev" "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon-Dev"; do
+            grep -qF "$line" <<< "$settings" || { echo "no: $line"; exit 1; }
+          done

@@ -70,6 +70,11 @@ android {
     }
 
     buildTypes {
+        // An app of its own, finode Dev (its name, icon and shortcuts are in src/debug/res), beside the one from Google
+        // Play: neither opens the other's books.
+        debug {
+            applicationIdSuffix = ".dev"
+        }
         release {
             signingConfig = signingConfigs.findByName("play")
             isMinifyEnabled = true

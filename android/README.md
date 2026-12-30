@@ -11,6 +11,10 @@ the Android Keystore.
    `finodeApiUrl` in `gradle.properties`.
 3. Run the `app` configuration.
 
+A debug build is **finode Dev**, blue (`app.finode.dev`): an app of its own, so it sits on the same phone as the finode
+from Google Play (`app.finode`), with its own books and sign-in. A build made before 2026-12-30 was `app.finode` too: turn
+sync on or save a backup in it before you delete it.
+
 To use a real server, set `finodeApiUrl=https://your-server` in `~/.gradle/gradle.properties` (or pass
 `-PfinodeApiUrl=...`). Only https is allowed, except the emulator's own `10.0.2.2` in a debug build.
 

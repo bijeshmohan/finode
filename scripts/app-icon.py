@@ -13,6 +13,8 @@ Writes every icon file into the repository (needs Pillow), run from the root:
 - android/app/src/main/res/: the adaptive icon's background and foreground in drawable/ (light) and drawable-night/
   (dark: launchers that follow night mode use it; others keep the light one), and the monochrome layer that themed
   icons (Android 13 and later) tint, which also go dark with the system.
+- the development app's own icon, white bars on blue in every mode, so it is never taken for the real one beside it:
+  AppIcon-Dev.appiconset/ for iOS, android/app/src/debug/res/ for Android.
 """
 
 import math
@@ -27,6 +29,8 @@ LIGHT = {"income": "#0c8446", "transfer": "#f2b400", "expense": "#d6342a"}
 DARK = {"income": "#47d98f", "transfer": "#ffc928", "expense": "#ff7a6b"}
 LIGHT_TILE = ("#ffffff", "#eceef1")
 DARK_TILE = ("#2a2e35", "#0d0e10")
+DEV_TILE = ("#4a86ff", "#1d47b8")
+DEV = dict.fromkeys(LIGHT, "#ffffff")
 # On a 100-unit tile: (kind, x, y, width); every bar is 13 high with round ends.
 BARS = [("income", 25, 25, 50), ("transfer", 25, 43.5, 36), ("expense", 25, 62, 22)]
 HEIGHT = 13
@@ -190,6 +194,20 @@ def main() -> None:
         android_foreground(DARK, "finode's icon in dark: the kinds' bright colours on dark ink.")
     )
     (res / "drawable" / "ic_launcher_monochrome.xml").write_text(android_monochrome())
+
+    dev = ios.parent / "AppIcon-Dev.appiconset"
+    dev.mkdir(exist_ok=True)
+    png(1024, DEV_TILE, solid(DEV)).convert("RGB").save(dev / "icon.png", optimize=True)
+    debug = ROOT / "android" / "app" / "src" / "debug" / "res"
+    # Night too, or the real app's dark layers would win there.
+    for folder in ("drawable", "drawable-night"):
+        (debug / folder).mkdir(exist_ok=True)
+        (debug / folder / "ic_launcher_background.xml").write_text(
+            android_background(DEV_TILE, "The development app's blue tile.")
+        )
+        (debug / folder / "ic_launcher_foreground.xml").write_text(
+            android_foreground(DEV, "The development app's bars, white.")
+        )
 
 
 if __name__ == "__main__":

@@ -13,6 +13,10 @@ the session in the Keychain on this device only.
    default `FINODE_API_URL`.
 4. Run the `Finode` scheme on a simulator, or on your own iPhone (below).
 
+What Xcode runs is **finode Dev**, blue (`app.finode.dev`): an app of its own, so it sits on the same iPhone as the finode
+from TestFlight or the App Store (`app.finode`), with its own books and sign-in. A build made before 2026-12-30 was
+`app.finode` too: turn sync on or save a backup in it before you delete it.
+
 ### Your own server, your own iPhone
 
 What differs from one Mac to the next goes in `ios/Local.xcconfig`, which you make yourself and git ignores. Write only
@@ -29,7 +33,8 @@ FINODE_BUNDLE_ID = com.example.finode
 - `DEVELOPMENT_TEAM`: the Apple team that signs the app, needed for an iPhone. Add your Apple ID in Xcode (Settings,
   Apple Accounts), choose your team once under the Finode target's Signing & Capabilities, and copy the ID from the
   `DEVELOPMENT_TEAM` build setting.
-- `FINODE_BUNDLE_ID`: only when Xcode says `app.finode` is not available to your team.
+- `FINODE_BUNDLE_ID`: only when Xcode says `app.finode.dev` is not available to your team. It is then the identifier of
+  every build on this Mac, so take the line out before a build for the App Store.
 
 Run `xcodegen` again after making the file. Settings changed in Xcode itself are lost the next time `xcodegen` runs;
 the ones in this file stay.
