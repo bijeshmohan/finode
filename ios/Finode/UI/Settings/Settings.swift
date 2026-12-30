@@ -23,12 +23,6 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// The app's version and build, as the store and a person asking for help name them.
-var appVersion: String {
-    let info = Bundle.main.infoDictionary
-    return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
-}
-
 /// A file ready for the share sheet.
 private struct Outgoing: Identifiable {
     let url: URL

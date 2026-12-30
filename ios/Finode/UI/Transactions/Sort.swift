@@ -57,12 +57,6 @@ private struct Badge: View {
     }
 }
 
-/// Which split a sheet edits.
-enum SplitWhat: String, Identifiable {
-    case categories, envelopes
-    var id: String { rawValue }
-}
-
 /// What the first envelope is for, made from an entry of `whole`: money that left the budget comes out of it, money that
 /// came in goes into it.
 func firstEnvelope(_ whole: String, out: Bool, spent: Bool) -> String {

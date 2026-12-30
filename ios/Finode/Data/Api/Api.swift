@@ -13,6 +13,12 @@ struct ApiError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+/// The app's version and build, as the store and a person asking for help name them.
+var appVersion: String {
+    let info = Bundle.main.infoDictionary
+    return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
+}
+
 /// The JSON API under /api, signed in with the bearer token from /api/auth/token and renewed with the refresh token
 /// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time. The books are kept on
 /// the phone (`books`) and the pages and forms worked out from them; Home, which the server still answers, is kept in `cache`
