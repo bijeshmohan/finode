@@ -33,8 +33,6 @@ final class BudgetRowTests: XCTestCase {
         let choice = try XCTUnwrap(views(UISegmentedControl.self, in: window).first, "No Inside or Outside choice")
         XCTAssertEqual((0..<choice.numberOfSegments).map { choice.titleForSegment(at: $0) }, ["Inside", "Outside"])
         XCTAssertEqual(choice.selectedSegmentIndex, 1)
-        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        try picture.pngData()?.write(to: URL(fileURLWithPath: "/tmp/budget-row.png"))
         choice.selectedSegmentIndex = 0
         choice.sendActions(for: .valueChanged)
         try await Task.sleep(for: .milliseconds(500))
