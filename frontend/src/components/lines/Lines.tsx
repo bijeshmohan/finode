@@ -284,6 +284,7 @@ export function Lines<S extends LinesState>({
   const pickedRow = picking ? picked.find((r) => r.key === picking.key) : undefined;
 
   const dense = count > 5;
+  const card = dense ? `${styles.card} ${styles.dense}` : styles.card;
 
   return (
     <>
@@ -319,7 +320,7 @@ export function Lines<S extends LinesState>({
       </div>
 
       {!hideSides && (
-        <div className={dense ? `${styles.card} ${styles.dense}` : styles.card} data-testid="entry-card">
+        <div className={card} data-testid="entry-card">
           {parts.slice(0, 1).map(group)}
           {shared}
           {parts
@@ -329,7 +330,7 @@ export function Lines<S extends LinesState>({
         </div>
       )}
       {!hideSides && budget && (
-        <div className={dense ? `${styles.card} ${styles.dense}` : styles.card} data-testid="budget-card">
+        <div className={card} data-testid="budget-card">
           {budget}
           {parts.includes("envelopes") && group("envelopes")}
         </div>

@@ -259,6 +259,16 @@ describe("several in one part", () => {
     ]);
   });
 
+  it("the rows draw closer together once there are more than five", async () => {
+    await screenWith();
+    await userEvent.type(screen.getByLabelText("Amount"), "900");
+    const roomy = screen.getByTestId("entry-card").className;
+    await chooseSeveral("From", "Bank", "Visa", "Amex");
+    await chooseSeveral("Category", "Food", "EMI");
+    expect(screen.getByTestId("entry-card").className).not.toBe(roomy);
+    expect(screen.getByTestId("entry-card").className).toContain("dense");
+  });
+
   it("typing less leaves some for later, on purpose", async () => {
     const { fetch } = await screenWith(view(), { ...SAVED, ...INR });
     await userEvent.type(screen.getByLabelText("Amount"), "1000");

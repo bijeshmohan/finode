@@ -91,6 +91,7 @@ describe("what the envelopes can cover", () => {
     expect(lay({ ...lend, credit: lend.debit, debit: lend.credit }).way).toBe("in");
     // No account of one's own yet: the row is there from the start.
     expect(lay({ ...lend, credit: [] }).way).toBe("out");
+    expect(lay({ ...lend, credit: lend.debit, debit: [] }).way).toBe("in");
     expect(lay({ ...lend, credit: [], debit: [] }).way).toBeNull();
     // From a fund the budget never sees it.
     expect(lay({ ...lend, credit: [row(ids.fund)] }).way).toBeNull();

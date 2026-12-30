@@ -291,8 +291,9 @@ class TransferService:
         envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> TransferRead:
         """Make an existing entry a loan or a borrowing with a contact, in place: the entry keeps its id, tags, related
-        link and (unless `envelopes` says others) its envelopes; its lines move to the contact's account, and it gets the activity row and the obligation. An entry that
-        already is a loan or borrowing may change contact, side, amount, account, day or note, until anything is paid back."""
+        link and (unless `envelopes` says others) its envelopes; its lines move to the contact's account, and it gets the
+        activity row and the obligation. An entry that already is a loan or borrowing may change contact, side, amount,
+        account, day or note, until anything is paid back."""
         if data.purpose not in ("loan", "borrowing"):
             raise InvalidTransferPurposeError("only a loan or a borrowing can be made from an entry!")
         contact = self.contacts.active(contact_id)
