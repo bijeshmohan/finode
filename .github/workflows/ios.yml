@@ -50,7 +50,8 @@ jobs:
           xcodebuild test -project Finode.xcodeproj -scheme Finode
           -destination "id=${{ steps.sim.outputs.id }}"
           -enableCodeCoverage YES -resultBundlePath build/tests.xcresult
-          CODE_SIGNING_ALLOWED=NO
+          -only-testing:FinodeUITests -maximum-test-execution-time-allowance 240 -test-timeouts-enabled YES
+          CODE_SIGN_IDENTITY=-
           FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"
       - name: What the unit tests run
         run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult

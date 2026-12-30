@@ -100,11 +100,33 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).FinodeTests
         GENERATE_INFOPLIST_FILE: true
+  # The whole app, used as a person does. The tests run in a process of their own, so they are built with the app's data
+  # to fill the books before finode opens and to read them afterwards.
+  FinodeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - FinodeUITests
+      - Finode/Data
+      - Finode/Money
+      - Finode/Entry
+      - Finode/Crashes
+      - FinodeTests/Server.swift
+    dependencies:
+      - target: Finode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(FINODE_BUNDLE_ID).FinodeUITests
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG WHOLE_APP
 schemes:
   Finode:
     build:
       targets:
         Finode: all
         FinodeTests: [test]
+        FinodeUITests: [test]
     test:
-      targets: [FinodeTests]
+      # Only what a person gets is counted.
+      coverageTargets: [Finode, FinodeWidgets]
+      targets: [FinodeTests, FinodeUITests]
