@@ -93,7 +93,7 @@ jobs:
       - name: Which files
         id: which
         run: |
-one="-only-testing:FinodeUITests/ContactsJourney/testWhatIsOwedOutsideTheBudgetIsSettledAndForgivenThere -only-testing:FinodeUITests/SeldomJourney/testAnotherProgramsFileIsReadByTheServer -only-testing:FinodeUITests/SeldomJourney/testWhatWasSpentIsSplitBetweenTwoCategoriesFromTheEntrysPage -only-testing:FinodeUITests/SyncJourney/testACategoryClosedElsewhereSaysSoAndIsRestoredFromItsPage -only-testing:FinodeUITests/SyncJourney/testSigningInWithTwoStepAsksForTheCodeAndSaysWhatToDoWithoutOne"
+          one="-only-testing:FinodeUITests/ContactsJourney/testWhatIsOwedOutsideTheBudgetIsSettledAndForgivenThere -only-testing:FinodeUITests/SeldomJourney/testAnotherProgramsFileIsReadByTheServer -only-testing:FinodeUITests/SeldomJourney/testWhatWasSpentIsSplitBetweenTwoCategoriesFromTheEntrysPage -only-testing:FinodeUITests/SyncJourney/testACategoryClosedElsewhereSaysSoAndIsRestoredFromItsPage -only-testing:FinodeUITests/SyncJourney/testSigningInWithTwoStepAsksForTheCodeAndSaysWhatToDoWithoutOne"
           only=$([ ${{ matrix.part }} = 1 ] && echo "$one" || echo "-only-testing:FinodeUITests/RecordJourney")
           echo "$only"
           echo "only=$only" >> "$GITHUB_OUTPUT"
