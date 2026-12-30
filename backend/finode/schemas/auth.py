@@ -1,6 +1,7 @@
 """What the finode app sends to /api/auth and gets back: sign-in, sign-up, password reset and the session."""
 
 from datetime import date
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -93,6 +94,53 @@ class TokenPair(BaseModel):
     refresh_token: str
     expires_in: int
     token_type: str = "bearer"  # noqa: S105 (the OAuth token type, not a secret)
+
+
+class SignInCode(BaseModel):
+    """The second step of signing in: the code the person's authenticator app shows."""
+
+    code: str = ""
+
+
+class TokenSignInCode(SignInCode):
+    # From the refusal that asked for the code (`detail.pending`).
+    pending: str
+
+
+class ResetPasswordCode(SignInCode):
+    password: str = ""
+    confirm_password: str = ""
+
+
+class TwoStepRead(BaseModel):
+    """Whether signing in asks for a code from an authenticator app."""
+
+    on: bool
+
+
+class TwoStepSetup(BaseModel):
+    """What the person's authenticator app needs. Shown once; nothing changes until a code from it comes back."""
+
+    factor_id: UUID
+    # The key, to type or paste into the app.
+    secret: str
+    # The same as an `otpauth://` link, which opens the app on a phone.
+    uri: str
+    # The same to scan: the dark squares as an SVG path, on a grid `qr_size` wide.
+    qr_path: str
+    qr_size: int
+
+
+class TwoStepConfirm(SignInCode):
+    factor_id: UUID
+
+
+class TwoStepChanged(BaseModel):
+    """Giving a code renews the session. The finode app's cookies are set; a native app keeps `session` in place of the
+    one it had, which can no longer be renewed."""
+
+    on: bool
+    session: TokenPair | None = None
 
 
 class TokenSignUpResult(BaseModel):

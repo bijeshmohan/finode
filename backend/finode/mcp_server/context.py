@@ -23,7 +23,7 @@ current_owner: ContextVar[TokenOwner | None] = ContextVar("finode_mcp_owner", de
 
 
 def _default_session() -> AbstractContextManager[Session]:
-    from ..dependencies import engine
+    from ..database import engine
 
     return Session(engine)
 

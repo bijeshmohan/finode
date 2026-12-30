@@ -8387,6 +8387,27 @@
         "title": "ResetPassword",
         "type": "object"
       },
+      "ResetPasswordCode": {
+        "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
+          "confirm_password": {
+            "default": "",
+            "title": "Confirm Password",
+            "type": "string"
+          },
+          "password": {
+            "default": "",
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "title": "ResetPasswordCode",
+        "type": "object"
+      },
       "RestoreContact": {
         "properties": {
           "do": {
@@ -9188,6 +9209,18 @@
           "password"
         ],
         "title": "SignIn",
+        "type": "object"
+      },
+      "SignInCode": {
+        "description": "The second step of signing in: the code the person's authenticator app shows.",
+        "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "title": "SignInCode",
         "type": "object"
       },
       "SignUp": {
@@ -10047,6 +10080,24 @@
           "password"
         ],
         "title": "TokenSignIn",
+        "type": "object"
+      },
+      "TokenSignInCode": {
+        "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pending"
+        ],
+        "title": "TokenSignInCode",
         "type": "object"
       },
       "TokenSignUpResult": {
@@ -11081,6 +11132,98 @@
           "obligation_id"
         ],
         "title": "TransferRead",
+        "type": "object"
+      },
+      "TwoStepChanged": {
+        "description": "Giving a code renews the session. The finode app's cookies are set; a native app keeps `session` in place of the\none it had, which can no longer be renewed.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenPair"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "TwoStepChanged",
+        "type": "object"
+      },
+      "TwoStepConfirm": {
+        "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
+          "factor_id": {
+            "format": "uuid",
+            "title": "Factor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor_id"
+        ],
+        "title": "TwoStepConfirm",
+        "type": "object"
+      },
+      "TwoStepRead": {
+        "description": "Whether signing in asks for a code from an authenticator app.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "TwoStepRead",
+        "type": "object"
+      },
+      "TwoStepSetup": {
+        "description": "What the person's authenticator app needs. Shown once; nothing changes until a code from it comes back.",
+        "properties": {
+          "factor_id": {
+            "format": "uuid",
+            "title": "Factor Id",
+            "type": "string"
+          },
+          "qr_path": {
+            "title": "Qr Path",
+            "type": "string"
+          },
+          "qr_size": {
+            "title": "Qr Size",
+            "type": "integer"
+          },
+          "secret": {
+            "title": "Secret",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor_id",
+          "secret",
+          "uri",
+          "qr_path",
+          "qr_size"
+        ],
+        "title": "TwoStepSetup",
         "type": "object"
       },
       "UpcomingRead": {
@@ -12454,7 +12597,7 @@
     },
     "/api/auth/reset": {
       "post": {
-        "description": "Set a new password from the emailed link and sign in. A spent or expired link answers `code: link-invalid`.",
+        "description": "Set a new password from the emailed link and sign in. A spent or expired link answers `code: link-invalid`. With\ntwo-step sign-in it answers 403 `code: code-needed`, and `/auth/reset/code` finishes it.",
         "operationId": "reset_api_auth_reset_post",
         "requestBody": {
           "content": {
@@ -12482,6 +12625,41 @@
           }
         },
         "summary": "Reset",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/reset/code": {
+      "post": {
+        "description": "The new password again, with the code from the authenticator app: only now is it changed.",
+        "operationId": "reset_code_api_auth_reset_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Code",
         "tags": [
           "auth"
         ]
@@ -12516,6 +12694,7 @@
     },
     "/api/auth/sign-in": {
       "post": {
+        "description": "With two-step sign-in it answers 403 `code: code-needed`, and `/auth/sign-in/code` finishes it.",
         "operationId": "sign_in_api_auth_sign_in_post",
         "requestBody": {
           "content": {
@@ -12548,6 +12727,41 @@
         ]
       }
     },
+    "/api/auth/sign-in/code": {
+      "post": {
+        "description": "The second step: a wrong code answers `code: code-wrong`; one given too late `session-ended`.",
+        "operationId": "sign_in_code_api_auth_sign_in_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign In Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/sign-out": {
       "post": {
         "description": "Ends the session, here and at Supabase, and clears the cookies.",
@@ -12558,6 +12772,26 @@
           }
         },
         "summary": "Sign Out",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/sign-out-others": {
+      "post": {
+        "description": "Sign out the person's other devices, and the assistants they connected by signing in; this one stays. Another\ndevice's last access token still works until it runs out, within the hour.",
+        "operationId": "sign_out_everyone_else_api_auth_sign_out_others_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sign Out Everyone Else",
         "tags": [
           "auth"
         ]
@@ -12682,7 +12916,7 @@
     },
     "/api/auth/token": {
       "post": {
-        "description": "A native app signs in: the Supabase session to send as `Authorization: Bearer`. Same rules, messages and\nrate limits as the app's sign-in. No cookie is set, and none is read, so the app's origin check does not apply.",
+        "description": "A native app signs in: the Supabase session to send as `Authorization: Bearer`. Same rules, messages and\nrate limits as the app's sign-in. No cookie is set, and none is read, so the app's origin check does not apply.\nWith two-step sign-in it answers 403 `code: code-needed` with `pending`, for `/auth/token/code`.",
         "operationId": "token_api_auth_token_post",
         "requestBody": {
           "content": {
@@ -12717,6 +12951,48 @@
           }
         },
         "summary": "Token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/token/code": {
+      "post": {
+        "description": "`/auth/sign-in/code` for a native app.",
+        "operationId": "token_code_api_auth_token_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenSignInCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Token Code",
         "tags": [
           "auth"
         ]
@@ -12918,6 +13194,153 @@
           }
         },
         "summary": "Token Sign Up Confirm",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/two-step": {
+      "get": {
+        "operationId": "two_step_api_auth_two_step_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Two Step",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/two-step/off": {
+      "post": {
+        "description": "Takes a code from the app in use. `on` stays true when Supabase could not take the app off.",
+        "operationId": "two_step_off_api_auth_two_step_off_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Two Step Off",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/two-step/on": {
+      "post": {
+        "description": "The app's first code turns two-step sign-in on, and signs the person's other devices out.",
+        "operationId": "two_step_on_api_auth_two_step_on_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoStepConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Two Step On",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/two-step/start": {
+      "post": {
+        "description": "A key for an authenticator app. 409 `code: already-on` when one is in use.",
+        "operationId": "two_step_start_api_auth_two_step_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Two Step Start",
         "tags": [
           "auth"
         ]

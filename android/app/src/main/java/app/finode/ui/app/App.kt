@@ -1,5 +1,6 @@
 package app.finode.ui.app
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.offset
@@ -62,6 +63,7 @@ import app.finode.ui.contacts.ContactsScreen
 import app.finode.ui.contacts.ContactScreen
 import app.finode.ui.settings.SettingsScreen
 import app.finode.ui.settings.SyncScreen
+import app.finode.ui.settings.TwoStepScreen
 import app.finode.ui.tags.TagsScreen
 import app.finode.ui.transactions.EntryScreen
 import app.finode.ui.transactions.ToSortScreen
@@ -209,6 +211,9 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
     val made = rememberChanges(api)
     val unsent = made.unsent()
     val stuck = made.filter { it.stuck != null }
+    // Too old to sync with the server: said in the place of what could not be saved, which nothing can be done about now.
+    val tooOld by api.old.collectAsState()
+    val old = tooOld.takeIf { signedIn }
     var deciding by remember { mutableStateOf(false) }
     // What is done on the phone goes to the server right away; the background job stands by for when it can't. In its own
     // scope, so that doing the next thing does not cut off the sending of this one.
@@ -274,10 +279,11 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
         settings = { stack = "settings" },
     )
     val openMenu: () -> Unit = { scope.launch { rail.expand() } }
+    val barred = stuck.isNotEmpty() && old == null
 
     Scaffold(
         containerColor = t.bg,
-        topBar = { if (stuck.isNotEmpty()) StuckBar(stuck.size) { deciding = true } },
+        topBar = { if (barred) StuckBar(stuck.size) { deciding = true } },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (pageRoute !in ALONE && !bare) {
@@ -286,26 +292,28 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
             }
         },
         bottomBar = {
-            if (!bare) ShortNavigationBar(containerColor = t.container) {
-                Tab.entries.filter { it.inBar }.forEach { item ->
-                    val on = tab == item && page == null
-                    ShortNavigationBarItem(
-                        selected = on,
-                        onClick = {
-                            stack = ""
-                            tab = item
-                        },
-                        icon = { TabIcon(item, if (on) t.onInk else t.muted, says = item.label) },
-                        // Icons alone (the owner's choice, 2026-12-28): the side panel names every place.
-                        label = null,
-                        colors = ShortNavigationBarItemDefaults.colors().copy(selectedIndicatorColor = t.text),
-                    )
+            if (!bare) Column {
+                if (old != null && pageRoute !in ALONE) OldBar(old)
+                ShortNavigationBar(containerColor = t.container) {
+                    Tab.entries.filter { it.inBar }.forEach { item ->
+                        val on = tab == item && page == null
+                        ShortNavigationBarItem(
+                            selected = on,
+                            onClick = {
+                                stack = ""
+                                tab = item
+                            },
+                            icon = { TabIcon(item, if (on) t.onInk else t.muted, says = item.label) },
+                            // Icons alone (the owner's choice, 2026-12-28): the side panel names every place.
+                            label = null,
+                            colors = ShortNavigationBarItemDefaults.colors().copy(selectedIndicatorColor = t.text),
+                        )
+                    }
                 }
             }
         },
     ) { padding ->
         // The bar over the pages has the status bar behind it; else a page's own top bar runs up behind the clock.
-        val barred = stuck.isNotEmpty()
         val inside = PaddingValues(top = if (barred) padding.calculateTopPadding() else 0.dp, bottom = padding.calculateBottomPadding())
         val modifier = Modifier.padding(inside).consumeWindowInsets(padding.takeIf { barred } ?: inside)
         val full = Modifier.padding(padding).consumeWindowInsets(padding)
@@ -335,8 +343,9 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
             val route = place.substringAfterLast("|").substringBefore("/")
             val id = place.substringAfterLast("|").substringAfter("/", "")
             when (route) {
-                "settings" -> SettingsScreen(api, books, who.email, signedIn, changes, modifier, open, back, onProfileChanged, done)
-                "sync" -> SyncScreen(api, who.email, signedIn, unsent.size, stuck.size, online, modifier, open, back, done)
+                "settings" -> SettingsScreen(api, books, who.email, signedIn, old != null, changes, modifier, open, back, onProfileChanged, done)
+                "sync" -> SyncScreen(api, who.email, signedIn, unsent.size, stuck.size, online, old, modifier, open, back, done)
+                "two-step" -> TwoStepScreen(api, modifier, back, saved)
                 // "sign-in", or "sign-in/up" to begin with a new account. Both end where they began: at the tab.
                 "sign-in" -> SignInScreen(api, id == "up", modifier, back) { message ->
                     stack = ""
@@ -375,7 +384,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
 }
 
 /** The pages the + is not over: there is nothing to record from them. */
-private val ALONE = setOf("settings", "sync", "sign-in")
+private val ALONE = setOf("settings", "sync", "two-step", "sign-in")
 
 /** "pay=1&amount=2" as the entry form's query. */
 internal fun askOf(query: String): Map<String, String> =

@@ -12,7 +12,7 @@ import httpx
 
 from ..config import settings
 from .reset import PasswordRejectedError, _headers, _url
-from .session import AuthUnavailableError, SessionTokens, _to_tokens, error_code
+from .session import AuthUnavailableError, SessionTokens, error_code, to_tokens
 from .signup import EmailAlreadyRegisteredError, RateLimitedError, SignupRejectedError, create_user
 
 logger = logging.getLogger(__name__)
@@ -106,7 +106,7 @@ def confirm(email: str, code: str, password: str) -> SessionTokens:
         raise CodeInvalidError()
     if verified.status_code != 200:
         raise AuthUnavailableError("the sign-in service returned an unexpected response")
-    tokens = _to_tokens(verified.json())
+    tokens = to_tokens(verified.json())
     try:
         changed = httpx.put(
             _url("user"), json={"password": password}, headers=_headers(tokens.access_token), timeout=10

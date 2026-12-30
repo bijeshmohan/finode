@@ -67,6 +67,9 @@ PUBLIC = {
     ("POST", "/api/auth/reset"),
     ("POST", "/api/auth/sign-out"),
     ("POST", "/api/auth/token"),  # a native app's sign-in: answers the session it signs into, nothing stored
+    ("POST", "/api/auth/sign-in/code"),  # takes the half-finished sign-in of the pending cookie
+    ("POST", "/api/auth/reset/code"),
+    ("POST", "/api/auth/token/code"),
     ("POST", "/api/auth/token/refresh"),
     ("POST", "/api/auth/token/sign-out"),  # ends the session whose own refresh token is sent
     ("POST", "/api/auth/token/sign-up"),  # a native app's sign-up: the new person's own session, as sign-up gives it
@@ -77,6 +80,7 @@ PUBLIC = {
 # Routes without an id in the path: what they list is scoped to whoever asks.
 LISTS = {
     ("GET", "/api/auth/session"),
+    ("GET", "/api/auth/two-step"),
     ("GET", "/api/assistants/"),
     ("GET", "/api/data-options"),
     ("GET", "/api/views/transactions"),
@@ -135,6 +139,11 @@ REFERENCES = {
 OWN_DATA = {
     ("POST", "/api/erase"),
     ("POST", "/api/delete-account"),
+    # Their own sign-in, at Supabase, with their own token (tests/auth/test_two_step.py).
+    ("POST", "/api/auth/two-step/start"),
+    ("POST", "/api/auth/two-step/on"),
+    ("POST", "/api/auth/two-step/off"),
+    ("POST", "/api/auth/sign-out-others"),
 }
 
 

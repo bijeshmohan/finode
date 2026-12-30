@@ -50,7 +50,7 @@ def test_values_sit_beside_the_chevron_and_sign_out_is_a_red_row(signed_in_page:
         assert 0 <= chevron["x"] - (value["x"] + value["width"]) <= 12, (
             f"{title}: the value is right beside the chevron"
         )
-    out = page.get_by_role("button", name="Sign out")
+    out = page.get_by_role("button", name="Sign out", exact=True)
     expect(out).to_be_visible()
     title = row(page, "Currency").locator("span").first
     assert out.evaluate("e => getComputedStyle(e).color") != title.evaluate("e => getComputedStyle(e).color")
@@ -79,7 +79,7 @@ def test_the_theme_is_kept_in_this_browser_and_set_before_the_app_runs(signed_in
 def test_signing_out_lands_on_sign_in_and_pages_then_ask_to_sign_in(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/settings")
-    page.get_by_role("button", name="Sign out").click()
+    page.get_by_role("button", name="Sign out", exact=True).click()
     page.wait_for_url(re.compile(r"/sign-in"))
     page.goto("/accounts")
     page.wait_for_url(re.compile(r"/sign-in\?next=%2Faccounts"))

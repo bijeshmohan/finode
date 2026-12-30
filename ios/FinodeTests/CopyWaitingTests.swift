@@ -9,15 +9,19 @@ private final class Wire: @unchecked Sendable {
     var cut = false
     var loseAnswer = false
     var unread = false
+    /// The server takes only newer versions of the app.
+    var tooOld = false
     var sent: [SyncSend] = []
     init(_ server: Server) { self.server = server }
 
     func read(_ epoch: String?, _ after: Int) throws -> SyncPage {
+        if tooOld { throw ApiError(message: "Update finode to go on syncing.", status: 426, code: "app-too-old") }
         if cut || unread { throw ApiError(message: "no network", offline: true) }
         return try server.answer(epoch, after)
     }
 
     func send(_ change: SyncSend) throws -> SyncSent {
+        if tooOld { throw ApiError(message: "Update finode to go on syncing.", status: 426, code: "app-too-old") }
         if cut { throw ApiError(message: "no network", offline: true) }
         // As it goes over the wire.
         let answer = try server.take(try Api.decoder.decode(SyncSend.self, from: Api.encoder.encode(change)))
@@ -580,6 +584,23 @@ final class CopyWaitingTests: XCTestCase {
             XCTAssertEqual(left, [], "\(sentBetween)")
         }
         XCTAssertEqual(server.books().lines.first { $0.transactionId == tea }?.amount, "130.00")
+    }
+
+    /// An app too old for the server goes on as with no network: pages open, and what is done waits, never stuck.
+    func testAnAppTooOldToSyncLosesNothing() async throws {
+        let phone = await phone()
+        phone.wire.tooOld = true
+        try await phone.make(.record(id: tea, form: spent("120")))
+        try await phone.copy.freshen()
+        let title = await phone.title(tea), waiting = await phone.waiting(), stuck = await phone.stuck()
+        XCTAssertEqual(title, "Tea")
+        XCTAssertEqual(waiting.count, 1)
+        XCTAssertEqual(stuck, [])
+        phone.wire.tooOld = false // updated
+        await phone.sync()
+        let left = await phone.waiting()
+        XCTAssertEqual(left, [])
+        XCTAssertEqual(payee(tea), "Tea")
     }
 
     func testWhatWasDeletedElsewhereHasNothingLeftToChange() async throws {

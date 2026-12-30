@@ -56,18 +56,20 @@ def _scratch_engine():
 def never_the_real_database(monkeypatch: pytest.MonkeyPatch, _scratch_engine):
     """The app's own engine points at the database in .env (production, on the owner's machine). A test that reaches a door
     nobody overrode (the assistants' /mcp without a token, say) must find an empty scratch database, never the real one."""
-    from finode import dependencies
+    from finode import database
     from finode.mcp_server import context
 
-    monkeypatch.setattr(dependencies, "engine", _scratch_engine)
+    monkeypatch.setattr(database, "engine", _scratch_engine)
     monkeypatch.setattr(context, "session_factory", lambda: Session(_scratch_engine))
 
 
 @pytest.fixture(autouse=True)
 def fresh_attempt_limits():
     """The sign-in and sign-up counters live in memory: every test starts with a clean slate."""
+    from finode.auth.locks import forget
     from finode.ratelimit import attempts
 
+    forget()
     attempts.clear()
     yield
     attempts.clear()

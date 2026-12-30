@@ -89,6 +89,10 @@ The answer is 200 with a `status`:
 - **Contacts are entries too**: money lent, borrowed or given and a bill or an income shared is a `record` or `change` like any other, its `form` as `/api/entries` takes it, and undoing any of it is a `delete`. What follows from it (paying back the oldest first, evening out who is owed both ways) is worked out by each side for itself, so the entry that evens out has an id of the phone's own until the server's comes. Someone's details are like an account's.
 - **A merge is followed.** An account, a category or an envelope merged into another since the person made the change is read as the one it went into, however many merges later (`merges`, written by the merge itself; `PhoneService._followed`). Parts of a split that meet in one are added up. The phone needs to know nothing of it: it sends what waits before it downloads. What no longer makes sense (a transfer between the two that are now one) is refused with its reason.
 
+## A phone app too old for the server
+
+When a change to the server would make older apps sync wrongly, raise `FINODE_OLDEST_IOS_BUILD` or `FINODE_OLDEST_ANDROID_BUILD` (the build number, 0 for none) and set `FINODE_IOS_UPDATE_URL` or `FINODE_ANDROID_UPDATE_URL` to the store's page (`oldest_app.py`; 2026-12-30). Such an app is refused at `/api/sync` alone, with 426 and `code: app-too-old`. It treats that as having no network: the pages open and what is done waits, never stuck. Above the tab bar it says **Update finode to go on syncing**, and the Sync page says the same, both with **Update** when the address is known. The first answer from the feed after that takes the line away. Have the new build in the stores before raising the number.
+
 ## Books that only the phone has
 
 The phone apps open without signing in (the owner's choice, 2026-12-27; mock-ups in project files `no-sign-in/`). Until the person turns sync on, their books are only on the phone, in the same database.

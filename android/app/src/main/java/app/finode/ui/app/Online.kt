@@ -4,12 +4,15 @@ import android.net.ConnectivityManager
 import android.net.Network
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,8 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import app.finode.data.api.Api
+import app.finode.data.api.OldVersion
 import app.finode.data.books.Said
 import app.finode.data.books.Waiting
 import app.finode.money.shortDate
@@ -76,6 +81,29 @@ fun StuckBar(count: Int, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(if (count == 1) "1 change couldn't be saved. Tap to fix it." else "$count changes couldn't be saved. Tap to fix them.", color = t.onInk, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** This version is too old to sync: above the navigation bar, with the way to the update where the server knows it. */
+@Composable
+fun OldBar(old: OldVersion) {
+    val t = LocalTokens.current
+    val links = LocalUriHandler.current
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(t.surface)
+            .padding(start = 16.dp, top = 8.dp, end = 12.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Update finode to go on syncing", color = t.text, style = MaterialTheme.typography.bodyMedium)
+            Text("Everything else works as before.", color = t.muted, style = MaterialTheme.typography.bodySmall)
+        }
+        old.update?.let { Button(onClick = { links.openUri(it) }) { Text("Update") } }
     }
 }
 

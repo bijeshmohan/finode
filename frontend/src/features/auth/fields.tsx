@@ -68,6 +68,23 @@ export function SwitchLine({ children }: { children: ReactNode }) {
   return <p className={styles.switchLine}>{children}</p>;
 }
 
+/** Another way on, under the form's own button. */
+export function QuietButton({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button type="button" className={styles.quiet} onClick={onClick} disabled={disabled}>
+      {children}
+    </button>
+  );
+}
+
 export function Stack({ children, onSubmit }: { children: ReactNode; onSubmit: () => void }) {
   return (
     <form

@@ -119,7 +119,7 @@ enum AppTab: Hashable {
 
 /// The pages pushed onto a tab's stack.
 enum Page: Hashable {
-    case settings, sync, contacts, todo, toSort
+    case settings, sync, twoStep, contacts, todo, toSort
     /// Contacts and Tags as picked from the side panel: main pages, with the ≡ where another page has Back.
     case mainContacts, mainTags
     /// Turning sync on; `new` begins with a new account.
@@ -205,7 +205,7 @@ struct Tabs: View {
             PlacesPanel(current: at.place, go: { place in choose { $0.go(place) } },
                         settings: { choose { $0.paths[$0.tab, default: []].append(.settings) } })
         } page: {
-            tabs.modifier(StuckBar(api: api, books: books, stuck: made.stuck))
+            tabs.modifier(StuckBar(api: api, books: books, stuck: made.stuck, old: synced ? made.old : nil))
         }
         .environment(\.openMenu, OpenMenu { slide(open: true) })
         .sheet(isPresented: $askingKind, onDismiss: {
@@ -361,6 +361,7 @@ private struct Stack<Root: View>: View {
                     switch page {
                     case .settings: SettingsScreen(api: api, books: books, who: who, changes: changes, changed: changed)
                     case .sync: SyncScreen(api: api, who: who)
+                    case .twoStep: TwoStepScreen(api: api)
                     case .signIn(let new): SignInScreen(api: api, new: new)
                     case .contacts: ContactsScreen(api: api, books: books, changes: changes, changed: changed)
                     case .mainContacts: ContactsScreen(api: api, books: books, changes: changes, changed: changed).mainPage()

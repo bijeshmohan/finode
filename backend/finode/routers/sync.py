@@ -5,10 +5,13 @@ from fastapi import APIRouter, Depends, Query
 from ..auth.identity import require_authenticated_user
 from ..dependencies import Phone, Sync
 from ..observability.current import note
+from ..oldest_app import refuse_old_apps
 from ..schemas.sync import SyncPage, SyncSend, SyncSent
 from ..services.sync.sync import PAGE
 
-router = APIRouter(prefix="/sync", tags=["sync"], dependencies=[Depends(require_authenticated_user)])
+router = APIRouter(
+    prefix="/sync", tags=["sync"], dependencies=[Depends(require_authenticated_user), Depends(refuse_old_apps)]
+)
 
 
 @router.get("", response_model=SyncPage)

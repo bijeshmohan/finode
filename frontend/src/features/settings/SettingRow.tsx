@@ -43,11 +43,12 @@ export function SettingRow({ id, title, value, danger = false, children }: RowPr
   );
 }
 
-export function SettingLink({ id, title, to }: { id: string; title: string; to: string }) {
+export function SettingLink({ id, title, to, value }: { id: string; title: string; to: string; value?: string }) {
   const external = /^https?:/.test(to);
   const content = (
     <>
       <span className={styles.title}>{title}</span>
+      {value !== undefined && <span className={styles.value}>{value}</span>}
     </>
   );
   return (

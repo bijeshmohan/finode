@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 
-from ..auth.flows import FlowError, password_sign_in
+from ..auth.flows import FlowError, check_password
 from ..auth.identity import CookieSession, CurrentUser, require_authenticated_user, require_cookie_session
 from ..auth.session import AuthUnavailableError, clear_auth_cookies
 from ..auth.signup import delete_user
@@ -111,7 +111,7 @@ def restore(
     it takes the place of the books you have: a phone that starts to sync asks which ones to keep."""
     if password is not None:  # a token alone must never erase the books
         try:
-            password_sign_in(client_address(request), user.email or "", password)
+            check_password(client_address(request), user.email or "", password)
         except FlowError as e:
             # Not 401: the sign-in this came with is fine, and a phone would try to renew it.
             status = 403 if e.status_code == 401 else e.status_code

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from finode import dependencies
+from finode import database
 from finode.auth import flows
 from finode.auth.identity import require_authenticated_user
 from finode.auth.session import AuthUnavailableError
@@ -126,7 +126,7 @@ def test_the_causes_of_an_error_are_logged_without_their_messages():
 
 
 def test_a_database_error_does_not_name_the_values_it_was_saving():
-    source = __import__("inspect").getsource(dependencies)
+    source = __import__("inspect").getsource(database)
     assert "hide_parameters=not settings.database_echo" in source
 
 

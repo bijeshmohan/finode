@@ -73,6 +73,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Authenticator
@@ -109,8 +110,19 @@ suspend fun <T> savedCopy(load: suspend () -> T): T? =
         null
     }
 
-/** A refusal in the server's own words ({"detail": ...}), or a plain network failure ([offline]). */
-class ApiError(message: String, val status: Int = 0, val code: String? = null, val offline: Boolean = false) : Exception(message)
+/** A refusal in the server's own words ({"detail": ...}), or a plain network failure ([offline]). [pending] is what a
+ * sign-in's second step goes on with (`code-needed`), [update] where a newer version of the app is (`app-too-old`). */
+class ApiError(
+    message: String,
+    val status: Int = 0,
+    val code: String? = null,
+    val offline: Boolean = false,
+    val pending: String? = null,
+    val update: String? = null,
+) : Exception(message)
+
+/** The server takes only newer versions of the app; [update] is where they are, when it knows. */
+data class OldVersion(val update: String?)
 
 private const val UNREACHABLE = "Can't reach finode. Check your connection and try again."
 
@@ -148,6 +160,11 @@ class Api(
 
     /** False once the person signs out or the refresh token stops working: the app shows its sign-in again. */
     val signedIn: StateFlow<Boolean> = signedInState
+
+    private val oldState = MutableStateFlow<OldVersion?>(null)
+
+    /** Set while this version is too old to sync with the server; nothing on the phone changes. */
+    val old: StateFlow<OldVersion?> = oldState
 
     private val plain = http.newBuilder().callTimeout(30, TimeUnit.SECONDS)
         // Which app and version asks, for the server's log.
@@ -246,13 +263,22 @@ class Api(
     private inner class ServerFeed(private val http: OkHttpClient) : Feed {
         override suspend fun read(epoch: String?, after: Long): SyncPage {
             val query = if (epoch == null) emptyMap() else mapOf("epoch" to epoch, "after" to after.toString())
-            return call(Request.Builder().url(url("/api/sync", query)).get().build(), http, SyncPage.serializer())
+            return heard { call(Request.Builder().url(url("/api/sync", query)).get().build(), http, SyncPage.serializer()) }
         }
 
         override suspend fun send(change: SyncSend): SyncSent {
             val payload = json.encodeToString(SyncSend.serializer(), change).toRequestBody(jsonType)
-            return answer(Request.Builder().url(url("/api/sync")).post(payload).build(), http, SyncSent.serializer())
+            return heard { answer(Request.Builder().url(url("/api/sync")).post(payload).build(), http, SyncSent.serializer()) }
         }
+
+        /** The feed is what tells an app too old for the server, and that it no longer is. */
+        private suspend fun <T> heard(ask: suspend () -> T): T =
+            try {
+                ask().also { oldState.value = null }
+            } catch (e: ApiError) {
+                if (e.code == "app-too-old") oldState.value = OldVersion(e.update)
+                throw e
+            }
     }
 
     /** What was done on this phone and is not back from the server yet, oldest first. */
@@ -374,7 +400,9 @@ class Api(
             is JsonObject -> ApiError(
                 detail["message"]?.jsonPrimitive?.content ?: "Something went wrong.",
                 status,
-                detail["code"]?.jsonPrimitive?.content,
+                detail["code"]?.jsonPrimitive?.contentOrNull,
+                pending = detail["pending"]?.jsonPrimitive?.contentOrNull,
+                update = detail["update_url"]?.jsonPrimitive?.contentOrNull,
             )
             is JsonArray -> ApiError(
                 detail.firstOrNull()?.jsonObject?.get("msg")?.jsonPrimitive?.content ?: "Please check what you entered.",
@@ -430,11 +458,59 @@ class Api(
     }
 
     /** Signs in and turns sync on. When the phone and the account both have books, nothing is changed yet: the answer says
-     * how much is in each, and [keep] goes on with the ones the person picks. */
+     * how much is in each, and [keep] goes on with the ones the person picks. With two-step sign-in it is refused as
+     * `code-needed`, and [giveCode] goes on. */
     suspend fun signIn(email: String, password: String): TwoBooks? {
-        val pair = post("/api/auth/token", SignInBody(email.trim(), password), SignInBody.serializer(), TokenPair.serializer(), plain)
+        val pair = try {
+            post("/api/auth/token", SignInBody(email.trim(), password), SignInBody.serializer(), TokenPair.serializer(), plain)
+        } catch (e: ApiError) {
+            half = e.pending?.let { it to password }
+            throw e
+        }
         return begin(pair, password)
     }
+
+    /** A sign-in whose password was right and which waits for the code of the person's authenticator app: what the server
+     * gave for it, and the password. */
+    private var half: Pair<String, String>? = null
+
+    /** The second step: the code the person's authenticator app shows. */
+    suspend fun giveCode(code: String): TwoBooks? {
+        val (pending, password) = half ?: throw ApiError("That took too long. Please sign in again.", code = "session-ended")
+        val pair = post("/api/auth/token/code", SignInCodeBody(pending, code), SignInCodeBody.serializer(), TokenPair.serializer(), plain)
+        half = null
+        return begin(pair, password)
+    }
+
+    // The sign-in's own questions have nothing to do with the books: nothing is sent before them, and nothing kept.
+    private suspend fun <T> asked(path: String, read: KSerializer<T>): T = answer(Request.Builder().url(url(path)).get().build(), client, read)
+
+    private suspend fun <T> told(path: String, payload: String, read: KSerializer<T>): T =
+        answer(Request.Builder().url(url(path)).post(payload.toRequestBody(jsonType)).build(), client, read)
+
+    /** Whether signing in asks for a code as well. Only the server knows, so with no network this fails. */
+    suspend fun twoStep(): Boolean = asked("/api/auth/two-step", TwoStepRead.serializer()).on
+
+    /** A key for the person's authenticator app; nothing changes until a code from it comes back. */
+    suspend fun startTwoStep(): TwoStepSetup = told("/api/auth/two-step/start", "", TwoStepSetup.serializer())
+
+    /** Turns it on with the first code for the key [factorId], or off with a code when there is none. Answers whether it
+     * is on now. The other devices are signed out as it is turned on. */
+    suspend fun turnTwoStep(factorId: String?, code: String): Boolean {
+        val body = json.encodeToString(TwoStepBody.serializer(), TwoStepBody(factorId, code))
+        val answer = told("/api/auth/two-step/${if (factorId == null) "off" else "on"}", body, TwoStepChanged.serializer())
+        answer.session?.let {
+            withContext(Dispatchers.IO) {
+                synchronized(this@Api) {
+                    tokens.save(it)
+                    signedInState.value = true
+                }
+            }
+        }
+        return answer.on
+    }
+
+    suspend fun signOutOthers() = tell(Request.Builder().url(url("/api/auth/sign-out-others")).post("".toRequestBody(jsonType)).build())
 
     /** Someone who signed in, before any of it is kept: their books as the server has them, read whole. */
     private inner class Joining(val pair: TokenPair, val password: String) {

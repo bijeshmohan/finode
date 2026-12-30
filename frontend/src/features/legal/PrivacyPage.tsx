@@ -20,7 +20,7 @@ export function PrivacyPage() {
           <ul>
             <li>
               <strong>Your sign-in:</strong> your email address, and your password in a scrambled form that nobody can
-              read back.
+              read back. With two-step sign-in, also the key your authenticator app makes its codes from.
             </li>
             <li>
               <strong>Your profile:</strong> your name if you give one, your currency and your settings.
