@@ -38,6 +38,7 @@ final class SettingsJourney: Journey {
         tap("Export")
         tap("Spreadsheet", part: true)
         tap("Close")
+        tap("Export")
         tap("Ledger file", part: true)
         tap("Close")
     }

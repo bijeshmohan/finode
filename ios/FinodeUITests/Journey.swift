@@ -112,8 +112,12 @@ class Journey: XCTestCase {
 
     /// How far down the list in front is, "0%" to "100%"; nil: nothing scrolls. Swiped past its end, a sheet goes away.
     private var far: String? {
-        var last: String?
-        look { if $0.label.hasPrefix("Vertical scroll bar") { last = $0.value as? String } }
+        var last: String?, panel = false
+        look { one in
+            // After it comes the closed side panel, whose own bar says nothing of the page.
+            if one.label == "Close menu" { panel = true }
+            if !panel, one.label.hasPrefix("Vertical scroll bar") { last = one.value as? String }
+        }
         return last
     }
 
