@@ -1,12 +1,14 @@
 """What the phone apps' unit tests run, file by file: the lines never run are printed, and a floor holds the total.
 
     python3 scripts/phone_coverage.py android REPORT.xml [--floor 90]
-    python3 scripts/phone_coverage.py ios RESULT.xcresult [--floor 90]
+    python3 scripts/phone_coverage.py ios RESULT.xcresult [--floor 90 | --save PART.json]
+    python3 scripts/phone_coverage.py saved PART.json… [--floor 90]
 
 Android's report is JaCoCo's XML (`./gradlew createDebugUnitTestCoverageReport`); the iPhone's is the result bundle of
 `xcodebuild test -enableCodeCoverage YES` and needs a Mac (`xcrun xccov`). Only lines are counted: a branch in Compose or
 SwiftUI code is mostly the compiler's own, and so is a line that holds only brackets, `else` or an annotation (the end of a
-`@Serializable` class has code that Kotlin wrote).
+`@Serializable` class has code that Kotlin wrote). `--save` keeps what one part of the tests ran, for `saved` to put the parts together (a line is
+run when any part ran it).
 """
 
 import argparse
@@ -25,7 +27,11 @@ Lines = dict[int, bool]  # a line that can run, and whether it did
 def written(source: Path, lines: Lines) -> Lines:
     """The lines somebody wrote something on, without those that only close or open what others say."""
     text = source.read_text().splitlines()
-    return {n: ran for n, ran in lines.items() if ran or not re.fullmatch(r"\s*(@\w+)?[\s(){}\[\],]*(else)?[\s{]*", text[n - 1])}
+    return {
+        n: ran
+        for n, ran in lines.items()
+        if ran or not re.fullmatch(r"\s*(@\w+)?[\s(){}\[\],]*(else)?[\s{]*", text[n - 1])
+    }
 
 
 def android(report: Path) -> dict[str, Lines]:
@@ -54,6 +60,16 @@ def ios(result: Path) -> dict[str, Lines]:
     return files
 
 
+def saved(parts: list[Path]) -> dict[str, Lines]:
+    files: dict[str, Lines] = {}
+    for part in parts:
+        for name, lines in json.loads(part.read_text()).items():
+            whole = files.setdefault(name, {})
+            for line, was_run in lines.items():
+                whole[int(line)] = was_run or whole.get(int(line), False)
+    return files
+
+
 def ranges(numbers: list[int]) -> str:
     """12, 13, 14, 20 as "12-14 20"."""
     spans: list[list[int]] = []
@@ -67,15 +83,22 @@ def ranges(numbers: list[int]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
-    parser.add_argument("app", choices=["android", "ios"])
-    parser.add_argument("report", type=Path)
+    parser.add_argument("app", choices=["android", "ios", "saved"])
+    parser.add_argument("report", type=Path, nargs="+")
+    parser.add_argument("--save", type=Path, help="keep what ran in this file instead of judging it")
     parser.add_argument("--floor", type=float, default=0, help="fail under this share of lines, in percent")
     asked = parser.parse_args()
 
-    files = android(asked.report) if asked.app == "android" else ios(asked.report)
+    if asked.app == "saved":
+        files = saved(asked.report)
+    else:
+        files = (android if asked.app == "android" else ios)(asked.report[0])
     if not files:
-        print(f"no source files in {asked.report}")
+        print(f"no source files in {', '.join(map(str, asked.report))}")
         return 1
+    if asked.save:
+        asked.save.write_text(json.dumps(files))
+        return 0
     ran = every = 0
     for name, lines in sorted(files.items()):
         missed = sorted(line for line, was_run in lines.items() if not was_run)
