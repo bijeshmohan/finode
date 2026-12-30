@@ -57,4 +57,23 @@ final class AroundJourney: Journey {
         }
         shows("Make your first envelope")
     }
+
+    func testTheSidePanelOpensAndClosesWithASwipe() async throws {
+        try await household()
+        start()
+        shows("Unallocated", part: true)
+        func swipe(_ from: Double, _ to: Double) {
+            let edge = app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.6))
+            edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.6)))
+        }
+        swipe(0.005, 0.8)
+        tap("Contacts")
+        shows("Asha", part: true)
+        tap("Menu", "Tags")
+        shows("No tags yet")
+        tap("Menu")
+        swipe(0.95, 0.1)
+        tab("Envelopes")
+        shows("Unallocated", part: true)
+    }
 }

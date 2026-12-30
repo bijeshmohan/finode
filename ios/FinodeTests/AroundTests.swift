@@ -1,5 +1,6 @@
 import Combine
 import SwiftUI
+import UserNotifications
 import XCTest
 @testable import Finode
 
@@ -96,6 +97,31 @@ final class AroundTests: XCTestCase {
         XCTAssertTrue(said.figure.hasPrefix("₹"), said.figure)
         XCTAssertEqual(said.coming.count, min(3, said.comingCount))
         XCTAssertTrue(said.coming.allSatisfy { !$0.title.isEmpty && $0.amount.contains("₹") })
+    }
+
+    func testBillRemindersFollowTheToDoListWhileTheyAreOn() async throws {
+        defer { UserDefaults.standard.removeObject(forKey: BillReminders.key) }
+        let center = UNUserNotificationCenter.current()
+        func set() async -> [String] { await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("bill-") } }
+        let today = Day(local: Date()), due = today.adding(days: 5)
+        let books = Books(today: today.iso, currency: "INR")
+        site["GET /api/sync"] = (404, "{}")
+        site["GET /api/views/todo"] = (200, #"{"card_bills": [{"account_id": "a", "name": "Visa", "bill": "900", "due_date": "\#(due.iso)", "days_to_due": 5}]}"#)
+        TokenStore().save(try pair("one"))
+
+        await BillReminders.refresh(api: api, books: books)
+        XCTAssertEqual(site.asked.filter { $0.hasPrefix("GET /api/views/todo") }, [], "Off: nothing is read")
+
+        UserDefaults.standard.set(true, forKey: BillReminders.key)
+        await BillReminders.refresh(api: api, books: books)
+        XCTAssertEqual(site.asked.filter { $0.hasPrefix("GET /api/views/todo") }.count, 1)
+        // iOS keeps a reminder only once the person let finode notify, which a test can't answer for them.
+        let allowed = await center.notificationSettings().authorizationStatus == .authorized
+        let kept = await set()
+        XCTAssertEqual(!kept.isEmpty, allowed)
+        await BillReminders.clear()
+        let left = await set()
+        XCTAssertEqual(left, [])
     }
 
     func testAnIconOfEveryShapeIsDrawn() {
