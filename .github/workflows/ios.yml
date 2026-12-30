@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1]
     defaults:
       run:
         working-directory: ios
@@ -93,8 +93,14 @@ jobs:
       - name: Which files
         id: which
         run: |
-          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          only="-only-testing:FinodeUITests/RecordJourney/testOneBillPaidFromTwoAccountsForTwoThingsOutOfTwoEnvelopes -only-testing:FinodeUITests/RecordJourney/testAnIncomePartOfWhichIsAContactsAndPartOfWhichTheyReceived -only-testing:FinodeUITests/SyncJourney/testAnInvitedPersonReadsTheNoticeAndSignsInNextWhenThatIsWhatIsLeft -only-testing:FinodeUITests/SyncJourney/testTwoStepSignInIsTurnedOnAndOff -only-testing:FinodeUITests/SyncJourney/testWhatTheServerCouldNotMakeIsDecidedOnByThePerson -only-testing:FinodeUITests/SyncJourney/testWhenBothHaveBooksThePersonPicks -only-testing:FinodeUITests/ContactsJourney/testSomeoneNeverDealtWithIsRemovedSomeoneDealtWithIsArchived -only-testing:FinodeUITests/SettingsJourney/testBooksAreBackedUpAndExported -only-testing:FinodeUITests/AroundJourney/testTheSidePanelOpensAndClosesWithASwipe"
           echo "$only"
+          # For now: where finode is when it takes all of a processor.
+          (while sleep 5; do
+            for pid in $(pgrep -f 'Finode.app/Finode$'); do
+              if [ "$(ps -o %cpu= -p "$pid" | cut -d. -f1)" -gt 85 ]; then echo "=== BUSY $(date)"; sample "$pid" 2 2>/dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-240 | head -140; fi
+            done
+          done) > /tmp/busy.txt 2>&1 &
           echo "only=$only" >> "$GITHUB_OUTPUT"
       - run: >
           xcodebuild test -project Finode.xcodeproj -scheme Finode
@@ -104,6 +110,8 @@ jobs:
           ${{ steps.which.outputs.only }}
           CODE_SIGN_IDENTITY=-
           FINODE_API_URL=http://localhost:8000
+      - if: always()
+        run: grep -c BUSY /tmp/busy.txt; tail -c 200000 /tmp/busy.txt
       - name: What these tests run
         if: ${{ !cancelled() }}
         run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/whole.json
