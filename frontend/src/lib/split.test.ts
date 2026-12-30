@@ -90,7 +90,6 @@ describe("the months' bars", () => {
   it("stand as tall as their share of the tallest in view, and never below nothing", () => {
     expect(barShares(["50", "200", "0", "-30", "900"], ["50", "200", "0", "-30"])).toEqual([25, 100, 0, 0, 100]);
     expect(barShares(["0", "-5"], ["0", "-5"])).toEqual([0, 0]);
-    expect(barShares(["0", "-50", "-200"], ["0", "-50", "-200"], true)).toEqual([0, 25, 100]); // a loan
   });
 
   it.each(shortAmountCases)("writes %s %s as %s", (value, code, expected) => {

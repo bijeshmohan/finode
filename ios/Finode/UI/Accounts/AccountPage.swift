@@ -233,7 +233,7 @@ struct AccountScreen: View {
                 (cycle, shown) = (c.cycles?.first { $0.end == end }?.current == true ? nil : end, 0)
             }
         } else if let m = v.month {
-            HeroBars(bars: PeriodBar.months(v.months), selected: m.month, books: books, start: $barsFrom, owed: m.owed) {
+            HeroBars(bars: PeriodBar.months(v.months), selected: m.month, books: books, start: $barsFrom) {
                 (month, shown) = ($0 == thisMonth ? nil : $0, 0)
             }
         }

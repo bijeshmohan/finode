@@ -125,6 +125,26 @@ describe("a bank account's page, one month at a time", () => {
     expect(router.state.location.search).toBe("");
   });
 
+  it("what is owed stands as tall as any other balance", async () => {
+    renderApp(`/accounts/${ids.hdfc}`, {
+      ...SIGNED_IN,
+      [PAGE]: [
+        200,
+        account({
+          name: "Car loan",
+          sub: "Loan",
+          total: 1,
+          month: { ...NOV, owed: true },
+          months: MONTHS,
+          entries: [entry("t-nov")],
+        }),
+      ],
+    });
+    const share = (bar: HTMLElement) => bar.querySelector<HTMLElement>("[style]")?.style.getPropertyValue("--share");
+    expect(share(await screen.findByRole("button", { name: /^October 2026, / }))).toBe("100%");
+    expect(share(screen.getByRole("button", { name: /^November 2026, / }))).toBe("72.44%");
+  });
+
   it("a loan says what was added and repaid, and has no minus", async () => {
     renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,

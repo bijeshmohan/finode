@@ -134,10 +134,10 @@ export function sumOf(amounts: string[]): string {
 }
 
 /** How tall each month's bar is, in percent of the tallest one in view (`seen`); nothing, or less than nothing, is 0. What
- * is `owed` (a loan's balances are below zero) stands by how much it is. */
-export function barShares(amounts: string[], seen: string[], owed = false): number[] {
+ * is owed (a card, a loan) comes above zero, as on its page, and is as tall as any other balance. */
+export function barShares(amounts: string[], seen: string[]): number[] {
   const height = (text: string): Big | null => {
-    const value = read(text)?.times(owed ? -1 : 1);
+    const value = read(text);
     return value?.gt(0) ? value : null;
   };
   const top = seen.map(height).reduce<Big>((most, value) => (value?.gt(most) ? value : most), new Big(0));

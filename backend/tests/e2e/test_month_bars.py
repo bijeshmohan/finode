@@ -150,3 +150,27 @@ def test_a_long_amount_is_not_cut_at_either_edge(signed_in_page: Page, api: Api,
                   return [words.toString(), a.left - box.left, box.right - a.right];
                 }""")
                 assert min(room[1:]) > -0.5, (width, path, room)
+
+
+def test_what_is_owed_has_bars_as_tall_as_any_other_balance(signed_in_page: Page, api: Api, books):
+    """A card without its bill days and a loan: their bars were flat, whatever was owed (2026-12-30)."""
+    page = signed_in_page
+    row = page.get_by_role("group", name="Months", exact=True)
+    for kind, name in (("liabilities.cards", "Store card"), ("liabilities.loan", "Car loan")):
+        owed = api.post("/accounts/", name=name, type=kind)
+        for n in (1, 0):
+            api.post(
+                "/transactions/",
+                date=back(n).isoformat(),
+                payee="Shop",
+                postings=[leg(books["food"], "debit", "400"), leg(owed, "credit", "400")],
+            )
+        page.goto(f"/accounts/{owed['id']}")
+        expect(row.locator("[aria-pressed=true]")).to_be_visible()
+        if out := os.environ.get("OUT"):
+            page.wait_for_load_state("networkidle")
+            page.screenshot(path=f"{out}/owed-{name.split()[0]}.png")
+        tall = row.evaluate("row => [...row.children].map(b => b.querySelector('span > span:last-child').offsetHeight)")
+        assert tall[:4] == [4, 4, 4, 4], (name, tall)
+        assert tall[5] > 60, (name, tall)
+        assert abs(tall[4] * 2 - tall[5]) <= 2, (name, tall)
