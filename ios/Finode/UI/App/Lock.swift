@@ -20,7 +20,11 @@ final class AppLock: ObservableObject {
     /// Whether finode is the app in front; anything else (the app switcher, a call, the Face ID sheet) covers the books.
     @Published private(set) var front = false
 
-    init() {
+    private let ask: @Sendable () async -> Bool
+
+    /// `ask`: Face ID, Touch ID or the passcode; a test answers for them.
+    init(ask: @escaping @Sendable () async -> Bool = AppLock.askPhone) {
+        self.ask = ask
         locked = UserDefaults.standard.bool(forKey: AppLock.key)
     }
 
@@ -69,9 +73,11 @@ final class AppLock: ObservableObject {
         asked = true
         unlocking = true
         defer { unlocking = false }
-        let context = LAContext()
-        let given = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock your books")) ?? false
-        if given { locked = false }
+        if await ask() { locked = false }
+    }
+
+    nonisolated private static func askPhone() async -> Bool {
+        (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock your books")) ?? false
     }
 }
 

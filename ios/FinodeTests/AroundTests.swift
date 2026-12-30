@@ -129,25 +129,42 @@ final class AroundTests: XCTestCase {
         try await soon("passed on") { passed.contains("transactions") }
     }
 
-    func testTheLockAsksOnceByItself() async {
+    func testTheLockAsksOnceByItselfThenOnlyWhenTapped() async {
         UserDefaults.standard.set(true, forKey: AppLock.key)
-        let lock = AppLock()
+        let phone = Phone()
+        let lock = AppLock { await phone.answer() }
         XCTAssertTrue(lock.locked && !lock.asked)
-        // A simulator has no passcode and no face enrolled: the question ends without unlocking.
         await lock.unlockOnce()
-        XCTAssertTrue(lock.asked)
-        XCTAssertFalse(lock.unlocking)
+        XCTAssertTrue(lock.locked && lock.asked && !lock.unlocking, "Not given: it stays locked")
         await lock.unlockOnce()
+        var times = await phone.times
+        XCTAssertEqual(times, 1)
+        await phone.give()
+        await lock.unlock()
+        XCTAssertFalse(lock.locked)
+        await lock.unlock()
+        times = await phone.times
+        XCTAssertEqual(times, 2, "Open: nothing to ask")
         XCTAssertFalse(AppLock.method.isEmpty)
     }
 
     func testTheLockScreenSaysHowToOpenTheBooksOnceTheQuestionEnded() async throws {
         UserDefaults.standard.set(true, forKey: AppLock.key)
-        let lock = AppLock()
+        let lock = AppLock { false }
         func picture() throws -> Data { try XCTUnwrap(ImageRenderer(content: LockScreen(lock: lock).frame(width: 390, height: 700)).uiImage?.pngData()) }
         let asking = try picture()
         await lock.unlock()
-        XCTAssertTrue(lock.locked, "A simulator has no passcode and no face to give")
         XCTAssertNotEqual(asking, try picture())
+    }
+}
+
+/// Stands in for Face ID.
+private actor Phone {
+    private(set) var times = 0
+    private var given = false
+    func give() { given = true }
+    func answer() -> Bool {
+        times += 1
+        return given
     }
 }
