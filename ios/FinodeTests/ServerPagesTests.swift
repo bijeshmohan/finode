@@ -15,6 +15,7 @@ final class ServerPagesTests: XCTestCase {
         TokenStore().save(try Api.decoder.decode(TokenPair.self, from: Data(Site.pair().utf8)))
         ViewCache().clear()
         api = Api(base: URL(string: site.address)!, changes: Changes(), booksFile: noBooks(), onSession: { on in Task { @MainActor in self.signedIn = on } })
+        site["GET /api/sync"] = (404, "{}") // the books themselves don't come
         let day = (try workedExample("household")["days"] as! [[String: Any]])[0]
         for page in day["pages"] as! [[String: Any]] {
             let path = Self.sorted(page["path"] as! String)
@@ -28,6 +29,8 @@ final class ServerPagesTests: XCTestCase {
         ViewCache().clear()
         site.close()
     }
+
+    private static func profile(_ currency: String) -> String { #"{"default_currency": "\#(currency)", "account_type_order": []}"# }
 
     private static func sorted(_ path: String) -> String {
         let parts = path.split(separator: "?", maxSplits: 1)
@@ -99,7 +102,7 @@ final class ServerPagesTests: XCTestCase {
         try await asks("GET /api/tags/") { _ = try await api.tags() }
         try await asks("GET /api/tags/suggestions?payee=DMart") { _ = try await api.tagSuggestions(payee: "DMart") }
         try await asks("GET /api/transactions/payee-suggestions?payee=a") { _ = try await api.payeeSuggestions("a", contactsOnly: false) }
-        site["GET /api/profile/"] = (200, #"{"default_currency": "INR"}"#)
+        site["GET /api/profile/"] = (200, Self.profile("INR"))
         try await asks("GET /api/profile/") {
             let profile = try await api.profile()
             XCTAssertEqual(profile.defaultCurrency, "INR")
@@ -228,7 +231,7 @@ final class ServerPagesTests: XCTestCase {
         }
         site["DELETE /api/tags/food"] = (204, "")
         try await asks("DELETE /api/tags/food") { try await api.deleteTag("food") }
-        site["PATCH /api/profile/"] = (200, #"{"default_currency": "KWD"}"#)
+        site["PATCH /api/profile/"] = (200, Self.profile("KWD"))
         try await asks("PATCH /api/profile/", "KWD") {
             let profile = try await api.updateProfile(ProfileUpdate(defaultCurrency: "KWD"))
             XCTAssertEqual(profile.defaultCurrency, "KWD")
@@ -384,6 +387,7 @@ final class ServerPagesTests: XCTestCase {
     }
 
     func testAnInvitedPersonIsSignedInAtOnce() async throws {
+        site["GET /api/sync"] = nil
         TokenStore().clear()
         site["POST /api/auth/token/sign-up"] = (201, #"{"signed_in": true, "session": \#(Site.pair())}"#)
         let outcome = try await api.signUp(SignUpBody(email: "asha@example.com", password: "secret", confirmPassword: "secret", inviteCode: "FRIEND", accept: true))

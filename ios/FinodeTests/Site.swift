@@ -145,7 +145,7 @@ final class Site: @unchecked Sendable {
             guard let from = body.range(of: "filename="), let start = body.range(of: "\r\n\r\n", range: from.upperBound..<body.endIndex),
                   let end = body.range(of: "\r\n--", range: start.upperBound..<body.endIndex) else { return (422, "{}") }
             account = Site.opened(String(body[start.upperBound..<end.lowerBound]))
-            return (200, #"{"errors": []}"#)
+            return (200, Site.restored())
         case "POST /api/auth/token/sign-out", "POST /api/auth/sign-out-others": return (204, "")
         default: return (404, #"{"detail": "Not found: \#(what)"}"#)
         }
@@ -172,6 +172,11 @@ final class Site: @unchecked Sendable {
         }
         done.wait()
         return Server(shelf.stored!)
+    }
+
+    /// What it says of a backup it opened, or would not.
+    static func restored(_ error: String? = nil) -> String {
+        #"{"errors": [\#(error.map { "\"\($0)\"" } ?? "")], "accounts": 0, "categories": 0, "contacts": 0, "transactions": 0, "recurring_left_out": 0, "tags": 0}"#
     }
 
     static func pair(_ who: String = "asha", access: String = "a") -> String {
