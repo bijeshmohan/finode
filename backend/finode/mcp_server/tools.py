@@ -463,7 +463,10 @@ def search_transactions(
     date_from: Annotated[date | None, Field(description="On or after this day (YYYY-MM-DD)")] = None,
     date_to: Annotated[date | None, Field(description="On or before this day (YYYY-MM-DD)")] = None,
     account: Annotated[
-        str | None, Field(description="Only transactions touching this account or its sub-accounts")
+        str | None,
+        Field(
+            description="Only transactions touching this account or its sub-accounts, or on this category (Expenses:Food)"
+        ),
     ] = None,
     payee: Annotated[str | None, Field(description="Exactly this payee, capitals aside")] = None,
     text_contains: Annotated[str | None, Field(description="Case-insensitive text in the payee or note")] = None,
@@ -492,9 +495,10 @@ def search_transactions(
                 entry = index.find(account, allow_root=True)
             except ValueError as no_account:
                 try:  # a category filters the entries labelled with it
-                    category_id = _categories(s).find(Places._category_text(account)[1]).id
-                except ValueError:
-                    raise no_account from None
+                    category_id = _categories(s).find(account).id
+                except ValueError as no_category:
+                    # A name both roots have says so; one that nothing has is told as an account.
+                    raise (no_account if "no category matches" in str(no_category) else no_category) from None
         needle = (text_contains or "").casefold().strip()
         matches: list[tuple[TransactionRead, Decimal]] = []
         for t in s.transactions.list(
