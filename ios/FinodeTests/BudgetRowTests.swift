@@ -33,6 +33,8 @@ final class BudgetRowTests: XCTestCase {
         let inside = try XCTUnwrap(views(UISwitch.self, in: window).first, "No Inside budget switch")
         XCTAssertFalse(inside.isOn)
         let before = rows(window)
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        try picture.pngData()?.write(to: URL(fileURLWithPath: "/tmp/budget-row.png"))
         inside.setOn(true, animated: false)
         inside.sendActions(for: .valueChanged)
         try await Task.sleep(for: .milliseconds(1000))

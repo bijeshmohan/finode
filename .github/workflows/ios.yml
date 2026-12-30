@@ -51,6 +51,8 @@ jobs:
           -destination "id=${{ steps.sim.outputs.id }}"
           CODE_SIGNING_ALLOWED=NO
           FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"
+      - run: echo PICTURE; sips -Z 1600 /tmp/budget-row.png >/dev/null; base64 -i /tmp/budget-row.png | fold -w 4000; echo; echo PICTURE-END
+        if: always()
       # What the store would get, but for the signature: the release build for a phone, and what App Store Connect
       # refuses an upload for.
       - name: Release build
