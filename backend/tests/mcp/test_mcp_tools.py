@@ -227,6 +227,32 @@ async def test_search_filters(session, books, secret):
         assert one["id"] == limited["transactions"][0]["id"]
 
 
+async def test_a_category_name_under_both_roots_is_told_apart_by_its_path(
+    session, client, root_accounts, books, secret
+):
+    """Interest paid and interest earned: the path says which, wherever a tool takes a category (2026-12-30)."""
+    paid = make(client, "Interest", root_accounts["Expenses"])
+    earned = make(client, "Interest", root_accounts["Income"])
+    manager = make_token(session, TEST_USER_ID, name="Manager", scope="manage")
+    async with running_app(session), mcp_client(manager) as c:
+        await call(c, "record_transaction", amount="119", from_account="HDFC", to_account="Expenses:Interest")
+        await call(c, "record_transaction", amount="30", from_account="Income:Interest", to_account="HDFC")
+        for name in ("Expenses:Interest", "expense › interest", paid["id"]):
+            found = await call(c, "search_transactions", account=name)
+            assert (found["count"], found["spent"], found["earned"]) == (1, "119.00", "0.00"), name
+        found = await call(c, "search_transactions", account="Income:Interest")
+        assert (found["count"], found["spent"], found["earned"]) == (1, "0.00", "30.00")
+        # the name alone could be either, and the answer says so instead of "no account matches"
+        with pytest.raises(ToolFailed, match="Expenses:Interest, Income:Interest"):
+            await call(c, "search_transactions", account="Interest")
+        with pytest.raises(ToolFailed, match="no account matches"):
+            await call(c, "search_transactions", account="Expenses:Nowhere")
+        renamed = await call(c, "update_category", category="Income:Interest", name="Interest earned")
+        assert renamed["updated"]["id"] == earned["id"]
+        closed = await call(c, "close_category", category="Expenses:Interest")
+        assert closed["closed"]["id"] == paid["id"]
+
+
 async def test_spending_breakdown(session, books, secret):
     async with running_app(session), mcp_client(secret) as c:
         await call(c, "record_transaction", amount="100", from_account="HDFC", to_account="Groceries")

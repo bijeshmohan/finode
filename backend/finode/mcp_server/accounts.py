@@ -8,17 +8,9 @@ from uuid import UUID
 
 from ..schemas import AccountRead
 from ..schemas.category import CategoryRead
-from .categories import CategoryIndex
+from .categories import ROOT_ALIASES, CategoryIndex, category_path, split_root
 
 SEPARATORS = re.compile(r"\s*(?::|›|>|/)\s*")
-ROOT_ALIASES = {
-    "asset": "assets",
-    "liability": "liabilities",
-    "expense": "expenses",
-    "revenue": "income",
-    "revenues": "income",
-    "incomes": "income",
-}
 
 
 @dataclass
@@ -180,8 +172,8 @@ class Places:
         except ValueError as e:
             problems.append(str(e))
         try:
-            kind, name = self._category_text(text)
-            category = self.categories.find(name, kind=kind, open_only=True)
+            kind, name = split_root(text)
+            category = self.categories.find(text, open_only=True)
             if kind is None:  # no Expenses:/Income: in front: the end of a path must name just one category
                 wanted = [s.casefold() for s in SEPARATORS.split(name) if s]
                 ends = [
@@ -190,9 +182,7 @@ class Places:
                     if [s.casefold() for s in c.name.split(":")][-len(wanted) :] == wanted and c.closed_on is None
                 ]
                 if len(ends) > 1 and not _is_id(name):
-                    listed = ", ".join(
-                        sorted(("Expenses:" if c.kind == "expense" else "Income:") + c.name for c in ends)
-                    )
+                    listed = ", ".join(sorted(category_path(c) for c in ends))
                     raise ValueError(f"'{text}' matches {len(ends)} places: {listed}. Use the full path!")
             root = "Expenses" if category.kind == "expense" else "Income"
             found.append(Place(f"{root}:{category.name}", self.roots[root], category.id))
@@ -212,13 +202,3 @@ class Places:
         raise ValueError(
             f"nothing matches '{text}'.{suggestion} Give an account path (list_accounts) or a category (list_categories)!"
         )
-
-    @staticmethod
-    def _category_text(text: str) -> tuple[str | None, str]:
-        """A category named like a journal account (Expenses:Food, Income:Salary) is the category below that root."""
-        parts = [s for s in SEPARATORS.split(text) if s]
-        if len(parts) > 1:
-            root = ROOT_ALIASES.get(parts[0].casefold(), parts[0].casefold())
-            if root in ("expenses", "income"):
-                return ("expense" if root == "expenses" else "income"), ":".join(parts[1:])
-        return None, text
