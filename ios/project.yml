@@ -112,6 +112,7 @@ targets:
       - Finode/Entry
       - Finode/Crashes
       - FinodeTests/Server.swift
+      - FinodeTests/Site.swift
     dependencies:
       - target: Finode
     settings:

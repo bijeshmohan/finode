@@ -104,7 +104,7 @@ final class SyncJourney: Journey {
         site["POST /api/auth/token/sign-up/code"] = (429, #"{"detail": "Wait a minute."}"#)
         tap("Send a new code")
         shows("Wait a minute.")
-        site["POST /api/auth/token/sign-up/code"] = (200, "{}")
+        site["POST /api/auth/token/sign-up/code"] = (202, "{}")
         tap("Send a new code")
         shows("A new code is on its way.")
         tap("Back")
@@ -117,7 +117,7 @@ final class SyncJourney: Journey {
     func testAnInvitedPersonReadsTheNoticeAndSignsInNextWhenThatIsWhatIsLeft() async throws {
         site.books = try household()
         site["GET /api/auth/options"] = (200, #"{"signup_enabled": true, "test_notice": true}"#)
-        site["POST /api/auth/token/sign-up"] = (200, #"{"signed_in": false}"#)
+        site["POST /api/auth/token/sign-up"] = (201, #"{"signed_in": false}"#)
         sync()
         tap("Create an account")
         shows("You need an invite code.")
@@ -148,7 +148,7 @@ final class SyncJourney: Journey {
 
     func testANewAccountTakesThePhonesBooksOnceTheEmailedCodeIsGiven() async throws {
         try await begin { try await $0.newAccount(NewAccount(name: "HDFC", type: "assets.cash", balance: "500", statementDay: nil, dueDay: nil)) }
-        site["POST /api/auth/token/sign-up"] = (200, #"{"signed_in": false, "check_email": true}"#)
+        site["POST /api/auth/token/sign-up"] = (201, #"{"signed_in": false, "check_email": true}"#)
         sync()
         tap("Create an account")
         type("Email", "asha@example.com")

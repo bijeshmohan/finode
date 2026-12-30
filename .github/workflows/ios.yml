@@ -45,15 +45,17 @@ jobs:
           print(phone["name"], file=sys.stderr)
           print(phone["udid"])')
           echo "id=$id" >> "$GITHUB_OUTPUT"
+      # Signed for this machine only: without a signature the simulator gives an app no Keychain, so nobody can be signed in.
       # FINODE_API_URL: a repository variable pointing at the server; else the simulator's localhost.
       - run: >
           xcodebuild test -project Finode.xcodeproj -scheme Finode
           -destination "id=${{ steps.sim.outputs.id }}"
           -enableCodeCoverage YES -resultBundlePath build/tests.xcresult
-          -only-testing:FinodeUITests -maximum-test-execution-time-allowance 240 -test-timeouts-enabled YES
+          -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300
           CODE_SIGN_IDENTITY=-
           FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"
-      - name: What the unit tests run
+      - name: What the tests run
+        if: ${{ !cancelled() }}
         run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult
       # What the store would get, but for the signature: the release build for a phone, and what App Store Connect
       # refuses an upload for.

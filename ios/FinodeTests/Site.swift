@@ -1,13 +1,17 @@
 import Foundation
 import Network
+#if !WHOLE_APP
+@testable import Finode
+#endif
 
-/// finode's server for a whole-app test, on this Mac: it signs anyone in as asha, keeps their `books` and answers the rest
+/// finode's server for a test, on this Mac: it signs anyone in as asha, keeps their `books` and answers the rest
 /// as a test says (`answers`: "GET /api/…" to a status and a body). What nobody gave an answer for is not found there.
 final class Site: @unchecked Sendable {
     private let lock = NSLock()
     private let listener: NWListener
     private var given: [String: (Int, String)] = [:]
-    private var all: [(what: String, body: String)] = []
+    private var all: [(what: String, query: String, body: String, by: String?)] = []
+    private var refused = ""
     private var account = Server(Stored(mark: Mark(epoch: "one", revision: 0, today: "2026-01-01", phoneDay: "2026-01-01"), rows: []))
     private var away = false
 
@@ -64,6 +68,18 @@ final class Site: @unchecked Sendable {
         set { locked { away = newValue } }
     }
 
+    /// The sign-ins it no longer knows start with this.
+    var refuse: String {
+        get { locked { refused } }
+        set { locked { refused = newValue } }
+    }
+
+    /// Everything it was asked, with the query.
+    var asked: [String] { locked { all.map { $0.what + $0.query } } }
+
+    /// Who asked last.
+    var lastBy: String? { locked { all.last?.by } }
+
     /// What was last sent there.
     func sent(_ to: String) -> String { locked { all.last { $0.what == to }?.body ?? "" } }
 
@@ -85,21 +101,28 @@ final class Site: @unchecked Sendable {
     private func answered(_ data: Data) -> Data? {
         guard let end = data.range(of: Data("\r\n\r\n".utf8)) else { return nil }
         let head = String(decoding: data[..<end.lowerBound], as: UTF8.self).components(separatedBy: "\r\n")
-        let length = head.first { $0.lowercased().hasPrefix("content-length:") }.flatMap { Int($0.dropFirst(15).trimmingCharacters(in: .whitespaces)) } ?? 0
+        let length = said("content-length", in: head).flatMap { Int($0) } ?? 0
         let body = data[end.upperBound...]
         guard body.count >= length else { return nil }
         let asked = head[0].split(separator: " ").map(String.init)
         let parts = URLComponents(string: asked[1])!
         if gone { return Data() } // closed without a word, as a network that drops
-        let (status, text) = answer("\(asked[0]) \(parts.path)", parts, String(decoding: body, as: UTF8.self))
-        let said = Data(text.utf8)
-        return Data("HTTP/1.1 \(status) x\r\nContent-Type: application/json\r\nContent-Length: \(said.count)\r\nConnection: close\r\n\r\n".utf8) + said
+        let (status, text) = answer("\(asked[0]) \(parts.path)", parts, String(decoding: body, as: UTF8.self), by: said("authorization", in: head))
+        let written = Data(text.utf8)
+        return Data("HTTP/1.1 \(status) x\r\nContent-Type: application/json\r\nContent-Length: \(written.count)\r\nConnection: close\r\n\r\n".utf8) + written
     }
 
-    private func answer(_ what: String, _ url: URLComponents, _ body: String) -> (Int, String) {
+    private func said(_ name: String, in head: [String]) -> String? {
+        head.first { $0.lowercased().hasPrefix(name + ":") }.map { $0.dropFirst(name.count + 1).trimmingCharacters(in: .whitespaces) }
+    }
+
+    private func answer(_ what: String, _ url: URLComponents, _ body: String, by: String?) -> (Int, String) {
         locked {
-            all.append((what, body))
-            return given[what + (url.query.map { "?" + $0 } ?? "")] ?? given[what] ?? usual(what, url, body)
+            // Swift hands a query over in any order.
+            let query = url.query.map { "?" + $0.split(separator: "&").sorted().joined(separator: "&") } ?? ""
+            all.append((what, query, body, by))
+            if !refused.isEmpty, let by, by.hasPrefix("Bearer " + refused) { return (401, "{}") }
+            return given[what + query] ?? given[what] ?? usual(what, url, body)
         }
     }
 
