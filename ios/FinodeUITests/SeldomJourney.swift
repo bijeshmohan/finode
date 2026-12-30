@@ -70,7 +70,10 @@ final class SeldomJourney: Journey {
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
         let last = handles.element(boundBy: handles.count - 1), first = handles.element(boundBy: 0)
         last.press(forDuration: 0.6, thenDragTo: first)
-        try await soon("Loan moved up") { try await books.profile().accountTypeOrder.last != "liabilities.loan" && !(books.profile().accountTypeOrder.isEmpty) }
+        try await soon("Loan moved up") {
+            let order = try await books.profile().accountTypeOrder
+            return !order.isEmpty && order.last != "liabilities.loan"
+        }
     }
 
     func testAnEntryOfADayToComeWaitsAboveTheOthers() async throws {
