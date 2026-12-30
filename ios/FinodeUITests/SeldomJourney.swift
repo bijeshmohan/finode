@@ -84,4 +84,32 @@ final class SeldomJourney: Journey {
         tap("More", "Delete", "Cancel")
         shows("Dining", part: true)
     }
+
+    func testAClosedCategoryIsRestoredFromItsPageWhichAnEntryLeadsTo() async throws {
+        try await household { api in
+            try await api.spend("Taj", "900")
+            _ = try await api.deleteCategory(try await api.category(named: "Dining"))
+        }
+        start()
+        tab("Transactions")
+        tap("Taj", part: true)
+        tap("Dining", part: true)
+        shows("nothing new can be labelled with it.", part: true)
+        tap("Restore category")
+        gone("Restore category")
+        try await soon("open again") { try await books.categories(tab: "expense").rows.contains { $0.name == "Dining" } }
+    }
+
+    func testAFilterWithNothingToChooseSaysWhy() async throws {
+        try await begin { try await $0.newAccount(NewAccount(name: "HDFC", type: "assets.cash", balance: "500", statementDay: nil, dueDay: nil)) }
+        start()
+        tab("Transactions")
+        tap("Filter")
+        tap("Merchant")
+        shows("No merchants yet.", part: true)
+        tap("Tag")
+        shows("No tags yet.", part: true)
+        tap("Show")
+        shows("HDFC", part: true)
+    }
 }
