@@ -14,7 +14,8 @@ class Journey: XCTestCase {
 
     nonisolated override func record(_ issue: XCTIssue) {
         super.record(issue)
-        broken = true
+        // A warning is not one: iOS gives some about itself ("Invalid frame dimension", of its own bar above the keyboard).
+        if issue.severity == .error { broken = true }
     }
 
     override func setUp() async throws {

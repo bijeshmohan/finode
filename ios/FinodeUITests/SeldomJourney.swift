@@ -88,19 +88,25 @@ final class SeldomJourney: Journey {
         shows("Dining", part: true)
     }
 
-    func testAClosedCategoryIsRestoredFromItsPageWhichAnEntryLeadsTo() async throws {
-        try await household { api in
-            try await api.spend("Taj", "900")
-            _ = try await api.deleteCategory(try await api.category(named: "Dining"))
-        }
+    func testWhatWasSpentIsSplitBetweenTwoCategoriesFromTheEntrysPage() async throws {
+        try await household { try await $0.spend("Taj", "900") }
         start()
         tab("Transactions")
         tap("Taj", part: true)
         tap("Dining", part: true)
-        shows("nothing new can be labelled with it.", part: true)
-        tap("Restore category")
-        gone("Restore category")
-        try await soon("open again") { try await books.categories(tab: "expense").rows.contains { $0.name == "Dining" } }
+        shows("All ₹900 has a category")
+        type("Amount", "600")
+        rest()
+        shows("₹300 with no category yet")
+        tap("Add a category", "Save")
+        shows("Choose a category for each row")
+        tap("Category, Choose")
+        tap("Fuel", part: true)
+        shows("All ₹900 has a category")
+        tap("Save")
+        try await soon("split") {
+            try await books.newest().categories?.parts.map { "\($0.name) \(whole($0.amount))" }.sorted() == ["Dining 600", "Fuel 300"]
+        }
     }
 
     func testAFilterWithNothingToChooseSaysWhy() async throws {

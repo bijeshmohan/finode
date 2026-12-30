@@ -84,6 +84,9 @@ final class SyncJourney: Journey {
         shows("Enter your code")
         tap("I can’t get a code")
         shows("Without the app", part: true)
+        tap("Back")
+        type("Password", "long enough\n")
+        shows("Enter your code")
         type("Code", "000000")
         tap("Sign in")
         shows("That code is wrong.")
@@ -233,5 +236,21 @@ final class SyncJourney: Journey {
         gone("1 change couldn’t be saved")
         try await soon("one of them is there") { site.books.all("envelopes").contains { $0.body.contains("Books") } }
         XCTAssertFalse(site.books.all("envelopes").contains { $0.body.contains("Gifts") })
+    }
+
+    func testACategoryClosedElsewhereSaysSoAndIsRestoredFromItsPage() async throws {
+        try signedIn()
+        tab("Categories")
+        tap("Expense")
+        tap("Groceries", part: true)
+        shows("More")
+        let id = try await books.category(named: "Groceries")
+        try site.books.make(.books(.removeCategory(id: id, date: "2026-09-10")))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        shows("nothing new can be labelled with it.", part: true)
+        tap("Restore category")
+        gone("Restore category")
+        try await soon("open again") { try await books.categoryChoices("expense").contains { $0.id == id } }
     }
 }
