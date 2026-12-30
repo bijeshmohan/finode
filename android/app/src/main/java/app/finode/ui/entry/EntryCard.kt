@@ -308,6 +308,7 @@ internal fun FactsCard(
     outside: Boolean?,
     onOutside: (Boolean) -> Unit,
 ) {
+    val t = LocalTokens.current
     val rows = buildList<@Composable () -> Unit> {
         if (outside != null) {
             add {
