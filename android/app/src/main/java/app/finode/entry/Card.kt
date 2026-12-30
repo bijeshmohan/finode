@@ -120,8 +120,10 @@ data class CardLayout(
     /** What each part adds up to ("" while it is not known). */
     val whole: Map<Part, String>,
     val way: Way?,
-    /** With a person on it, an entry's envelopes are chosen on its own page. */
+    /** With a person on it, an entry says whether it is kept inside the budget, and its envelopes only where it is not. */
     val contact: Boolean,
+    /** Money with a contact kept outside the budget: what leaves (or comes into) Cash and Credit has envelopes. */
+    val outside: Boolean = false,
     /** Whether nothing of a shared bill is yours (the others owe all of it): there is nothing to sort. */
     val theirs: Boolean = false,
     /** The parts whose amounts are what was typed, scaled to another total. */
@@ -182,8 +184,9 @@ private fun scaled(rows: List<CardRow>, from: BigDecimal, to: BigDecimal): List<
 }
 
 /** The card worked out: the rows with their amounts, and how much of the entry its envelopes can cover, which is only
- * what left Cash and Credit (or came back to them), and only the person's own share of a shared bill ([bill]). */
-fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): CardLayout {
+ * what left Cash and Credit (or came back to them), and only the person's own share of a shared bill ([bill]). [outside]: money with a contact is kept outside
+ * the budget. */
+fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null, outside: Boolean = false): CardLayout {
     val category = categoryPart(card.kind)
     fun whole(part: Part) = if (part == category) bill?.mine ?: card.total else card.total
     val moved = mutableSetOf<Part>()
@@ -210,7 +213,14 @@ fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): C
     var entire = ""
     val transfer = card.kind == Kind.TRANSFER
     val account = if (card.kind == Kind.EXPENSE) card.from else card.to
-    if (contact || (transfer && (card.from.isEmpty() || card.to.isEmpty()))) {
+    val apart = contact && outside && transfer
+    val unpaired = transfer && (card.from.isEmpty() || card.to.isEmpty())
+    if (apart && unpaired) {
+        // No account of one's own yet: most money lent or borrowed is from the budget or into it.
+        way = if (card.to.isEmpty()) Way.INTO else Way.OUT
+        covers = card.total
+        entire = card.total
+    } else if ((contact && !apart) || unpaired) {
         way = null
     } else if (!transfer && account.isEmpty()) {
         // No account yet: most entries are paid from the budget, so the row is there from the start.
@@ -232,6 +242,7 @@ fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null): C
         whole = mapOf(Part.FROM to whole(Part.FROM), Part.TO to whole(Part.TO), Part.ENVELOPES to covers),
         way = way,
         contact = contact,
+        outside = apart,
         theirs = bill != null && bill.mine.isNotEmpty() && figure(bill.mine).signum() == 0,
         scaled = moved,
         typesFor = if (bill == null || category == null) emptyMap() else mapOf(category to bill.mine, Part.ENVELOPES to covers),
@@ -247,7 +258,7 @@ fun partsShown(kind: Kind, card: CardLayout): List<Part> {
 
 /** An entry ready to be sent, or what is missing. */
 sealed interface Draft {
-    /** [envelopes] null: nothing is said of them (an entry with a contact). */
+    /** [envelopes] null: nothing is said of them (money with a contact inside the budget). */
     data class Ready(val rows: List<EntryRow>, val envelopes: List<EnvelopePartBody>?) : Draft
     data class Missing(val what: String) : Draft
 }
@@ -281,7 +292,7 @@ fun draft(card: EntryCard, laid: CardLayout, groups: List<PickGroup>, envelopes:
     }
     val ids = rows.mapNotNull { it.choice }
     if (ids.toSet().size != ids.size) return Draft.Missing("Choose two different accounts")
-    if (laid.contact) return Draft.Ready(rows, null)
+    if (laid.contact && !laid.outside) return Draft.Ready(rows, null)
     val parts = mutableListOf<EnvelopePartBody>()
     for (row in if (laid.way == null) emptyList() else laid.rows.getValue(Part.ENVELOPES)) {
         val choice = row.choice ?: continue

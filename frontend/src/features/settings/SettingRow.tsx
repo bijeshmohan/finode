@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { Icon } from "../../components/Icon";
+import { SwitchMark } from "../../components/Switch";
 import styles from "./Settings.module.css";
 
 interface RowProps {
@@ -101,7 +102,7 @@ export function SettingSwitch({
             {line}
           </span>
         </span>
-        <span className={styles.switch} aria-hidden="true" />
+        <SwitchMark />
       </button>
     </div>
   );

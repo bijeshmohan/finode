@@ -11,6 +11,7 @@ import { useToast } from "../../hooks/toast";
 import { useGoBack } from "../../hooks/trail";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
+import { SwitchMark } from "../../components/Switch";
 import { type EntryKind, KIND_NAMES, KindDot, KindSheet } from "../../components/KindSheet";
 import { DateChip } from "../../components/lines/DateChip";
 import { canSwap, isAccount, type Kind, labelOf, withContact } from "../../components/lines/kinds";
@@ -37,7 +38,6 @@ import {
   startIncome,
 } from "./share";
 import { IncomeShareEditor } from "./ShareEditor";
-import styles2 from "./ShareEditor.module.css";
 import { SharePreview } from "./SharePreview";
 import { RelatedSheet, useRowName } from "./RelatedPicker";
 import { askOf, SplitPart, SplitSheet } from "./SplitSheet";
@@ -381,6 +381,22 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
               />
             )
           }
+          budget={
+            contact && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!outside}
+                className={`${lineStyles.group} ${bold.inside}`}
+                onClick={() => {
+                  change({ outside: !outside });
+                }}
+              >
+                Inside budget
+                <SwitchMark />
+              </button>
+            )
+          }
           afterTotal={
             <div className={bold.payee}>
               <PayeeField
@@ -406,32 +422,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           }
           below={
             <>
-              {contact && (
-                <>
-                  <div className={styles2.seg} role="radiogroup" aria-label="Inside or outside the budget">
-                    {([false, true] as const).map((o) => (
-                      <label key={String(o)}>
-                        <input
-                          type="radio"
-                          name="outside"
-                          checked={(state.outside ?? false) === o}
-                          onChange={() => {
-                            change({ outside: o });
-                          }}
-                        />
-                        <span>{o ? "Outside the budget" : "Inside the budget"}</span>
-                      </label>
-                    ))}
-                  </div>
-                  {outside && (
-                    <p className={styles.contactNote} data-testid="outside-note">
-                      A large loan kept out of the budget: it does not count in Unallocated. Money from a Cash or Credit
-                      account still leaves the budget: say which envelopes paid on its page.
-                    </p>
-                  )}
-                </>
-              )}
-
               {split && state.kind === "income" && (
                 <IncomeShareEditor
                   share={state.incomeShare}

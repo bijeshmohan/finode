@@ -36,6 +36,7 @@ from ...schemas.contact import (
     SettlementPreview,
     SettlementRead,
 )
+from ...schemas.envelope import EnvelopePart
 from ...schemas.transaction import PostingCreate, TransactionCreate, TransactionRead
 from ..ledger.transaction import TransactionService
 from .contact import PAYABLE, RECEIVABLE, ContactService, role
@@ -246,9 +247,15 @@ class SettlementService:
     # ---- recording ---------------------------------------------------------------------------------
 
     def record(
-        self, contact_id: UUID, data: SettlementCreate, key: str | None = None, transaction_id: UUID | None = None
+        self,
+        contact_id: UUID,
+        data: SettlementCreate,
+        key: str | None = None,
+        transaction_id: UUID | None = None,
+        envelopes: builtins.list[EnvelopePart] | None = None,
     ) -> SettlementRead:
-        """`transaction_id` is the id a phone already gave the entry."""
+        """`transaction_id` is the id a phone already gave the entry; `envelopes` pay for what leaves the budget, or get
+        back what comes in."""
         if key and (found := self.ob.request(key)) is not None:
             return self._replay(found.transaction_id, contact_id, data)
         contact = self.contacts.active(contact_id)
@@ -262,6 +269,7 @@ class SettlementService:
                     payee=contact.name,
                     comment=data.description,
                     postings=self._postings(contact.id, data, plan, account_id),
+                    envelopes=envelopes or [],
                 ),
                 commit=False,
                 transaction_id=transaction_id,

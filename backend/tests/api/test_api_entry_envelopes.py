@@ -117,7 +117,55 @@ def test_a_shared_bill_takes_envelopes_for_the_owners_share(client, root_account
     assert held(client, plain) == {"Rent": 150}
 
 
-def test_money_to_a_contact_takes_no_envelopes_here(client, root_accounts):
+def lending(b, contact, amount="300", envelopes=None, *, outside=True, back=False):
+    form = expense(b, amount, envelopes)
+    form |= {"kind": "transfer", "outside": outside}
+    form["rows"][1]["choice"] = contact
+    if back:
+        form["rows"][0]["side"], form["rows"][1]["side"] = "debit", "credit"
+    return form
+
+
+def balance(client, envelope):
+    page = client.get("/api/views/envelopes").json()
+    return next(Decimal(e["balance"]) for e in page["rows"] + page["short"] if e["envelope_id"] == envelope)
+
+
+def test_money_lent_outside_the_budget_is_paid_from_envelopes(client, root_accounts):
+    b = books(client, root_accounts)
+    ada = client.post("/api/contacts/", json={"name": "Ada"}).json()["id"]
+    made = save(client, lending(b, ada, envelopes={"Eating": "200", "Rent": "100"}))
+    assert held(client, made) == {"Eating": 200, "Rent": 100}
+    form = client.get("/api/views/entry-form", params={"transaction_id": made}).json()
+    assert form["outside"] and len(form["envelope_rows"]) == 2
+    # Changed: with other envelopes; saying nothing of them keeps what it has; put inside, none of it leaves the budget.
+    save(client, lending(b, ada, envelopes={"Rent": "300"}), made)
+    assert held(client, made) == {"Rent": 300}
+    save(client, lending(b, ada, "400"), made)
+    assert held(client, made) == {"Rent": 300}
+    save(client, lending(b, ada, "400", outside=False), made)
+    assert held(client, made) == {}
+    assert balance(client, b["Rent"]) == 1000
+
+
+def test_money_paid_back_outside_the_budget_returns_to_its_envelope(client, root_accounts):
+    b = books(client, root_accounts)
+    ada = client.post("/api/contacts/", json={"name": "Ada"}).json()["id"]
+    save(client, lending(b, ada, envelopes={"Eating": "300"}))
+    assert balance(client, b["Eating"]) == 700
+    paid = save(client, lending(b, ada, "350", {"Eating": "300"}, back=True))  # 50 more than owed is borrowed
+    assert balance(client, b["Eating"]) == 1000
+    contact = client.get(f"/api/contacts/{ada}").json()
+    assert (Decimal(contact["receivable_outside"]), Decimal(contact["payable_outside"])) == (0, 50)
+    assert client.get(f"/api/envelopes/entries/{paid}").status_code == 200
+    # What never touches the budget has no envelope.
+    fund = post_account(client, {"name": "Fund", "type": "assets.investment", "balance": "900"}).json()["id"]
+    form = lending(b, ada, "10", {"Eating": "10"})
+    form["rows"][0]["choice"] = fund
+    assert client.post("/api/entries", json=form).status_code == 400
+
+
+def test_money_lent_inside_the_budget_takes_no_envelopes(client, root_accounts):
     b = books(client, root_accounts)
     ada = client.post("/api/contacts/", json={"name": "Ada"}).json()["id"]
     form = expense(b, envelopes={"Eating": "300"})

@@ -13,7 +13,17 @@ import { allocation, differs, envelopeAfter, positive } from "../../lib/split";
 import { AmountField } from "../AmountField";
 import { CategoryIcon, CategoryIconTile } from "../CategoryIcon";
 import { Icon } from "../Icon";
-import { chosen, isCategorySide, KINDS, type Kind, keepsChoice, offered, screenOrder, type Side } from "./kinds";
+import {
+  chosen,
+  isCategorySide,
+  KINDS,
+  type Kind,
+  keepsChoice,
+  offered,
+  screenOrder,
+  type Side,
+  withContact,
+} from "./kinds";
 import {
   asDrawn,
   type EnvelopeOption,
@@ -85,6 +95,8 @@ interface LinesProps<S extends LinesState> {
   hideSides?: boolean;
   /** Drawn in the card after the accounts (who shares a bill). */
   shared?: ReactNode;
+  /** Drawn at the top of a second card, which then holds the envelopes too (where money with a contact is kept). */
+  budget?: ReactNode;
   /** Drawn right under the amount (the payee, and what else was said). */
   afterTotal?: ReactNode;
   /** Drawn after the rows (what a person or a shared income asks). */
@@ -103,6 +115,7 @@ export function Lines<S extends LinesState>({
   autoFocus = false,
   hideSides = false,
   shared,
+  budget,
   afterTotal,
   below,
 }: LinesProps<S>) {
@@ -163,7 +176,7 @@ export function Lines<S extends LinesState>({
     if (isFiling(part)) return <CategoryIconTile name={option?.icon ?? "tag"} tint={option?.tint} />;
     return (
       <span className={option?.budget ? `${styles.mark} ${styles.budget}` : styles.mark}>
-        <CategoryIcon name={option?.icon ?? "landmark"} />
+        {withContact([row.choice], groups) ? <Icon name="user" /> : <CategoryIcon name={option?.icon ?? "landmark"} />}
       </span>
     );
   };
@@ -271,6 +284,7 @@ export function Lines<S extends LinesState>({
   const pickedRow = picking ? picked.find((r) => r.key === picking.key) : undefined;
 
   const dense = count > 5;
+  const card = dense ? `${styles.card} ${styles.dense}` : styles.card;
 
   return (
     <>
@@ -306,10 +320,19 @@ export function Lines<S extends LinesState>({
       </div>
 
       {!hideSides && (
-        <div className={dense ? `${styles.card} ${styles.dense}` : styles.card} data-testid="entry-card">
+        <div className={card} data-testid="entry-card">
           {parts.slice(0, 1).map(group)}
           {shared}
-          {parts.slice(1).map(group)}
+          {parts
+            .slice(1)
+            .filter((part) => !(budget && part === "envelopes"))
+            .map(group)}
+        </div>
+      )}
+      {!hideSides && budget && (
+        <div className={card} data-testid="budget-card">
+          {budget}
+          {parts.includes("envelopes") && group("envelopes")}
         </div>
       )}
 

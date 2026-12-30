@@ -65,6 +65,8 @@ struct FormRows: View {
     let envelopes: [PickOption]
     let books: Books
     let shared: WithContacts?
+    /// The parts drawn here; nil: all the form has. Money with a contact has its envelopes in a card of their own.
+    var only: [Part]? = nil
     let writing: FocusState<String?>.Binding
     let amount: (Part, UUID) -> Binding<String>
     let pick: (Part, LaidRow) -> Void
@@ -72,7 +74,7 @@ struct FormRows: View {
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
 
     var body: some View {
-        let parts = partsShown(card.kind, laid)
+        let parts = partsShown(card.kind, laid).filter { only?.contains($0) ?? true }
         ForEach(parts) { part in
             group(part, last: part == parts.last)
             // The contacts stand after the accounts: an expense or an income has one part of those.
