@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.finode.data.api.Api
@@ -37,8 +38,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Money with a contact always says whether it is kept inside the budget or outside it, and a tap changes it (2026-12-30:
- * the choice was hidden in the "…" menu). Drawn from the worked examples' answers; the picture is kept in the build's reports. */
+/** Money with a contact has a card with Material's switch, Inside budget, and outside the budget the envelope that pays (the
+ * owner's choice, 2026-12-30). Drawn from the worked examples' answers; the picture is kept in the build's reports. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,8 +90,8 @@ class BudgetRowTest {
     @Test
     fun `lending from a contact's page starts outside the budget and can be put inside`() {
         show(linkedMapOf("move" to "lend", "outside" to "1", "with" to contact))
-        compose.onNodeWithText("Outside").assertIsDisplayed().assertIsOn()
-        compose.onNodeWithText("Inside").assertIsDisplayed().assertIsOff()
+        compose.onNodeWithText("Inside budget").assertIsDisplayed().assertIsOff()
+        compose.onNodeWithContentDescription("Envelope: Optional").assertIsDisplayed()
         val window = compose.activity.window.decorView
         compose.runOnUiThread {
             val picture = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
@@ -98,16 +99,15 @@ class BudgetRowTest {
             val reports = File("build/reports/budget-row").apply { mkdirs() }
             File(reports, "lend.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        compose.onNodeWithText("Inside").performClick()
-        compose.onNodeWithText("Inside").assertIsOn()
-        compose.onNodeWithText("Outside").assertIsOff()
+        compose.onNodeWithText("Inside budget").performClick()
+        compose.onNodeWithText("Inside budget").assertIsOn()
+        compose.onNodeWithContentDescription("Envelope: Optional").assertDoesNotExist()
     }
 
     @Test
     fun `an entry with no contact has no such choice`() {
         show(emptyMap())
-        compose.onNodeWithText("Outside").assertDoesNotExist()
-        compose.onNodeWithText("Inside").assertDoesNotExist()
+        compose.onNodeWithText("Inside budget").assertDoesNotExist()
     }
 
     private companion object {

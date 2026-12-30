@@ -208,9 +208,9 @@ def _contacts_steps(rows: dict[str, list[dict]], record, change, sort) -> list[t
         done.setdefault((d["contact_id"], d["purpose"]), []).append(d["transaction_id"])
     hdfc, visa, fund, loan = (accounts[n] for n in ("HDFC", "Visa", "Index fund", "Home Loan"))
     food, groceries, salary = (accounts[n] for n in ("Food", "Groceries", "Salary"))
-    shop = next(e["id"] for e in rows["envelopes"] if e["name"] == "Shop")
+    shop, home = (next(e["id"] for e in rows["envelopes"] if e["name"] == n) for n in ("Shop", "Home"))
     alice, bob, carol, esha, dev = (contacts[n] for n in ("Alice", "Bob", "Carol", "Esha", "Dev"))
-    farah, gita = _id("farah"), _id("gita")
+    farah, gita, ila = _id("farah"), _id("gita"), _id("ila")
 
     def contact(do: str, which: str, **extra) -> dict:
         return {"do": f"{do}_contact", "id": which, **extra}
@@ -340,6 +340,15 @@ def _contacts_steps(rows: dict[str, list[dict]], record, change, sort) -> list[t
         ("someone nothing was done with", contact("add", _id("hari"), contact={"name": "Hari"})),
         ("is deleted for good", contact("remove", _id("hari"))),
         ("bringing back an old one", contact("restore", dev)),
+        # Kept outside the budget, money with a contact is paid from envelopes or goes into them (2026-12-30).
+        ("someone new", contact("add", ila, contact={"name": "Ila"})),
+        ("lending outside the budget, from two envelopes", record("ila", "transfer", [(ila, "300")], [(hdfc, "300")], outside=True, **paid((shop, "200"), (home, "50")))),
+        ("more in an envelope than was lent", change(_id("ila"), "transfer", [(ila, "300")], [(hdfc, "300")], outside=True, **paid((shop, "301")))),
+        ("all of it from one", change(_id("ila"), "transfer", [(ila, "300")], [(hdfc, "300")], outside=True, **paid((home, "300")))),
+        ("paying part of it back, into the envelope", record("ila back", "transfer", [(hdfc, "100")], [(ila, "100")], outside=True, **paid((home, "100")))),
+        ("borrowing more than is owed, some into an envelope", record("ila lends", "transfer", [(hdfc, "700")], [(ila, "700")], outside=True, **paid((home, "400")))),
+        ("borrowing again", record("ila more", "transfer", [(hdfc, "20")], [(ila, "20")], outside=True, **paid((shop, "20")))),
+        ("inside the budget after all: no envelope", change(_id("ila more"), "transfer", [(hdfc, "20")], [(ila, "20")])),
     ]  # fmt: skip
 
 

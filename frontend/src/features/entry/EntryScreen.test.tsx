@@ -112,8 +112,14 @@ describe("the Add screen", () => {
     await choose("From", "Bank");
     await choose("To", "Ada");
     expect(screen.queryByRole("button", { name: /^What for/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Outside the budget" }));
-    expect(screen.getByTestId("outside-note")).toBeInTheDocument();
+    const inside = screen.getByRole("switch", { name: "Inside budget" });
+    expect(inside).toBeChecked();
+    expect(screen.queryByRole("button", { name: /^Envelope/ })).not.toBeInTheDocument();
+    await userEvent.click(inside);
+    expect(inside).not.toBeChecked();
+    // The switch and the envelopes have a card of their own.
+    expect(within(screen.getByTestId("entry-card")).queryByText("Envelope")).not.toBeInTheDocument();
+    await choose("Envelope", "Eating");
     expect(screen.queryByRole("button", { name: /^What for/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => {
@@ -121,6 +127,7 @@ describe("the Add screen", () => {
     });
     expect(await bodySent(fetch)).toMatchObject({
       outside: true,
+      envelopes: [{ envelope_id: envelopeIds.eating, amount: "50000.00" }],
       rows: [
         { choice: ids.bank, side: "credit", category_id: null },
         { choice: ids.ada, side: "debit", category_id: null },
@@ -128,12 +135,12 @@ describe("the Add screen", () => {
     });
   });
 
-  it("without a contact there is no Inside or Outside choice", async () => {
+  it("without a contact nothing asks whether it is inside the budget", async () => {
     await screenWith();
     await pickKind("Transfer");
     await choose("From", "Bank");
     await choose("To", "Index fund");
-    expect(screen.queryByRole("radio", { name: "Outside the budget" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("two quick taps on Save send one entry", async () => {

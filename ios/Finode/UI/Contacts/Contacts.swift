@@ -289,7 +289,7 @@ struct ContactScreen: View {
         case "forgive": ForgiveSheet(api: api, books: books, contactId: v.id, outside: false, done: changed)
         case "forgive-outside": ForgiveSheet(api: api, books: books, contactId: v.id, outside: true, done: changed)
         case "add/split": AddScreen(api: api, books: books, ask: ["mode": "split", "with": v.id], onSaved: close)
-        // Outside the budget to start with (the owner's rule, 2026-12-30); the form's Budget row offers both.
+        // Outside the budget to start with (the owner's rule, 2026-12-30); the form's Inside budget switch changes it.
         case "add/lend": AddScreen(api: api, books: books, ask: ["move": "lend", "with": v.id, "outside": "1"], onSaved: close)
         case "add/borrow": AddScreen(api: api, books: books, ask: ["move": "borrow", "with": v.id, "outside": "1"], onSaved: close)
         case "add/settle-outside":

@@ -58,7 +58,8 @@ def named_contact(contact: UUID | None, kind: str) -> tuple[UUID | None, str]:
 
 
 def no_envelopes(form: EntryForm, what: str) -> None:
-    """The form chooses envelopes for ordinary entries and bills; what contacts' entries need is filed from their page."""
+    """The form chooses envelopes for ordinary entries, bills, and money that crosses the budget's edge to or from a
+    contact; what is shared income is filed from its page, and what stays inside the budget needs none."""
     if form.envelopes:
         raise ValueError(f"envelopes are not chosen here for {what}: set them on the entry's page!")
 
@@ -175,6 +176,13 @@ class EntryService:
     def _contacts(self) -> set[UUID]:
         return {c.id for c in self.contacts.everyone()} if self.contacts.has_any() else set()
 
+    @staticmethod
+    def _contact_envelopes(form: EntryForm) -> None:
+        """Money with a contact kept outside the budget leaves the budget or comes back into it, so envelopes pay for it
+        or get it back (the owner's choice, 2026-12-30); inside, none of it leaves."""
+        if not form.outside:
+            no_envelopes(form, "money moved to or from a contact inside the budget")
+
     def _shared_id(self, transaction_id: UUID | None) -> UUID:
         if transaction_id is None:  # a confirmed bill always has its entry
             raise ValueError("the shared bill has no entry!")
@@ -260,9 +268,9 @@ class EntryService:
             if contacts & {r.choice for r in form.rows}:
                 if form.tags or form.related_id:
                     raise ValueError("tags and related entries are not available for money moved to or from a contact!")
-                no_envelopes(form, "money moved to or from a contact")
+                self._contact_envelopes(form)
                 contact, data = contact_transfer(contacts, form.rows, form)
-                made = self.transfers.move(contact, data, key, transaction_id)
+                made = self.transfers.move(contact, data, key, transaction_id, form.envelopes)
                 return EntrySaved(transaction_id=made, recorded="transfer")
             gift, way = named_contact(form.payee_contact, form.kind)
             entry = self.transactions.create(
@@ -332,10 +340,10 @@ class EntryService:
                 return self._update_shared(transaction_id, form, contacts, purposes)
             if contacts & {r.choice for r in form.rows}:
                 # A person on one side of a transfer: the entry becomes (or stays) a loan or a borrowing, in place.
-                no_envelopes(form, "money moved to or from a contact")
+                self._contact_envelopes(form)
                 self.release(transaction_id, purposes, "loan")
                 contact, loan = contact_transfer(contacts, form.rows, form)
-                self.transfers.convert(transaction_id, contact, loan, form.tags, form.related_id)
+                self.transfers.convert(transaction_id, contact, loan, form.tags, form.related_id, form.envelopes)
                 return EntrySaved(transaction_id=transaction_id, recorded="transfer")
             self.release(transaction_id, purposes, "")  # edited back into an ordinary entry
             gift, way = named_contact(form.payee_contact, form.kind)

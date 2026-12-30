@@ -202,7 +202,7 @@ private struct EntryEditor: View {
         sharesBill ? BillShare(mine: worked?.expense?.userShare ?? "", owed: worked?.expense?.othersOwe ?? "") : nil
     }
     private var laid: CardLayout {
-        let all = layOut(card, groups, bill: share)
+        let all = layOut(card, groups, bill: share, outside: outside)
         return isShared && kind == .income ? CardLayout(rows: all.rows, whole: all.whole, way: nil, contact: true) : all
     }
     /// Every account, category and envelope the form offers.
@@ -260,8 +260,16 @@ private struct EntryEditor: View {
                         .id("top")
                 }
                 Section {
-                    FormRows(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, shared: shared, writing: $writing,
-                              amount: rowAmount) { part, row in pick(part, row.choice == nil ? nil : row.id) }
+                    rows(canOutside ? [.from, .to] : nil)
+                }
+                // Money with a contact (the owner's choice, 2026-12-30): where it is kept, and outside the budget what paid it.
+                if canOutside {
+                    Section {
+                        Toggle("Inside budget", isOn: Binding(get: { !outside }, set: { outside = !$0 })).switchGreen()
+                            .frame(minHeight: 52)
+                            .formRow(ends: true)
+                        rows([.envelopes])
+                    }
                 }
                 Section { facts }
             }
@@ -278,9 +286,15 @@ private struct EntryEditor: View {
         .animation(.snappy(duration: 0.25), value: naming)
         .animation(.snappy(duration: 0.25), value: tagging)
         .animation(.snappy(duration: 0.25), value: dating)
+        .animation(.snappy(duration: 0.25), value: outside)
         .toolbar { bar }
         // A new entry starts at its amount, with the number pad up.
         .task { if editId == nil, card.total.isEmpty { writing = "amount" } }
+    }
+
+    private func rows(_ only: [Part]?) -> some View {
+        FormRows(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, shared: shared, only: only, writing: $writing,
+                 amount: rowAmount) { part, row in pick(part, row.choice == nil ? nil : row.id) }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -444,19 +458,8 @@ private struct EntryEditor: View {
         }
     }
 
-    /// The form's second card: for money with a contact, whether it is kept inside the budget or outside it (always in sight,
-    /// 2026-12-30); the day; then the tags, the note and the related entry, once said.
+    /// The form's last card: the day, then the tags, the note and the related entry, once said.
     @ViewBuilder private var facts: some View {
-        if canOutside {
-            FormLine(label: "Budget") {
-                Picker("Budget", selection: $outside) {
-                    Text("Inside").tag(false)
-                    Text("Outside").tag(true)
-                }
-                .pickerStyle(.segmented)
-            }
-            .formRow(ends: true)
-        }
         FormLine(label: "Date") {
             // The system's calendar opens under the row, as in Reminders.
             Button(dateLabel) {

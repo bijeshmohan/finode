@@ -55,8 +55,10 @@ export interface Layout {
   /** What an amount typed now is for: your share of a bill, "" while it is not known, null for the whole entry. */
   typesFor: Record<Part, string | null>;
   way: Way;
-  /** Whether the entry is with a contact: its envelopes are filed from its own page. */
+  /** Whether the entry is with a contact: it says where that is kept, and its envelopes only where that is outside. */
   contact: boolean;
+  /** Money with a contact kept outside the budget: what leaves (or comes into) Cash and Credit has envelopes. */
+  outside: boolean;
 }
 
 function valued(rows: RowState[], whole: string, places: number): PartRow[] {
@@ -92,18 +94,29 @@ export function layOut(state: LinesState, groups: PickGroup[], places: number, b
       : valued(state[side], state.total, places);
   const credit = sideOf("credit");
   const debit = sideOf("debit");
-  const inBudget = (rows: PartRow[]) => rows.filter((r) => chosen(r.choice, groups)?.budget);
+  // A contact has an account on each side of the edge: which one the entry is on is `outside`, not the pickers'.
+  const inBudget = (rows: PartRow[]) =>
+    rows.filter((r) => chosen(r.choice, groups)?.budget && !withContact([r.choice], groups));
   const [gave, given] = [inBudget(credit), inBudget(debit)];
   const contact = withContact(
     [...state.credit, ...state.debit].map((r) => r.choice),
     groups,
   );
 
+  const outside = contact && state.kind === "transfer" && (state.outside ?? false);
+  const unpaired = state.kind === "transfer" && (state.credit.length === 0 || state.debit.length === 0);
+
   let way: Way = null;
   let covers = "";
   let entire = "";
   const account = state.kind === "expense" ? state.credit : state.debit;
-  if (contact) way = null;
+  if (contact && !outside) way = null;
+  else if (outside && unpaired) {
+    // No account of one's own yet: most money lent or borrowed is from the budget or into it.
+    way = state.debit.length > 0 ? "out" : "in";
+    covers = state.total;
+    entire = state.total;
+  } else if (unpaired) way = null;
   else if ((state.kind === "expense" || state.kind === "income") && account.length === 0) {
     // No account yet: most entries are paid from the budget, so the row is there from the start.
     way = state.kind === "expense" ? "out" : "in";
@@ -122,7 +135,6 @@ export function layOut(state: LinesState, groups: PickGroup[], places: number, b
     way = positive(crossed) ? "out" : positive(size(crossed)) ? "in" : null;
     covers = way ? size(crossed) : "";
   } else if (gave.length > 0 !== given.length > 0) way = gave.length > 0 ? "out" : "in";
-  if (state.kind === "transfer" && (state.credit.length === 0 || state.debit.length === 0)) way = null;
 
   const envelopes = rowsOf("envelopes", covers, entire);
   const typesFor = (whole: string) => (bill ? whole : null);
@@ -139,6 +151,7 @@ export function layOut(state: LinesState, groups: PickGroup[], places: number, b
     whole: { credit: wholeOf("credit"), debit: wholeOf("debit"), envelopes: covers },
     way,
     contact,
+    outside,
   };
 }
 
@@ -201,8 +214,8 @@ export function linesBody(
       });
     }
   }
-  // An entry with a contact says nothing of envelopes: a new one waits, a changed one keeps its split.
-  if (laid.contact) return { rows, envelopes: null };
+  // Money with a contact inside the budget leaves none of it: nothing is said of envelopes.
+  if (laid.contact && !laid.outside) return { rows, envelopes: null };
   const parts: EnvelopePart[] = [];
   for (const row of laid.way === null ? [] : laid.envelopes) {
     if (row.choice === null) continue;

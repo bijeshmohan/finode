@@ -3,8 +3,8 @@ import UIKit
 import XCTest
 @testable import Finode
 
-/// Money with a contact always says whether it is kept inside the budget or outside it, and a tap changes it (2026-12-30: the
-/// choice was hidden in the "…" menu). Drawn in a real window from the worked examples' answers.
+/// Money with a contact has a card with the system's switch, Inside budget, and outside the budget the envelope that pays (the
+/// owner's choice, 2026-12-30). Drawn in a real window from the worked examples' answers.
 @MainActor
 final class BudgetRowTests: XCTestCase {
     private let base = "http://127.0.0.1:9"
@@ -30,19 +30,26 @@ final class BudgetRowTests: XCTestCase {
         let start = form + "?move=lend&outside=1&with="
         let path = try XCTUnwrap(answers.keys.sorted().first { $0.hasPrefix(start) })
         let window = try await show(["move": "lend", "outside": "1", "with": String(path.dropFirst(start.count))], try XCTUnwrap(answers[path]))
-        let choice = try XCTUnwrap(views(UISegmentedControl.self, in: window).first, "No Inside or Outside choice")
-        XCTAssertEqual((0..<choice.numberOfSegments).map { choice.titleForSegment(at: $0) }, ["Inside", "Outside"])
-        XCTAssertEqual(choice.selectedSegmentIndex, 1)
-        choice.selectedSegmentIndex = 0
-        choice.sendActions(for: .valueChanged)
-        try await Task.sleep(for: .milliseconds(500))
-        XCTAssertEqual(views(UISegmentedControl.self, in: window).first?.selectedSegmentIndex, 0)
+        let inside = try XCTUnwrap(views(UISwitch.self, in: window).first, "No Inside budget switch")
+        XCTAssertFalse(inside.isOn)
+        let before = rows(window)
+        inside.setOn(true, animated: false)
+        inside.sendActions(for: .valueChanged)
+        try await Task.sleep(for: .milliseconds(1000))
+        XCTAssertEqual(views(UISwitch.self, in: window).first?.isOn, true)
+        XCTAssertEqual(rows(window), before - 1, "The envelope's row goes")
     }
 
     func testAnEntryWithNoContactHasNoSuchChoice() async throws {
         let window = try await show([:], try XCTUnwrap(answers[form]))
         XCTAssertFalse(views(UITextField.self, in: window).isEmpty, "The form never opened")
-        XCTAssertTrue(views(UISegmentedControl.self, in: window).isEmpty)
+        XCTAssertTrue(views(UISwitch.self, in: window).isEmpty)
+    }
+
+    /// How many rows the form's list has.
+    private func rows(_ window: UIWindow) -> Int {
+        guard let list = views(UICollectionView.self, in: window).first else { return 0 }
+        return (0..<list.numberOfSections).map { list.numberOfItems(inSection: $0) }.reduce(0, +)
     }
 
     /// The form as `ask` opens it, on what the server answered to it, given time to settle.

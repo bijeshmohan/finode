@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,6 +42,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,7 +77,6 @@ import app.finode.ui.components.Done
 import app.finode.ui.components.FigureFont
 import app.finode.ui.components.FinIcon
 import app.finode.ui.components.IconTile
-import app.finode.ui.components.KindToggle
 import app.finode.ui.components.LocalTokens
 
 /** The row that takes the number pad next, once several were ticked. */
@@ -138,34 +140,57 @@ internal fun EntryCardView(
     typing: TypingRow?,
     onAmount: (Part, String, String) -> Unit,
     onPick: (Part, LaidRow) -> Unit,
+    /** Whether money with a contact is kept inside the budget; null for an entry that has no such choice. */
+    inside: Boolean?,
+    onInside: (Boolean) -> Unit,
 ) {
     val t = LocalTokens.current
     val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
-    val parts = partsShown(card.kind, laid)
+    // Money with a contact (the owner's choice, 2026-12-30): where it is kept, and outside the budget what paid it, have
+    // a card of their own.
+    val (apart, parts) = partsShown(card.kind, laid).partition { inside != null && it == Part.ENVELOPES }
     // The contacts stand after the accounts: an expense or an income has one part of those.
     val count = parts.size + if (shared == null) 0 else 1
+    val part: @Composable (Part) -> Unit = { part ->
+        val rows = laid.rows.getValue(part)
+        Column(Modifier.padding(vertical = if (rows.size > 1) 4.dp else 0.dp)) {
+            rows.forEachIndexed { i, row ->
+                EntryLine(card, laid, part, row, first = i == 0, several = rows.size > 1, groups, envelopes, books, money, typing, onAmount) { onPick(part, row) }
+            }
+            if (part == partsShown(card.kind, laid).firstOrNull { it in laid.scaled } && part in laid.typesFor) {
+                PartNote("Scaled to your ${money(laid.whole.getValue(part))} share", t.muted)
+            }
+            laid.over(part)?.let {
+                Text("${money(it)} over", color = t.danger, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+            }
+        }
+    }
     // Several rows stand a little closer than Material's 48.
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 44.dp) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            parts.forEachIndexed { at, part ->
-                val index = if (shared != null && at > 0) at + 1 else at
-                FormPart(index, count) {
-                    val rows = laid.rows.getValue(part)
-                    Column(Modifier.padding(vertical = if (rows.size > 1) 4.dp else 0.dp)) {
-                        rows.forEachIndexed { i, row ->
-                            EntryLine(card, laid, part, row, first = i == 0, several = rows.size > 1, groups, envelopes, books, money, typing, onAmount) { onPick(part, row) }
-                        }
-                        if (part == partsShown(card.kind, laid).firstOrNull { it in laid.scaled } && part in laid.typesFor) {
-                            PartNote("Scaled to your ${money(laid.whole.getValue(part))} share", t.muted)
-                        }
-                        laid.over(part)?.let {
-                            Text("${money(it)} over", color = t.danger, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
-                        }
-                    }
-                }
+            parts.forEachIndexed { at, which ->
+                FormPart(if (shared != null && at > 0) at + 1 else at, count) { part(which) }
                 if (at == 0 && shared != null) FormPart(1, count) { WithLines(shared, money) }
             }
         }
+        if (inside != null) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                FormPart(0, apart.size + 1) { InsideLine(inside, onInside) }
+                apart.forEach { FormPart(1, apart.size + 1) { part(it) } }
+            }
+        }
+    }
+}
+
+/** Whether money with a contact is kept inside the budget: the whole row turns Material's switch. */
+@Composable
+private fun InsideLine(inside: Boolean, onInside: (Boolean) -> Unit) {
+    Row(
+        Modifier.toggleable(inside, role = Role.Switch, onValueChange = onInside).fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Inside budget", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = inside, onCheckedChange = null)
     }
 }
 
@@ -287,8 +312,7 @@ private fun RowMark(category: Boolean, part: Part, option: PickOption?, group: S
     }
 }
 
-/** The form's second card: for money with a contact, whether it is kept inside the budget or outside it (always in sight,
- * 2026-12-30); the day; then the tags, the note and the related entry, once said. */
+/** The form's last card: the day, then the tags, the note and the related entry, once said. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FactsCard(
@@ -304,21 +328,9 @@ internal fun FactsCard(
     onNoting: (Boolean) -> Unit,
     related: String?,
     onRelated: () -> Unit,
-    /** Whether money with a contact is kept outside the budget; null for an entry that has no such choice. */
-    outside: Boolean?,
-    onOutside: (Boolean) -> Unit,
 ) {
     val t = LocalTokens.current
     val rows = buildList<@Composable () -> Unit> {
-        if (outside != null) {
-            add {
-                FormLine("Budget", several = false, words = null, onClick = null) {
-                    KindToggle(listOf("inside" to "Inside", "outside" to "Outside"), if (outside) "outside" else "inside", Modifier.weight(1f)) {
-                        onOutside(it == "outside")
-                    }
-                }
-            }
-        }
         add {
             FormLine("Date", several = false, words = null, onClick = null) {
                 SuggestionChip(

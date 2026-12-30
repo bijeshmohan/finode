@@ -107,6 +107,28 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(values(changed, .to), ["food 2100", "emi 900"])
     }
 
+    func testMoneyWithAContactHasEnvelopesOnlyOutsideTheBudget() {
+        let lend = EntryCard(kind: .transfer, total: "500", from: [row("bank")], to: [row("asha")], envelopes: [row("fun")])
+        func said(_ card: EntryCard, outside: Bool) -> [String] {
+            guard case .ready(_, let parts) = draft(card, layOut(card, cardGroups, outside: outside), cardGroups, envelopes: envelopes) else { return ["missing"] }
+            return parts?.map { "\($0.envelopeId) \($0.amount)" } ?? ["not said"]
+        }
+        XCTAssertEqual(said(lend, outside: false), ["not said"])
+        XCTAssertEqual(said(lend, outside: true), ["fun 500"])
+        XCTAssertEqual(layOut(lend, cardGroups, outside: true).way, .out)
+        var borrow = lend
+        borrow.swap()
+        XCTAssertEqual(layOut(borrow, cardGroups, outside: true).way, .into)
+        XCTAssertEqual(said(borrow, outside: true), [])
+        // No account of one's own yet: the row is there from the start.
+        XCTAssertEqual(layOut(EntryCard(kind: .transfer, total: "500", to: [row("asha")]), cardGroups, outside: true).way, .out)
+        XCTAssertEqual(layOut(EntryCard(kind: .transfer, total: "500", from: [row("asha")]), cardGroups, outside: true).way, .into)
+        // From a fund the budget never sees it.
+        let fund = EntryCard(kind: .transfer, total: "500", from: [row("fund")], to: [row("asha")])
+        XCTAssertNil(layOut(fund, cardGroups, outside: true).way)
+        XCTAssertEqual(said(fund, outside: true), [])
+    }
+
     func testAnotherKindKeepsWhatItOffers() {
         var card = EntryCard(total: "30", from: [row("bank")], to: [row("food")], envelopes: [row("fun")])
         card.turn(.transfer, cardGroups)

@@ -274,7 +274,7 @@ fun ContactScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             if (!v.archived && !unused) {
                 item {
                     // The short-hands: settling up, a bill shared with them, and money lent or borrowed, which
-                    // starts outside the budget (the owner's rule, 2026-12-30; the form's Budget row offers both).
+                    // starts outside the budget (the owner's rule, 2026-12-30; the form's Inside budget switch changes it).
                     val settle = (if (owesInside) listOf(GroupButton("Settle", primary = true) { settling = true }) else emptyList()) +
                         if (owesOutside) {
                             listOf(GroupButton(if (owesInside) "Settle outside" else "Settle", primary = true) { open("add/move=settle&with=${v.id}&outside=1") })

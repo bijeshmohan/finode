@@ -46,16 +46,10 @@ describe("the note under a contact on a transfer", () => {
   const note = (owes: string, toThem: boolean, amount: string, total = "") =>
     contactNote(alice(owes), toThem, amount, total, "western");
 
-  it("with nothing owed that way, it is a new loan or borrowing", () => {
-    expect(note("0", true, "100")).toBe(
-      "Alice will owe you this. It is not spending, so your budgets stay as they are.",
-    );
-    expect(note("0", false, "100")).toBe(
-      "You will owe Alice this. It is not income, so your budgets stay as they are.",
-    );
-    expect(note("500", true, "100")).toBe(
-      "Alice will owe you this. It is not spending, so your budgets stay as they are.",
-    );
+  it("with nothing owed that way, a new loan or borrowing says nothing", () => {
+    expect(note("0", true, "100")).toBe("");
+    expect(note("0", false, "100")).toBe("");
+    expect(note("500", true, "100")).toBe("");
   });
 
   it("with no amount yet, it says what is owed", () => {

@@ -25,12 +25,12 @@ All of it is a **Transfer** in **+** with a contact on one side and one of your 
 - With nothing owed that way, all of it is a loan or a borrowing.
 - A loan or borrowing is **not** spending or income.
 
-**Inside or outside the budget** is a choice on the form whenever a contact is on one side (the **Budget** row in the phone apps):
+**Inside budget** is a switch on the form whenever a contact is on one side:
 
-- **Outside** is where **Lend** and **Borrow** on a contact's page start. What is owed is kept out of your budget. Money you lend from a bank account leaves the budget, so it comes out of Unallocated, or out of the envelopes you name on the entry's own page; money you borrow into one lands in Unallocated.
-- **Inside** is where a transfer you start from **+** begins. The money moves between your account and the contact's, both in the budget, so Unallocated stays the same.
+- **Off** is where **Lend** and **Borrow** on a contact's page start. What is owed is kept out of your budget. Money you lend from a bank account leaves the budget, so it comes out of Unallocated, or out of the **Envelope** you choose under the switch. Money you borrow, or are paid back, lands in Unallocated, or in the envelope you choose.
+- **On** is where a transfer you start from **+** begins. The money moves between your account and the contact's, both in the budget, so Unallocated stays the same and there is no envelope to choose.
 
-To move a loan you already recorded to the other side, open it in **Transactions**, tap **Edit** and change the choice (not once something has been paid back). What is owed on each side is settled apart.
+To move a loan you already recorded to the other side, open it in **Transactions**, tap **Edit** and turn the switch (not once something has been paid back). What is owed on each side is settled apart.
 
 **Settle** fills in what is owed and puts the contact on the side that clears it. You can change the amount: paying less leaves the rest owed, paying more makes the extra a new borrowing or loan.
 
