@@ -21,6 +21,7 @@ struct CodeField: View {
             ForEach(0..<CodeField.length, id: \.self) { place in
                 Text(digit(place))
                     .font(.title2.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(Tokens.text) // in a section's header, which is grey
                     .minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity)
                     .frame(height: height)
@@ -53,5 +54,28 @@ struct CodeField: View {
 
     private func digit(_ place: Int) -> String {
         place < code.count ? String(code[code.index(code.startIndex, offsetBy: place)]) : ""
+    }
+}
+
+/// The boxes with the words over them, as a section of a page.
+struct CodeSection<Words: View>: View {
+    let label: String
+    @Binding var code: String
+    var start = false
+    @ViewBuilder let words: Words
+
+    var body: some View {
+        // The section's header, not a row, as in PageHero: iOS cuts a section's rows to the shape of a card, which took the
+        // outer corners off the first and the last box (2026-12-30).
+        Section {} header: {
+            VStack(alignment: .leading, spacing: 10) {
+                // As far in as the system puts a section's heading.
+                words.padding(.horizontal, 20)
+                CodeField(label: label, code: $code, start: start)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textCase(nil)
+            .listRowInsets(EdgeInsets())
+        }
     }
 }

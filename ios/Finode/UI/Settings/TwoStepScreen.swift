@@ -62,11 +62,9 @@ struct TwoStepScreen: View {
     }
 
     @ViewBuilder private func codeSections(_ on: Bool) -> some View {
-        Section {
-            CodeField(label: "The code it shows", code: $code).onPaper()
-        } header: {
+        CodeSection(label: "The code it shows", code: $code) {
             if on {
-                Text("It is on: signing in asks for a code from your authenticator app. To turn it off, type the code.").font(.body).textCase(nil)
+                Text("It is on: signing in asks for a code from your authenticator app. To turn it off, type the code.").font(.body)
             } else {
                 Text("The code it shows")
             }
