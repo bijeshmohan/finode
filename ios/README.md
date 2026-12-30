@@ -61,6 +61,19 @@ iPhone simulator). The unit tests hold the money and date formatting to `shared/
 cases the server, the web app and the Android app answer, and the entry rules to the
 server's. CI runs them on GitHub's Mac runners in `.github/workflows/ios.yml`.
 
+There are three sets, and every change comes with its tests in them (AGENTS.md, "Testing"):
+
+- `FinodeTests/`: the data, the rules and single screens, inside the app. `Site.swift` is a small server on the Mac that a
+  test tells what to answer.
+- `FinodeWidgetsTests/`: the widgets, drawn in every size. An extension can't be imported, so they are built into it.
+- `FinodeUITests/`: the whole app, used as a person does, from outside. A test fills a books file, opens finode on it
+  (`FINODE_TEST_BOOKS`, read only by a debug build), taps and types what is on screen, and reads the result off the screen
+  and out of the file. A new way through the app gets one here.
+
+`-only-testing:FinodeTests` runs one set. With `-enableCodeCoverage YES -resultBundlePath build/tests.xcresult`,
+`python3 ../scripts/phone_coverage.py ios build/tests.xcresult` then lists every line that no test runs. CI fails under
+its floor, which only goes up.
+
 ## Reading a crash report
 
 A report ([observability.md](../docs/developer/reference/observability.md), "Crash reports") gives each place as a

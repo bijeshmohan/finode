@@ -45,6 +45,14 @@ which a debug build is not, so try it on a phone before it goes out: `./gradlew 
 carry a category) to the server's. CI runs them in `.github/workflows/android.yml`, keeps the debug APK as an artifact,
 and makes the release bundle without a signature.
 
+Everything runs on the computer (Robolectric), with no phone or emulator. Most files test one part; the `…JourneyTest`s use
+the whole app as a person does: they fill the phone's books, tap and type what is on screen (`Journey.kt`), and read the
+result off the screen and out of the books, with a small server on the computer where sync needs one. Every change comes
+with its tests (AGENTS.md, "Testing"), a new way through the app with a journey.
+`./gradlew createDebugUnitTestCoverageReport`, then
+`python3 ../scripts/phone_coverage.py android "$(find app/build/reports/coverage -name report.xml | head -1)"`, lists every
+line that no test runs. CI fails under its floor, which only goes up.
+
 ## Reading a crash report
 
 A release's report ([observability.md](../docs/developer/reference/observability.md), "Crash reports") names shrunk code.
