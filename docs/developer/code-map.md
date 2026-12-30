@@ -118,6 +118,7 @@ Files that more than one of the apps and the server read: the icons, the currenc
 | `compose.observe.yaml`, `observability/` | the collector that sends logs, traces and metrics on, the dashboard and the alerts ([observability](reference/observability.md)) |
 | `backend/Dockerfile`, `compose.yaml` | the API's image and the `migrate`, `app`, `web`, `backup` services (Traefik: the API's paths to `app`, the rest of the address to `web`) |
 | `frontend/Dockerfile`, `frontend/nginx.conf` | the app's image (the `web` service): built with Node from the repository root (it reads `shared/icons/`), served by nginx |
+| `backend/scripts/export_schema_docs.py` | draws [the database schema](reference/schema.md) from the models (`make schema-docs`) |
 | `backend/migrations/` | Alembic (`versions/` holds one file per schema change) |
 
 ## Finding your way by task

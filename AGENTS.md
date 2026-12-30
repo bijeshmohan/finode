@@ -13,6 +13,7 @@ finode is a personal double-entry ledger with envelope budgeting: FastAPI + SQLM
 | The app's look, components, amounts, signs, tiles, sheets, motion, dark mode | `docs/developer/reference/ui-look.md` |
 | Each screen (Envelopes, Add, Transactions, Accounts, Categories, Settings…) | `docs/developer/reference/ui-pages.md` |
 | Import, export, backup, restore, limits, erase, isolation audit, passwords, Docker | `docs/developer/reference/data-and-ops.md` |
+| Every table, column, key and rule, with diagrams; always complete and up to date, the owner's rule, 2026-12-30 (generated: `make schema-docs` after any change to a table, never by hand) | `docs/developer/reference/schema.md` |
 | Logs, traces, metrics, health checks, and what must never be in them | `docs/developer/reference/observability.md` |
 | MCP server, tokens, OAuth, tools | `docs/developer/reference/assistants.md` |
 | Sync with the phones: the change feed, its triggers, how a phone applies it, books that only the phone has | `docs/developer/reference/sync.md` |

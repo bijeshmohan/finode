@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from pydantic import field_validator
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, Enum, ForeignKeyConstraint, Index, UniqueConstraint, text
 from sqlalchemy.orm import column_property
 from sqlmodel import Field, col
 
@@ -79,7 +79,8 @@ class Posting(TimestampMixin, table=True):
     book_id: UUID
     transaction_id: UUID = Field(index=True, foreign_key="transactions.id")
     account_id: UUID = Field(index=True, foreign_key="accounts.id")
-    side: PostingSide
+    # Kept as text (`ck_postings_side` holds it to the two), not as a Postgres enum type.
+    side: PostingSide = Field(sa_type=Enum(PostingSide, native_enum=False, length=20))
     amount: Decimal = Field(sa_type=Amount())
     # The day the account posts this line, when that is not the entry's own date (a card that bills a purchase in a
     # later statement). Never before the entry's date. Only a card's bill reads it; everything else uses the date.
