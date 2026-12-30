@@ -68,7 +68,7 @@ fun FactLine(facts: List<Fact>, modifier: Modifier = Modifier) {
 
 /** The bars under a page's figure and its line. */
 @Composable
-fun HeroBars(bars: List<PeriodBar>, selected: String, books: Books, state: LazyListState, owed: Boolean = false, onPick: (String) -> Unit) {
+fun HeroBars(bars: List<PeriodBar>, selected: String, books: Books, state: LazyListState, onPick: (String) -> Unit) {
     if (bars.isEmpty()) return
-    PeriodBars(bars, selected, books, state, Modifier.padding(top = 6.dp), owed = owed, onPick = onPick)
+    PeriodBars(bars, selected, books, state, Modifier.padding(top = 6.dp), onPick = onPick)
 }

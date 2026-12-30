@@ -74,8 +74,6 @@ struct PeriodBars: View {
     let books: Books
     /// The left edge when the bars came or one was last tapped, kept by the page: its list is made anew for every month.
     @Binding var start: Double?
-    /// Balances of what is owed (a loan), which are below zero: a bar stands by how much it is.
-    var owed = false
     let onPick: (String) -> Void
     /// The left edge now.
     @State private var left: Double
@@ -89,12 +87,11 @@ struct PeriodBars: View {
     @State private var amount: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(bars: [PeriodBar], selected: String, books: Books, start: Binding<Double?>, owed: Bool = false, onPick: @escaping (String) -> Void) {
+    init(bars: [PeriodBar], selected: String, books: Books, start: Binding<Double?>, onPick: @escaping (String) -> Void) {
         self.bars = bars
         self.selected = selected
         self.books = books
         _start = start
-        self.owed = owed
         self.onPick = onPick
         _left = State(initialValue: BarWindow(bars: bars).start(selected, from: start.wrappedValue))
         _grown = State(initialValue: start.wrappedValue != nil)
@@ -199,8 +196,8 @@ struct PeriodBars: View {
         Text(shortAmount(bar.amount, books.currency)).font(.figure(.caption2, weight: .semibold)).fixedSize()
     }
 
-    /// Only for drawing: what is written is the amount itself.
-    private func height(_ bar: PeriodBar) -> Double { max((Double(bar.amount) ?? 0) * (owed ? -1 : 1), 0) }
+    /// Only for drawing: what is written is the amount itself. What is owed comes above zero too, as on its page.
+    private func height(_ bar: PeriodBar) -> Double { max(Double(bar.amount) ?? 0, 0) }
 }
 
 /// The bars at the top of a list with no figure (Transactions, a category, a tag).
@@ -230,13 +227,11 @@ struct HeroBars: View {
     let selected: String
     let books: Books
     @Binding var start: Double?
-    /// Balances of what is owed (a loan), which are below zero: a bar stands by how much it is.
-    var owed = false
     let onPick: (String) -> Void
 
     var body: some View {
         if !bars.isEmpty {
-            PeriodBars(bars: bars, selected: selected, books: books, start: $start, owed: owed, onPick: onPick)
+            PeriodBars(bars: bars, selected: selected, books: books, start: $start, onPick: onPick)
                 .padding(.top, 6)
         }
     }

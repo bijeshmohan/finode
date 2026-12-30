@@ -84,10 +84,9 @@ val LocalBarsGrown = compositionLocalOf { mutableStateOf(false) }
 private fun startsYear(bars: List<PeriodBar>, i: Int) = i > 0 && bars[i].year != bars[i - 1].year
 
 /** [state] is kept by the page, whose list is made anew for every month. It counts from the newest, which stands at the
- * right however few there are. [owed]: balances of what is owed (a loan), which are below zero, so a bar stands by how
- * much it is. */
+ * right however few there are. */
 @Composable
-fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: LazyListState, modifier: Modifier = Modifier, owed: Boolean = false, onPick: (String) -> Unit) {
+fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: LazyListState, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
     val t = LocalTokens.current
     val thisYear = books.today.take(4)
     val last = bars.lastIndex
@@ -97,8 +96,8 @@ fun PeriodBars(bars: List<PeriodBar>, selected: String, books: Books, state: Laz
             (end - BARS_SHOWN + 1).coerceAtLeast(0)..end
         }
     }
-    // Only for drawing: what is written is the amount itself.
-    val heights = remember(bars, owed) { bars.map { ((it.amount.toFloatOrNull() ?: 0f) * if (owed) -1 else 1).coerceAtLeast(0f) } }
+    // Only for drawing: what is written is the amount itself. What is owed comes above zero too, as on its page.
+    val heights = remember(bars) { bars.map { (it.amount.toFloatOrNull() ?: 0f).coerceAtLeast(0f) } }
     // As tall as the tallest in view.
     val top = seen.maxOf { heights[it] }
     // The room for the years stays, so that nothing under the bars moves as they are swiped.

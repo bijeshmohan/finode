@@ -199,7 +199,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
                     if (c != null) {
                         HeroBars(billBarsOf(c.cycles), c.end, books, bars) { end -> cycle = end.takeIf { c.cycles.none { it.current && it.end == end } } }
                     } else if (m != null) {
-                        HeroBars(monthBarsOf(v.months), m.month, books, bars, owed = m.owed) { month = it.takeIf { picked -> picked != thisMonth } }
+                        HeroBars(monthBarsOf(v.months), m.month, books, bars) { month = it.takeIf { picked -> picked != thisMonth } }
                     }
                 }
             }

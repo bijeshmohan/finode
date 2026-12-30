@@ -60,14 +60,11 @@ export function PeriodBars({
   bars,
   selected,
   onPick,
-  owed = false,
 }: {
   /** Oldest first. */
   bars: PeriodBar[];
   selected: string;
   onPick: (id: string) => void;
-  /** Balances of what is owed (a loan), which are below zero. */
-  owed?: boolean;
 }) {
   const thisYear = useToday().slice(0, 4);
   const grouping = useGrouping();
@@ -102,7 +99,6 @@ export function PeriodBars({
   const shares = barShares(
     bars.map((b) => b.amount),
     seen,
-    owed,
   );
   // The room for the years stays, so that nothing under the bars moves as they are scrolled.
   const years = bars.some((b) => yearOf(b) !== thisYear);

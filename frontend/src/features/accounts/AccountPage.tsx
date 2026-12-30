@@ -230,7 +230,7 @@ export function AccountPage() {
           <AccountMonth month={month}>
             {month.current && <CardBill view={view} />}
             <AddDays view={view} />
-            <PeriodBars bars={monthBars(view.months)} selected={month.month} onPick={pickMonth} owed={month.owed} />
+            <PeriodBars bars={monthBars(view.months)} selected={month.month} onPick={pickMonth} />
           </AccountMonth>
         ) : cycle ? (
           <CardCycle view={view} cycle={cycle}>
