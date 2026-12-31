@@ -286,7 +286,13 @@ class Journey: XCTestCase {
 
     /// Turns a switch over: SwiftUI's is a row, and a tap in its middle does nothing.
     func turn(_ words: String, file: StaticString = #filePath, line: UInt = #line) {
-        find(words, false, [.switch], file, line)?.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        guard let one = find(words, false, [.switch], file, line) else { return }
+        let before = one.value as? String
+        // A page still sliding in, or a keyboard on its way, can move it from under the tap.
+        for _ in 0..<3 where one.value as? String == before {
+            one.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            for _ in 0..<10 where one.value as? String == before { Thread.sleep(forTimeInterval: 0.2) }
+        }
     }
 
     /// Types into the field called that, in place of what is there.
