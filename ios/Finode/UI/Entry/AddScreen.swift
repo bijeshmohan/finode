@@ -275,7 +275,6 @@ private struct EntryEditor: View {
                 }
                 Section { facts }
             }
-            .toolbar { if trying == "list" { ToolbarItemGroup(placement: .keyboard) { keys } } }
             .listStyle(.insetGrouped)
             .listSectionSpacing(16)
             .environment(\.defaultMinListRowHeight, 30)
@@ -292,18 +291,7 @@ private struct EntryEditor: View {
         .animation(.snappy(duration: 0.25), value: outside)
         .toolbar { bar }
         // A new entry starts at its amount, with the number pad up.
-        .task {
-            guard editId == nil, card.total.isEmpty, trying != "default" else { return }
-            if trying == "again" {
-                writing = "amount"
-                try? await Task.sleep(for: .milliseconds(700))
-                writing = nil
-                try? await Task.sleep(for: .milliseconds(500))
-            }
-            writing = "amount"
-        }
-        .modifier(TryDefault(on: trying == "default", writing: $writing))
-        .safeAreaBar(edge: .bottom) { if trying == "bar", writing != nil { HStack { keys }.padding(.horizontal, 16).padding(.vertical, 8) } }
+        .task { if editId == nil, card.total.isEmpty { writing = "amount" } }
     }
 
     private func rows(_ only: [Part]?) -> some View {
@@ -328,13 +316,7 @@ private struct EntryEditor: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItemGroup(placement: .bottomBar) { tools }
         ToolbarSpacer(.flexible, placement: .bottomBar)
-        if trying == "0" || trying == "again" || trying == "default" || (trying == "flag" && writing != nil) {
-            ToolbarItemGroup(placement: .keyboard) { keys }
-        }
-    }
-
-    @ViewBuilder private var keys: some View {
-        Group {
+        ToolbarItemGroup(placement: .keyboard) {
             tools
             Spacer()
             // The number pad has no Next or Done of its own.
@@ -432,7 +414,6 @@ private struct EntryEditor: View {
                 AmountField(amount: $card.total, books: books, label: "Amount", placeholder: "0")
                     .font(.bigFigure(size, weight: .bold))
                     .focused($writing, equals: "amount")
-                    .toolbar { if trying == "field" { ToolbarItemGroup(placement: .keyboard) { keys } } }
                     .fixedSize()
             }
             .frame(maxWidth: .infinity)
@@ -1017,13 +998,4 @@ private struct Making: Identifiable, Equatable {
     let picking: Picking
     let known: Set<String>
     var id: String { what }
-}
-
-private let trying = ProcessInfo.processInfo.environment["FINODE_TRY"] ?? "0"
-private struct TryDefault: ViewModifier {
-    let on: Bool
-    let writing: FocusState<String?>.Binding
-    func body(content: Content) -> some View {
-        if on { content.defaultFocus(writing, "amount", priority: .userInitiated) } else { content }
-    }
 }
