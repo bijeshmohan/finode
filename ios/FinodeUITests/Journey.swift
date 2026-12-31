@@ -295,6 +295,17 @@ class Journey: XCTestCase {
         }
     }
 
+    /// Whether what is typed goes to that field, one of those.
+    private func focused(_ fields: XCUIElementQuery, _ one: XCUIElement, within time: TimeInterval) -> Bool {
+        let typed = fields.matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch
+        let end = Date(timeIntervalSinceNow: time)
+        repeat {
+            if typed.exists, abs(typed.frame.midY - one.frame.midY) < 2 { return true }
+            Thread.sleep(forTimeInterval: 0.15)
+        } while Date() < end
+        return false
+    }
+
     /// Types into the field called that, in place of what is there.
     func type(_ field: String, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
         guard let named = find(field, false, [.textField, .secureTextField, .textView, .searchField], file, line) else { return }
@@ -302,9 +313,11 @@ class Journey: XCTestCase {
         let all = app.descendants(matching: named.elementType), at = named.frame
         guard let one = (0..<all.count).map({ all.element(boundBy: $0) }).first(where: { $0.frame == at }) else { return }
         let words = text.trimmingCharacters(in: .newlines)
-        for _ in 0..<3 {
+        for go in 1...3 {
             // At its end, so that all of it is deleted.
             one.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+            // A tap on a sheet still on its way up opens no keyboard, and what is typed then ends the test.
+            guard focused(all, one, within: 5) || go == 3 else { continue }
             _ = there(app.keyboards.firstMatch, within: 3)
             let tip = app.keyboards.buttons["Continue"] // iOS tells of its keyboard over the keys, once
             if tip.exists { tip.tap() }
