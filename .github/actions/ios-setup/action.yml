@@ -40,15 +40,23 @@ runs:
       env:
         PHONE: ${{ steps.sim.outputs.id }}
       run: |
-        xcrun simctl bootstatus "$PHONE" -b > /dev/null
         data="$HOME/Library/Developer/CoreSimulator/Devices/$PHONE/data"
-        for file in \
-          "$data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist" \
-          "$data/Library/UserConfigurationProfiles/EffectiveUserSettings.plist" \
-          "$data/Library/UserConfigurationProfiles/PublicInfo/PublicEffectiveUserSettings.plist"; do
-          if [ -f "$file" ]; then
-            plutil -replace restrictedBool.allowPasswordAutoFill -json '{"value": false}' "$file" && echo "Set in $(basename "$file")"
+        first="$data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"
+        # The first start makes the files. They are changed only while it is off: a phone that is on may write its own over
+        # them as it stops. Looked at again once it is on, since the tests lose what they type when it did not hold.
+        for try in 1 2 3; do
+          xcrun simctl bootstatus "$PHONE" -b > /dev/null
+          if [ "$(plutil -extract restrictedBool.allowPasswordAutoFill.value raw "$first" 2> /dev/null)" = false ]; then
+            echo "Held after $((try - 1)) tries"
+            exit 0
           fi
+          xcrun simctl shutdown "$PHONE"
+          for file in "$first" \
+            "$data/Library/UserConfigurationProfiles/EffectiveUserSettings.plist" \
+            "$data/Library/UserConfigurationProfiles/PublicInfo/PublicEffectiveUserSettings.plist"; do
+            if [ -f "$file" ]; then
+              plutil -replace restrictedBool.allowPasswordAutoFill -json '{"value": false}' "$file" && echo "Set in $(basename "$file")"
+            fi
+          done
         done
-        xcrun simctl shutdown "$PHONE"
-        xcrun simctl boot "$PHONE"
+        xcrun simctl bootstatus "$PHONE" -b > /dev/null
