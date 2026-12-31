@@ -119,7 +119,7 @@ def test_a_contact_with_history_is_archived_only_once_nothing_is_owed(client, ba
     alice = make(client)
     loan = lend(client, alice, bank)
     refused = client.post(f"/api/contacts/{alice['id']}/archive")
-    assert refused.status_code == 400 and "owes you 300" in refused.json()["detail"]
+    assert refused.status_code == 400 and "still owes you ₹300: settle up first" in refused.json()["detail"]
     kept = client.delete(f"/api/contacts/{alice['id']}")
     assert kept.status_code == 400, "deleting a contact with a debt is refused, not hidden"
     gift = client.post(
