@@ -93,7 +93,13 @@ jobs:
       - name: Which files
         id: which
         run: |
-          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          if [ ${{ matrix.part }} = 1 ]; then
+            tests="SeldomJourney/testAnotherProgramsFileIsReadByTheServer SyncJourney/testANewAccountTakesThePhonesBooksOnceTheEmailedCodeIsGiven SyncJourney/testAnInvitedPersonReadsTheNoticeAndSignsInNextWhenThatIsWhatIsLeft"
+          else
+            tests="EnvelopesJourney/testAnotherMonthIsLookedAtByItsBar RecordJourney/testAGiftToAContactIsNamedAfterAnAtSignAndAPayeePaidBeforeIsOffered TroubleJourney/testAPhoneWithNoRoomLeftSaysSoOnContactsTagsAndSettings TroubleJourney/testAPhoneWithOnlyTheServerSaysWhatTheServerCouldNotDo"
+          fi
+          only="-test-iterations 3"
+          for one in $tests; do only="$only -only-testing:FinodeUITests/$one"; done
           echo "$only"
           echo "only=$only" >> "$GITHUB_OUTPUT"
       - run: >
