@@ -87,6 +87,16 @@ final class SignInTests: XCTestCase {
         XCTAssertEqual(CodeField.digits("١٢٣"), "")
     }
 
+    func testTheSyncLineSaysWhatWaitsAndWhatNeedsThePerson() {
+        func line(waiting: Int = 0, stuck: Int = 0, online: Bool = true) -> String {
+            syncLine(synced: true, own: false, email: "asha@example.com", waiting: waiting, stuck: stuck, online: online)
+        }
+        XCTAssertEqual(line(), "Up to date. Signed in as asha@example.com.")
+        XCTAssertEqual(line(online: false), "Up to date when you were last online. Signed in as asha@example.com.")
+        XCTAssertEqual([line(waiting: 1), line(waiting: 2)].map { $0.prefix { $0 != "." } }, ["1 change waits to sync", "2 changes wait to sync"])
+        XCTAssertEqual([line(waiting: 2, stuck: 1), line(stuck: 2)].map { $0.prefix { $0 != "." } }, ["1 change needs you", "2 changes need you"])
+    }
+
     func testTheSyncLineSaysToUpdate() {
         XCTAssertEqual(syncLine(synced: true, own: false, email: nil, waiting: 2, stuck: 0, online: true, old: true), "Update finode to go on syncing.")
     }

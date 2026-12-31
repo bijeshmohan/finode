@@ -225,6 +225,20 @@ class ContactsJourneyTest : Journey() {
     }
 
     @Test
+    fun `what was paid back meanwhile leaves nothing to forgive`() {
+        household { addOpening(contactId("Asha"), OpeningBalance("receivable", "300", day())) }
+        start()
+        tap("Menu")
+        tap("Contacts")
+        tap("Asha", part = true)
+        shows("Asha owes you")
+        read { settle(contactId("Asha"), theyPay = true, "300", accountId("HDFC")) }
+        tap("More")
+        tap("Forgive Asha")
+        shows("Nothing is owed either way with Asha.")
+    }
+
+    @Test
     fun `the list is narrowed to who owes and who is owed`() {
         household { addOpening(contactId("Asha"), OpeningBalance("receivable", "200", day())) }
         contacts()

@@ -193,6 +193,7 @@ struct SettingsScreen: View {
             }
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.item]) { result in
+            // no test can run this: the file is chosen on iOS's own page, which is another app's
             if case .success(let url) = result { check(url, restore: restoring) }
         }
     }
@@ -226,7 +227,7 @@ struct SettingsScreen: View {
         #if DEBUG
         if let file = ProcessInfo.processInfo.environment["FINODE_TEST_FILE"] { return check(URL(fileURLWithPath: file), restore: restore) }
         #endif
-        choosing = true
+        choosing = true // no test can run this: it opens iOS's own page for a file
     }
 
     /// Reads the chosen file and asks what importing or restoring it would do.
@@ -473,7 +474,7 @@ private struct IncomingSheet: View {
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
     /// The person sent it, or kept it somewhere.
-    var sent: () -> Void = {}
+    let sent: () -> Void
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         sheet.completionWithItemsHandler = { _, done, _, _ in if done { sent() } }

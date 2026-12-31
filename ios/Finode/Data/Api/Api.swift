@@ -950,12 +950,10 @@ actor Api {
         guard hasSession else {
             do {
                 var found = try await books.inBackup(file)
-                let own = await books.own
-                if await books.size != nil || !own {
-                    found.errors = ["There is something in your books already. A backup opens only in empty ones."]
-                } else if !dryRun, try await !books.restore(file) {
-                    throw ApiError(message: "Something went wrong.")
-                }
+                var empty = await books.size == nil
+                if empty { empty = await books.own }
+                if empty, !dryRun { empty = try await books.restore(file) }
+                if !empty { found.errors = ["There is something in your books already. A backup opens only in empty ones."] }
                 return found
             } catch let refusal as Refused {
                 return RestoreSummary(errors: [refusal.message])

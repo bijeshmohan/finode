@@ -2,6 +2,7 @@ package app.finode.ui.envelopes
 
 import app.finode.data.api.EnvelopeMoveBody
 import app.finode.data.api.NewAccount
+import app.finode.data.api.NewEnvelope
 import app.finode.ui.app.Journey
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -187,6 +188,35 @@ class EnvelopesJourneyTest : Journey() {
         tap("Envelopes")
         tap("Coming up")
         shows("To-do")
+    }
+
+    @Test
+    fun `a quiet month leads to the nearest with something, and what is only to come leaves an envelope empty`() {
+        household {
+            newEnvelope(NewEnvelope("Trip"))
+            spend("Tickets", "10", envelope = "Trip", date = LocalDate.parse(day()).plusMonths(1).toString())
+        }
+        start()
+        tap("Food")
+        tap(LocalDate.parse(read { day() }).minusMonths(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), part = true)
+        shows("Nothing in", part = true)
+        tap("Go to", part = true)
+        shows("Filled from Unallocated")
+        back()
+        tap("Trip")
+        shows("This envelope is empty")
+    }
+
+    @Test
+    fun `nothing at all is not moved, and the sheet says why`() {
+        household()
+        start()
+        tap("Food")
+        tap("Fill")
+        type("Amount", "0")
+        tap("Move money")
+        shows("must be", part = true)
+        assertEquals("1000", holds("Food"))
     }
 
     @Test

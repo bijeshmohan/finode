@@ -35,6 +35,8 @@ import app.finode.data.api.NewEnvelope
 import app.finode.data.api.EnvelopeMoveBody
 import app.finode.data.api.EntryForm
 import app.finode.data.api.EntryRow
+import app.finode.data.api.TokenPair
+import app.finode.data.auth.TokenStore
 import app.finode.data.sync.SendWorker
 import app.finode.lock.AppLock
 import app.finode.remind.BillReminderWorker
@@ -287,6 +289,16 @@ class PhoneTest {
         assertEquals(ListenableWorker.Result.success(), run<SendWorker>())
         SendWorker.schedule(phone)
         assertEquals(1, WorkManager.getInstance(phone).getWorkInfosForUniqueWork("send-offline-entries").get().size)
+    }
+
+    /** The address the tests are built with has no server. */
+    @Test
+    fun `with no server to reach the jobs are tried again later`() {
+        TokenStore(phone).save(Json.decodeFromString(TokenPair.serializer(), """{"access_token": "a", "refresh_token": "r", "expires_in": 3600}"""))
+        assertTrue(api.signedIn.value)
+        assertEquals(ListenableWorker.Result.retry(), run<SendWorker>())
+        BillReminders.setEnabled(phone, true)
+        assertEquals(ListenableWorker.Result.retry(), run<BillReminderWorker>())
     }
 
     @Test

@@ -7,7 +7,7 @@ struct CodeField: View {
     let label: String
     @Binding var code: String
     /// Whether the page starts in it.
-    var start = false
+    let start: Bool
     @FocusState private var typing: Bool
     @ScaledMetric(relativeTo: .title2) private var height = 52
 

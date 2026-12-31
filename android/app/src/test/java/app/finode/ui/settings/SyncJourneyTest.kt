@@ -3,12 +3,16 @@ package app.finode.ui.settings
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import app.finode.data.api.NewAccount
 import app.finode.data.api.Site
 import app.finode.data.books.Server
 import app.finode.ui.app.Journey
+import app.finode.ui.components.FinodeTheme
 import java.io.ByteArrayInputStream
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -21,6 +25,7 @@ import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /** Sync, from making an account to turning it off: signing in and up, two-step sign-in, and which books are kept. */
 class SyncJourneyTest : Journey() {
@@ -124,6 +129,21 @@ class SyncJourneyTest : Journey() {
         said("Two-step sign-in is off")
     }
 
+    /** Android may close finode while the person is in their authenticator app: another key would not fit it. */
+    @Test
+    fun `the key stays the same when Android closed the app meanwhile`() {
+        read { signIn("asha@example.com", "long enough") }
+        site.answers["GET /api/auth/two-step"] = 200 to """{"on": false}"""
+        site.answers["POST /api/auth/two-step/start"] = 200 to """{"factor_id": "f", "secret": "ABCDEFGH", "uri": "otpauth://totp/finode"}"""
+        val phone = StateRestorationTester(compose)
+        phone.setContent { FinodeTheme { TwoStepScreen(api, Modifier, {}, {}) } }
+        shows("ABCD EFGH", part = true)
+        site.answers["POST /api/auth/two-step/start"] = 200 to """{"factor_id": "g", "secret": "ZZZZZZZZ", "uri": "otpauth://totp/other"}"""
+        phone.emulateSavedInstanceStateRestore()
+        shows("ABCD EFGH", part = true)
+        assertEquals(1, site.asked.count { it.first == "POST /api/auth/two-step/start" })
+    }
+
     @Test
     fun `signing in with two-step asks for the code, and says what to do without one`() {
         site.books = household
@@ -214,6 +234,36 @@ class SyncJourneyTest : Journey() {
         tap("Use my account’s")
         said("Sync is on. The other books are in Downloads.")
         assertFalse(read { accounts() }.toString().contains("Purse"))
+    }
+
+    private fun bothHaveBooks() {
+        books { newAccount(NewAccount("Purse", "assets.cash", balance = "5")) }
+        site.books = household
+        sync()
+        tap("Sign in")
+        credentials()
+        tap("Sign in")
+        tap("Use my account’s")
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun `before Android 10 the other books go to finode's own folder`() {
+        bothHaveBooks()
+        said("Sync is on. The other books are in Downloads.")
+        val kept = RuntimeEnvironment.getApplication().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)!!.listFiles()!!.single()
+        assertTrue(kept.readText().contains("Purse"))
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun `where they can't be kept nothing is changed`() {
+        // A file stands where the folder should be.
+        File(RuntimeEnvironment.getApplication().getExternalFilesDir(null), Environment.DIRECTORY_DOWNLOADS).writeText("")
+        bothHaveBooks()
+        shows("finode couldn’t save the backup on this phone, so nothing was changed.", part = true)
+        assertNull(signIn.pair)
+        assertTrue(read { accounts() }.toString().contains("Purse"))
     }
 
     @Test

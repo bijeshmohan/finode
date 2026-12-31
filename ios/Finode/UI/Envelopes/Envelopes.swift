@@ -343,7 +343,7 @@ struct EnvelopeScreen: View {
             let below = sign(of: m.closing) == .outgoing || (m.current && me.short)
             let own = v.system ?? false
             // Nothing ever went in or out: no month to choose and no ₹0 card, only the first step (2026-12-27).
-            let unused = v.lines.isEmpty && v.nearest == nil && sign(of: me.balance) == .none
+            let unused = v.lines.isEmpty && v.nearest == nil
             List {
                 if !unused {
                     PageHero(figure: balanceText(m.closing, books), says: "In this envelope", color: below ? Tokens.negative : Tokens.text) {
@@ -376,16 +376,11 @@ struct EnvelopeScreen: View {
                         }
                     }
                 }
-                if v.lines.isEmpty && !unused {
-                    if let near = v.nearest {
-                        EmptyPeriodPage(says: EmptyPeriod(month: m.month, nearest: near, today: books.today, noun: "entry")) {
-                            month = String(near.prefix(7))
-                        }
-                        .underCard()
-                    } else {
-                        // Only something dated in a month to come.
-                        Text("Nothing in \(monthLabel(m.month, thisMonth: thisMonth)).").foregroundStyle(Tokens.muted)
+                if v.lines.isEmpty, let near = v.nearest {
+                    EmptyPeriodPage(says: EmptyPeriod(month: m.month, nearest: near, today: books.today, noun: "entry")) {
+                        month = String(near.prefix(7))
                     }
+                    .underCard()
                 }
                 let numbered = v.lines.enumerated().map { NumberedLine(id: $0.offset, line: $0.element) }
                 ForEach(byDay(numbered, date: { $0.line.date }), id: \.day) { day in

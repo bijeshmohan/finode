@@ -235,7 +235,7 @@ class EnvelopePages(private val ledger: Ledger, private val today: LocalDate) {
 
     /** An envelope's page (Credit Dues too) in the month [month] (this one by default), or null when there is no such
      * envelope to show. */
-    fun envelope(envelopeId: String, month: String? = null): EnvelopeView? {
+    fun envelope(envelopeId: String, month: String?): EnvelopeView? {
         val envelope = ledger.envelopes[envelopeId] ?: return null
         val finodes = envelopeId == system[CREDIT]
         if (envelope.systemKey != null && !finodes) return null

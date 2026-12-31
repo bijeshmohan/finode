@@ -2,7 +2,9 @@ package app.finode.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -10,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.unit.dp
@@ -19,8 +23,9 @@ import app.finode.data.api.PickGroup
 import app.finode.money.Grouping
 import app.finode.ui.accounts.TypeIcon
 import app.finode.ui.app.Journey
-import app.finode.ui.components.FinodeTheme
+import app.finode.ui.transactions.dashedRing
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What several screens draw with, in the states a screen is seldom in. */
@@ -72,6 +77,14 @@ class PartsJourneyTest : Journey() {
             }
         }
         picture()
+    }
+
+    @Test
+    fun `a place with nothing chosen for it has a dashed ring`() {
+        drawn { Box(Modifier.size(200.dp).dashedRing(Color.Red)) }
+        val picture = picture()
+        val red = (0 until picture.width step 2).sumOf { x -> (0 until picture.height step 2).count { y -> picture.getPixel(x, y) == android.graphics.Color.RED } }
+        assertTrue("$red red dots", red in 50..5_000)
     }
 
     @Test

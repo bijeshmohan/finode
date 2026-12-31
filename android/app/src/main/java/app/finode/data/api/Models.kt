@@ -36,7 +36,6 @@ data class SignUpBody(
 
 @Serializable
 data class TokenSignUpResult(
-    @SerialName("signed_in") val signedIn: Boolean,
     val session: TokenPair? = null,
     @SerialName("check_email") val checkEmail: Boolean = false,
 )
@@ -309,9 +308,6 @@ data class IncomePreview(
 
 @Serializable
 data class SharePreview(val kind: String, val expense: ExpensePreview? = null, val income: IncomePreview? = null)
-
-@Serializable
-data class EntrySaved(@SerialName("transaction_id") val transactionId: String, val recorded: String)
 
 @Serializable
 data class AccountCard(
@@ -823,7 +819,6 @@ data class ToSortEntry(
 data class CategoryRead(
     val id: String,
     val name: String,
-    val kind: String,
     val icon: String = "",
     val tint: String? = null,
     @SerialName("system_key") val systemKey: String? = null,

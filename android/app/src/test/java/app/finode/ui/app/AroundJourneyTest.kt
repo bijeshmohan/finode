@@ -184,6 +184,13 @@ class AroundJourneyTest : Journey() {
         assertEquals(listOf("contact/" + read { contactId("Asha") }), opened)
     }
 
+    @Test
+    fun `an entry with more sides than the form has is changed on the web`() {
+        household()
+        val opening = read { transactions() }.rows.first { it.title == "Opening balance" }.id
+        assertEquals(emptyList<String>(), edits(opening, "This entry has more lines than this screen shows."))
+    }
+
     private fun synced() {
         site.books = Server(Json.parseToJsonElement(File(System.getProperty("finode.worked")!!, "household.json").readText()).jsonObject)
         site.gone = false
@@ -213,6 +220,21 @@ class AroundJourneyTest : Journey() {
         read { sendWaiting() }
         assertTrue(site.books.all("envelopes").toString().contains("Books"))
         assertEquals(false, site.books.all("envelopes").toString().contains("Gifts"))
+    }
+
+    @Test
+    fun `coming back to a server that refuses to sync leaves the pages as they were`() {
+        synced()
+        site.answers["POST /api/sync"] = 409 to """{"detail": "Not now."}"""
+        read { newEnvelope(NewEnvelope("Gifts")) }
+        start()
+        compose.waitUntil(5_000) { site.asked.any { it.first == "POST /api/sync" } && site.http.dispatcher.runningCallsCount() == 0 }
+        // The refusal reaches the page a moment after the call ended, and nothing is seen of it.
+        repeat(10) {
+            Thread.sleep(20)
+            compose.waitForIdle()
+        }
+        shows("Gifts", part = true)
     }
 
     @Test

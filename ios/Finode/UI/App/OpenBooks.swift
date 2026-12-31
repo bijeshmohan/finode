@@ -197,7 +197,7 @@ struct Tabs: View {
     /// iPhone 16, 2026-12-12) and sets apart a prominent one instead.
     private static var addRole: TabRole {
         if #available(iOS 27, *) { return .prominent }
-        return .search
+        return .search // no test can run this: the tests run on a newer iOS
     }
 
     var body: some View {

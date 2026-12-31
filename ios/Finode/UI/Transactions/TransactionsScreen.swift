@@ -321,12 +321,12 @@ private struct FilterSheet: View {
     }
 
     /// What each list says while there is nothing in it to choose.
-    private let noChoices = [
+    private var noChoices: [String: String] { [
         "account": "No accounts yet.",
         "category": "No categories yet.",
         "merchant": "No merchants yet. A payee you record shows here.",
         "tag": "No tags yet. A tag you add to a transaction shows here.",
-    ]
+    ] }
 
     private var chosen: String? {
         switch tab {

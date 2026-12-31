@@ -1,6 +1,7 @@
 package app.finode.remind
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -66,6 +67,7 @@ object BillReminders {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+    @SuppressLint("MissingPermission") // looked at first; Android stops an app whose permission is taken away meanwhile
     fun post(context: Context, notes: List<BillNote>) {
         if (notes.isEmpty() || !allowed(context)) return
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -85,12 +87,8 @@ object BillReminders {
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()
-            try {
-                // One per card: a new day's reminder replaces yesterday's.
-                shown.notify(note.accountId.hashCode(), notification)
-            } catch (_: SecurityException) {
-                return
-            }
+            // One per card: a new day's reminder replaces yesterday's.
+            shown.notify(note.accountId.hashCode(), notification)
         }
     }
 }

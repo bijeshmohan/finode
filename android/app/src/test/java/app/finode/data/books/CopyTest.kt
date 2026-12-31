@@ -328,6 +328,17 @@ class CopyTest {
     }
 
     @Test
+    fun `the server's next day moves the books on, with nothing changed in them`() = runBlocking {
+        val copy = copy()
+        copy.sync()
+        val before = copy.pages()!!.accounts.accounts()
+        server.today = "2026-09-11"
+        copy.sync()
+        assertEquals("2026-09-11", shelf.stored!!.mark.today)
+        assertEquals(before, copy.pages()!!.accounts.accounts())
+    }
+
+    @Test
     fun `a page opens while a sync waits, and a sign-out leaves nothing behind`() = runBlocking {
         copy().sync()
         val gate = CompletableDeferred<Unit>()

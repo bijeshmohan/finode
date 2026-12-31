@@ -14,8 +14,8 @@ struct RowKey: Hashable {
 
 /// What the copy must come to: debits less credits per account and what each envelope holds, every date included.
 struct SyncTotals {
-    var accounts: [String: String] = [:]
-    var envelopes: [String: String] = [:]
+    let accounts: [String: String]
+    let envelopes: [String: String]
 }
 
 /// A page of the server's change feed, GET /api/sync (docs/developer/reference/sync.md).

@@ -48,6 +48,8 @@ final class Server: @unchecked Sendable {
     var failAt = -1
     var lying = false
     var day = CalendarDay("2026-09-10")!
+    /// The day it says it is.
+    var today = "2026-09-10"
     var now = Date(timeIntervalSince1970: 0)
     private var latest = 0
     private var rows: [RowKey: (revision: Int, row: StoredRow?)] = [:]
@@ -90,10 +92,10 @@ final class Server: @unchecked Sendable {
         let due = rows.filter { $0.value.revision > from }.sorted { $0.value.revision < $1.value.revision }
         let some = due.prefix(40)
         let more = due.count > some.count
-        let totals = lying ? SyncTotals(accounts: ["nobody": "1.00"])
+        let totals = lying ? SyncTotals(accounts: ["nobody": "1.00"], envelopes: [:])
             : SyncTotals(accounts: sums("postings", "account_id"), envelopes: sums("legs", "envelope_id"))
         return SyncPage(epoch: self.epoch, revision: some.last?.value.revision ?? from, reset: reset, more: more,
-                        today: "2026-09-10", rows: some.compactMap(\.value.row),
+                        today: today, rows: some.compactMap(\.value.row),
                         deleted: some.filter { $0.value.row == nil }.map(\.key), totals: more ? nil : totals)
     }
 

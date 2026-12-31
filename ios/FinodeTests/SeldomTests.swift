@@ -76,6 +76,29 @@ final class SeldomTests: XCTestCase {
         await refused("only a loan, a borrowing, or a bill or income shared with contacts can be changed here: use the contact's page!") { try await api.update(id, loan) }
     }
 
+    func testAGiftDoesNotBecomeALoan() async throws {
+        let hdfc = try await account("HDFC"), asha = try await api.contacts().rows[0].id, food = try await category("Food")
+        var gift = bill([(hdfc, "credit", "50"), (food, "debit", "50")], payee: "Cake")
+        gift.payeeContact = asha
+        try await api.save(gift)
+        let id = try await api.transactions().rows[0].id
+        let loan = EntryForm(kind: "transfer", date: day, payee: nil, comment: nil,
+                             rows: [EntryRow(choice: hdfc, side: "credit", amount: "50"), EntryRow(choice: asha, side: "debit", amount: "50")])
+        await refused("only a loan or a borrowing can be changed here: change the rest on the contact's page!") { try await api.update(id, loan) }
+    }
+
+    func testTheFirstBalanceWithAContactMakesTheAccountItIsSetAgainst() async throws {
+        let new = Api(base: URL(string: "http://127.0.0.1:9")!, changes: Changes(), booksFile: noBooks(), onSession: { _ in })
+        _ = await new.open(currency: "INR")
+        try await new.addContact(ContactWrite(name: "Asha", phone: "", email: "", notes: ""))
+        let asha = try await new.contacts().rows[0].id
+        try await new.addOpening(asha, OpeningBalance(direction: "receivable", amount: "30", date: day))
+        let id = try await new.transactions().rows[0].id, entry = try await new.entry(id)
+        XCTAssertEqual((entry.fromLines + entry.toLines).map(\.name).sorted(), ["Asha", "Opening Balances"])
+        let owed = try await new.contact(asha).receivable
+        XCTAssertEqual(amountValue(owed), 30)
+    }
+
     func testForgivingNeedsACategoryOfTheRightKind() async throws {
         let asha = try await api.contacts().rows[0].id, salary = try await category("Salary", "income"), day = day
         try await api.addOpening(asha, OpeningBalance(direction: "receivable", amount: "100", date: day))

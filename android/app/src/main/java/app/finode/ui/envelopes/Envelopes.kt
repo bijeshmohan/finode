@@ -367,7 +367,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
         val thisMonth = books.today.substring(0, 7)
         // A short Credit Dues is not below zero: it holds less than is owed.
         // Nothing ever went in or out: no month to choose and no ₹0 card, only the first step (2026-12-27).
-        val unused = v.lines.isEmpty() && v.nearest == null && signOf(me.balance) == Sign.NONE
+        val unused = v.lines.isEmpty() && v.nearest == null
         val below = signOf(shown.closing) == Sign.OUT || (shown.current && me.short)
         moving?.let { m ->
             EnvelopeMoveSheet(api, books, m, pots(null, listOf(me) + v.others + listOfNotNull(v.credit)), { moving = null }, done)
@@ -457,10 +457,6 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                 when {
                     near != null -> emptyPeriod(quietMonth(shown.month, near, books.today, "entry")) {
                         month = near.substring(0, 7).takeIf { it != thisMonth }
-                    }
-                    !unused -> item {
-                        // Only something dated in a month to come.
-                        Text("Nothing in ${monthLabel(shown.month, thisMonth)}.", color = t.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
                     }
                     v.system -> emptyPage {
                         EmptyPage("mail", "Nothing owed on credit", "When you spend on a credit card, the money for its bill is kept here until you pay it.")

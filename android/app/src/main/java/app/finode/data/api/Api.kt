@@ -839,7 +839,7 @@ class Api(
         return page
     }
 
-    suspend fun category(id: String, month: String? = null): CategoryView =
+    suspend fun category(id: String, month: String?): CategoryView =
         local { it.sorting.category(id, month) } ?: get("/api/views/categories/$id", CategoryView.serializer(), mapOf("month" to month))
 
     /** `show`: all, owed (they owe you), owe (you owe them) or archived. */
@@ -933,12 +933,12 @@ class Api(
     suspend fun updateEntry(id: String, form: EntryForm, seen: String? = null) {
         if (make(ChangeEntry(id, 0, form), seen = seen)) return
         val payload = json.encodeToString(EntryForm.serializer(), form).toRequestBody(jsonType)
-        call(Request.Builder().url(url("/api/entries/$id")).put(payload).build(), client, EntrySaved.serializer())
+        call(Request.Builder().url(url("/api/entries/$id")).put(payload).build(), client, JsonElement.serializer())
     }
 
     /** Records a new entry. */
     suspend fun saveEntry(form: EntryForm) {
-        if (!make(Record(newId(), form))) post("/api/entries", form, EntryForm.serializer(), EntrySaved.serializer())
+        if (!make(Record(newId(), form))) post("/api/entries", form, EntryForm.serializer(), JsonElement.serializer())
     }
 
     /** What sharing a bill or an income with contacts would do, with nothing saved; refused with the reason while it can't
@@ -951,7 +951,7 @@ class Api(
 
     // ---- the accounts and categories themselves
 
-    suspend fun accountForm(accountId: String? = null): AccountFormView =
+    suspend fun accountForm(accountId: String?): AccountFormView =
         local { it.books.account(accountId) } ?: get("/api/views/account-form", AccountFormView.serializer(), mapOf("account_id" to accountId))
 
     private suspend fun patch(path: String, payload: String) =
@@ -973,7 +973,7 @@ class Api(
         if (!make(DeleteAccount(id))) send(Request.Builder().url(url("/api/accounts/$id")).delete().build())
     }
 
-    suspend fun categoryForm(categoryId: String?, root: String = "expense"): CategoryFormView =
+    suspend fun categoryForm(categoryId: String?, root: String): CategoryFormView =
         local { it.books.category(categoryId, root) } ?: get("/api/views/category-form", CategoryFormView.serializer(), mapOf("category_id" to categoryId, "root" to root))
 
     /** Only what the person changed: the last to change something of it is right. */

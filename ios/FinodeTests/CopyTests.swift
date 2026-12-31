@@ -60,6 +60,18 @@ final class CopyTests: XCTestCase {
         try await assertAsFresh(copy)
     }
 
+    func testTheServersNextDayMovesTheBooksOnWithNothingChangedInThem() async throws {
+        let copy = server.copy(shelf)
+        try await copy.sync()
+        let before = try said(await copy.pages())
+        server.today = "2026-09-11"
+        server.now += 60
+        try await copy.sync()
+        XCTAssertEqual(shelf.stored?.mark.today, "2026-09-11")
+        let after = try said(await copy.pages())
+        XCTAssertEqual(before, after)
+    }
+
     func testADownloadCutOffShowsNothingAndCarriesOnFromWhereItStopped() async throws {
         let whole = try Server()
         try await whole.copy(MemoryShelf()).sync()

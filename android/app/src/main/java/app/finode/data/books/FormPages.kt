@@ -28,7 +28,7 @@ class FormPages(
 ) {
     /** An entry to edit, or a new one: blank, or opened from somewhere ([ask], the address of `/api/views/entry-form`).
      * Null when what it asks for is not in the books. */
-    fun entry(entryId: String?, ask: Map<String, String> = emptyMap()): EntryFormView? {
+    fun entry(entryId: String?, ask: Map<String, String>): EntryFormView? {
         val form = (if (entryId != null) ledger.entriesById[entryId]?.let(::edit) else new(ask)) ?: return null
         val held = spent(entryId ?: ask["repeat"])
         val offered = envelopes(entryId, if (entryId == null) emptySet() else held.mapTo(mutableSetOf()) { it.envelopeId })

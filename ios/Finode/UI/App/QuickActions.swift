@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         configurationForConnecting connectingSceneSession: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
+        // no test can run this: only iOS makes the options of a start, and it starts finode from the icon by itself
         if let item = options.shortcutItem {
             let type = item.type
             Task { @MainActor in QuickActions.shared.pending = type }

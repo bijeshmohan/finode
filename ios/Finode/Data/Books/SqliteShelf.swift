@@ -8,7 +8,7 @@ import SQLite3
 final class SqliteShelf: Shelf, @unchecked Sendable {
     struct Failure: Error {
         let message: String
-        var code: Int32 = SQLITE_ERROR
+        let code: Int32
         /// The file is damaged for good; any other failure (a phone not unlocked yet, no room left) may pass.
         var damaged: Bool { code == SQLITE_CORRUPT || code == SQLITE_NOTADB }
     }

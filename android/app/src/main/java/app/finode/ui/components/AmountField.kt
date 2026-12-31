@@ -87,7 +87,7 @@ internal fun AmountField(
 }
 
 /** Commas between the digits as they are drawn; what is typed never has them. */
-private class Grouped(private val grouping: Grouping, private val prefix: String) : VisualTransformation {
+private data class Grouped(private val grouping: Grouping, private val prefix: String) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val typed = text.text
         if (typed.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
@@ -104,8 +104,4 @@ private class Grouped(private val grouping: Grouping, private val prefix: String
             },
         )
     }
-
-    override fun equals(other: Any?) = other is Grouped && other.grouping == grouping && other.prefix == prefix
-
-    override fun hashCode() = 31 * grouping.hashCode() + prefix.hashCode()
 }

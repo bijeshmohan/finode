@@ -280,7 +280,7 @@ class EmptyMonth(val icon: String, val title: String, val text: String, val way:
 /** What a month's list says when it has nothing: a filter that finds nothing is named, a month without entries leads to
  * the nearest that has some, and with nothing recorded at all the page says what it is for. [tag]: the list is a tag's
  * own page, which stays on its tag. */
-fun emptyMonth(view: TransactionsView, today: String, tag: String? = null): EmptyMonth {
+fun emptyMonth(view: TransactionsView, today: String, tag: String?): EmptyMonth {
     val thisMonth = today.substring(0, 7)
     val name = monthLabel(view.month, thisMonth)
     val only = view.applied.firstOrNull()

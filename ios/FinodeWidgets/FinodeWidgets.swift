@@ -18,12 +18,15 @@ struct SnapshotEntry: TimelineEntry {
 }
 
 struct SnapshotProvider: TimelineProvider {
+    // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
     func placeholder(in context: Context) -> SnapshotEntry { SnapshotEntry(date: .now, snapshot: .sample) }
 
+    // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
     func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
         completion(Self.entry(preview: context.isPreview))
     }
 
+    // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
         completion(Self.timeline())
     }
@@ -43,7 +46,7 @@ struct SnapshotProvider: TimelineProvider {
 private struct Sized<Content: View>: View {
     @Environment(\.widgetFamily) private var family
     @ViewBuilder let content: (WidgetFamily) -> Content
-    var body: some View { content(family) }
+    var body: some View { content(family) } // no test can run this: it stands only in the two below, which WidgetKit draws
 }
 
 private enum Ink {
@@ -88,6 +91,7 @@ private struct Empty: View {
 struct LeftToSpendWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LeftToSpend", provider: SnapshotProvider()) { entry in
+            // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
             Sized { LeftToSpendView(snapshot: entry.snapshot, family: $0) }
                 .containerBackground(.fill.tertiary, for: .widget)
                 .widgetURL(URL(string: "finode:budgets"))
@@ -149,6 +153,7 @@ struct LeftToSpendView: View {
 struct ComingUpWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ComingUp", provider: SnapshotProvider()) { entry in
+            // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
             Sized { ComingUpView(snapshot: entry.snapshot, family: $0) }
                 .containerBackground(.fill.tertiary, for: .widget)
         }

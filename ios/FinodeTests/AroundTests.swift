@@ -181,6 +181,21 @@ final class AroundTests: XCTestCase {
         XCTAssertFalse(AppLock.method.isEmpty)
     }
 
+    func testTheLockScreenAsksByItselfOnceFinodeIsInFront() async throws {
+        UserDefaults.standard.set(true, forKey: AppLock.key)
+        let phone = Phone()
+        await phone.give()
+        let lock = AppLock { await phone.answer() }
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.rootViewController = UIHostingController(rootView: LockScreen(lock: lock))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        lock.isInFront(true)
+        try await soon("unlocked") { !lock.locked }
+        let times = await phone.times
+        XCTAssertEqual(times, 1)
+    }
+
     func testTheLockScreenSaysHowToOpenTheBooksOnceTheQuestionEnded() async throws {
         UserDefaults.standard.set(true, forKey: AppLock.key)
         let lock = AppLock { false }

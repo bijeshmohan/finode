@@ -1,16 +1,21 @@
 package app.finode.data.api
 
 import app.finode.data.books.BooksSize
+import app.finode.data.books.Change
 import app.finode.data.books.Copy
 import app.finode.data.books.MemoryShelf
 import app.finode.data.books.Server
+import app.finode.data.books.Shelf
 import app.finode.data.books.Stored
 import app.finode.data.books.SyncPage
 import app.finode.data.books.SyncSend
 import app.finode.data.books.SyncSent
+import app.finode.data.books.Waiting
 import java.io.File
+import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -50,6 +55,9 @@ class JoinTest {
         /** The sign-ins the phone ended, by their refresh token (nobody waits for the answer, so a test does). */
         val ended = LinkedBlockingQueue<String>()
         var failRead = false
+        /** No network: what was asked is counted, and fails. */
+        var gone = false
+        val tried = Semaphore(0)
         /** The person has two-step sign-in. */
         var twoStep = false
         var tooOld = false
@@ -59,6 +67,10 @@ class JoinTest {
 
         override fun intercept(chain: Interceptor.Chain): Response = with(chain.request()) {
             val path = url.encodedPath
+            if (gone) {
+                tried.release()
+                throw IOException("no network")
+            }
             asked += path
             val (status, body) = runBlocking {
                 when {
@@ -106,7 +118,7 @@ class JoinTest {
 
     private val shelf = MemoryShelf()
     private val kept = Kept()
-    private fun phone(site: Site) =
+    private fun phone(site: Site, shelf: Shelf = this.shelf) =
         Api("http://finode.test", kept, shelf = shelf, http = OkHttpClient.Builder().addInterceptor(site).build()).also { runBlocking { assertTrue(it.open { "INR" }) } }
 
     /** The books the phone's own backup makes on the server. */
@@ -252,6 +264,36 @@ class JoinTest {
     }
 
     /** The sign-in ran out: the books stay in use, and what was done meanwhile is sent once the person signs in again. */
+    @Test
+    fun `sync is turned off with no network, and the sign-in is gone from the phone all the same`() = runBlocking {
+        val site = Site(household)
+        val api = phone(site)
+        api.signIn("asha@example.com", "secret")
+        api.newAccount(NewAccount("Axis", "assets.cash", balance = "100"))
+        site.gone = true
+        api.stopSync()
+        assertTrue(site.tried.tryAcquire(2, 5, TimeUnit.SECONDS)) // the books, and ending the sign-in, which nobody waits for
+        assertTrue(api.ownBooks())
+        assertNull(kept.pair)
+        assertTrue(api.names().contains("Axis"))
+        assertFalse(site.books.rows().accounts.any { it.name == "Axis" })
+    }
+
+    @Test
+    fun `what the phone has no room for goes to the server`() = runBlocking {
+        val site = Site(household)
+        var full = false
+        val shelf = object : Shelf by this@JoinTest.shelf {
+            override fun write(change: Change?, waiting: List<Waiting>) = if (full) error("no room left") else this@JoinTest.shelf.write(change, waiting)
+        }
+        val api = phone(site, shelf)
+        api.signIn("asha@example.com", "secret")
+        full = true
+        val said = assertThrows(ApiError::class.java) { runBlocking { api.newAccount(NewAccount("Axis", "assets.cash")) } }
+        assertEquals("what this server answers there", 404, said.status)
+        assertEquals("/api/accounts/", site.asked.last())
+    }
+
     @Test
     fun `signing in again sends what was done meanwhile`() = runBlocking {
         val site = Site(household)

@@ -19,10 +19,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+internal fun workedExample(name: String): JsonObject = Json.parseToJsonElement(File(System.getProperty("finode.worked")!!, "$name.json").readText()).jsonObject
+
 /** The rows of a worked example's books. */
 internal fun workedRows(name: String): Rows {
-    val example = Json.parseToJsonElement(File(System.getProperty("finode.worked")!!, "$name.json").readText()).jsonObject
-    val stored = example.getValue("rows").jsonObject.flatMap { (table, all) ->
+    val stored = workedExample(name).getValue("rows").jsonObject.flatMap { (table, all) ->
         all.jsonArray.map { StoredRow(table, Copy.keyOf(table, it.jsonObject), it.toString()) }
     }
     return Tables.of(stored).rows()

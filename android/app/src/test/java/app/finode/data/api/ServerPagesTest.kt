@@ -253,6 +253,15 @@ class ServerPagesTest {
     }
 
     @Test
+    fun `a saved page this version can't read is no page`() = runBlocking {
+        api.todo()
+        assertTrue(savedCopy { api.todo() } != null)
+        folder.root.listFiles()!!.forEach { it.writeText("""{"card_bills": 1}""") }
+        assertNull(savedCopy { api.todo() })
+        assertNull("never read", savedCopy { api.toSort() })
+    }
+
+    @Test
     fun `a sign-in is renewed when it ran out, once`() = runBlocking {
         site.refuse = "a."
         site.answers["POST /api/auth/token/refresh"] = 200 to Site.pair(access = "b")

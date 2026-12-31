@@ -1,9 +1,21 @@
 package app.finode.ui.accounts
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import app.finode.data.api.OpeningBalance
+import app.finode.data.books.SqliteShelf
+import app.finode.money.Grouping
 import app.finode.ui.app.Journey
+import app.finode.ui.components.Books
+import app.finode.ui.components.FinodeTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -132,6 +144,43 @@ class AccountsJourneyTest : Journey() {
         tap("Envelopes")
         tap("Coming up")
         shows("To-do")
+    }
+
+    /** An account's page with no month to choose: finode's own Opening Balances, which the app itself never leads to. */
+    @Test
+    fun `finode's own account shows all there is at once, and says so when that is nothing`() {
+        household()
+        val rows = SqliteShelf(folder.root.resolve("books.db")).read()!!.rows.filter { it.table == "accounts" }.map { Json.parseToJsonElement(it.body).jsonObject }
+        fun id(name: String) = rows.first { it.getValue("name").jsonPrimitive.content == name }.getValue("id").jsonPrimitive.content
+        var shown by mutableStateOf(id("Opening Balances"))
+        compose.setContent {
+            FinodeTheme { AccountScreen(api, Books(LocalDate.now().toString(), "INR", Grouping.INDIAN), shown, 0, Modifier, {}, {}, {}) }
+        }
+        shows("Balance today")
+        shows("Opening balance", part = true)
+        shown = id("Loan")
+        shows("No transactions yet.")
+    }
+
+    @Test
+    fun `what contacts owe is the last row of its type, and leads to them`() {
+        household { addOpening(contactId("Asha"), OpeningBalance("receivable", "300", day())) }
+        start()
+        tap("Accounts")
+        tap("Contacts", part = true)
+        shows("Asha", part = true)
+    }
+
+    @Test
+    fun `a category's quiet month leads to the nearest that has something`() {
+        household { spend("Old", "10", date = LocalDate.parse(day()).minusMonths(2).toString()) }
+        start()
+        tap("Categories")
+        tap("Dining", part = true)
+        tap(month(LocalDate.parse(read { day() }).minusMonths(1).toString()), part = true)
+        shows("Nothing in", part = true)
+        tap("Go to", part = true)
+        shows("Old", part = true)
     }
 
     @Test

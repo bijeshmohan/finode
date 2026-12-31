@@ -1,21 +1,27 @@
 package app.finode.ui.settings
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.OpenableColumns
 import app.finode.data.api.NewAccount
 import app.finode.data.api.Site
 import app.finode.data.books.Server
+import app.finode.remind.BillReminders
 import app.finode.ui.app.Journey
 import java.io.ByteArrayInputStream
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.fakes.RoboCursor
 
 /** Settings, one after another, on a phone with books of its own. */
 class SettingsJourneyTest : Journey() {
@@ -37,6 +43,14 @@ class SettingsJourneyTest : Journey() {
         compose.runOnUiThread { phone.receiveResult(asked.intent, if (name.isEmpty()) Activity.RESULT_CANCELED else Activity.RESULT_OK, Intent().setData(uri)) }
         compose.waitForIdle()
     }
+
+    /** What the phone calls the file that is picked next. */
+    private fun named(name: String) = shadowOf(RuntimeEnvironment.getApplication().contentResolver).setCursor(
+        RoboCursor().apply {
+            setColumnNames(listOf(OpenableColumns.DISPLAY_NAME))
+            setResults(arrayOf(arrayOf<Any>(name)))
+        },
+    )
 
     @Test
     fun `the name, the currency, the look and the order of the types`() {
@@ -101,7 +115,9 @@ class SettingsJourneyTest : Journey() {
         shows("This file can't be restored:")
         tap("Close sheet")
         tap("Restore a backup")
+        named("My books.json")
         pick("books.json", Site.file(example))
+        shows("My books.json", part = true)
         shows(" accounts, ", " entries, ")
         tap("Restore")
         shows("Restored ", part = true)
@@ -120,6 +136,28 @@ class SettingsJourneyTest : Journey() {
         tap("Privacy policy")
         assertTrue(handedOver().data.toString().endsWith("/privacy"))
     }
+
+    private fun remindersOn(answer: Int): Boolean {
+        books()
+        settings()
+        tap("Card bill reminders", part = true)
+        val phone = screenOfPhone()
+        val asked = shadowOf(phone).lastRequestedPermission
+        assertEquals(Manifest.permission.POST_NOTIFICATIONS, asked.requestedPermissions.single())
+        compose.runOnUiThread { phone.onRequestPermissionsResult(asked.requestCode, asked.requestedPermissions, intArrayOf(answer)) }
+        compose.waitForIdle()
+        return BillReminders.enabled(phone)
+    }
+
+    @Test
+    fun `reminders are on once the phone may show them, and off again with a tap`() {
+        assertTrue(remindersOn(PackageManager.PERMISSION_GRANTED))
+        tap("Card bill reminders", part = true)
+        assertFalse(BillReminders.enabled(screenOfPhone()))
+    }
+
+    @Test
+    fun `reminders stay off when the phone may not show them`() = assertFalse(remindersOn(PackageManager.PERMISSION_DENIED))
 
     @Test
     fun `reminders and crash reports are turned on and off`() {

@@ -1,14 +1,34 @@
 package app.finode.ui.app
 
 import app.finode.data.api.AccountUpdate
+import app.finode.data.api.Api
 import app.finode.data.api.EntryForm
 import app.finode.data.api.EntryRow
 import app.finode.data.api.NewAccount
+import app.finode.data.books.MemoryShelf
+import app.finode.ui.components.FinodeTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
+
+/** The phone keeps its files closed until it is unlocked. */
+class LockedJourneyTest : Journey() {
+    private val shelf = MemoryShelf()
+    override val api: Api by lazy { Api(site.address, signIn, shelf = shelf, http = site.http) }
+
+    @Test
+    fun `books that don't open yet are said, and tried again`() {
+        books()
+        val app = Api(site.address, signIn, shelf = shelf.apply { shut = true }, http = site.http)
+        compose.setContent { FinodeTheme { App(app) } }
+        shows("Your books on this phone don’t open right now. Unlock the phone, then try again.")
+        shelf.shut = false
+        tap("Try again")
+        shows("Add your first account")
+    }
+}
 
 /** Ways through the app that few take. */
 class SeldomJourneyTest : Journey() {

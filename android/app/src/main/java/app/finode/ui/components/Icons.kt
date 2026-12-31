@@ -70,8 +70,8 @@ object IconBook {
             fun f(k: String) = a[k]?.toFloatOrNull() ?: 0f
             val d = when (m.groupValues[1]) {
                 "path" -> a["d"].orEmpty()
-                "circle" -> ellipse(f("cx"), f("cy"), f("r"), f("r"))
-                "ellipse" -> ellipse(f("cx"), f("cy"), f("rx"), f("ry"))
+                // A circle has one radius, an ellipse two; what is not there counts as nothing.
+                "circle", "ellipse" -> ellipse(f("cx"), f("cy"), f("r") + f("rx"), f("r") + f("ry"))
                 "line" -> "M${f("x1")} ${f("y1")}L${f("x2")} ${f("y2")}"
                 "polyline", "polygon" -> {
                     val p = a["points"].orEmpty().trim().split(Regex("[\\s,]+")).chunked(2).filter { it.size == 2 }

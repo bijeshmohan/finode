@@ -1,7 +1,12 @@
 package app.finode.ui.entry
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import app.finode.data.api.NewAccount
+import app.finode.money.Grouping
 import app.finode.ui.app.Journey
+import app.finode.ui.components.Books
+import app.finode.ui.components.FinodeTheme
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -120,6 +125,8 @@ class RecordJourneyTest : Journey() {
         hold("Food")
         tap("Car")
         tap("Done")
+        tap("Save")
+        shows("Enter an amount for Car, or take it off")
         type("Amount for Car", "300")
         tap("Save")
         said("Saved")
@@ -317,6 +324,76 @@ class RecordJourneyTest : Journey() {
         tap("Save")
         said("Saved")
         assertEquals("450", read { newest() }.sharedWith!!.yourShare.substringBefore("."))
+    }
+
+    @Test
+    fun `amounts typed before a bill was shared are scaled to one's own part`() {
+        household()
+        add("Expense")
+        type("Amount", "900")
+        tap("From: Account")
+        tap("HDFC")
+        tap("Category: Optional")
+        hold("Dining")
+        tap("Fuel")
+        tap("Done")
+        type("Amount for Dining", "600")
+        type("Amount for Fuel", "300")
+        tap("With: just me")
+        tap("Asha")
+        tap("Amounts")
+        tap("Done")
+        tap("Save")
+        shows("Give", part = true) // nobody's share is known yet
+        tap("With Asha", part = true)
+        tap("Equally")
+        tap("Done")
+        shows("Scaled to your ₹450 share")
+        tap("Save")
+        said("Saved")
+        assertEquals(mapOf("Dining" to "300", "Fuel" to "150"), read { newest() }.categories!!.parts.associate { it.name to it.amount.substringBefore(".") })
+    }
+
+    @Test
+    fun `a contact goes alone on their side`() {
+        household()
+        add("Transfer")
+        type("Amount", "100")
+        tap("From: Account")
+        tap("Select")
+        tap("HDFC")
+        tap("Asha")
+        tap("Done")
+        shows("A contact goes alone on their side.")
+    }
+
+    @Test
+    fun `an entry changed elsewhere meanwhile says why it can't be deleted`() {
+        household { spend("Taj", "900") }
+        start()
+        tap("Transactions")
+        tap("Taj", part = true)
+        read { deleteEntry(newest().row.id) }
+        tap("More")
+        tap("Delete")
+        tap("Delete")
+        shows("not found", part = true)
+    }
+
+    /** Android closes the app while the person is elsewhere, and opens it again where they were. */
+    @Test
+    fun `what was typed is still there when Android closed the app meanwhile`() {
+        household()
+        val phone = StateRestorationTester(compose)
+        phone.setContent {
+            FinodeTheme { AddScreen(api, Books(LocalDate.now().toString(), "INR", Grouping.INDIAN), Modifier, onBack = {}, open = {}) {} }
+        }
+        type("Amount", "75")
+        tap("From: Account")
+        tap("HDFC")
+        phone.emulateSavedInstanceStateRestore()
+        shows("From: HDFC")
+        shows("75", part = true)
     }
 
     @Test

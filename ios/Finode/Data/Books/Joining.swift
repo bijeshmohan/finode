@@ -7,7 +7,7 @@ struct TwoBooks: Equatable, Sendable {
 }
 
 /// A shelf that only passes the server's books on: they are read whole before anything on the phone is changed.
-private final class Passing: Shelf, @unchecked Sendable {
+final class Passing: Shelf, @unchecked Sendable {
     private(set) var stored: Stored?
     func read() throws -> Stored? { nil }
     func waiting() throws -> [Waiting] { [] }

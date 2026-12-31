@@ -76,6 +76,7 @@ final class AppLock: ObservableObject {
         if await ask() { locked = false }
     }
 
+    // no test can run this: the phone itself asks for the face, the finger or the passcode
     nonisolated private static func askPhone() async -> Bool {
         (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock your books")) ?? false
     }

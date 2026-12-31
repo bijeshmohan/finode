@@ -6,9 +6,15 @@
 
 Android's report is JaCoCo's XML (`./gradlew createDebugUnitTestCoverageReport`); the iPhone's is the result bundle of
 `xcodebuild test -enableCodeCoverage YES` and needs a Mac (`xcrun xccov`). Only lines are counted: a branch in Compose or
-SwiftUI code is mostly the compiler's own, and so is a line that holds only brackets, `else` or an annotation (the end of a
-`@Serializable` class has code that Kotlin wrote). `--save` keeps what one part of the tests ran, for `saved` to put the parts together (a line is
-run when any part ran it).
+SwiftUI code is mostly the compiler's own. So is a line that holds only brackets, `else` or an annotation, and one that only
+opens a `data class` (what Kotlin wrote for the values one may leave out). `--save` keeps what one part of the tests ran, for
+`saved` to put the parts together (a line is run when any part ran it).
+
+What no test can run (another process, the system's own dialog) is left out with the reason beside it:
+
+    // no test can run this: the reason
+
+behind a line for that line, or on a line of its own for the one under it, with all that is indented below that.
 """
 
 import argparse
@@ -24,14 +30,47 @@ ROOT = Path(__file__).resolve().parents[1]
 Lines = dict[int, bool]  # a line that can run, and whether it did
 
 
+NOTHING_SAID = re.compile(r"\s*(@\w+)?[\s(){}\[\],]*(else)?[\s{]*|\s*((private|internal) )?data class \w+\(\s*")
+MARK = re.compile(r"//\s*no test can run this:\s*\S")
+
+
+def marked(text: list[str]) -> set[int]:
+    """The lines said to be out of any test's reach, counted from 1."""
+    found: set[int] = set()
+    for at, line in enumerate(text):
+        mark = MARK.search(line)
+        if not mark:
+            continue
+        if line[: mark.start()].strip():
+            found.add(at + 1)
+            continue
+        # The mark stands over its line: that one, what is indented under it, and what closes it.
+        first = at + 1
+        while first < len(text) and text[first].lstrip().startswith("//"):
+            first += 1
+        if first == len(text):
+            continue
+        depth = len(text[first]) - len(text[first].lstrip())
+        last = first
+        for n in range(first + 1, len(text)):
+            inside = len(text[n]) - len(text[n].lstrip()) > depth
+            if not text[n].strip() or inside:
+                last = n if inside else last
+                continue
+            if re.match(r"\s*[)}\]]", text[n]):
+                last = n
+                if text[n].rstrip().endswith("{"):  # } else {
+                    continue
+            break
+        found.update(range(first + 1, last + 2))
+    return found
+
+
 def written(source: Path, lines: Lines) -> Lines:
-    """The lines somebody wrote something on, without those that only close or open what others say."""
+    """The lines somebody wrote something on that a test can run."""
     text = source.read_text().splitlines()
-    return {
-        n: ran
-        for n, ran in lines.items()
-        if ran or not re.fullmatch(r"\s*(@\w+)?[\s(){}\[\],]*(else)?[\s{]*", text[n - 1])
-    }
+    out = marked(text)
+    return {n: ran for n, ran in lines.items() if n not in out and (ran or not NOTHING_SAID.fullmatch(text[n - 1]))}
 
 
 def android(report: Path) -> dict[str, Lines]:

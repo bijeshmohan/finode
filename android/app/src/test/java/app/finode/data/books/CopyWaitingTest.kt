@@ -7,6 +7,7 @@ import app.finode.data.api.CategoryUpdate
 import app.finode.data.api.EntryForm
 import app.finode.data.api.EntryRow as FormLine
 import app.finode.data.api.EnvelopePartBody
+import app.finode.data.api.Forgive
 import app.finode.data.api.NewAccount
 import app.finode.data.api.NewCategory
 import app.finode.data.api.NewEnvelope
@@ -42,6 +43,8 @@ class CopyWaitingTest {
         var unread = false
         /** The server takes only newer versions of the app. */
         var tooOld = false
+        /** What the server answers a change it can't read. */
+        var unreadable: ApiError? = null
         val sent = mutableListOf<SyncSend>()
 
         override suspend fun read(epoch: String?, after: Long): SyncPage {
@@ -53,6 +56,7 @@ class CopyWaitingTest {
         override suspend fun send(change: SyncSend): SyncSent {
             if (tooOld) throw ApiError("Update finode to go on syncing.", 426, "app-too-old")
             if (cut) throw ApiError("no network", offline = true)
+            unreadable?.let { throw it }
             // As it goes over the wire.
             val text = json.encodeToString(SyncSend.serializer(), change)
             val answer = server.send(json.decodeFromString(SyncSend.serializer(), text))
@@ -517,6 +521,46 @@ class CopyWaitingTest {
             assertEquals("$sentBetween", emptyList<Waiting>(), phone.copy.waiting.value)
         }
         assertEquals("130.00", server.rows().lines.first { it.entryId == tea }.amount)
+    }
+
+    @Test
+    fun `what is let go with a contact who could not be added waits with them`() {
+        val phone = phone()
+        val gita = newId()
+        phone.line.cut = true
+        phone.make(AddContact(gita, NewContact("Gita")), OpenBalance(newId(), gita, "unused", OpeningBalance("receivable", "30", "2026-09-01")))
+        val gone = newId()
+        phone.make(LetGo(gone, gita, Forgive("receivable", "30", food, "2026-09-10")))
+        server.make(AddContact(newId(), NewContact("gita")))
+        phone.line.cut = false
+        assertTrue(phone.sync())
+        assertEquals(listOf(gita), phone.stuck.map { it.action.id })
+        assertEquals(3, phone.copy.waiting.value.size)
+        assertNull(phone.entry(gone))
+    }
+
+    @Test
+    fun `a change the server can't read is the person's to decide on, and any other trouble waits`() {
+        val phone = phone()
+        phone.line.unreadable = ApiError("Busy.", 503)
+        phone.make(Record(tea, spent("120")))
+        assertFalse(phone.sync())
+        assertEquals(emptyList<Waiting>(), phone.stuck)
+        phone.line.unreadable = ApiError("Please check what you entered.", 422)
+        assertTrue(phone.sync())
+        assertEquals("Please check what you entered.", phone.stuck.single().stuck!!.reason)
+    }
+
+    @Test
+    fun `a tag deleted here counts for what an entry was seen with`() {
+        val phone = phone()
+        phone.make(Record(tea, spent("120").copy(tags = listOf("trip"))))
+        val before = phone.copy.seen(tea)
+        phone.line.cut = true
+        phone.make(DeleteTag("trip"))
+        assertFalse(before == phone.copy.seen(tea))
+        assertEquals("tag:trip", phone.copy.waiting.value.last().action.id)
+        assertEquals(emptyList<String>(), phone.entry(tea)!!.tags)
     }
 
     /** An app too old for the server goes on as with no network: pages open, and what is done waits, never stuck. */

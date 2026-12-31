@@ -20,6 +20,20 @@ class EnvelopesTest {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
 
     @Test
+    fun everyLineOfTheRegisterSaysWhatItWas() {
+        fun line(kind: String, more: String = "") =
+            json.decodeFromString(EnvelopeLine.serializer(), """{"date": "2026-12-12", "kind": "$kind", "amount": "1", "balance": "1"$more}""").title
+        val food = ", \"other_name\": \"Food\""
+        val said = listOf(
+            "Filled from Unallocated" to line("fill"), "Back to Unallocated" to line("take_back"),
+            "Moved from Food" to line("move_in", food), "Moved to Food" to line("move_out", food), "Moved to Unallocated" to line("move_out"),
+            "Refund" to line("refund"), "Spent on credit" to line("reserved"), "Repaid" to line("repaid"), "Spent" to line("spend"),
+            "Taj" to line("refund", ", \"payee\": \"Taj\""), "Lunch" to line("spend", ", \"note\": \"Lunch\""),
+        )
+        for ((wanted, title) in said) assertEquals(wanted, title)
+    }
+
+    @Test
     fun theEnvelopesPageReads() {
         val v = json.decodeFromString(
             EnvelopesView.serializer(),
