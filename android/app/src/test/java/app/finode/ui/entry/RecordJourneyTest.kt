@@ -67,6 +67,27 @@ class RecordJourneyTest : Journey() {
     }
 
     @Test
+    fun `yen have no decimals`() {
+        books("JPY") { newAccount(NewAccount("Yucho", "assets.cash", balance = "9000")) }
+        add("Expense")
+        type("Amount", "150.75")
+        shows("150")
+        tap("From: Account")
+        tap("Yucho", part = true)
+        tap("Save")
+        said("Saved")
+        assertEquals("150.00", read { newest() }.row.amount)
+        tap("Accounts")
+        tap("Yucho", part = true)
+        tap("More")
+        tap("Edit")
+        type("Balance today", "8000.4")
+        tap("Save changes")
+        gone("Save changes")
+        assertEquals("850.00", read { newest() }.row.amount)
+    }
+
+    @Test
     fun `what is missing is said, one thing at a time`() {
         household()
         add("Expense")
@@ -421,11 +442,19 @@ class RecordJourneyTest : Journey() {
         shows("Yours ₹2,000")
         tap("With Asha", part = true)
         shows("Asha (you hold it for them)")
-        tap("Someone else received some of it for you")
+        // Ravi has no part of it, and half of it was paid to them.
+        tap("Shared with: Asha")
+        tap("Ravi")
+        tap("Done")
+        shows("Ravi received")
+        shows("Say each contact's part")
+        type("Amount", "1500")
+        shows("Ravi owes you")
         tap("Done")
         tap("Save")
         said("Saved")
         assertEquals("1000", read { contact(contactId("Asha")) }.payable.substringBefore("."))
+        assertEquals("1500", read { contact(contactId("Ravi")) }.receivable.substringBefore("."))
     }
 
     @Test

@@ -14,6 +14,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from ...config import settings
+from ...formatting import grouping_for, money, with_currency
 from ...limits import ensure_room
 from ...models.contact import Contact, Dealing
 from ...models.utils import utc_now
@@ -168,7 +169,7 @@ class ContactService:
             raise ContactArchivedError(f"'{contact.name}' is archived: restore the contact first!")
         return contact
 
-    def owed(self, contact_id: UUID) -> dict[str, object]:
+    def owed(self, contact_id: UUID) -> dict[str, Decimal]:
         """What the books say: `receivable` (they owe you) and `payable` (you owe them), and the same outside the budget
         (`receivable_outside`, `payable_outside`), counting entries dated ahead."""
         ids = self._account_ids(self._get(contact_id).id)
@@ -245,10 +246,14 @@ class ContactService:
     def _settled(self, contact: Contact) -> None:
         for owed, balance in self.owed(contact.id).items():
             if balance != 0:
+                code = self.accounts.currency().code
                 raise ContactInUseError(
-                    f"{contact.name} "
-                    + ("owes you" if owed.startswith(RECEIVABLE) else "is owed by you")
-                    + f" {balance:f}"
+                    (
+                        f"{contact.name} still owes you "
+                        if owed.startswith(RECEIVABLE)
+                        else f"You still owe {contact.name} "
+                    )
+                    + with_currency(money(balance, grouping_for(code)), code)
                     + (" outside the budget" if owed.endswith("_outside") else "")
                     + ": settle up first!"
                 )

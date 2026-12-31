@@ -560,10 +560,12 @@ class EnvelopeService:
         return [(e.id, e.name, balances[e.id]) for e in every if e.id in offered], parts
 
     def set_split(self, transaction_id: UUID, parts: list[EnvelopePart]) -> EnvelopeSplitRead:
-        """Make an entry's envelope split the given parts ([] takes it off), and save."""
+        """Make an entry's envelope split the given parts ([] takes it off), and save. An envelope it already uses may be
+        closed by now."""
         if self.tr.read(transaction_id) is None:
             raise EnvelopeError("transaction not found!")
-        self.tr.repost(transaction_id, self._splitter().check(self.tr.postings(transaction_id), parts))
+        used = {envelope_id for envelope_id, _ in self.er.spends_of([transaction_id]).get(transaction_id, [])}
+        self.tr.repost(transaction_id, self._splitter().check(self.tr.postings(transaction_id), parts, keep=used))
         self.tr.edits.note(transaction_id)
         self.er.db.commit()
         return self.split(transaction_id)

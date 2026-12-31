@@ -162,7 +162,7 @@ struct AccountScreen: View {
             }
         }
         .bigTitle()
-        .sheet(isPresented: $editing) { AccountSheet(api: api, accountId: id) { reread += 1; changed() } }
+        .sheet(isPresented: $editing) { AccountSheet(api: api, books: books, accountId: id) { reread += 1; changed() } }
         .sheet(isPresented: $recording) {
             AddScreen(api: api, books: books, ask: ["account": id]) {
                 recording = false

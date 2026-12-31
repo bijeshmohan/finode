@@ -3,16 +3,18 @@ import SwiftUI
 /// A new account.
 struct NewAccountSheet: View {
     let api: Api
+    let books: Books
     /// The type it starts on; empty: none yet.
     var type = ""
     let done: () -> Void
-    var body: some View { AccountSheet(api: api, startType: type, done: done) }
+    var body: some View { AccountSheet(api: api, books: books, startType: type, done: done) }
 }
 
 /// The account form: a new account picks its type (kept for good: it decides the budget); editing keeps it. A name, a
 /// note, what is in it or owed today (a change is recorded as an adjustment), and a card's bill days and rounding.
 struct AccountSheet: View {
     let api: Api
+    let books: Books
     var accountId: String? = nil
     var startType = ""
     let done: () -> Void
@@ -20,7 +22,7 @@ struct AccountSheet: View {
     var body: some View {
         ActionSheet {
             Loaded(key: "account-form-\(accountId ?? "")", fresh: true, load: { try await api.accountForm(accountId: accountId) }) { (form: AccountFormView) in
-                AccountFields(api: api, form: form, accountId: accountId, startType: startType, done: done)
+                AccountFields(api: api, books: books, form: form, accountId: accountId, startType: startType, done: done)
             }
         }
     }
@@ -28,6 +30,7 @@ struct AccountSheet: View {
 
 private struct AccountFields: View {
     let api: Api
+    let books: Books
     let form: AccountFormView
     let accountId: String?
     let done: () -> Void
@@ -40,8 +43,9 @@ private struct AccountFields: View {
     @State private var rounding: String
     private let startBalance: String
 
-    init(api: Api, form: AccountFormView, accountId: String?, startType: String, done: @escaping () -> Void) {
+    init(api: Api, books: Books, form: AccountFormView, accountId: String?, startType: String, done: @escaping () -> Void) {
         self.api = api
+        self.books = books
         self.form = form
         self.accountId = accountId
         self.done = done
@@ -101,7 +105,7 @@ private struct AccountFields: View {
                 TextField("Note", text: $details, axis: .vertical)
             }
             Section {
-                AmountRow(title: owed ? "Amount you owe now" : "Balance today", amount: $balance)
+                AmountRow(title: owed ? "Amount you owe now" : "Balance today", amount: $balance, books: books)
             } footer: {
                 if form.editing { Text("A new balance is recorded as an adjustment.") }
             }

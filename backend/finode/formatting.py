@@ -38,3 +38,17 @@ def money(value: Decimal | str | None, style: str) -> str:
     whole, _, fraction = text.partition(".")
     decimals = f".{fraction}" if fraction.strip("0") else ""
     return f"{sign}{group_digits(whole, style)}{decimals}"
+
+
+# The only currency whose sign the apps draw in front; the others are written with their code.
+SYMBOLS = {"INR": "₹"}
+# A narrow space between a minus and the ₹, which never breaks a line (lib/money.ts, `SIGN_GAP`).
+SIGN_GAP = "\u202f"
+
+
+def with_currency(text: str, code: str) -> str:
+    """The currency beside an amount, as the apps write it: ₹1,200, −5 USD."""
+    symbol = SYMBOLS.get(code)
+    if symbol is None:
+        return f"{text} {code}"
+    return f"−{SIGN_GAP}{symbol}{text[1:]}" if text.startswith("−") else symbol + text

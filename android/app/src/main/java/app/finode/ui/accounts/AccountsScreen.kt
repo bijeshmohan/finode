@@ -71,7 +71,7 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var showClosed by rememberSaveable { mutableStateOf(false) }
     var explaining by remember { mutableStateOf(false) }
-    adding?.let { type -> NewAccountSheet(api, { adding = null }, done, startType = type.ifEmpty { null }) }
+    adding?.let { type -> NewAccountSheet(api, books, { adding = null }, done, startType = type.ifEmpty { null }) }
     Loaded(changes, load = { api.accounts() }, modifier = modifier) { v: AccountsView ->
         val t = LocalTokens.current
         PageList(

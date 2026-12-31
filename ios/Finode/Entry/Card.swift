@@ -35,6 +35,8 @@ struct EntryCard: Equatable {
     /// A bill shared (or no longer) after its rows were filled in shows them scaled from it, and keeps what was typed, so
     /// that taking the contacts off brings it back.
     var typedFor: [Part: String] = [:]
+    /// How many decimals the currency has.
+    var places = 2
 
     subscript(part: Part) -> [CardRow] {
         get {
@@ -162,18 +164,18 @@ private func figure(_ text: String?) -> Decimal { Decimal(string: text ?? "", lo
 private func text(_ value: Decimal) -> String { NSDecimalNumber(decimal: value).description(withLocale: Locale(identifier: "en_US_POSIX")) }
 
 /// An amount as the keypad would have typed it: "120.00000000" is "120".
-func typedAmount(_ value: String?) -> String {
-    let clean = cleanAmount(value ?? "", places: 2)
-    return clean.hasSuffix(".00") ? String(clean.dropLast(3)) : clean
+func typedAmount(_ value: String?, places: Int) -> String {
+    let parts = cleanAmount(value ?? "", places: places).split(separator: ".", omittingEmptySubsequences: false)
+    return parts.dropFirst().allSatisfy { $0.allSatisfy { $0 == "0" } } ? String(parts[0]) : parts.joined(separator: ".")
 }
 
 /// The rows an entry starts with. What no picker offers is not chosen (a line on plain Expenses waits for its category).
 /// Several rows keep their amounts, the last following the total when together they are all of `whole`.
-func startRows(_ rows: [FormRow], whole: String? = nil, offers: (String) -> Bool) -> [CardRow] {
+func startRows(_ rows: [FormRow], whole: String? = nil, places: Int, offers: (String) -> Bool) -> [CardRow] {
     let chosen = rows.filter { $0.choice.map(offers) == true }
     let all = whole.map { figure($0) == chosen.map { figure($0.amount) }.total() } ?? (chosen.count == rows.count)
     return chosen.enumerated().map { index, row in
-        CardRow(choice: row.choice!, amount: all && index == chosen.count - 1 ? "" : typedAmount(row.amount), postsOn: row.postedOn)
+        CardRow(choice: row.choice!, amount: all && index == chosen.count - 1 ? "" : typedAmount(row.amount, places: places), postsOn: row.postedOn)
     }
 }
 
@@ -190,10 +192,10 @@ private func laid(_ rows: [CardRow], _ whole: String) -> [LaidRow] {
 
 /// `rows` typed for `from`, in the same proportions for `to`. Amounts that were all of it are all of it again: the last
 /// takes what rounding leaves.
-private func scaled(_ rows: [CardRow], _ from: Decimal, _ to: Decimal) -> [CardRow] {
+private func scaled(_ rows: [CardRow], _ from: Decimal, _ to: Decimal, places: Int) -> [CardRow] {
     func rounded(_ value: Decimal) -> Decimal {
         var before = value, after = Decimal()
-        NSDecimalRound(&after, &before, 2, .plain)
+        NSDecimalRound(&after, &before, places, .plain)
         return after
     }
     var parts = rows.map { $0.typed ? rounded(figure($0.amount) * to / from) : nil }
@@ -206,7 +208,7 @@ private func scaled(_ rows: [CardRow], _ from: Decimal, _ to: Decimal) -> [CardR
         var now = row
         // "333.30", as it would have been typed.
         let digits = text(part).split(separator: ".")
-        now.amount = String(digits[0]) + (digits.count > 1 ? "." + String(digits[1]).padding(toLength: 2, withPad: "0", startingAt: 0) : "")
+        now.amount = String(digits[0]) + (digits.count > 1 ? "." + String(digits[1]).padding(toLength: places, withPad: "0", startingAt: 0) : "")
         return now
     }
 }
@@ -223,7 +225,7 @@ func layOut(_ card: EntryCard, _ groups: [PickGroup], bill: BillShare? = nil, ou
         let base = figure(card.typedFor[part] ?? entire), now = figure(whole)
         guard base != now, base > 0, now > 0, card[part].contains(where: \.typed) else { return laid(card[part], whole) }
         moved.insert(part)
-        return laid(scaled(card[part], base, now), whole)
+        return laid(scaled(card[part], base, now, places: card.places), whole)
     }
     func side(_ part: Part) -> [LaidRow] { part == category ? rows(part, whole(part), card.total) : laid(card[part], card.total) }
     let from = side(.from), to = side(.to)

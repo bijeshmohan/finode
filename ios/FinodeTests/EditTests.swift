@@ -58,7 +58,7 @@ final class EditTests: XCTestCase {
         let card = started(shared)
         XCTAssertEqual(card.from.map(\.choice), ["salary"])
         XCTAssertEqual(card.to.map(\.choice), ["bank"])
-        XCTAssertEqual(startIncome(shared), IncomeStart(contacts: ["asha", "ravi"], parts: ["asha": "400", "ravi": "0"], received: ["ravi": "100"]))
+        XCTAssertEqual(startIncome(shared), IncomeStart(contacts: ["asha", "ravi"], parts: ["asha": "400", "ravi": ""], received: ["ravi": "100"]))
     }
 
     func testPayingABillStartsAsATransferToTheCardWithTheBill() {

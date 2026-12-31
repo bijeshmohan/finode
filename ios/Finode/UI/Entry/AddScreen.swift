@@ -56,7 +56,7 @@ extension AddScreen {
     @ViewBuilder fileprivate func editor(_ view: EntryFormView) -> some View {
         let reload = { attempt += 1 }
         if let editId {
-            switch editStart(view) {
+            switch editStart(view, places: books.places) {
             case .ready:
                 EntryEditor(api: api, books: books, form: view, editId: editId, seen: seen, onSaved: onSaved, reload: reload)
             case .elsewhere(let why):
@@ -105,7 +105,7 @@ private struct EntryEditor: View {
         self.seen = seen
         self.onSaved = onSaved
         self.reload = reload
-        var card = started(form)
+        var card = started(form, places: books.places)
         // The kind picked from the + sheet wins over the one a blank form names (the bug Bijesh hit twice, 2026-12-13).
         if let startKind, editId == nil { card.turn(startKind, form.groups) }
         _card = State(initialValue: card)
@@ -633,7 +633,7 @@ private struct EntryEditor: View {
             reload()
         }
         switch what.what {
-        case "account": NewAccountSheet(api: api, done: done)
+        case "account": NewAccountSheet(api: api, books: books, done: done)
         case "envelope": EnvelopeFormSheet(api: api, startName: what.name, done: done)
         default: NewCategorySheet(api: api, tab: what.what, startName: what.name, done: done)
         }
@@ -815,12 +815,12 @@ private struct EntryEditor: View {
             Text(name)
             Spacer()
             TextField("Amount", text: text)
-                .keyboardType(.decimalPad)
+                .keyboardType(amountPad(books.places))
                 .font(.figure(.callout))
                 .multilineTextAlignment(.trailing)
                 .frame(width: 110)
                 .onChange(of: text.wrappedValue) { _, typed in
-                    let clean = cleanAmount(typed, places: 2)
+                    let clean = cleanAmount(typed, places: books.places)
                     if clean != typed { text.wrappedValue = clean }
                 }
         }

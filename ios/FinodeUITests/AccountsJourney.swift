@@ -67,7 +67,7 @@ final class AccountsJourney: Journey {
         shows("Delete Wallet?")
         tap("Cancel")
         tap("More", "Delete", "Delete")
-        shows("account has postings", part: true)
+        shows("has entries, so it can't be deleted", part: true)
         back()
         tap("Visa", part: true)
         tap("More", "Close")

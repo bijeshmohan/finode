@@ -51,6 +51,8 @@ internal fun AmountField(
     prefix: String = "",
     /** Whether [placeholder] is a figure that holds, and not a hint. */
     settled: Boolean = false,
+    /** How many decimals it can have: the currency's, unless it is not money (a percentage). */
+    places: Int = books.places,
     onFocus: () -> Unit = {},
     /** What the pad's own Next does; none: it says Done. */
     onNext: (() -> Unit)? = null,
@@ -62,12 +64,12 @@ internal fun AmountField(
     LaunchedEffect(wanted) { if (wanted) focus.requestFocus() }
     BasicTextField(
         value = value,
-        onValueChange = { onChange(typedInto(value, it)) },
+        onValueChange = { onChange(typedInto(value, it, places)) },
         singleLine = true,
         textStyle = style,
         cursorBrush = SolidColor(t.text),
         visualTransformation = remember(books.grouping, prefix) { Grouped(books.grouping, prefix) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (onNext == null) ImeAction.Done else ImeAction.Next),
+        keyboardOptions = KeyboardOptions(keyboardType = amountPad(places), imeAction = if (onNext == null) ImeAction.Done else ImeAction.Next),
         keyboardActions = KeyboardActions(onDone = { manager.clearFocus() }, onNext = { onNext?.invoke() }),
         modifier = modifier
             .width(IntrinsicSize.Max)

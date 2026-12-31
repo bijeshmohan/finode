@@ -18,6 +18,7 @@ import app.finode.data.api.Api
 import app.finode.data.api.NewAccount
 import app.finode.ui.components.ActionSheet
 import app.finode.ui.components.DayField
+import app.finode.ui.components.Books
 import app.finode.ui.components.Done
 import app.finode.ui.components.KindToggle
 import app.finode.ui.components.LocalTokens
@@ -29,23 +30,23 @@ import app.finode.ui.entry.FilledField
 
 /** A new account. */
 @Composable
-fun NewAccountSheet(api: Api, onDismiss: () -> Unit, done: Done, startType: String? = null) = AccountSheet(api, onDismiss, done, startType = startType)
+fun NewAccountSheet(api: Api, books: Books, onDismiss: () -> Unit, done: Done, startType: String? = null) = AccountSheet(api, books, onDismiss, done, startType = startType)
 
 /**
  * The account form: a new account picks its type (kept for good: it decides the budget); editing keeps it. A name, a
  * note, what is in it or owed today (a change is recorded as an adjustment), and a card's bill days and rounding.
  */
 @Composable
-fun AccountSheet(api: Api, onDismiss: () -> Unit, done: Done, accountId: String? = null, startType: String? = null) {
+fun AccountSheet(api: Api, books: Books, onDismiss: () -> Unit, done: Done, accountId: String? = null, startType: String? = null) {
     ActionSheet(if (accountId == null) "New account" else "Edit account", onDismiss) {
         SheetData("account-form-$accountId", load = { api.accountForm(accountId) }) { form: AccountFormView ->
-            AccountFields(api, form, accountId, startType, onDismiss, done)
+            AccountFields(api, books, form, accountId, startType, onDismiss, done)
         }
     }
 }
 
 @Composable
-private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, startType: String?, onDismiss: () -> Unit, done: Done) {
+private fun AccountFields(api: Api, books: Books, form: AccountFormView, accountId: String?, startType: String?, onDismiss: () -> Unit, done: Done) {
     val t = LocalTokens.current
     var type by rememberSaveable { mutableStateOf(form.type ?: startType) }
     var name by rememberSaveable { mutableStateOf(form.name) }
@@ -70,7 +71,7 @@ private fun AccountFields(api: Api, form: AccountFormView, accountId: String?, s
     )
     FilledField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     FilledField(details, { details = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
-    MoneyField(balance, { balance = it }, if (owed) "Amount you owe now" else "Balance today")
+    MoneyField(balance, { balance = it }, if (owed) "Amount you owe now" else "Balance today", books)
     if (form.editing) Text("A new balance is recorded as an adjustment.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
     if (card) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

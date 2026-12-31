@@ -61,6 +61,8 @@ struct Books {
     let today: String
     let currency: String?
     var grouping: Grouping { Finode.grouping(for: currency) }
+    /// How many decimals an amount of it can have: none for yen, three for a Kuwaiti dinar.
+    var places: Int { Currencies.places(currency) }
 
     /// The same books once the day is `day`; nil while it still is `today`.
     func on(_ day: String) -> Books? { day == today ? nil : Books(today: day, currency: currency) }

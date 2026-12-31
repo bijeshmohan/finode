@@ -354,7 +354,7 @@ struct ContactFormSheet: View {
                             Text("You owe them").tag("payable")
                         }
                         .pickerStyle(.segmented)
-                        AmountRow(title: "Amount", amount: $amount)
+                        AmountRow(title: "Amount", amount: $amount, books: books)
                         if !amount.isEmpty { DatePicker("Since", selection: $since, displayedComponents: .date) }
                     }
                 }
@@ -436,7 +436,7 @@ private struct OpeningFields: View {
             let date = Day(local: since).iso, text = note.trimmingCharacters(in: .whitespacesAndNewlines)
             if let transactionId {
                 let change = OpeningChange(direction: direction == form.direction ? nil : direction,
-                                           amount: amount == cleanAmount(form.amount ?? "", places: 2) ? nil : amount,
+                                           amount: amount == cleanAmount(form.amount ?? "", places: books.places) ? nil : amount,
                                            date: date == form.date ? nil : date, description: text == form.description ? nil : text)
                 try await api.updateOpening(transactionId, change, seen: seen)
             } else {
@@ -461,7 +461,7 @@ private struct OpeningFields: View {
                 } else if outside {
                     Text("Outside the budget.").foregroundStyle(Tokens.muted)
                 }
-                AmountRow(title: "Amount", amount: $amount)
+                AmountRow(title: "Amount", amount: $amount, books: books)
                 DatePicker("Since", selection: $since, displayedComponents: .date)
                 TextField("Note (optional)", text: $note, axis: .vertical)
             } footer: {
@@ -477,7 +477,7 @@ private struct OpeningFields: View {
             guard !started else { return }
             started = true
             direction = form.direction
-            amount = cleanAmount(form.amount ?? "", places: 2)
+            amount = cleanAmount(form.amount ?? "", places: books.places)
             note = form.description
             outside = form.outside ?? false
             if let day = Day(form.date) { since = day.localDate }
@@ -537,7 +537,7 @@ private struct ForgiveFields: View {
                                                                 outside: outside))
                    }, done: done) {
             Section {
-                AmountRow(title: "Amount", amount: $amount)
+                AmountRow(title: "Amount", amount: $amount, books: books)
                 if !outside {
                     PickRow(title: theyOwe ? "Spent as" : "Earned as", groups: form.categories, books: books, selection: $category)
                 }
@@ -556,7 +556,7 @@ private struct ForgiveFields: View {
         .onAppear {
             guard !started else { return }
             started = true
-            amount = cleanAmount(form.owed, places: 2)
+            amount = cleanAmount(form.owed, places: books.places)
             if let d = Day(form.date) { day = d.localDate }
         }
     }

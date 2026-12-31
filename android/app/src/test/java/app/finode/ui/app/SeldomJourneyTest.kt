@@ -57,6 +57,31 @@ class SeldomJourneyTest : Journey() {
     }
 
     @Test
+    fun `a closed category and envelope keep their names in the split`() {
+        household {
+            spend("Taj", "900", envelope = "Food")
+            deleteCategory(categoryId("Dining"))
+            deleteEnvelope(envelopeId("Food"))
+        }
+        start()
+        tap("Transactions")
+        tap("Taj", part = true)
+        tap("Food", part = true)
+        shows("Envelope 1: Food")
+        shows("All ₹900 is in envelopes")
+        type("Amount", "800")
+        tap("Save")
+        gone("Save")
+        assertEquals(listOf("Food" to "800.00"), read { newest() }.envelopes?.parts?.map { it.name to it.amount })
+        tap("Dining", part = true)
+        shows("Category 1: Dining")
+        type("Amount", "600")
+        tap("Save")
+        gone("Save")
+        assertEquals(listOf("Dining" to "600.00"), read { newest() }.categories?.parts?.map { it.name to it.amount })
+    }
+
+    @Test
     fun `related entries are on the slip and lead to each other`() {
         household {
             spend("Taj", "900")

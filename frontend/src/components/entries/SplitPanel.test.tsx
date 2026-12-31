@@ -125,7 +125,10 @@ describe("saving a split", () => {
         categories={{
           ...categories,
           kind: "income",
-          parts: [{ category_id: "food", name: "Food", icon: "utensils", amount: "5.00" }],
+          parts: [
+            { category_id: "food", name: "Food", icon: "utensils", amount: "5.00" },
+            { category_id: "old", name: "Old", icon: "utensils", amount: "2.00" },
+          ],
         }}
         envelopes={envelopes}
         onDone={onDone}
@@ -133,12 +136,19 @@ describe("saving a split", () => {
       answers,
     );
     expect(await screen.findByText(/3,000 came in$/)).toBeInTheDocument();
+    // One closed since stays in the split, and is offered to no other entry.
+    expect(screen.getByLabelText("Amount for Old")).toHaveValue("2.00");
     expect(screen.queryByRole("button", { name: "Add a category" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
-    expect(await sent(fetch)?.clone().json()).toEqual({ parts: [{ category_id: "food", amount: "5.00" }] });
+    expect(await sent(fetch)?.clone().json()).toEqual({
+      parts: [
+        { category_id: "food", amount: "5.00" },
+        { category_id: "old", amount: "2.00" },
+      ],
+    });
   });
 
   it("sends the envelopes, each with what is in it", async () => {
@@ -151,7 +161,10 @@ describe("saving a split", () => {
         envelopes={{
           ...envelopes,
           direction: "in",
-          parts: [{ envelope_id: "fun", name: "Fun", amount: "20.00", balance: "0" }],
+          parts: [
+            { envelope_id: "fun", name: "Fun", amount: "20.00", balance: "0" },
+            { envelope_id: "shut", name: "Shut", amount: "1.00", balance: "0.00" },
+          ],
         }}
         onDone={onDone}
       />,
@@ -163,7 +176,12 @@ describe("saving a split", () => {
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
-    expect(await sent(fetch)?.clone().json()).toEqual({ parts: [{ envelope_id: "fun", amount: "20.00" }] });
+    expect(await sent(fetch)?.clone().json()).toEqual({
+      parts: [
+        { envelope_id: "fun", amount: "20.00" },
+        { envelope_id: "shut", amount: "1.00" },
+      ],
+    });
   });
 
   it.each([

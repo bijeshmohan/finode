@@ -40,6 +40,7 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
     hdfc, visa, fund, loan = (accounts[n] for n in ("HDFC", "Visa", "Index fund", "Home Loan"))
     food, groceries, emi, salary, rent = (accounts[n] for n in ("Food", "Groceries", "EMI", "Salary", "Rent"))
     shop, home, spare = envelopes["Shop"], envelopes["Home"], envelopes["Spare"]
+    alice = next(c["id"] for c in rows["contacts"] if c["name"] == "Alice")
 
     def form(kind: str, to: list, source: list, **extra) -> dict:
         lines = [(side, *line) for side, side_lines in (("debit", to), ("credit", source)) for line in side_lines]
@@ -113,8 +114,12 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("money outside the budget", record("interest", "expense", [(emi, "12.34")], [(loan, "12.34")])),
         ("an entry dated ahead", record("ahead", "expense", [(food, "60")], [(hdfc, "60")], date="2026-09-20")),
         ("two sides that differ", record("uneven", "expense", [(food, "60")], [(hdfc, "50")])),
+        ("half a paisa", record("fine", "expense", [(food, "10.005")], [(hdfc, "10.005")])),
+        ("half a paisa in a category", sort("categories", tea, (food, "10.005"))),
+        ("half a paisa in an envelope", sort("envelopes", tea, (shop, "10.005"))),
         ("one the web made", change(old, "expense", [(groceries, "260")], [(visa, "260")], payee="DMart")),
         ("filling an envelope", move("fill", "1000", to=home)),
+        ("half a paisa into one", move("fine", "10.005", to=home)),
         ("from one envelope to another", move("between", "250.25", to=shop, source=home, note="Party")),
         ("back to Unallocated", move("back", "100", source=home)),
         ("more than it holds", move("too much", "100000", source=home)),
@@ -146,6 +151,7 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("only its capitals change", on_account("change_account", axis, entry="unused", change={"name": "AXIS bank"})),
         ("what is in it is put right: less", on_account("change_account", axis, entry="axis less", change={"balance": "1000"})),
         ("what is owed is put right: more, on an earlier day", on_account("change_account", amex, "2026-09-09", "amex more", change={"balance": "950.25"})),
+        ("a balance of half a paisa", on_account("change_account", axis, entry="unused", change={"balance": "1000.005"})),
         ("a balance that is right already", on_account("change_account", amex, "2026-09-09", "unused", change={"balance": "950.25"})),
         ("its bill days and rounding", on_account("change_account", amex, entry="unused", change={"statement_day": 10, "due_day": 30, "bill_rounding": "up"})),
         ("bill days on a bank account", on_account("change_account", axis, entry="unused", change={"statement_day": 10, "due_day": 30})),
@@ -170,6 +176,8 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("removing one with entries closes it", remove(gym)),
         ("removing one without deletes it", remove(books_)),
         ("spending on a closed one", record("late", "expense", [(gym, "1")], [(hdfc, "1")])),
+        ("less of what is on the closed one", sort("categories", _id("squat"), (gym, "30"))),
+        ("the closed one on another entry", sort("categories", lunch, (gym, "1"))),
         ("bringing it back", {"do": "reopen_category", "id": gym}),
         ("a new envelope", on_envelope("add_envelope", pets, envelope={"name": "Pets", "details": "Food and vet"})),
         ("another", on_envelope("add_envelope", taxi, envelope={"name": "Taxi"})),
@@ -183,6 +191,8 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("into a closed one", on_envelope("merge_envelope", pets, into=spare)),
         ("one becomes part of the other", on_envelope("merge_envelope", taxi, into=pets)),
         ("removing one with money in it closes it", shut(pets, "pets shut")),
+        ("less of an entry that has the closed one already", sort("envelopes", _id("vet"), (pets, "70"))),
+        ("the closed one on another entry", sort("envelopes", lunch, (pets, "1"))),
         ("removing a new one deletes it", on_envelope("add_envelope", taxi, envelope={"name": "Taxi"})),
         ("and it is gone", shut(taxi, "taxi shut")),
         ("a tag's new name", {"do": "rename_tag", "tag": "weekly-shop", "name": "Big Shop"}),
@@ -196,6 +206,10 @@ def _steps(rows: dict[str, list[dict]]) -> list[tuple[str, dict]]:
         ("without a last name", {"do": "settings", "change": {"last_name": " "}}),
         ("another currency", {"do": "settings", "change": {"default_currency": "USD"}}),
         ("the types in another order", {"do": "settings", "change": {"account_type_order": ["assets.cash", "liabilities.loan", "liabilities.cards", "assets.investment"]}}),
+        ("a currency without decimals", {"do": "settings", "change": {"default_currency": "JPY"}}),
+        ("an amount with some", record("yen", "expense", [(food, "1.50")], [(hdfc, "1.50")])),
+        ("and without", record("yen", "expense", [(food, "150")], [(hdfc, "150")])),
+        ("lending to a contact with some", record("yen lent", "transfer", [(alice, "1.50")], [(hdfc, "1.50")])),
     ]  # fmt: skip
 
 

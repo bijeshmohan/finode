@@ -43,7 +43,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
         is SortCategories -> sortCategories(the(action.id), action.parts)
         is SortEnvelopes -> {
             val entry = the(action.id)
-            post(rows, entry, linesOf(entry.id), checked(linesOf(entry.id), action.parts))
+            post(rows, entry, linesOf(entry.id), checked(linesOf(entry.id), action.parts, keep = spends(entry.id).keys))
         }
         is MoveMoney -> move(action.id, action.move)
         is OnBooks -> Keeping(rows, now, today).make(action)
@@ -76,6 +76,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
     private fun write(entry: EntryRow, form: EntryForm): Rows {
         val before = linesOf(entry.id)
         val lines = kept(entry.id, form.rows, before)
+        lines.forEach { checkPlaces(BigDecimal(it.amount)) }
         val spent = spends(entry.id)
         val parts = when {
             form.envelopes != null -> checked(lines, form.envelopes, keep = spent.keys)
@@ -116,6 +117,12 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
             val line = taken[i] ?: LineRow(newId(), entryId, targets[i], row.side, row.amount, created = moment(i + 1))
             line.copy(side = row.side, amount = amounts[i].money(), postedOn = row.postedOn)
         }
+    }
+
+    /** An amount may have no more decimals than the currency has (rupees 2, yen 0). */
+    private fun checkPlaces(amount: BigDecimal) {
+        val currency = rows.profile.currency
+        if (tooFine(amount, currency)) throw Refused("$currency amounts can have at most ${decimalsOf(currency)} decimal places!")
     }
 
     private fun root(name: String) = rows.accounts.first { it.parentId == null && it.name == name }.id
@@ -167,6 +174,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
             if (category.closedOn != null && sorted.none { it.accountId == category.id }) {
                 throw Refused("'${category.name}' is closed: restore it first, or choose another!")
             }
+            checkPlaces(BigDecimal(part.amount))
         }
         val total = sorted.fold(ZERO) { sum, l -> sum + BigDecimal(l.amount) }
         val held = parts.fold(ZERO) { sum, p -> sum + BigDecimal(p.amount) }
@@ -224,7 +232,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
     }
 
     /** The parts as they are kept. [keep]: envelopes the entry already uses, which may be closed by now. */
-    private fun checked(lines: List<LineRow>, parts: List<EnvelopePartBody>, keep: Set<String> = emptySet()): Map<String, BigDecimal> {
+    private fun checked(lines: List<LineRow>, parts: List<EnvelopePartBody>, keep: Set<String>): Map<String, BigDecimal> {
         val flow = flow(lines)
         val merged = parts.groupBy({ it.envelopeId }, { BigDecimal(it.amount) }).mapValues { (_, all) -> all.fold(ZERO, BigDecimal::add) }
         if (merged.isNotEmpty() && flow.signum() == 0) {
@@ -234,6 +242,8 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
             val envelope = envelopes[id]?.takeIf { it.systemKey == null } ?: throw Refused("envelope not found!")
             if (envelope.closedOn != null && id !in keep) throw Refused("'${envelope.name}' is closed: reopen it to use it!")
             if (amount.signum() <= 0) throw Refused("an envelope's part must be more than zero!")
+            val currency = rows.profile.currency
+            if (tooFine(amount, currency)) throw Refused("amounts can have at most ${decimalsOf(currency)} decimal places!")
         }
         val total = merged.values.fold(ZERO, BigDecimal::add)
         if (total > flow.abs()) {
@@ -280,6 +290,7 @@ internal class Changing(private val rows: Rows, private val now: Instant, privat
         }
         val amount = form.amount.toBigDecimalOrNull() ?: ZERO
         if (amount.signum() <= 0) throw Refused("the amount must be positive!")
+        checkPlaces(amount)
         if (form.from != null && !form.allowShort) {
             val held = spare(form.from, maxOf(form.date, today))
             if (amount > held) {

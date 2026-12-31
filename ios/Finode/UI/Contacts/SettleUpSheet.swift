@@ -30,7 +30,7 @@ struct SettleUpSheet: View {
                     try await api.settle(contact.id, theyPay: theyOwe, amount: amount, accountId: account)
                 }, done: done) {
                     Section {
-                        AmountRow(title: "Amount", amount: $amount)
+                        AmountRow(title: "Amount", amount: $amount, books: books)
                         PickRow(title: theyOwe ? "Paid into" : "Paid from", groups: groups, books: books, selection: $account)
                     } footer: {
                         Text((theyOwe ? "\(contact.name) pays you back" : "You pay \(contact.name) back") + ". All of it is \(money(net, books)).")
@@ -38,6 +38,6 @@ struct SettleUpSheet: View {
                 }
             }
         }
-        .onAppear { if amount.isEmpty { amount = startAmount(net) } }
+        .onAppear { if amount.isEmpty { amount = startAmount(net, places: books.places) } }
     }
 }

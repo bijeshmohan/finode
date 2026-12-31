@@ -271,7 +271,7 @@ fun AccountScreen(api: Api, books: Books, id: String, changes: Int, modifier: Mo
             )
         }
     }
-    if (editing) AccountSheet(api, { editing = false }, done, accountId = id)
+    if (editing) AccountSheet(api, books, { editing = false }, done, accountId = id)
 }
 
 /** What went in and out of it in the month. */

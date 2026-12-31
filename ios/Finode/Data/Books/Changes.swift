@@ -192,7 +192,7 @@ struct Changing {
         case .envelopes(let id, _, let parts):
             let entry = try the(id)
             let lines = lines(of: id)
-            return try post(rows, entry, lines, try checked(lines, parts))
+            return try post(rows, entry, lines, try checked(lines, parts, keep: Set(spends(id).map(\.id))))
         case .move(let id, let form): return try move(id, form)
         case .books(let action): return try Keeping(rows: rows, now: now, today: today).make(action)
         case .contacts(let action): return try contacts.make(action)
@@ -254,6 +254,7 @@ struct Changing {
 
     private func write(_ entry: KeptEntry, _ form: EntryForm) throws -> Rows {
         let lines = try kept(entry.id, form.rows, before: lines(of: entry.id))
+        for line in lines { try checkPlaces(amountValue(line.amount)) }
         let spent = spends(entry.id)
         let parts: [Part]
         if let chosen = form.envelopes {
@@ -301,6 +302,12 @@ struct Changing {
             line.postedOn = form[i].postedOn
             return line
         }
+    }
+
+    /// An amount may have no more decimals than the currency has (rupees 2, yen 0).
+    private func checkPlaces(_ amount: Decimal) throws {
+        let currency = rows.profile.currency ?? "INR"
+        if Currencies.tooFine(amount, currency) { throw Refused("\(currency) amounts can have at most \(Currencies.places(currency)) decimal places!") }
     }
 
     private func root(_ name: String) throws -> String {
@@ -369,6 +376,7 @@ struct Changing {
             if category.closedOn != nil, !sorted.contains(where: { $0.accountId == category.id }) {
                 throw Refused("'\(category.name)' is closed: restore it first, or choose another!")
             }
+            try checkPlaces(amountValue(part.amount))
         }
         let total = sorted.map { amountValue($0.amount) }.total(), held = parts.map { amountValue($0.amount) }.total()
         if held > total { throw Refused("the categories hold \(Changing.plain(held)) but the entry is \(Changing.plain(total))!") }
@@ -426,7 +434,7 @@ struct Changing {
     }
 
     /// The parts as they are kept. `keep`: envelopes the entry already uses, which may be closed by now.
-    private func checked(_ lines: [KeptLine], _ parts: [EnvelopePartBody], keep: Set<String> = []) throws -> [Part] {
+    private func checked(_ lines: [KeptLine], _ parts: [EnvelopePartBody], keep: Set<String>) throws -> [Part] {
         let flow = flow(lines)
         let merged = grouped(parts, by: \.envelopeId).map { Part(id: $0.key, amount: $0.items.map { amountValue($0.amount) }.total()) }
         if !merged.isEmpty, flow == 0 {
@@ -436,6 +444,8 @@ struct Changing {
             guard let envelope = envelopes[part.id], envelope.systemKey == nil else { throw Refused("envelope not found!") }
             if envelope.closedOn != nil, !keep.contains(part.id) { throw Refused("'\(envelope.name)' is closed: reopen it to use it!") }
             if part.amount <= 0 { throw Refused("an envelope's part must be more than zero!") }
+            let currency = rows.profile.currency
+            if Currencies.tooFine(part.amount, currency) { throw Refused("amounts can have at most \(Currencies.places(currency)) decimal places!") }
         }
         let total = merged.map(\.amount).total()
         if total > abs(flow) {
@@ -482,6 +492,7 @@ struct Changing {
             if envelope.closedOn != nil, end == to { throw Refused("'\(envelope.name)' is closed: reopen it to put money in!") }
         }
         guard let amount = Changing.value(form.amount), amount > 0 else { throw Refused("the amount must be positive!") }
+        try checkPlaces(amount)
         if let from, form.allowShort != true {
             let held = spare(from, max(form.date, today))
             if amount > held {

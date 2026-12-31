@@ -24,7 +24,7 @@ struct AccountsScreen: View {
                 Button { adding = NewAccountOf(type: "") } label: { Image(systemName: "plus") }.accessibilityLabel("New account")
             }
         }
-        .sheet(item: $adding) { NewAccountSheet(api: api, type: $0.type, done: changed) }
+        .sheet(item: $adding) { NewAccountSheet(api: api, books: books, type: $0.type, done: changed) }
     }
 
     private func first(_ v: AccountsView) -> some View {

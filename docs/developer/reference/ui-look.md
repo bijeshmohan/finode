@@ -13,7 +13,7 @@ How the finode app (`frontend/`, React + TypeScript + Vite) is built and how it 
 
 ## Amount fields
 
-`AmountField` and `lib/amount.ts`: as it is typed or pasted an amount keeps only digits, commas and **one** decimal point (none for a currency without decimals), and no more decimals than the currency keeps (rupees 2, yen 0); zeros in front are dropped. When the field is left it is written out whole (`tidyAmount`: `1.` is 1.00, `.5` is 0.50; empty stays empty). The server checks again (`check_places`). Amounts are strings end to end, never `Number`.
+`AmountField` and `lib/amount.ts`: as it is typed or pasted an amount keeps only digits, commas and **one** decimal point (none for a currency without decimals), and no more decimals than the currency keeps (rupees 2, yen 0); zeros in front are dropped. When the field is left it is written out whole (`tidyAmount`: `1.` is 1.00, `.5` is 0.50; empty stays empty). The server checks again (`check_places`). The phones do the same as it is typed (`Books.places`), and show a number pad without a point for a currency without decimals. Amounts are strings end to end, never `Number`.
 
 A new entry starts at its amount, with the device's number pad up (2026-12-25). The rupee sign sits right against the digits and the field is as wide as what is typed, with no box or ring around it.
 

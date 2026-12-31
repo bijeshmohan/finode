@@ -64,6 +64,11 @@ func firstEnvelope(_ whole: String, out: Bool, spent: Bool) -> String {
     return "\(spent ? "Make one for what this was spent on" : "Make one"), and the \(whole) comes out of it."
 }
 
+/// What a split's rows can name: what is `open`, and what the entry already has (`used`), which may be closed by now.
+func withUsed(_ open: [PickOption], _ used: [PickOption]) -> [PickOption] {
+    open + used.filter { one in !open.contains { $0.id == one.id } }
+}
+
 /// The Split sheet: a row per category or envelope with its amount; what the rows leave is shown live ("All ₹1,000 is
 /// in envelopes", "₹400 with no category yet"). Saving sends the whole split; the server checks it.
 struct SplitSheet: View {
@@ -123,7 +128,7 @@ struct SplitSheet: View {
                 ForEach($lines) { $line in
                     PickRow(title: what == .categories ? "Category" : "Envelope", groups: groups, books: books,
                             selection: $line.category)
-                    AmountRow(title: "Amount", amount: $line.amount)
+                    AmountRow(title: "Amount", amount: $line.amount, books: books)
                 }
                 .onDelete { lines.remove(atOffsets: $0) }
                 Button(what == .categories ? "Add a category" : "Add an envelope", systemImage: "plus") {
@@ -148,22 +153,22 @@ struct SplitSheet: View {
 
     private func startLeft() -> String {
         let left = leftToAllocate(total, lines)
-        return sign(of: left) == .incoming ? cleanAmount(left, places: 2) : ""
+        return sign(of: left) == .incoming ? cleanAmount(left, places: books.places) : ""
     }
 
     private func start() async {
         from = seen
         if what == .categories, let c = details.categories {
-            lines = c.parts.map { SplitLine(category: $0.categoryId, amount: cleanAmount($0.amount, places: 2)) }
+            lines = c.parts.map { SplitLine(category: $0.categoryId, amount: cleanAmount($0.amount, places: books.places)) }
             do {
                 let choices = try await api.categoryChoices(c.kind)
                 groups = [PickGroup(title: c.kind == "income" ? "Income categories" : "Expense categories",
-                                    options: choices)]
+                                    options: withUsed(choices, c.parts.map { PickOption(id: $0.categoryId, label: $0.name, balance: nil, icon: $0.icon, tint: $0.tint) }))]
             } catch {
                 problem = error.localizedDescription
             }
         } else if let e = details.envelopes {
-            lines = e.parts.map { SplitLine(category: $0.envelopeId, amount: cleanAmount($0.amount, places: 2)) }
+            lines = e.parts.map { SplitLine(category: $0.envelopeId, amount: cleanAmount($0.amount, places: books.places)) }
             await readEnvelopes()
         }
     }
@@ -171,9 +176,9 @@ struct SplitSheet: View {
     private func readEnvelopes() async {
         do {
             let v = try await api.envelopes()
-            groups = [PickGroup(title: "Envelopes", options: (v.short + v.rows).map {
-                PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance)
-            })]
+            let open = (v.short + v.rows).map { PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance) }
+            let used = (details.envelopes?.parts ?? []).map { PickOption(id: $0.envelopeId, label: $0.name, balance: $0.balance) }
+            groups = [PickGroup(title: "Envelopes", options: withUsed(open, used))]
         } catch {
             problem = error.localizedDescription
         }
@@ -183,7 +188,7 @@ struct SplitSheet: View {
     private func takeMade() async {
         await readEnvelopes()
         guard lines.isEmpty, let made = groups.first?.options.first else { return }
-        lines = [SplitLine(category: made.id, amount: cleanAmount(total, places: 2))]
+        lines = [SplitLine(category: made.id, amount: cleanAmount(total, places: books.places))]
     }
 
     private func save() async throws {

@@ -145,7 +145,9 @@ struct Dealings {
             let held = rows.lines.filter { $0.accountId == id }.map { $0.side == "debit" ? amountValue($0.amount) : -amountValue($0.amount) }.total()
             if held == 0 { continue }
             let owed = AccountTypes.owed(type)
-            throw Refused("\(contact.name) \(owed ? "is owed by you" : "owes you") \(amountText(owed ? -held : held))"
+            let currency = rows.profile.currency
+            throw Refused((owed ? "You still owe \(contact.name) " : "\(contact.name) still owes you ")
+                + withCurrency(formatMoney(amountText(abs(held)), grouping(for: currency)), currency)
                 + (AccountTypes.budget.contains(type) ? "" : " outside the budget") + ": settle up first!")
         }
         var gone = contact
@@ -562,7 +564,7 @@ struct Dealings {
 
     private var places: Int { Currencies.places(rows.profile.currency) }
 
-    private func tooFine(_ amount: Decimal) -> Bool { rounded(amount, places, .down) != amount }
+    private func tooFine(_ amount: Decimal) -> Bool { Currencies.tooFine(amount, rows.profile.currency) }
     private var tooManyPlaces: Refused { Refused("amounts can have at most \(places) decimal places!") }
 
     private mutating func share(_ entry: KeptEntry, _ form: EntryForm, _ share: Share, onto: Bool) throws {
@@ -736,6 +738,8 @@ enum Currencies {
         guard let currency else { return 2 }
         return none.contains(currency) ? 0 : three.contains(currency) ? 3 : 2
     }
+    /// Whether an amount has more decimals than its currency.
+    static func tooFine(_ amount: Decimal, _ currency: String?) -> Bool { rounded(amount, places(currency), .down) != amount }
 }
 
 private func rounded(_ value: Decimal, _ places: Int, _ mode: NSDecimalNumber.RoundingMode) -> Decimal {

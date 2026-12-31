@@ -41,6 +41,8 @@ data class EntryCard(
      * A bill shared (or no longer) after its rows were filled in shows them scaled from it, and keeps what was typed, so
      * that taking the contacts off brings it back. */
     val typedFor: Map<Part, String> = emptyMap(),
+    /** How many decimals the currency has. */
+    val places: Int = 2,
 ) {
     operator fun get(part: Part): List<CardRow> = when (part) {
         Part.FROM -> from
@@ -149,16 +151,17 @@ private fun figure(text: String?): BigDecimal = text?.toBigDecimalOrNull() ?: Bi
 private fun plain(value: BigDecimal): String = if (value.signum() == 0) "0" else value.stripTrailingZeros().toPlainString()
 
 /** An amount as the keypad would have typed it: "120.00000000" is "120". */
-fun typedAmount(value: String?): String = cleanAmount(value.orEmpty(), 2).removeSuffix(".00")
+fun typedAmount(value: String?, places: Int): String =
+    cleanAmount(value.orEmpty(), places).let { if (it.substringAfter('.', "").all { digit -> digit == '0' }) it.substringBefore('.') else it }
 
 /** The rows an entry starts with. What no picker offers is not chosen (a line on plain Expenses waits for its category).
  * Several rows keep their amounts, the last following the total when together they are all of [whole]. */
-fun startRows(rows: List<FormRow>, whole: String? = null, offers: (String) -> Boolean): List<CardRow> {
+fun startRows(rows: List<FormRow>, places: Int, whole: String? = null, offers: (String) -> Boolean): List<CardRow> {
     val chosen = rows.filter { it.choice != null && offers(it.choice) }
     val sum = chosen.fold(BigDecimal.ZERO) { all, row -> all + figure(row.amount) }
     val all = if (whole == null) chosen.size == rows.size else figure(whole).compareTo(sum) == 0
     return chosen.mapIndexed { index, row ->
-        CardRow(row.choice.orEmpty(), if (all && index == chosen.lastIndex) "" else typedAmount(row.amount), row.postedOn)
+        CardRow(row.choice.orEmpty(), if (all && index == chosen.lastIndex) "" else typedAmount(row.amount, places), row.postedOn)
     }
 }
 
@@ -174,13 +177,13 @@ private fun laid(rows: List<CardRow>, whole: String): List<LaidRow> {
 
 /** [rows] typed for [from], in the same proportions for [to]. Amounts that were all of it are all of it again: the last
  * takes what rounding leaves. */
-private fun scaled(rows: List<CardRow>, from: BigDecimal, to: BigDecimal): List<CardRow> {
-    val parts = rows.map { if (it.amount.isEmpty()) null else (figure(it.amount) * to).divide(from, 2, RoundingMode.HALF_UP) }.toMutableList()
+private fun scaled(rows: List<CardRow>, from: BigDecimal, to: BigDecimal, places: Int): List<CardRow> {
+    val parts = rows.map { if (it.amount.isEmpty()) null else (figure(it.amount) * to).divide(from, places, RoundingMode.HALF_UP) }.toMutableList()
     val last = parts.indexOfLast { it != null }
     if (rows.fold(BigDecimal.ZERO) { all, row -> all + figure(row.amount) }.compareTo(from) == 0) {
         parts[last] = parts.filterIndexed { i, _ -> i != last }.fold(to) { left, part -> left - (part ?: BigDecimal.ZERO) }
     }
-    return rows.zip(parts) { row, part -> if (part == null) row else row.copy(amount = typedAmount(part.setScale(2, RoundingMode.HALF_UP).toPlainString())) }
+    return rows.zip(parts) { row, part -> if (part == null) row else row.copy(amount = typedAmount(part.setScale(places, RoundingMode.HALF_UP).toPlainString(), places)) }
 }
 
 /** The card worked out: the rows with their amounts, and how much of the entry its envelopes can cover, which is only
@@ -197,7 +200,7 @@ fun layOut(card: EntryCard, groups: List<PickGroup>, bill: BillShare? = null, ou
         val same = base.compareTo(now) == 0 || base.signum() <= 0 || now.signum() <= 0
         if (same || card[part].all { it.amount.isEmpty() }) return laid(card[part], whole)
         moved += part
-        return laid(scaled(card[part], base, now), whole)
+        return laid(scaled(card[part], base, now, card.places), whole)
     }
     fun side(part: Part) = if (part == category) rows(part, whole(part), card.total) else laid(card[part], card.total)
     val from = side(Part.FROM)

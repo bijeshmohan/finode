@@ -110,6 +110,14 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(values(changed, .to), ["food 2100", "emi 900"])
     }
 
+    func testRowsAreScaledInTheDecimalsOfTheCurrency() {
+        var card = EntryCard(total: "3000", from: [row("bank")], to: [row("food", "2000"), row("emi", "1000")])
+        card.places = 0
+        XCTAssertEqual(values(card, .to, BillShare(mine: "1000", owed: "2000")), ["food 667", "emi 333"])
+        card.places = 3
+        XCTAssertEqual(values(card, .to, BillShare(mine: "1000", owed: "2000")), ["food 666.667", "emi 333.333"])
+    }
+
     func testMoneyWithAContactHasEnvelopesOnlyOutsideTheBudget() {
         let lend = EntryCard(kind: .transfer, total: "500", from: [row("bank")], to: [row("asha")], envelopes: [row("fun")])
         func said(_ card: EntryCard, outside: Bool) -> [String] {

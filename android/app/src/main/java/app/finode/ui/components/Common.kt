@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.sp
 import app.finode.R
 import app.finode.data.api.LinePart
 import app.finode.data.api.TransactionRow
+import app.finode.data.books.decimalsOf
 import app.finode.money.Grouping
 import app.finode.money.formatMoney
 import app.finode.money.friendlyDate
@@ -108,6 +109,9 @@ import kotlinx.coroutines.delay
 
 /** Who is signed in and how they write money and days: the server's today, the person's one currency. */
 data class Books(val today: String, val currency: String?, val grouping: Grouping) {
+    /** How many decimals an amount of the currency can have: none for yen, three for a Kuwaiti dinar. */
+    val places: Int get() = decimalsOf(currency)
+
     /** The same books once the day is [day]; null while it still is [today]. */
     fun on(day: String): Books? = if (day == today) null else copy(today = day)
 }

@@ -38,6 +38,39 @@ final class RecordJourney: Journey {
         same(["HDFC"], e.fromLines.map(\.name))
     }
 
+    /// The number pad is up as the page opens, and its Next leads on (it was not drawn there once).
+    func testANewEntryIsTypedAtOnceAndNextLeadsToTheAccount() async throws {
+        try await household()
+        start()
+        add("Expense")
+        shows("Next")
+        app.typeText("75.50")
+        press("Next")
+        tap("Wallet", part: true)
+        tap("Save")
+        try await soon("saved") { try await books.newest().fromLines.map(\.name) == ["Wallet"] }
+        same("75.50", String(try await books.newest().row.amount.prefix(5)))
+    }
+
+    func testYenHaveNoDecimals() async throws {
+        try await begin("JPY") { api in
+            try await api.newAccount(NewAccount(name: "Yucho", type: "assets.cash", balance: "9000", statementDay: nil, dueDay: nil))
+        }
+        start()
+        add("Expense")
+        type("Amount", "15.0")
+        tap("From: Account")
+        tap("Yucho", part: true)
+        tap("Save")
+        try await soon("saved") { try await whole(books.newest().row.amount) == "150" }
+        tap("Accounts")
+        tap("Yucho", part: true)
+        tap("More", "Edit")
+        type("Balance today", "80.00")
+        tap("Save changes")
+        try await soon("put right") { try await whole(books.newest().row.amount) == "850" }
+    }
+
     func testOneBillPaidFromTwoAccountsForTwoThingsOutOfTwoEnvelopes() async throws {
         try await household()
         start()
@@ -228,9 +261,9 @@ final class RecordJourney: Journey {
         shows("Yours ₹2,000")
         tap("With Asha", part: true)
         shows("Asha (you hold it for them)")
-        // Ravi has no part of it, and half of it was paid to him.
+        // Ravi has no part of it, and half of it was paid to them.
         tap("Shared with, Asha", "Ravi", "Done")
-        type("Amount", "0")
+        shows("Say each contact's part")
         turn("Someone else received some of it for you")
         type("Amount", "1500")
         shows("Ravi owes you")
