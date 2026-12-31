@@ -144,6 +144,7 @@ final class ContactsJourney: Journey {
         }
         with("Asha")
         shows("You owe ₹50 inside the budget", part: true)
+        tap("Lend or borrow", "Lend", "Close")
         tap("Settle outside")
         shows("Kind: Transfer")
         type("Amount", "500")

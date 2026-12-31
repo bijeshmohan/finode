@@ -247,6 +247,8 @@ final class SyncJourney: Journey {
         let id = try await books.category(named: "Groceries")
         try site.books.make(.books(.removeCategory(id: id, date: "2026-09-10")))
         XCUIDevice.shared.press(.home)
+        // Books read in the last half minute are not read again on coming back (Copy.fresh).
+        try await Task.sleep(for: .seconds(31))
         app.activate()
         shows("nothing new can be labelled with it.", part: true)
         // The phone has no room for the change, and the server does not take it either.

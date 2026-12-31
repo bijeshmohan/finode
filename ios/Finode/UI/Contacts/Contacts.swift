@@ -154,7 +154,7 @@ struct ContactScreen: View {
                             } label: {
                                 Image(systemName: "ellipsis").frame(minHeight: 20)
                             }
-                            .accessibilityLabel("More")
+                            .accessibilityLabel("Lend or borrow") // the menu at the top of the page is More
                         } else {
                             Button("Lend") { sheet = ContactSheet(id: "add/lend") }
                             Button("Borrow") { sheet = ContactSheet(id: "add/borrow") }
