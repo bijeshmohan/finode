@@ -188,6 +188,8 @@ struct Tabs: View {
     /// What was done to the books on this phone (`changes` above only counts the times the pages must be read again).
     @EnvironmentObject private var made: Changes
     @Environment(\.scenePhase) private var phase
+    /// Where the books stood when the app was left, which is what the pages still show on coming back.
+    @State private var left: String?
     @Environment(\.synced) private var synced
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Whether to ask the server anything now. A phone that does not sync is never "offline".
@@ -269,8 +271,9 @@ struct Tabs: View {
         }
         // Back on screen: what was recorded elsewhere meanwhile (the web, an assistant) comes in.
         .task(id: phase == .active) {
-            guard phase == .active, synced, await api.hasBooks() else { return }
-            if (try? await api.refreshBooks()) == true { changes += 1 }
+            guard phase == .active else { return left = await api.booksRevision() }
+            guard synced, await api.hasBooks() else { return }
+            if (try? await api.refreshBooks(since: left)) == true { changes += 1 }
         }
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
         // So do the home screen widgets (WidgetFeed), here and whenever the app comes back to the front.

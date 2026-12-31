@@ -249,7 +249,9 @@ final class SyncJourney: Journey {
         XCUIDevice.shared.press(.home)
         // Books read in the last half minute are not read again on coming back (Copy.fresh).
         try await Task.sleep(for: .seconds(31))
+        let asked = site.asked.count { $0.hasPrefix("GET /api/sync") }
         app.activate()
+        try await soon("the books are read again") { site.asked.count { $0.hasPrefix("GET /api/sync") } > asked }
         shows("nothing new can be labelled with it.", part: true)
         // The phone has no room for the change, and the server does not take it either.
         noRoom("waiting")

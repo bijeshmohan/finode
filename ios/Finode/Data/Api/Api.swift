@@ -278,14 +278,18 @@ actor Api {
         return claims?["sub"] as? String
     }
 
-    /// Brings the books on the phone up to date; true when that changed them. The first time, downloads them all.
+    /// Brings the books on the phone up to date; true when they are not what they were then, or at `seen`: another part of
+    /// the app may have brought them up to date first. The first time, downloads them all.
     @discardableResult
-    func refreshBooks() async throws -> Bool {
+    func refreshBooks(since seen: String? = nil) async throws -> Bool {
         guard hasSession else { return false }
-        let before = await books.revision
+        let now = await books.revision
         try await books.freshen()
-        return await books.revision != before
+        return await books.revision != seen ?? now
     }
+
+    /// Where the books on the phone stand, for `refreshBooks(since:)`.
+    func booksRevision() async -> String? { await books.revision }
 
     /// Whether the phone has the books, so the pages worked out from them need no saved copy.
     func hasBooks() async -> Bool { await books.revision != nil }

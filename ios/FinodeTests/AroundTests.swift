@@ -70,6 +70,21 @@ final class AroundTests: XCTestCase {
         XCTAssertEqual(sent(), asked, "Nothing waits, so nothing is sent")
     }
 
+    /// On coming back several parts of the app read the server at once: whichever is first, the pages are read again.
+    func testWhatAnotherPartReadFirstStillCountsAsNew() async throws {
+        TokenStore().save(try pair("one"))
+        _ = try await api.refreshBooks()
+        let left = await api.booksRevision()
+        let first = try await api.categoryChoices("expense").first
+        let id = try XCTUnwrap(first?.id)
+        try site.books.make(.books(.removeCategory(id: id, date: "2026-09-10")))
+        _ = try await api.sendWaiting()
+        let now = try await api.refreshBooks()
+        XCTAssertFalse(now)
+        let since = try await api.refreshBooks(since: left)
+        XCTAssertTrue(since)
+    }
+
     func testWithoutASignInNothingIsSent() async {
         await BackgroundSend.run(api)
         XCTAssertEqual(site.asked, [])
