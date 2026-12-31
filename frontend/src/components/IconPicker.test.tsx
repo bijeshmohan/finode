@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -47,5 +47,17 @@ describe("IconPicker", () => {
     within(sheet).getByRole("button", { name: "pizza" }).focus();
     await userEvent.keyboard("{Enter}");
     expect(screen.getByRole("button", { name: /pizza.*Change/ })).toBeInTheDocument();
+  });
+});
+
+describe("the icon sheet", () => {
+  it("closes without choosing", async () => {
+    const onChange = vi.fn();
+    renderInApp(<Harness start="gift" onChange={onChange} />);
+    await userEvent.click(await screen.findByRole("button", { name: /gift.*Change/ }));
+    const sheet = await screen.findByRole<HTMLDialogElement>("dialog", { name: "Icon" });
+    fireEvent(sheet, new Event("cancel", { cancelable: true }));
+    expect(sheet).not.toHaveAttribute("open");
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

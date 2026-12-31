@@ -71,38 +71,31 @@ def update_account(account_id: UUID, data: AccountUpdate, accounts: Accounts):
     """Change an account: name, note, balance (recorded as an adjustment), or a card's bill days and rounding. It keeps
     its type."""
     try:
-        account = accounts.update(account_id, data)
+        return accounts.update(account_id, data)
     except ValueError as e:
         msg = str(e)
         if "not found" in msg:
             raise HTTPException(status_code=404, detail="account not found") from None
         raise HTTPException(status_code=400, detail=msg) from None
-    if not account:
-        raise HTTPException(status_code=404, detail="account not found")
-    return account
 
 
 @router.delete("/{account_id}", status_code=204)
 def delete_account(account_id: UUID, accounts: Accounts):
     """Delete an account for good; refused when it has entries (close it instead)."""
     try:
-        account = accounts.delete(account_id)
+        accounts.delete(account_id)
     except AccountInUseError as e:
         raise HTTPException(status_code=409, detail=str(e)) from None
     except SystemAccountError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError:
         raise HTTPException(status_code=404, detail="account not found") from None
-    if not account:
-        raise HTTPException(status_code=404, detail="account not found")
     return {"message": "account deleted successfully"}
 
 
 def _closing(action: Callable[[UUID], Any], account_id: UUID):
     try:
         return action(account_id)
-    except AccountInUseError as e:
-        raise HTTPException(status_code=409, detail=str(e)) from None
     except ValueError as e:
         if "not found" in str(e):
             raise HTTPException(status_code=404, detail="account not found") from None

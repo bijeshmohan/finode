@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { shortAmountCases } from "./cases";
-import { allocation, barShares, differs, contactNote, positive, sameAmount, shortAmount } from "./split";
+import {
+  allocation,
+  barShares,
+  contactNote,
+  differs,
+  envelopeAfter,
+  positive,
+  sameAmount,
+  scaled,
+  shortAmount,
+} from "./split";
 
 describe("what is left to allocate on a side", () => {
   it("is the total less the rows that have an amount", () => {
@@ -88,5 +98,45 @@ describe("the months' bars", () => {
 
   it.each(shortAmountCases)("writes %s %s as %s", (value, code, expected) => {
     expect(shortAmount(value, code)).toBe(expected);
+  });
+});
+
+describe("amounts that are missing or not numbers", () => {
+  it("a row differs from a total that is empty unless it is nought", () => {
+    expect(differs("5", "")).toBe(true);
+    expect(differs("0", "")).toBe(false);
+  });
+
+  it("a contact with nothing on record needs no words", () => {
+    expect(contactNote({ name: "Alice", owes: "" }, true, "10", "", "western")).toBe("");
+  });
+
+  it("a bar's amount that is no number is shown as it came, and one with no sign of its own keeps its minus", () => {
+    expect(shortAmount("n/a", "INR")).toBe("n/a");
+    expect(shortAmount("-5", "USD")).toBe("−5");
+  });
+});
+
+describe("what an envelope holds after an entry", () => {
+  it("less what was taken, more what was given back, short below nothing", () => {
+    expect(envelopeAfter("100", "30", false)).toEqual({ amount: "70", short: false });
+    expect(envelopeAfter("100", "30", true)).toEqual({ amount: "130", short: false });
+    expect(envelopeAfter("", "30", false)).toEqual({ amount: "30", short: true });
+    expect(envelopeAfter("100", "", false)).toEqual({ amount: "100", short: false });
+  });
+});
+
+describe("amounts carried over to one's own share of a bill", () => {
+  it("keep their proportions, the last taking what rounding leaves", () => {
+    expect(scaled(["10", "", "20"], "30", "10", 2)).toEqual(["3.33", "", "6.67"]);
+  });
+  it("stay as they are with no bill, no share, or a share of all of it", () => {
+    for (const [from, to] of [
+      ["", "10"],
+      ["30", "0"],
+      ["30", "30.00"],
+    ] as const) {
+      expect(scaled(["10", "20"], from, to, 2)).toEqual(["10", "20"]);
+    }
   });
 });

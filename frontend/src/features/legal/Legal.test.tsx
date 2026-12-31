@@ -51,3 +51,17 @@ describe("the public pages", () => {
     expect(screen.queryByRole("link", { name: "Delete my account" })).toBeNull();
   });
 });
+
+describe("where whoever runs finode said little of themselves", () => {
+  it("the policy names nobody and says who gave you access", async () => {
+    renderApp("/privacy", options({ operator_name: null, support_email: null }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacy policy" })).toBeInTheDocument();
+    expect(screen.queryByText(/finode is run by/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/the person who gave you access to finode/).length).toBeGreaterThan(0);
+  });
+
+  it("without a way to reset a password, help says to write", async () => {
+    renderApp("/help", options({ reset_enabled: false }));
+    expect(await screen.findByText("Write to the address above to get back in.")).toBeInTheDocument();
+  });
+});

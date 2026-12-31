@@ -169,6 +169,7 @@ export function shortAmount(value: string, code: string | null): string {
           [6, "M"],
           [3, "K"],
         ];
+  /* v8 ignore next -- @preserve: a size this large always has a unit */
   const [zeros, letter] = units.find(([places]) => size.gte(new Big(10).pow(places))) ?? [0, ""];
   const short = formatMoney(size.div(new Big(10).pow(zeros)).toFixed(2), grouping);
   return symbol + (short.includes(".") ? short.replace(/0$/, "") : short) + letter;

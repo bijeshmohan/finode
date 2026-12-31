@@ -12,7 +12,7 @@ enum Part: String, Identifiable, CaseIterable {
 
 /// A row someone chose: an account, a category or an envelope.
 struct CardRow: Equatable, Identifiable {
-    let id = UUID()
+    var id = UUID()
     var choice: String
     /// What was typed for it. The last row nobody typed an amount for takes the rest, so one row is the whole amount.
     var amount = ""

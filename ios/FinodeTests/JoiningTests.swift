@@ -112,6 +112,21 @@ final class JoiningTests: XCTestCase {
         XCTAssertTrue(names.contains("HDFC"))
     }
 
+    func testAShelfThatOnlyPassesBooksOnKeepsNothing() throws {
+        let shelf = Passing()
+        try shelf.own("asha")
+        try shelf.write(Change(mark: Mark(epoch: "one", revision: 1, today: "2026-09-10", phoneDay: "2026-09-10"), startOver: true, rows: [], deleted: []), waiting: [])
+        XCTAssertEqual(shelf.stored?.mark.epoch, "one")
+        XCTAssertNil(try shelf.read())
+        XCTAssertNil(try shelf.owner())
+        XCTAssertEqual(try shelf.waiting(), [])
+        try shelf.drop()
+        XCTAssertNil(shelf.stored)
+        try shelf.write(Change(mark: Mark(epoch: "two", revision: 1, today: "2026-09-10", phoneDay: "2026-09-10"), startOver: true, rows: [], deleted: []), waiting: [])
+        shelf.clear()
+        XCTAssertNil(shelf.stored)
+    }
+
     func testAServerThatFailsLeavesThePhoneAsItWas() async throws {
         try await addAxis()
         let account = Account(try Server())

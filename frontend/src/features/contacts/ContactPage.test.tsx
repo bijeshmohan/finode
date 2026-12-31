@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { pressEscape } from "../../test/escape";
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
 import { entry, ids, contact } from "./fixtures";
 import type { ContactEntryView, ContactView } from "./queries";
@@ -298,5 +299,99 @@ describe("an entry's sheet", () => {
     );
     expect(within(dialog).getByText("What each owed the other was cleared.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+});
+
+describe("what else a contact's page says", () => {
+  const LOAN = contact().open[0];
+  if (!LOAN) throw new Error("no loan");
+
+  it("an open entry opens in its sheet, which closes again", async () => {
+    open(contact(), { [`${PATH}/entries/${ids.loan}`]: [200, entry()] });
+    await userEvent.click(within(await tileAfter("Open")).getByRole("button", { name: /Loan/ }));
+    expect(await screen.findByRole("dialog", { name: "Loan" })).toBeInTheDocument();
+    await pressEscape();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("an entry that cannot be read says so in its sheet, under the name it had", async () => {
+    open(contact(), { [`${PATH}/entries/${ids.loan}`]: [500, { detail: "The books are being mended." }] });
+    await userEvent.click(within(await tileAfter("Open")).getByRole("button", { name: /Loan/ }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Loan" }));
+    expect(await sheet.findByRole("alert")).toHaveTextContent("The books are being mended.");
+  });
+
+  it("reversing that is not confirmed reverses nothing", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { fetch, dialog } = await sheetOf(/^Paid back/, entry({ transaction_id: ids.paid, title: "Paid back" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Reverse" }));
+    expect(fetch.mock.calls.some(([r]) => r.method === "POST")).toBe(false);
+  });
+
+  it("removing that is not confirmed removes nothing, and the menu closes when told to", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { fetch } = open();
+    await menu();
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(fetch.mock.calls.some(([r]) => r.method === "DELETE")).toBe(false);
+    await menu();
+    await waitFor(() => {
+      expect(screen.getByLabelText("More actions").closest("details")?.open).toBe(false);
+    });
+  });
+
+  it("what you owe outside is told apart from what they owe inside", async () => {
+    open(
+      contact({
+        inside_net: "0",
+        receivable: "0",
+        payable_outside: "900",
+        outside_net: "-900",
+        net: "-900",
+        open: [{ ...LOAN, receivable: false, outside: true }],
+        activity: [
+          {
+            transaction_id: ids.loan,
+            title: "Loan",
+            date: "2026-11-02",
+            sub: null,
+            amount: "900.00",
+            income: true,
+            outside: true,
+          },
+        ],
+        more_activity: 1,
+      }),
+    );
+    expect(await screen.findByRole("link", { name: "Settle" })).toHaveAttribute(
+      "href",
+      `/transactions/new?move=settle&with=${ids.alice}&outside=1&back=/contacts/${ids.alice}`,
+    );
+    expect(screen.getByText("1 older entry not shown.")).toBeInTheDocument();
+    expect(screen.getAllByText(/· outside the budget/).length).toBeGreaterThan(0);
+    await menu();
+    expect(screen.getByRole("link", { name: /^Alice let you off \(outside the budget\)/ })).toBeInTheDocument();
+  });
+
+  it("settled inside while something is owed outside, each side says so", async () => {
+    open(contact({ inside_net: "-20", payable: "20", receivable: "0", outside_net: "-900", payable_outside: "900" }));
+    expect(await screen.findByTestId("contact-sides")).toHaveTextContent(
+      "You owe 20 inside the budget · You owe 900 outside the budget",
+    );
+    expect(screen.getByRole("link", { name: "Settle outside" })).toBeInTheDocument();
+  });
+
+  it("someone archived before anything was recorded says so", async () => {
+    open(contact({ archived: true, net: "0", receivable: "0", inside_net: "0", open: [], activity: [] }));
+    expect(await screen.findByText("They were archived before anything was recorded.")).toBeInTheDocument();
+  });
+});
+
+describe("several older entries", () => {
+  it("are counted in the plural", async () => {
+    open(contact({ more_activity: 3 }));
+    expect(await screen.findByText("3 older entries not shown.")).toBeInTheDocument();
   });
 });

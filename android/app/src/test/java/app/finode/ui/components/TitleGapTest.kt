@@ -14,6 +14,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -160,17 +163,24 @@ class TitleGapTest {
         })
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
-        activity.setContent { FinodeTheme { Box(Modifier.fillMaxSize().background(LocalTokens.current.bg)) { content() } } }
+        activity.setContent {
+            FinodeTheme {
+                // The bars stand as they do once grown, whichever tests ran before this one.
+                CompositionLocalProvider(LocalBarsGrown provides remember { mutableStateOf(true) }) {
+                    Box(Modifier.fillMaxSize().background(LocalTokens.current.bg)) { content() }
+                }
+            }
+        }
         val window = activity.window.decorView
         var texts = emptyList<SemanticsNode>()
         // The page's copy is read on another thread and shown on this one, which here runs only when told to.
         for (turn in 1..200) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
             texts = roots(window).flatMap { all(it.semanticsOwner.rootSemanticsNode) }.filter { it.config.getOrNull(SemanticsProperties.Text) != null }
-            if (texts.any { text(it) == title }) break
+            // Transactions shows its title before its entries are read.
+            if (texts.any { text(it) == title } && texts.any { it.boundsInWindow.top > 152 * activity.resources.displayMetrics.density }) break
             Thread.sleep(10)
         }
-        // Transactions shows its title before its entries are read.
         repeat(10) {
             Thread.sleep(20)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))

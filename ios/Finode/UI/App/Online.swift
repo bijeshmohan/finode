@@ -111,6 +111,7 @@ private extension View {
         if #available(iOS 26.1, *) {
             tabViewBottomAccessory(isEnabled: shown, content: content)
         } else {
+            // no test can run this: the tests run on a newer iOS
             VStack(spacing: 0) {
                 if shown { content() }
                 self

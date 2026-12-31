@@ -981,10 +981,8 @@ def opening_form_view(
         found = transfers.read(transaction_id)
     except ValueError:
         raise HTTPException(status_code=404, detail="entry not found") from None
-    if found.purpose != "opening" or found.contact_id != contact_id:
-        raise HTTPException(status_code=404, detail="entry not found")
     mine = next((o for o in obligations.list(contact_id) if o.id == found.obligation_id), None)
-    if mine is None:
+    if mine is None or found.purpose != "opening":  # another contact's is not in the list
         raise HTTPException(status_code=404, detail="entry not found")
     return OpeningFormView(
         contact_name=contact.name,

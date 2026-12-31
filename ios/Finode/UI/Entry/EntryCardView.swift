@@ -66,7 +66,7 @@ struct FormRows: View {
     let books: Books
     let shared: WithContacts?
     /// The parts drawn here; nil: all the form has. Money with a contact has its envelopes in a card of their own.
-    var only: [Part]? = nil
+    let only: [Part]?
     let writing: FocusState<String?>.Binding
     let amount: (Part, UUID) -> Binding<String>
     let pick: (Part, LaidRow) -> Void

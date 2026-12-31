@@ -181,14 +181,10 @@ class CashFlowConversion:
         for c in sorted(categories.values(), key=lambda c: c.closed_on is not None):
             by_name.setdefault((c.name.casefold(), c.kind), c)
 
-        def label(line_category: UUID | None, money_in: bool, account: Account) -> tuple[CategoryRef, bool]:
-            """The line's category and whether it is one the payment never had."""
+        def label(money_in: bool, account: Account) -> CategoryRef:
+            """The category the line gets. It never has one of its own: none is kept on a loan's or an investment's
+            line (2026-12-19)."""
             kind = "expense" if money_in else "income"
-            own = categories.get(line_category) if line_category else None
-            if own is not None and own.kind == kind:
-                if own.closed_on is not None:
-                    work.reopen.add(own.id)
-                return own.id, False
             if money_in:
                 name = account.name
             else:
@@ -197,9 +193,9 @@ class CashFlowConversion:
             if existing is not None:
                 if existing.closed_on is not None:
                     work.reopen.add(existing.id)
-                return existing.id, True
+                return existing.id
             work.new_categories.setdefault((name.casefold(), kind), name)
-            return (name.casefold(), kind), True
+            return (name.casefold(), kind)
 
         def where(money_in: bool) -> Target:
             return "Expenses" if money_in else "Income"
@@ -237,9 +233,9 @@ class CashFlowConversion:
             for p in entry_lines:
                 if p.account_id in retired:
                     money_in = p.side == PostingSide.DEBIT
-                    ref, new = label(p.category_id, money_in, by_id[p.account_id])
+                    ref = label(money_in, by_id[p.account_id])
                     proposed.append((p, where(money_in), ref))
-                    fresh.append(new and money_in)
+                    fresh.append(money_in)
                     sides[where(money_in)].add(p.side)
                 else:
                     target_key: UUID | str = p.account_id

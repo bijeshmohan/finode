@@ -295,10 +295,8 @@ class AccountService:
     def subtree_ids(
         self,
         account_id: UUID,
-        all_accounts: builtins.list[Account] | None = None,
+        all_accounts: builtins.list[Account],
     ) -> builtins.list[UUID]:
-        if all_accounts is None:
-            all_accounts = self._ensure_roots()
         accounts_by_parent: dict[UUID, list[Account]] = {}
         for acc in all_accounts:
             if acc.parent_id is not None:
@@ -324,14 +322,12 @@ class AccountService:
     def _balance_for(
         self,
         account: Account,
-        all_accounts: builtins.list[Account] | None = None,
+        all_accounts: builtins.list[Account],
         as_of: date | None = None,
         postings: dict[UUID, builtins.list[Posting]] | None = None,
     ) -> Decimal:
         """The account's balance: postings dated up to `as_of` (today by default, so entries dated in the future
         do not count yet) on the account and everything inside it."""
-        if all_accounts is None:
-            all_accounts = self._ensure_roots()
         as_of = as_of or local_today()
 
         accounts_by_id = {acc.id: acc for acc in all_accounts}
@@ -355,7 +351,7 @@ class AccountService:
     def _to_read(
         self,
         account: Account,
-        all_accounts: builtins.list[Account] | None = None,
+        all_accounts: builtins.list[Account],
         as_of: date | None = None,
         postings: dict[UUID, builtins.list[Posting]] | None = None,
     ) -> AccountRead:
@@ -599,11 +595,9 @@ class AccountService:
         balance: Decimal,
         all_accounts: builtins.list[Account],
         commit: bool,
-        key: str | None = None,
         account_id: UUID | None = None,
         dated: Dated | None = None,
     ) -> AccountRead:
-        """`key`: a type key no account a person adds carries (none today)."""
         parent = next(a for a in all_accounts if a.id == account.parent_id)
         # Contacts' accounts are not counted: contacts have a limit of their own.
         contacts = self.ar.contact_account_ids()
@@ -613,10 +607,6 @@ class AccountService:
         self._check_name_free(account.name, account.parent_id, all_accounts)
         self._check_bill_days(account.type, account.statement_day, account.due_day)
         created = self.ar.create(account, account_id=account_id)
-        if key is not None:
-            created.type = key
-            self.ar.db.add(created)
-            self.ar.db.flush()
         all_accounts_with_created = [*all_accounts, created]
 
         try:
@@ -1101,7 +1091,7 @@ class AccountService:
             changes=[] if by_posting else [(when[t][0], changes[t]) for t in ordered if when[t][0] <= today],
         )
 
-    def update(self, account_id: UUID, data: AccountUpdate, dated: Dated | None = None) -> AccountRead | None:
+    def update(self, account_id: UUID, data: AccountUpdate, dated: Dated | None = None) -> AccountRead:
         """Change what `data` names. A `balance` is what the account holds today, or on the day it is `dated`: the
         difference is recorded as an entry of that day."""
         all_accounts = self._ensure_roots()
@@ -1200,7 +1190,7 @@ class AccountService:
             for a in top
         ]
 
-    def delete(self, account_id: UUID) -> AccountRead | None:
+    def delete(self, account_id: UUID) -> AccountRead:
         all_accounts = self._ensure_roots()
         account = next((a for a in all_accounts if a.id == account_id), None)
         if not account:

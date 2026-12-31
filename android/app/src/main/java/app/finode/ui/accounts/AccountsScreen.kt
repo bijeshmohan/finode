@@ -110,20 +110,11 @@ fun AccountsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, ope
                             if (v.netWorthLines.isNotEmpty()) CaretButton("How net worth is worked out") { explaining = true }
                         }
                         HeroFigure(signedMoney(v.netWorth, books.grouping, books.currency, balanceSign(v.netWorth)))
-                        val inBudget = v.inBudget
-                        val outside = v.outsideBudget
-                        if (inBudget != null && outside != null) {
-                            // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for
-                            // Reserve and Loan; the type icons below take the same colours.
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                KeyLine(budgetColour(true), "Budget " + signedMoney(inBudget, books.grouping, books.currency, balanceSign(inBudget)))
-                                KeyLine(budgetColour(false), "Savings and loans " + signedMoney(outside, books.grouping, books.currency, balanceSign(outside)))
-                            }
-                        } else {
-                            val held = signedMoney(v.inAccounts, books.grouping, books.currency, balanceSign(v.inAccounts)) + " in your accounts"
-                            val cards = if (signOf(v.owedOnCards) == Sign.NONE) "" else
-                                " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, balanceSign(v.owedOnCards, true)) + " on cards"
-                            Text(held + cards, color = t.muted, style = MaterialTheme.typography.bodyMedium)
+                        // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for
+                        // Reserve and Loan; the type icons below take the same colours.
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            KeyLine(budgetColour(true), "Budget " + signedMoney(v.inBudget, books.grouping, books.currency, balanceSign(v.inBudget)))
+                            KeyLine(budgetColour(false), "Savings and loans " + signedMoney(v.outsideBudget, books.grouping, books.currency, balanceSign(v.outsideBudget)))
                         }
                     }
                 }

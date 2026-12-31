@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { pressEscape } from "../../test/escape";
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
 import type { TodoView } from "./queries";
 
@@ -111,5 +112,20 @@ describe("the to-do bell", () => {
       expect(router.state.location.pathname).toBe("/transactions/new");
     });
     expect(screen.queryByRole("dialog", { name: "To do" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the bell's sheet", () => {
+  it("opens from the sidebar too, says when it can't be read, and closes", async () => {
+    open(NOTHING, { "/api/views/todo": [500, { detail: "Not now." }] });
+    await bell();
+    const side = screen.getByRole("navigation", { name: "Sidebar" });
+    await userEvent.click(within(side).getByRole("button", { name: /To do/ }));
+    const sheet = within(await screen.findByRole("dialog", { name: "To do" }));
+    expect(await sheet.findByRole("alert")).toHaveTextContent("Not now.");
+    await pressEscape();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 });

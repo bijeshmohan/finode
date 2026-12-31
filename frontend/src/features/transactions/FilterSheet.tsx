@@ -19,12 +19,13 @@ interface Choice {
   sub?: string;
 }
 
-const ROWS: { key: FilterKey; label: string }[] = [
-  { key: "account", label: "Account" },
-  { key: "category", label: "Category" },
-  { key: "merchant", label: "Merchant" },
-  { key: "tag", label: "Tag" },
-];
+const LABELS: Record<FilterKey, string> = {
+  account: "Account",
+  category: "Category",
+  merchant: "Merchant",
+  tag: "Tag",
+};
+const KEYS = ["account", "category", "merchant", "tag"] as const;
 
 /** What a list with nothing to choose from says. */
 const NONE: Record<FilterKey, string> = {
@@ -73,7 +74,7 @@ export function FilterSheet({ open, onClose, start, onApply, onClear, filters }:
   };
 
   if (picking) {
-    const label = ROWS.find((r) => r.key === picking)?.label ?? "";
+    const label = LABELS[picking];
     const wanted = search.trim().toLowerCase();
     const none = choices !== null && choices[picking].length === 0;
     const list = (choices?.[picking] ?? []).filter((c) => !wanted || c.name.toLowerCase().includes(wanted));
@@ -145,7 +146,7 @@ export function FilterSheet({ open, onClose, start, onApply, onClear, filters }:
 
   return (
     <Sheet open={open} onClose={close} title="Filter">
-      {ROWS.map(({ key, label }) => (
+      {KEYS.map((key) => (
         <button
           key={key}
           type="button"
@@ -155,7 +156,7 @@ export function FilterSheet({ open, onClose, start, onApply, onClear, filters }:
             setPicking(key);
           }}
         >
-          <span>{label}</span>
+          <span>{LABELS[key]}</span>
           <span className={`${styles.filterCurrent} ${chosen[key] ? styles.set : ""}`.trim()}>
             {chosen[key]?.name ?? "Any"}
           </span>

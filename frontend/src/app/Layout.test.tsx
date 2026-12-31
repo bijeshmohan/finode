@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { account, ids } from "../test/accounts";
 import { renderApp, SIGNED_IN } from "../test/render";
@@ -86,5 +86,52 @@ describe("the top bar (option B, the owner's choice, 2026-12-01)", () => {
     expect(within(bar).getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/accounts");
     expect(bar).not.toContainElement(heading);
     expect(screen.getByRole("main")).toContainElement(heading);
+  });
+});
+
+describe("holding the plus", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("goes straight to an expense, and the tap that ends it asks nothing", async () => {
+    const { router } = renderApp("/accounts");
+    const tabs = await screen.findByRole("navigation", { name: "Tab bar" });
+    const plus = within(tabs).getByRole("button", { name: "New transaction" });
+    expect(fireEvent.contextMenu(plus)).toBe(false);
+    vi.useFakeTimers();
+    fireEvent.pointerDown(plus);
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+    fireEvent.click(plus);
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(`${router.state.location.pathname}${router.state.location.search}`).toBe("/transactions/new?kind=expense");
+    });
+    expect(screen.queryByRole("dialog", { name: "What are you adding?" })).toBeNull();
+  });
+});
+
+describe("the Settings button", () => {
+  const session = (email: string | null) =>
+    [200, { email, today: "2026-11-13", feedback_url: null, can_delete_login: false }] as [number, unknown];
+
+  it.each([
+    ["Bijesh", "ada@example.com", "B"],
+    ["", "ada@example.com", "A"],
+  ])("has the first letter of the name, else of the email", async (first_name, email, letter) => {
+    renderApp("/accounts", {
+      "/api/auth/session": session(email),
+      "/api/profile/": [200, { first_name, currency: "INR" }],
+    });
+    const bar = await screen.findByRole("banner", { name: "Top bar" });
+    expect(await within(bar).findByText(letter)).toBeInTheDocument();
+  });
+
+  it("has the gear when there is neither", async () => {
+    renderApp("/accounts", { "/api/auth/session": session(null) });
+    const bar = await screen.findByRole("banner", { name: "Top bar" });
+    expect(within(bar).getByRole("link", { name: "Settings" }).querySelector("svg")).not.toBeNull();
   });
 });

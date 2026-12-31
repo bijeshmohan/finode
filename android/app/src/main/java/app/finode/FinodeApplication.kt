@@ -11,7 +11,7 @@ import app.finode.remind.BillReminders
 import java.io.File
 
 /** One API client for the whole app, so a renewed sign-in is shared by every screen. */
-class FinodeApplication : Application() {
+open class FinodeApplication : Application() {
     // The books go into the phone's own backup (res/xml/backup_rules.xml): they may be nowhere else. What screens last
     // read stays out of it, and so does the sign-in.
     val api: Api by lazy {

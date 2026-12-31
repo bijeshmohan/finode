@@ -154,7 +154,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       [...state.credit, ...state.debit].map((r) => r.choice),
       groups,
     );
-  const outside = contact && (state.outside ?? false);
+  const outside = contact && state.outside === true;
   const note = outside ? "" : noteForContacts(state, groups, grouping);
   const editing = transactionId !== undefined;
   const closeSheet = () => {
@@ -276,7 +276,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const postings = (split && !bill ? [] : (["credit", "debit"] as const)).flatMap((side) =>
     state[side]
       .filter((r) => isAccount(r.choice, groups))
-      .map((r) => ({ key: r.key, name: labelOf(r.choice, groups) ?? "The account", date: r.postedOn ?? state.date })),
+      .map((r) => ({ key: r.key, name: String(labelOf(r.choice, groups)), date: r.postedOn ?? state.date })),
   );
   const kindName = state.kind === "other" ? "Other" : KIND_NAMES[state.kind];
   const date = (
@@ -676,15 +676,18 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
 /** What a transfer with a contact does, said under the form: for the last row,
  * From then To, that names a contact; nothing when nobody is on the entry. */
 function noteForContacts(state: LinesState, groups: PickGroup[], grouping: Grouping): string {
-  const contacts = new Map((groups.find((g) => g.title === "Contacts")?.options ?? []).map((o) => [o.id, o]));
+  const contacts = new Map<string | null, PickGroup["options"][number]>(
+    groups.filter((g) => g.title === "Contacts").flatMap((g) => g.options.map((o) => [o.id, o] as const)),
+  );
   let note = "";
   for (const [rows, toThem] of [
     [state.credit, false],
     [state.debit, true],
   ] as const) {
     for (const row of rows) {
-      const contact = row.choice === null ? undefined : contacts.get(row.choice);
+      const contact = contacts.get(row.choice);
       if (contact) {
+        /* v8 ignore next -- @preserve: a contact always says what is owed */
         note = contactNote(
           { name: contact.label, owes: contact.balance ?? "0" },
           toThem,

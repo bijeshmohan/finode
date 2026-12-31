@@ -14,7 +14,7 @@ export function useSendCrash(): (error: unknown) => Promise<void> {
       if (readCrashChoice() !== "on") return;
       const report = describeCrash(error);
       if (report === null) return;
-      const key = `${report.error} ${report.places[0] ?? ""}`;
+      const key = `${report.error} ${String(report.places[0])}`;
       if (told.has(key)) return;
       told.add(key);
       try {

@@ -38,3 +38,17 @@ describe("Chips", () => {
     expect(screen.getByRole("radio", { name: "Spend" })).toHaveAttribute("tabindex", "0");
   });
 });
+
+describe("the other keys", () => {
+  it("the left arrow goes round to the last, and a letter does nothing", async () => {
+    const onChange = vi.fn();
+    render(<Chips label="Kind" options={OPTIONS} value="spend" onChange={onChange} />);
+    screen.getByRole("radio", { name: "Spend" }).focus();
+    await userEvent.keyboard("x");
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(onChange).toHaveBeenLastCalledWith("save");
+    await userEvent.keyboard("{ArrowDown}{ArrowUp}");
+    expect(onChange).toHaveBeenCalledTimes(3);
+  });
+});

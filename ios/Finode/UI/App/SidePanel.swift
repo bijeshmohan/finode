@@ -90,7 +90,7 @@ struct SidePanel<Panel: View, Content: View>: View {
 /// rather than cut out of it: glass under a mask stops being glass.
 private struct PageEdge: View {
     let progress: CGFloat
-    private let edge = RoundedRectangle(cornerRadius: 44, style: .continuous)
+    private var edge: RoundedRectangle { RoundedRectangle(cornerRadius: 44, style: .continuous) }
 
     var body: some View {
         ZStack {

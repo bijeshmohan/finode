@@ -113,13 +113,12 @@ struct HeroFigure: View {
     }
 }
 
-/// The phone's taps under the finger (2026-12-12): a firm one when something is saved, a warning when it was refused,
-/// a light tick when a choice changes. iOS leaves them out itself when System Haptics is off.
+/// The phone's taps under the finger (2026-12-12): a firm one when something is saved, a warning when it was refused. iOS
+/// leaves them out itself when System Haptics is off.
 @MainActor
 enum Haptics {
     static func saved() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     static func refused() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
-    static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
 }
 
 /// The shared row: an icon in its tile, the name, a quiet second line, the figure at the right.
@@ -229,7 +228,7 @@ extension View {
         if #available(iOS 27.2, *) {
             self.navigationBarTitleDisplayMode(.large).toolbarTitleAlignment(.leading)
         } else {
-            self.navigationBarTitleDisplayMode(.large)
+            self.navigationBarTitleDisplayMode(.large) // no test can run this: the tests run on a newer iOS
         }
     }
 

@@ -69,6 +69,13 @@ final class SlipTests: XCTestCase {
                        ["Into: HDFC [800.00]; EPF [200.00]"])
     }
 
+    func testARelatedEntryIsNamedWithItsDayAndLedTo() {
+        var d = entry("expense", [hdfc()], [food], categories: onFood(total: "1000.00", left: "0.00"))
+        d.relatedTo = DetailRow(id: "bill", title: "Taj", amount: "1000.00", kind: "expense", date: "2026-12-01", icon: "")
+        XCTAssertEqual(said(d).last, "Related: Taj 1 Dec [1000.00]")
+        guard case .entry("bill") = slipGroups(d, today: today, money: { $0 }).last?.items[0].goal else { return XCTFail("It leads nowhere") }
+    }
+
     func testRowsStandCloserOnlyWhenAnEntryIsLong() {
         XCTAssertEqual(SlipFit(items: 3, words: 0), .list)
         XCTAssertEqual(SlipFit(items: 9, words: 1), .list)

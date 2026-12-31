@@ -243,3 +243,9 @@ def test_nothing_of_another_contacts_is_in_the_feed(client, session, rich):
             assert not set(theirs.tables[table]) & set(mine.tables[table])
     key = next(iter(mine.tables["transactions"]))
     assert SyncRepository(session, other.id).rows("transactions", [UUID(key).hex]) == {}
+
+
+def test_books_without_a_revision_are_not_handed_out(client, monkeypatch):
+    monkeypatch.setattr(SyncRepository, "state", lambda self: None)
+    with pytest.raises(RuntimeError, match="are the sync triggers installed"):
+        client.get("/api/sync")

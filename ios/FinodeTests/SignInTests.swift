@@ -87,6 +87,26 @@ final class SignInTests: XCTestCase {
         XCTAssertEqual(CodeField.digits("١٢٣"), "")
     }
 
+    func testABackupIsPutAsideOrNothingGoesOn() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        XCTAssertThrowsError(try putAside(Data("books".utf8), as: "a.json", in: folder)) {
+            XCTAssertTrue($0.localizedDescription.hasPrefix("finode couldn’t save the backup on this phone, so nothing was changed."))
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try putAside(Data("books".utf8), as: "a.json", in: folder)
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("a.json")), Data("books".utf8))
+    }
+
+    func testTheSyncLineSaysWhatWaitsAndWhatNeedsThePerson() {
+        func line(waiting: Int = 0, stuck: Int = 0, online: Bool = true) -> String {
+            syncLine(synced: true, own: false, email: "asha@example.com", waiting: waiting, stuck: stuck, online: online)
+        }
+        XCTAssertEqual(line(), "Up to date. Signed in as asha@example.com.")
+        XCTAssertEqual(line(online: false), "Up to date when you were last online. Signed in as asha@example.com.")
+        XCTAssertEqual([line(waiting: 1), line(waiting: 2)].map { $0.prefix { $0 != "." } }, ["1 change waits to sync", "2 changes wait to sync"])
+        XCTAssertEqual([line(waiting: 2, stuck: 1), line(stuck: 2)].map { $0.prefix { $0 != "." } }, ["1 change needs you", "2 changes need you"])
+    }
+
     func testTheSyncLineSaysToUpdate() {
         XCTAssertEqual(syncLine(synced: true, own: false, email: nil, waiting: 2, stuck: 0, online: true, old: true), "Update finode to go on syncing.")
     }

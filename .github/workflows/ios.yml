@@ -3,9 +3,9 @@ name: iOS
 on:
   push:
     branches: [main, develop]
-    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", "scripts/phone_coverage.py", ".github/workflows/ios.yml", ".github/actions/ios-setup/**"]
   pull_request:
-    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "shared/examples/format_cases.json", "shared/examples/worked/*.json", "shared/icons/category-icons.json", "scripts/phone_coverage.py", ".github/workflows/ios.yml", ".github/actions/ios-setup/**"]
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    name: iOS unit tests and simulator build
+    name: iOS unit tests and release build
     # The Xcode 27 image: the app uses the iOS 27 SDK (TabRole.prominent), which macos-latest's Xcode 26 lacks.
     runs-on: xcode-27
     defaults:
@@ -24,33 +24,26 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v5
-      - name: Use the newest Xcode (the app needs the iOS 27 SDK)
-        run: |
-          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
-          echo "Using $xcode"
-          sudo xcode-select -s "$xcode"
-          xcodebuild -version
-      - run: brew install xcodegen
-      - run: xcodegen generate
-      - name: Pick a simulator
-        id: sim
-        run: |
-          id=$(xcrun simctl list devices available -j | python3 -c '
-          import json, re, sys
-          devices = json.load(sys.stdin)["devices"]
-          phones = [d for runtime, ds in sorted(devices.items()) if "iOS" in runtime for d in ds if "iPhone" in d["name"]]
-          # An ordinary iPhone ("iPhone 17"): the last in the list may be one with its toolbar down the side.
-          usual = [d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])]
-          phone = (usual or phones)[-1]
-          print(phone["name"], file=sys.stderr)
-          print(phone["udid"])')
-          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/ios-setup
+        id: setup
+      # Signed for this machine only: without a signature the simulator gives an app no Keychain, so nobody can be signed in.
       # FINODE_API_URL: a repository variable pointing at the server; else the simulator's localhost.
       - run: >
           xcodebuild test -project Finode.xcodeproj -scheme Finode
-          -destination "id=${{ steps.sim.outputs.id }}"
-          CODE_SIGNING_ALLOWED=NO
+          -destination "id=${{ steps.setup.outputs.simulator }}"
+          -enableCodeCoverage YES -resultBundlePath build/tests.xcresult
+          -collect-test-diagnostics never -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300
+          -skip-testing:FinodeUITests
+          CODE_SIGN_IDENTITY=-
           FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"
+      - name: What these tests run
+        if: ${{ !cancelled() }}
+        run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/parts.json
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-ran-parts
+          path: ios/build/parts.json
       # What the store would get, but for the signature: the release build for a phone, and what App Store Connect
       # refuses an upload for.
       - name: Release build
@@ -79,3 +72,58 @@ jobs:
           for line in "PRODUCT_BUNDLE_IDENTIFIER = app.finode.dev" "FINODE_NAME = finode Dev" "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon-Dev"; do
             grep -qF "$line" <<< "$settings" || { echo "no: $line"; exit 1; }
           done
+
+  # The whole app used as a person does (ios/FinodeUITests). Each part takes every second of its files, so a new one is
+  # taken by itself. Not more parts: GitHub has few of these Macs, and cancels a job that found none for 20 minutes.
+  whole:
+    name: iOS whole-app tests (${{ matrix.part }} of 2)
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/ios-setup
+        id: setup
+      - name: Which files
+        id: which
+        run: |
+          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          echo "$only"
+          echo "only=$only" >> "$GITHUB_OUTPUT"
+      - run: >
+          xcodebuild test -project Finode.xcodeproj -scheme Finode
+          -destination "id=${{ steps.setup.outputs.simulator }}"
+          -enableCodeCoverage YES -resultBundlePath build/tests.xcresult
+          -collect-test-diagnostics never -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
+          ${{ steps.which.outputs.only }}
+          CODE_SIGN_IDENTITY=-
+          FINODE_API_URL=http://localhost:8000
+      - name: What these tests run
+        if: ${{ !cancelled() }}
+        run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/whole.json
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-ran-whole-${{ matrix.part }}
+          path: ios/build/whole.json
+
+  coverage:
+    name: iOS coverage
+    needs: [build, whole]
+    # A part that found no Mac has run nothing: there is no figure without it.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: ios-ran-*
+          path: ran
+      - name: What the tests run
+        run: python3 scripts/phone_coverage.py saved $(find ran -name '*.json') --floor 100

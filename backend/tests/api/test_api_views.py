@@ -3,12 +3,14 @@ own rows (services/pages/transaction_rows.py)."""
 
 from datetime import date, timedelta
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
 from finode.clock import local_today
-from finode.services.pages.home import greeting
+from finode.schemas.account import CardBill
+from finode.services.budget.coming_up import ComingUpService
+from finode.services.pages.home import _soon, greeting
 from finode.services.pages.month_bars import month_bars
 from finode.services.pages.transaction_rows import AccountIndex, to_row
 from tests.api.test_api_parity import books  # noqa: F401  (the fixture)
@@ -441,6 +443,27 @@ def test_home_glance_under_budget_and_the_sum_behind_it(client, root_accounts, e
         "300.00",
     )
     assert (glance["of"], glance["percent"]) == ("400.00", 25)
+
+
+def test_home_puts_the_smaller_envelopes_together_as_other(client, root_accounts, expense_account):
+    bank = post_account(client, {"name": "bank", "parent_id": root_accounts["Assets"], "balance": "1000.00"}).json()
+    spent = [(new_envelope(client, f"Envelope {n}"), str(n)) for n in range(1, 8)]
+    for envelope, _ in spent:
+        fill(client, envelope["id"], "50", TODAY.replace(day=1).isoformat())
+    lines = [leg(expense_account, "debit", "28"), leg(bank, "credit", "28")]
+    made = client.post("/api/transactions/", json={"postings": lines, "envelopes": split(*spent)})
+    assert made.status_code == 201, made.text
+    assert [(w["name"], w["amount"]) for w in home(client)["where"]][-1] == ("Other", "3.00")
+
+
+def test_a_bill_due_after_the_next_week_is_not_soon(client, svc, monkeypatch):
+    """Next 7 days: a card's bill is among them only when it is due in them."""
+    card = CardBill.model_construct(account_id=uuid4(), due_date=TODAY + timedelta(days=8), bill=Decimal(5))
+    near = card.model_copy(update={"due_date": TODAY + timedelta(days=7)})
+    monkeypatch.setattr(svc.accounts, "bills_due", lambda today: [("Visa", card), ("Visa", near)])
+    coming = ComingUpService(svc.accounts, svc.transactions)
+    found = _soon(TODAY, coming, svc.accounts, svc.categories, svc.accounts.list())
+    assert [r.date for r in found.rows] == [near.due_date]
 
 
 def test_home_without_a_budget_says_what_was_spent(client, root_accounts, expense_account):

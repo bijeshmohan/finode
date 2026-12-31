@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { CategoryIcon, categoryIconGroups, CategoryIconTile, iconLabel } from "./CategoryIcon";
+import { CategoryIcon, categoryIconGroups, CategoryIconTile, iconLabel, IconTile, iconTint } from "./CategoryIcon";
 
 describe("CategoryIcon", () => {
   it("is decorative and drawn at 20 points", () => {
@@ -45,5 +45,20 @@ describe("CategoryIcon", () => {
     const tile = container.firstElementChild;
     expect(tile?.className).toMatch(/tile/);
     expect(tile?.querySelector("svg")).toHaveAttribute("data-icon", "gift");
+  });
+});
+
+describe("a tile's colour", () => {
+  const tint = (tile: React.ReactElement) =>
+    render(tile).container.firstElementChild?.getAttribute("data-tint") ?? null;
+
+  it("is slate for a name this build does not know, and for a tile given none", () => {
+    expect(iconTint("rocket")).toBe("slate");
+    expect(tint(<IconTile>x</IconTile>)).toBe("slate");
+    expect(tint(<IconTile tint="rose">x</IconTile>)).toBe("rose");
+  });
+
+  it("is none for the line that adds one more", () => {
+    expect(tint(<IconTile dashed>+</IconTile>)).toBeNull();
   });
 });

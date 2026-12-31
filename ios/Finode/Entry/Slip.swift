@@ -15,6 +15,12 @@ enum SlipMark: Equatable {
     case missing(envelope: Bool)
 }
 
+/// Which split a sheet edits.
+enum SplitWhat: String, Identifiable {
+    case categories, envelopes
+    var id: String { rawValue }
+}
+
 /// Where a row leads.
 enum SlipGoal: Equatable {
     case account(String), contact(String), entry(String)

@@ -157,6 +157,15 @@ struct PeriodBars: View {
             try? await Task.sleep(for: .milliseconds(150))
             if !Task.isCancelled { withAnimation(reduceMotion ? nil : .snappy) { left = left.rounded() } }
         }
+        // A page that opens sometimes has its chart at the oldest months, whatever it was told (seen on the simulator,
+        // 2026-12-31). Only a place that changes is heeded, so it is told again, a hair beside, which the task above ends:
+        // at once, and when the page has come in.
+        .task {
+            for wait in [0, 500] where bars.count > BarWindow.shown {
+                try? await Task.sleep(for: .milliseconds(wait))
+                if !Task.isCancelled, left == left.rounded() { left -= 0.01 }
+            }
+        }
         // A tap picks; the chart's own selection would also follow a finger held on it, a page for every bar passed.
         .chartXSelection(value: $tapped)
         .chartGesture { chart in

@@ -65,15 +65,12 @@ struct AccountsScreen: View {
                     }
                 }
                 HeroFigure(text: signedMoney(v.netWorth, books.grouping, books.currency, balanceSign(v.netWorth)))
-                if let inBudget = v.inBudget, let outside = v.outsideBudget {
-                    // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for Reserve
-                    // and Loan; the type symbols below take the same colours.
-                    VStack(alignment: .leading, spacing: 2) {
-                        KeyLine(color: BudgetColour.of(true), text: "Budget " + signedMoney(inBudget, books.grouping, books.currency, balanceSign(inBudget)))
-                        KeyLine(color: BudgetColour.of(false), text: "Savings and loans " + signedMoney(outside, books.grouping, books.currency, balanceSign(outside)))
-                    }
-                } else {
-                    Text(summary(v)).font(.footnote).foregroundStyle(Tokens.muted)
+                // The key (the owner's choice, 2026-12-14): a blue dot for the budget, a grey one for Reserve and Loan; the
+                // type symbols below take the same colours.
+                VStack(alignment: .leading, spacing: 2) {
+                    KeyLine(color: BudgetColour.of(true), text: "Budget " + signedMoney(v.inBudget, books.grouping, books.currency, balanceSign(v.inBudget)))
+                    KeyLine(color: BudgetColour.of(false),
+                            text: "Savings and loans " + signedMoney(v.outsideBudget, books.grouping, books.currency, balanceSign(v.outsideBudget)))
                 }
             }
             ForEach(v.kinds.filter { showClosed || !$0.allClosed }) { kind in
@@ -116,14 +113,6 @@ struct AccountsScreen: View {
             ListRow(icon: nil, title: card.name + (card.closed ? " · closed" : ""), line: nil,
                     figure: signedMoney(card.balance, books.grouping, books.currency, balanceSign(card.balance, owed: card.owed)))
         }
-    }
-
-    private func summary(_ v: AccountsView) -> String {
-        var s = signedMoney(v.inAccounts, books.grouping, books.currency, balanceSign(v.inAccounts)) + " in your accounts"
-        if sign(of: v.owedOnCards) != .none {
-            s += " · " + signedMoney(v.owedOnCards, books.grouping, books.currency, balanceSign(v.owedOnCards, owed: true)) + " on cards"
-        }
-        return s
     }
 }
 

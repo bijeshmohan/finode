@@ -15,7 +15,6 @@ from ..schemas.category import (
     CategoryRead,
     CategoryUpdate,
 )
-from ..services.ledger.account import SystemAccountError
 
 router = APIRouter(
     prefix="/categories",
@@ -60,8 +59,6 @@ def update_category(category_id: UUID, data: CategoryUpdate, categories: Categor
     """Rename a category or change its icon or colour."""
     try:
         return categories.update(category_id, data)
-    except SystemAccountError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError as e:
         raise _refused(e) from None
 
@@ -103,8 +100,6 @@ def delete_category(category_id: UUID, categories: Categories):
     """Remove an unused category for good. One with history is closed instead, and the answer says which happened."""
     try:
         return categories.delete(category_id)
-    except SystemAccountError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError as e:
         raise _refused(e) from None
 

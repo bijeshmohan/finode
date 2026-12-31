@@ -4,7 +4,6 @@ Assets and Liabilities (the types are parent accounts), straight under the root 
 from datetime import date as Date
 from uuid import UUID, uuid4
 
-from pydantic import field_validator
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint, text
 from sqlmodel import Field
 
@@ -97,10 +96,3 @@ class Account(TimestampMixin, table=True):
     # its icon takes).
     icon: str | None = Field(default=None, max_length=40)
     tint: str | None = Field(default=None, max_length=12)
-
-    @field_validator("name")
-    @classmethod
-    def name_must_not_be_empty(cls, v: str) -> str:
-        if not v:
-            raise ValueError("name must not be empty!")
-        return v

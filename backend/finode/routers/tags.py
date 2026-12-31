@@ -46,10 +46,7 @@ def rename_tag(name: str, data: TagRename, transactions: Transactions):
         transactions.rename_tag(tag.tag, data.name)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
-    result = _find(transactions, data.name)
-    if result is None:
-        raise HTTPException(status_code=404, detail="tag not found")
-    return result
+    return next(t for t in transactions.tags() if t.tag == clean_name(data.name))
 
 
 @router.delete("/{name}", status_code=204)

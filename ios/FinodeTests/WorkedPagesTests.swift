@@ -2,17 +2,6 @@ import XCTest
 @testable import Finode
 
 /// The repository's own copy of the worked examples, which the simulator can read.
-func workedExample(_ name: String) throws -> [String: Any] {
-    let file = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("shared/examples/worked/\(name).json")
-    return try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
-}
-
-func workedRows(_ example: [String: Any]) -> [StoredRow] {
-    (example["rows"] as! [String: [[String: Any]]]).flatMap { table, rows in rows.map { StoredRow(table: table, row: $0)! } }
-}
-
 /// shared/examples/worked: books, and what the server answers for every page on them. The phone's own pages, worked out
 /// from the same rows, must say exactly the same.
 final class WorkedPagesTests: XCTestCase {

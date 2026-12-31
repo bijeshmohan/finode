@@ -188,6 +188,8 @@ struct Tabs: View {
     /// What was done to the books on this phone (`changes` above only counts the times the pages must be read again).
     @EnvironmentObject private var made: Changes
     @Environment(\.scenePhase) private var phase
+    /// Where the books stood when the app was left, which is what the pages still show on coming back.
+    @State private var left: String?
     @Environment(\.synced) private var synced
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Whether to ask the server anything now. A phone that does not sync is never "offline".
@@ -197,7 +199,7 @@ struct Tabs: View {
     /// iPhone 16, 2026-12-12) and sets apart a prominent one instead.
     private static var addRole: TabRole {
         if #available(iOS 27, *) { return .prominent }
-        return .search
+        return .search // no test can run this: the tests run on a newer iOS
     }
 
     var body: some View {
@@ -255,6 +257,7 @@ struct Tabs: View {
         .onChange(of: made.stuck.count) { changes += 1 }
         .onChange(of: made.unsent.isEmpty) { _, all in if all { changes += 1 } }
         .onChange(of: online.connected) { _, up in
+            // no test can run this: the simulator is on its Mac's network, which a test can't take away
             if up, synced { changes += 1 } // back online: read the books again
         }
         .onChange(of: books.today) { changes += 1 } // another day: what was ahead may have come
@@ -268,8 +271,9 @@ struct Tabs: View {
         }
         // Back on screen: what was recorded elsewhere meanwhile (the web, an assistant) comes in.
         .task(id: phase == .active) {
-            guard phase == .active, synced, await api.hasBooks() else { return }
-            if (try? await api.refreshBooks()) == true { changes += 1 }
+            guard phase == .active else { return left = await api.booksRevision() }
+            guard synced, await api.hasBooks() else { return }
+            if (try? await api.refreshBooks(since: left)) == true { changes += 1 }
         }
         // Card-bill reminders follow the books: a bill paid since is no longer reminded about.
         // So do the home screen widgets (WidgetFeed), here and whenever the app comes back to the front.

@@ -1,7 +1,8 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
-import { renderApp, SIGNED_IN } from "../test/render";
+import { type Answers, renderApp, SIGNED_IN } from "../test/render";
 
 describe("the session", () => {
   it("signed out goes to sign-in", async () => {
@@ -43,5 +44,35 @@ describe("the session", () => {
       ],
     });
     expect(await screen.findByText("Until Today")).toBeInTheDocument();
+  });
+});
+
+describe("opening finode without a connection", () => {
+  it("says so while it waits, and Try again asks again", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const answers = { ...SIGNED_IN, "/api/auth/session": "never" as const };
+    renderApp("/accounts", answers);
+    expect(await screen.findByRole("heading", { name: "You’re offline" })).toBeInTheDocument();
+    online.mockRestore();
+  });
+
+  it("Try again opens the app once it can be reached", async () => {
+    const answers: Answers = { ...SIGNED_IN, "/api/auth/session": new TypeError("Failed to fetch") };
+    renderApp("/tags", answers);
+    const again = await screen.findByRole("button", { name: "Try again" });
+    Object.assign(answers, SIGNED_IN);
+    await userEvent.click(again);
+    expect(await screen.findByRole("navigation", { name: "Tab bar" })).toBeInTheDocument();
+  });
+
+  it("a page already loaded has a line at its top", async () => {
+    renderApp("/accounts");
+    await screen.findByRole("navigation", { name: "Tab bar" });
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.getByText(/finode needs a connection to show and save your books/)).toBeInTheDocument();
+    online.mockRestore();
   });
 });

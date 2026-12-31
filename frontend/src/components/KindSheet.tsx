@@ -9,18 +9,19 @@ export type EntryKind = "expense" | "income" | "transfer";
 
 export const KIND_NAMES: Record<EntryKind, string> = { expense: "Expense", income: "Income", transfer: "Transfer" };
 
-const ROWS: { kind: EntryKind; icon: IconName; line: string }[] = [
-  { kind: "income", icon: "money-in", line: "Money coming in" },
-  { kind: "transfer", icon: "between", line: "Money between your accounts" },
-  { kind: "expense", icon: "money-out", line: "Money going out" },
+const ICONS: Record<EntryKind, IconName> = { expense: "money-out", income: "money-in", transfer: "between" };
+
+const ROWS: { kind: EntryKind; line: string }[] = [
+  { kind: "income", line: "Money coming in" },
+  { kind: "transfer", line: "Money between your accounts" },
+  { kind: "expense", line: "Money going out" },
 ];
 
 /** The kind's mark, in its colour: on the + sheet, and small beside its name on the Add screen. */
 export function KindDot({ kind, small = false }: { kind: EntryKind; small?: boolean }) {
-  const row = ROWS.find((r) => r.kind === kind) ?? ROWS[2];
   return (
     <span className={small ? `${styles.dot} ${styles.small}` : styles.dot} data-kind={kind}>
-      <Icon name={row?.icon ?? "money-out"} />
+      <Icon name={ICONS[kind]} />
     </span>
   );
 }

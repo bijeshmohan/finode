@@ -36,7 +36,6 @@ data class SignUpBody(
 
 @Serializable
 data class TokenSignUpResult(
-    @SerialName("signed_in") val signedIn: Boolean,
     val session: TokenPair? = null,
     @SerialName("check_email") val checkEmail: Boolean = false,
 )
@@ -311,9 +310,6 @@ data class IncomePreview(
 data class SharePreview(val kind: String, val expense: ExpensePreview? = null, val income: IncomePreview? = null)
 
 @Serializable
-data class EntrySaved(@SerialName("transaction_id") val transactionId: String, val recorded: String)
-
-@Serializable
 data class AccountCard(
     val id: String,
     val name: String,
@@ -345,9 +341,9 @@ data class AccountsView(
     @SerialName("net_worth_lines") val netWorthLines: List<NetWorthLine> = emptyList(),
     @SerialName("in_accounts") val inAccounts: String,
     @SerialName("owed_on_cards") val owedOnCards: String,
-    /** The key under net worth (2026-12-14): the budget's accounts, Reserve and Loan's; null in an older saved copy. */
-    @SerialName("in_budget") val inBudget: String? = null,
-    @SerialName("outside_budget") val outsideBudget: String? = null,
+    /** The key under net worth (2026-12-14): the budget's accounts, Reserve and Loan's. */
+    @SerialName("in_budget") val inBudget: String,
+    @SerialName("outside_budget") val outsideBudget: String,
     val kinds: List<KindRow> = emptyList(),
     @SerialName("has_closed") val hasClosed: Boolean = false,
 )
@@ -823,7 +819,6 @@ data class ToSortEntry(
 data class CategoryRead(
     val id: String,
     val name: String,
-    val kind: String,
     val icon: String = "",
     val tint: String? = null,
     @SerialName("system_key") val systemKey: String? = null,
@@ -938,7 +933,7 @@ data class NewAccount(
     @SerialName("due_day") val dueDay: Int? = null,
 )
 
-/** `kind` is `spending` or `earning`; `icon` one of the category icons. */
+/** `kind` is `expense` or `income`; `icon` one of the category icons. */
 @Serializable
 data class NewCategory(
     val name: String,

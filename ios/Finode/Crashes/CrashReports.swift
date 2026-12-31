@@ -42,6 +42,7 @@ final class CrashReports: ObservableObject {
         if #available(iOS 27, *) {
             watcher = CrashListener { report in CrashReports.shared.keep([report]) }
         } else {
+            // no test can run this: the tests run on a newer iOS
             watcher = OldCrashListener { reports in CrashReports.shared.keep(reports) }
         }
     }
@@ -145,6 +146,7 @@ private final class CrashListener {
     init(_ found: @escaping @MainActor (CrashReport) -> Void) {
         let manager = manager
         task = Task { @MainActor in
+            // no test can run this: only iOS tells of a crash, a day later and to an app it installed
             for await report in manager.diagnosticReports {
                 guard case let .crash(crash) = report.result else { continue }
                 let about = report.environment
@@ -166,10 +168,11 @@ private final class CrashListener {
         }
     }
 
-    deinit { task?.cancel() }
+    deinit { task?.cancel() } // no test can run this: it listens for as long as finode runs
 }
 
 /// iOS 26, which has only the older part of MetricKit. To delete once finode asks for iOS 27.
+// no test can run this: the tests run on a newer iOS
 private final class OldCrashListener: NSObject, MXMetricManagerSubscriber {
     private let found: @MainActor ([CrashReport]) -> Void
 

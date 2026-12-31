@@ -18,6 +18,7 @@ function parse(iso: string): Day {
 }
 
 function weekday(d: Day): string {
+  /* v8 ignore next -- @preserve: a date always has one of the seven days */
   return WEEKDAYS[new Date(Date.UTC(d.year, d.month - 1, d.day)).getUTCDay()] ?? "";
 }
 
@@ -44,6 +45,12 @@ export function shortDate(iso: string, today: string): string {
   const d = parse(iso);
   const text = `${String(d.day)} ${month(d)}`;
   return d.year === parse(today).year ? text : `${text} ${String(d.year)}`;
+}
+
+/** 05 Nov 2026, as a page writes the day something was closed. */
+export function closedDay(iso: string): string {
+  const d = parse(iso);
+  return `${String(d.day).padStart(2, "0")} ${month(d)} ${String(d.year)}`;
 }
 
 /** The day on the Add screen's date chip: Today, 24 Oct / Wed, 21 Oct / 21 Oct 2025. */

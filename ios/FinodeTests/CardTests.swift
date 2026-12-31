@@ -47,6 +47,9 @@ final class CardTests: XCTestCase {
         card.total = "1000"
         XCTAssertEqual(layOut(card, cardGroups).over(.to), "200")
         XCTAssertEqual(sent(card), ["Enter an amount for Emi, or take it off"])
+        card.to = [row("food", "1000")]
+        card.envelopes = [row("fun", "1000"), row("home")]
+        XCTAssertEqual(sent(card), ["Enter an amount for Home, or take it off"])
         card.to = [row("food", "1200")]
         XCTAssertEqual(sent(card), ["The rows add up to 200 more than the amount"])
     }

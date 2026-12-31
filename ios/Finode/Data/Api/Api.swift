@@ -13,6 +13,12 @@ struct ApiError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+/// The app's version and build, as the store and a person asking for help name them.
+var appVersion: String {
+    let info = Bundle.main.infoDictionary
+    return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
+}
+
 /// The JSON API under /api, signed in with the bearer token from /api/auth/token and renewed with the refresh token
 /// when the server answers 401 (Supabase rotates it: the new one is kept). One renewal at a time. The books are kept on
 /// the phone (`books`) and the pages and forms worked out from them; Home, which the server still answers, is kept in `cache`
@@ -237,7 +243,7 @@ actor Api {
     }
 
     /// Does something to the books on the phone, to be sent when it can be. False when only the server can do it: the
-    /// phone has no books yet or no room to keep it.
+    /// phone has no books yet or no room to keep it. With nobody signed in there is no server to do it, so that is said.
     private func make(_ actions: [Action], seen: String? = nil) async throws -> Bool {
         await books.belong(to: tokens.load().flatMap { Api.person(of: $0.accessToken) })
         do {
@@ -245,7 +251,8 @@ actor Api {
         } catch let refusal as Refused {
             throw ApiError(message: refusal.message, status: 400)
         } catch {
-            return false
+            if hasSession { return false }
+            throw ApiError(message: "finode couldn’t save that on this phone. Free some space, then try again.")
         }
     }
 
@@ -271,14 +278,18 @@ actor Api {
         return claims?["sub"] as? String
     }
 
-    /// Brings the books on the phone up to date; true when that changed them. The first time, downloads them all.
+    /// Brings the books on the phone up to date; true when they are not what they were then, or at `seen`: another part of
+    /// the app may have brought them up to date first. The first time, downloads them all.
     @discardableResult
-    func refreshBooks() async throws -> Bool {
+    func refreshBooks(since seen: String? = nil) async throws -> Bool {
         guard hasSession else { return false }
-        let before = await books.revision
+        let now = await books.revision
         try await books.freshen()
-        return await books.revision != before
+        return await books.revision != seen ?? now
     }
+
+    /// Where the books on the phone stand, for `refreshBooks(since:)`.
+    func booksRevision() async -> String? { await books.revision }
 
     /// Whether the phone has the books, so the pages worked out from them need no saved copy.
     func hasBooks() async -> Bool { await books.revision != nil }
@@ -944,12 +955,10 @@ actor Api {
         guard hasSession else {
             do {
                 var found = try await books.inBackup(file)
-                let own = await books.own
-                if await books.size != nil || !own {
-                    found.errors = ["There is something in your books already. A backup opens only in empty ones."]
-                } else if !dryRun, try await !books.restore(file) {
-                    throw ApiError(message: "Something went wrong.")
-                }
+                var empty = await books.size == nil
+                if empty { empty = await books.own }
+                if empty, !dryRun { empty = try await books.restore(file) }
+                if !empty { found.errors = ["There is something in your books already. A backup opens only in empty ones."] }
                 return found
             } catch let refusal as Refused {
                 return RestoreSummary(errors: [refusal.message])

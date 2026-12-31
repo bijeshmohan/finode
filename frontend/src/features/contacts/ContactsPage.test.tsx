@@ -118,3 +118,14 @@ describe("the Contacts list", () => {
     expect(screen.queryByRole("link", { name: "Add contact" })).not.toBeInTheDocument();
   });
 });
+
+describe("going back to everyone", () => {
+  it("drops the choice from the address", async () => {
+    const { router } = renderApp("/contacts?show=owed", {
+      ...SIGNED_IN,
+      "/api/views/contacts": [200, contacts({ show: "owed" })],
+    });
+    await userEvent.click(await screen.findByRole("radio", { name: "All" }));
+    expect(router.state.location.search).toBe("");
+  });
+});

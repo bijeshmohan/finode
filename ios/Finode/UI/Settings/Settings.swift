@@ -23,12 +23,6 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// The app's version and build, as the store and a person asking for help name them.
-var appVersion: String {
-    let info = Bundle.main.infoDictionary
-    return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
-}
-
 /// A file ready for the share sheet.
 private struct Outgoing: Identifiable {
     let url: URL
@@ -47,13 +41,13 @@ private struct Incoming: Identifiable {
 }
 
 /// When the person last made a backup file on this phone.
-private enum LastBackup {
+enum LastBackup {
     static let key = "lastBackup"
 
     /// "27 December", with the year when it is another one.
     static func line(_ day: String) -> String {
         guard let date = Day(day) else { return "Not yet" }
-        let month = Calendar(identifier: .gregorian).monthSymbols[date.month - 1]
+        let month = monthNames[date.month - 1]
         return "Last on \(date.day) \(month)" + (date.year == Day(local: Date()).year ? "" : " \(date.year)")
     }
 }
@@ -119,10 +113,10 @@ struct SettingsScreen: View {
                     Button { share { try await api.backup() } then: { backedUp = Day(local: Date()).iso } } label: {
                         SettingLine(name: "Back up", line: LastBackup.line(backedUp))
                     }
-                    Button("Restore a backup") { restoring = true; choosing = true }
+                    Button("Restore a backup") { choose(restore: true) }
                     // Another program's file is read by the server.
                     if synced {
-                        Button("Import") { restoring = false; choosing = true }
+                        Button("Import") { choose(restore: false) }
                     } else {
                         NavigationLink(value: Page.sync) { SettingLine(name: "Import", line: "Needs sync") }
                     }
@@ -199,6 +193,7 @@ struct SettingsScreen: View {
             }
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.item]) { result in
+            // no test can run this: the file is chosen on iOS's own page, which is another app's
             if case .success(let url) = result { check(url, restore: restoring) }
         }
     }
@@ -224,6 +219,15 @@ struct SettingsScreen: View {
             }
             busy = false
         }
+    }
+
+    /// The phone's own page for choosing a file, which a whole-app test can't use: it says which one it means.
+    private func choose(restore: Bool) {
+        restoring = restore
+        #if DEBUG
+        if let file = ProcessInfo.processInfo.environment["FINODE_TEST_FILE"] { return check(URL(fileURLWithPath: file), restore: restore) }
+        #endif
+        choosing = true // no test can run this: it opens iOS's own page for a file
     }
 
     /// Reads the chosen file and asks what importing or restoring it would do.
@@ -339,7 +343,6 @@ private struct CurrencyList: View {
     var body: some View {
         Loaded(key: "currencies", load: { try api.currencies() }) { (list: [CurrencyRead]) in
             List {
-                if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 ForEach(list) { c in
                     Button {
                         guard c.code != current else { return }
@@ -364,6 +367,12 @@ private struct CurrencyList: View {
         }
         .contentMargins(.top, titleGap, for: .scrollContent)
         .navigationTitle("Currency")
+        // Not in the list: the one tapped can be far down it.
+        .alert("Couldn't change the currency", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
     }
 }
 
@@ -470,7 +479,7 @@ private struct IncomingSheet: View {
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
     /// The person sent it, or kept it somewhere.
-    var sent: () -> Void = {}
+    let sent: () -> Void
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         sheet.completionWithItemsHandler = { _, done, _, _ in if done { sent() } }

@@ -131,6 +131,10 @@ branch = true
 
 [tool.coverage.report]
 show_missing = true
+# Every line and branch is run by a test (the owner's rule, 2026-12-30). What cannot be reached is removed, or marked
+# `# pragma: no cover` or `# pragma: no branch` with the reason.
+fail_under = 100
+precision = 2
 skip_covered = true
 exclude_also = [
     "if TYPE_CHECKING:",

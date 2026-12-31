@@ -50,6 +50,7 @@ export function ColourPicker({ tints, value, icon, onChange }: ColourPickerProps
       </span>
       <div role="radiogroup" aria-labelledby="colour-label" className={styles.swatches}>
         {options.map((tint, index) => {
+          /* v8 ignore next -- @preserve: every tint has a name */
           const name = tint === null ? `Automatic (${NAMES[iconTint(drawn)] ?? "Slate"})` : (NAMES[tint] ?? tint);
           return (
             <button

@@ -25,8 +25,8 @@ import { UpcomingCard } from "../../components/entries/UpcomingCard";
 import { useOpenEntry } from "../../components/entries/useOpenEntry";
 
 const KEYS = ["account", "category", "merchant", "tag", "q", "kind"] as const;
-function filtersOf(params: URLSearchParams, thisMonth: string): ListFilters {
-  const filters: ListFilters = { month: params.get("month") ?? thisMonth };
+function filtersOf(params: URLSearchParams, thisMonth: string): ListFilters & { month: string } {
+  const filters: ListFilters & { month: string } = { month: params.get("month") ?? thisMonth };
   for (const key of KEYS) {
     const value = params.get(key);
     if (value) filters[key] = value;
@@ -126,7 +126,7 @@ export function TransactionsPage() {
   const searching = Boolean(
     filters.q ?? filters.kind ?? filters.account ?? filters.category ?? filters.merchant ?? filters.tag,
   );
-  const month = first?.month ?? filters.month ?? thisMonth;
+  const month = first?.month ?? filters.month;
 
   /** This page's address with some filters changed (an empty value drops it). */
   function addressWith(changes: Partial<Record<(typeof KEYS)[number] | "month", string>>): string {
@@ -217,8 +217,7 @@ export function TransactionsPage() {
           ) : (
             pages.length > 1 && (
               <p className={styles.end}>
-                That is all of {monthName(month)} · {first?.total} transaction
-                {first?.total === 1 ? "" : "s"}
+                That is all of {monthName(month)} · {first?.total} transactions
               </p>
             )
           )}

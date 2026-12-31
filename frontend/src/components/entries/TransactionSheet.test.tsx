@@ -215,3 +215,14 @@ describe("TransactionSheet", () => {
     });
   });
 });
+
+describe("splitting from the sheet", () => {
+  it("takes the slip's place, and going back brings the slip again", async () => {
+    sheet({ [PATH]: [200, details()], "/api/categories/": [200, []] });
+    await userEvent.click(
+      within(await screen.findByRole("region", { name: "Category" })).getByRole("button", { name: /Food/ }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Back to the entry" }));
+    expect(await screen.findByRole("region", { name: "Category" })).toBeInTheDocument();
+  });
+});

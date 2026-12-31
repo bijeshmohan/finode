@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { renderApp, SIGNED_IN } from "../../test/render";
+import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
 import { ids, view } from "./fixtures";
 
 describe("the Add and Edit addresses", () => {
@@ -147,5 +147,16 @@ describe("the Add and Edit addresses", () => {
       },
       { timeout: 2000 },
     );
+  });
+});
+
+describe("a form that did not come", () => {
+  it("is asked for again", async () => {
+    const answers: Answers = { ...SIGNED_IN, "/api/views/entry-form": [500, {}] };
+    renderApp("/transactions/new", answers);
+    const again = await screen.findByRole("button", { name: "Try again" });
+    answers["/api/views/entry-form"] = [200, view()];
+    await userEvent.click(again);
+    expect(await screen.findByLabelText("Amount")).toBeInTheDocument();
   });
 });

@@ -141,3 +141,18 @@ describe("the Accounts page", () => {
     expect(panel).not.toHaveTextContent("Loan");
   });
 });
+
+describe("a type outside the budget", () => {
+  it("wears the grey of what is not in it", async () => {
+    const view = accounts();
+    const [cash] = view.kinds;
+    if (!cash) throw new Error("no kinds");
+    const reserve = { ...cash, name: "Reserve", type: "assets.investment" as const, in_budget: false };
+    renderApp("/accounts", { ...SIGNED_IN, "/api/views/accounts": [200, { ...view, kinds: [cash, reserve] }] });
+    const tint = (heading: HTMLElement) =>
+      sectionOf(heading).querySelector("[data-icon]")?.parentElement?.outerHTML ?? "";
+    const outside = tint(await screen.findByRole("heading", { name: "Reserve" }));
+    expect(outside).not.toBe("");
+    expect(outside).not.toBe(tint(screen.getByRole("heading", { name: "Cash" })));
+  });
+});

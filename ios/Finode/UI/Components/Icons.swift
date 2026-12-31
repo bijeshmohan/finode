@@ -50,8 +50,8 @@ enum IconBook {
 /// A finode icon drawn as a 24-point stroke, scaled to `size`.
 struct FinIcon: View {
     let name: String
-    var size: CGFloat = 22
-    var color: Color = Tokens.text
+    let size: CGFloat
+    let color: Color
 
     var body: some View {
         IconBook.path(name)
@@ -84,7 +84,7 @@ struct IconTile: View {
 struct IconGlyph: View {
     let name: String
     /// The colour picked for the category (2026-12-13); nil: the icon's own.
-    var tint: String? = nil
+    let tint: String?
 
     var body: some View {
         let ink = Tokens.tints[tint ?? IconBook.tint(name)]?.1 ?? Tokens.muted

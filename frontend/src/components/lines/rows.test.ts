@@ -80,3 +80,28 @@ describe("the rows of a part", () => {
     expect(datesFrom(rows, "2026-11-10").map((r) => r.postedOn)).toEqual([null, "2026-11-20"]);
   });
 });
+
+describe("a row the server sent without its amount", () => {
+  it("is left to take the rest", () => {
+    const line = { choice: "food", amount: null, posted_on: null };
+    expect(startRows([line, { ...line, choice: "rent" }], "indian").map((r) => [r.amount, r.touched])).toEqual([
+      ["", false],
+      ["", false],
+    ]);
+  });
+});
+
+describe("the rows beside the one that changes", () => {
+  it("stay as they are when another is chosen, or the last takes the rest", () => {
+    const rows = [typed("food", "600"), typed("rent", "300"), typed("fuel", "100")];
+    expect(withChoice(rows, rows[0]?.key ?? "", "tea").map((r) => r.choice)).toEqual(["tea", "rent", "fuel"]);
+    expect(withTicked(rows, ["food", "rent"])).toMatchObject([
+      { amount: "600", touched: true },
+      { amount: "", touched: false },
+    ]);
+  });
+
+  it("a row that is not there has no amount", () => {
+    expect(amountOf([], 0, "1000", 2)).toBe("");
+  });
+});

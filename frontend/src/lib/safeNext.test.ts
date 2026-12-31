@@ -28,3 +28,9 @@ describe("safeNext only leads inside the app", () => {
     expect(safeNext(next)).toBe("/");
   });
 });
+
+describe("an address the browser cannot read", () => {
+  it("goes to the first page", () => {
+    expect(safeNext("///")).toBe("/");
+  });
+});

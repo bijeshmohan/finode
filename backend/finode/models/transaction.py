@@ -6,7 +6,6 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from pydantic import field_validator
 from sqlalchemy import CheckConstraint, Enum, ForeignKeyConstraint, Index, UniqueConstraint, text
 from sqlalchemy.orm import column_property
 from sqlmodel import Field, col
@@ -90,13 +89,6 @@ class Posting(TimestampMixin, table=True):
         # The category the line is on (see below): read only.
         @property
         def category_id(self) -> UUID | None: ...
-
-    @field_validator("amount")
-    @classmethod
-    def amount_must_be_positive(cls, v: Decimal) -> Decimal:
-        if v <= 0:
-            raise ValueError("amount must be positive")
-        return v
 
 
 # The category a line is on: its account when that is a category or the Expenses or Income root (not yet

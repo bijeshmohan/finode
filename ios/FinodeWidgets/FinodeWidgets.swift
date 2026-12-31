@@ -18,17 +18,35 @@ struct SnapshotEntry: TimelineEntry {
 }
 
 struct SnapshotProvider: TimelineProvider {
+    // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
     func placeholder(in context: Context) -> SnapshotEntry { SnapshotEntry(date: .now, snapshot: .sample) }
 
+    // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
     func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-        completion(SnapshotEntry(date: .now, snapshot: context.isPreview ? (WidgetSnapshot.load() ?? .sample) : WidgetSnapshot.load()))
+        completion(Self.entry(preview: context.isPreview))
     }
 
+    // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-        // The app asks for a redraw whenever it saves a new snapshot; this only rereads it now and then.
-        let entry = SnapshotEntry(date: .now, snapshot: WidgetSnapshot.load())
-        completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(60 * 60))))
+        completion(Self.timeline())
     }
+
+    /// What the app last saved; an example in the widget gallery, before it has saved anything.
+    static func entry(preview: Bool) -> SnapshotEntry {
+        SnapshotEntry(date: .now, snapshot: WidgetSnapshot.load() ?? (preview ? .sample : nil))
+    }
+
+    /// The app asks for a redraw whenever it saves a new snapshot; this only rereads it now and then.
+    static func timeline() -> Timeline<SnapshotEntry> {
+        Timeline(entries: [entry(preview: false)], policy: .after(.now.addingTimeInterval(60 * 60)))
+    }
+}
+
+/// Draws a widget for the size it stands in.
+private struct Sized<Content: View>: View {
+    @Environment(\.widgetFamily) private var family
+    @ViewBuilder let content: (WidgetFamily) -> Content
+    var body: some View { content(family) } // no test can run this: it stands only in the two below, which WidgetKit draws
 }
 
 private enum Ink {
@@ -73,7 +91,8 @@ private struct Empty: View {
 struct LeftToSpendWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LeftToSpend", provider: SnapshotProvider()) { entry in
-            LeftToSpendView(snapshot: entry.snapshot)
+            // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
+            Sized { LeftToSpendView(snapshot: entry.snapshot, family: $0) }
                 .containerBackground(.fill.tertiary, for: .widget)
                 .widgetURL(URL(string: "finode:budgets"))
         }
@@ -85,7 +104,7 @@ struct LeftToSpendWidget: Widget {
 
 struct LeftToSpendView: View {
     let snapshot: WidgetSnapshot?
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
         if let s = snapshot {
@@ -134,7 +153,8 @@ struct LeftToSpendView: View {
 struct ComingUpWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ComingUp", provider: SnapshotProvider()) { entry in
-            ComingUpView(snapshot: entry.snapshot)
+            // no test can run this: WidgetKit alone calls it, and draws what comes of it, outside the app
+            Sized { ComingUpView(snapshot: entry.snapshot, family: $0) }
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Coming up")
@@ -145,7 +165,7 @@ struct ComingUpWidget: Widget {
 
 struct ComingUpView: View {
     let snapshot: WidgetSnapshot?
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
         if let s = snapshot {

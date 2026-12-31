@@ -77,6 +77,7 @@ function TurnOn() {
   // Asked for once, also where React mounts twice while developing: each ask makes a new key.
   const asked = useRef(false);
   useEffect(() => {
+    /* v8 ignore next -- @preserve: React mounts twice only while developing */
     if (asked.current) return;
     asked.current = true;
     mutate();

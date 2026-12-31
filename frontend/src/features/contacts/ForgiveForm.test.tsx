@@ -1,8 +1,9 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
+import { sentTo } from "../../test/sent";
 import { ids } from "./fixtures";
 import type { ForgiveFormView } from "./queries";
 
@@ -99,5 +100,36 @@ describe("forgiving", () => {
       await screen.findByText("Nothing is owed between you and Alice: there is nothing to forgive."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Forgive" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the forgive form", () => {
+  it("wants an amount", async () => {
+    const { fetch } = open(view());
+    await userEvent.clear(await screen.findByLabelText("Amount"));
+    await userEvent.click(screen.getByRole("button", { name: "Forgive" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("enter the amount!");
+    expect(fetch.mock.calls.some(([r]) => r.method === "POST")).toBe(false);
+  });
+
+  it("sends its day and note, and says a refusal", async () => {
+    const FORGIVE = `/api/contacts/${ids.alice}/forgive`;
+    const { fetch } = open(view({ outside: true, direction: "payable", owed: "90.00" }), {
+      [FORGIVE]: [400, { detail: "that is more than is owed!" }],
+    });
+    expect(await screen.findByText(/You owe Alice .*90 outside the budget/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-11-10" } });
+    await userEvent.type(screen.getByLabelText("Note (optional)"), "Birthday");
+    await userEvent.click(screen.getByRole("button", { name: "Record" }));
+    expect(await sentTo(fetch, "POST", FORGIVE)).toMatchObject({ date: "2026-11-10", description: "Birthday" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("that is more than is owed!");
+  });
+
+  it("being let off is said when it is done", async () => {
+    open(view({ outside: true, direction: "payable", owed: "90.00" }), {
+      [`/api/contacts/${ids.alice}/forgive`]: [201, {}],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Record" }));
+    expect(await screen.findByText("Let off")).toBeInTheDocument();
   });
 });

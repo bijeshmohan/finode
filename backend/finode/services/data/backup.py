@@ -19,6 +19,7 @@ from ...category_icons import DEFAULT as DEFAULT_ICON
 from ...category_icons import TINTS
 from ...clock import LAST_DAY
 from ...config import settings
+from ...currencies import Currency
 from ...currencies import find as find_currency
 from ...limits import LimitReached, ensure_room
 from ...models.account import Account
@@ -579,11 +580,7 @@ class BackupService:
                 (c.receivable_outside_account, "Assets"),
                 (c.payable_outside_account, "Liabilities"),
             ):
-                if (
-                    ident is None
-                    and wanted
-                    and (c.receivable_outside_account, c.payable_outside_account) == (None, None)
-                ):
+                if ident is None and (c.receivable_outside_account, c.payable_outside_account) == (None, None):
                     continue  # a file from before contacts had accounts outside the budget
                 account = accounts.get(ident) if ident is not None else None
                 if account is None or ident is None or root(account) != wanted or ident in used:
@@ -780,10 +777,7 @@ class BackupService:
             profile = self.pr.get_or_create()
             fields = file.profile
             profile.first_name, profile.last_name = fields.first_name, fields.last_name
-            currency = find_currency(fields.default_currency)
-            if currency is None:
-                raise ValueError(f"unknown currency '{fields.default_currency}'!")
-            profile.currency = currency.code
+            profile.currency = cast(Currency, find_currency(fields.default_currency)).code  # known: it was checked
             profile.account_type_order = ",".join(type_order(",".join(fields.account_type_order or [])))
             db.add(profile)
             self.accounts.reset_defaults()

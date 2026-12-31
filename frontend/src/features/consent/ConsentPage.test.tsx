@@ -110,3 +110,16 @@ describe("the consent screen", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("in a way finode does not allow");
   });
 });
+
+describe("a decision that could not be taken", () => {
+  it("says so, and sends nobody anywhere", async () => {
+    const leave = goes();
+    open({
+      "/api/oauth/consent/auth-1": (_, request) =>
+        request.method === "POST" ? [400, { detail: "This request has expired." }] : [200, DETAILS],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Deny" }));
+    expect(await screen.findByText(/This request has expired\./)).toBeInTheDocument();
+    expect(leave).not.toHaveBeenCalled();
+  });
+});

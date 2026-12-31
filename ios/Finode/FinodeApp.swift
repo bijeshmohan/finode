@@ -14,9 +14,25 @@ final class AppModel: ObservableObject {
     let changes = Changes()
 
     init() {
-        let address = Bundle.main.object(forInfoDictionaryKey: "FinodeAPIURL") as? String ?? "http://localhost:8000"
+        var address = Bundle.main.object(forInfoDictionaryKey: "FinodeAPIURL") as? String ?? "http://localhost:8000"
+        var booksFile: URL?
+        #if DEBUG
+        // The whole-app tests (FinodeUITests) start a finode that was never opened before, on books and a server of
+        // their own. A release build has none of this.
+        let asked = ProcessInfo.processInfo.environment
+        if let books = asked["FINODE_TEST_BOOKS"], let server = asked["FINODE_TEST_SERVER"] {
+            address = server
+            booksFile = URL(fileURLWithPath: books)
+            UIView.setAnimationsEnabled(false)
+            if asked["FINODE_TEST_AGAIN"] == nil {
+                TokenStore().clear()
+                ViewCache().clear()
+                UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "")
+            }
+        }
+        #endif
         let ref = ModelRef()
-        api = Api(base: URL(string: address)!, changes: changes) { on in Task { @MainActor in ref.model?.synced = on } }
+        api = Api(base: URL(string: address)!, changes: changes, booksFile: booksFile) { on in Task { @MainActor in ref.model?.synced = on } }
         synced = api.hasSession
         ref.model = self
         CrashReports.shared.watch()

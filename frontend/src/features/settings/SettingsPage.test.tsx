@@ -157,6 +157,11 @@ describe("Settings", () => {
     );
   });
 
+  it("says when two-step sign-in is off", async () => {
+    open({ "/api/auth/two-step": [200, { on: false }] });
+    expect(await screen.findByRole("link", { name: /^Two-step sign-in\s*Off$/ })).toBeInTheDocument();
+  });
+
   it("asks before signing out the other devices", async () => {
     const { fetch, router } = open({ "/api/auth/sign-out-others": [204, null] });
     await userEvent.click(await screen.findByRole("button", { name: "Sign out other devices" }));
@@ -166,5 +171,53 @@ describe("Settings", () => {
     await sent(fetch, "POST", "/api/auth/sign-out-others");
     expect(await screen.findByText("Your other devices are signed out")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/settings");
+  });
+});
+
+describe("a setting the server refuses", () => {
+  const refused: Answers = {
+    "/api/profile/": (_, request) => (request.method === "PATCH" ? [400, { detail: "not now!" }] : [200, PROFILE]),
+  };
+
+  it("the name says why", async () => {
+    const { fetch } = open(refused);
+    await userEvent.click(await screen.findByRole("button", { name: /^Ada Lovelace/ }));
+    await userEvent.clear(screen.getByLabelText("Last name"));
+    await userEvent.type(screen.getByLabelText("Last name"), "King");
+    await userEvent.click(screen.getByRole("button", { name: "Save name" }));
+    expect(await sent(fetch, "PATCH", "/api/profile/")).toMatchObject({ last_name: "King" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("not now!");
+  });
+
+  it("the currency says why", async () => {
+    open(refused, "/settings#currency");
+    await screen.findByRole("option", { name: /US dollar/ });
+    await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
+    await userEvent.click(screen.getByRole("button", { name: "Save currency" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("not now!");
+  });
+
+  it("signing out says why, here and on the other devices", async () => {
+    open({
+      "/api/auth/sign-out": [500, { detail: "still signed in!" }],
+      "/api/auth/sign-out-others": [500, { detail: "they are still signed in!" }],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByText("still signed in!")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out other devices" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Sign out other devices?" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Sign out other devices" }));
+    expect(await sheet.findByRole("alert")).toHaveTextContent("they are still signed in!");
+  });
+});
+
+describe("someone finode knows little of", () => {
+  it("has rows with nothing to say yet", async () => {
+    open({
+      "/api/auth/session": [200, { email: null, today: "2026-11-13", feedback_url: null, can_delete_login: false }],
+      "/api/profile/": [200, { first_name: null, last_name: null, default_currency: null }],
+    });
+    expect(await screen.findByRole("button", { name: "Your profile" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Currency" })).toBeInTheDocument();
   });
 });

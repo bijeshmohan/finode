@@ -238,9 +238,7 @@ def _tool_errors(fn: Callable) -> Callable:
     return wrapper
 
 
-def _transaction(t: TransactionRead, index: AccountIndex, s: Services) -> dict[str, Any]:
-    if any(p.category_id and p.category_id not in index.category_names for p in t.postings):
-        index = _index(s)  # a category this very write made (a person's first Uncategorised): only then read again
+def _transaction(t: TransactionRead, index: AccountIndex) -> dict[str, Any]:
     total = sum((p.amount for p in t.postings if p.side == PostingSide.DEBIT), Decimal(0))
     return {
         "id": str(t.id),
@@ -525,7 +523,7 @@ def search_transactions(
             sums[_kind(t, index)] += total
         page = matches[offset : offset + limit]
         result: dict[str, Any] = {
-            "transactions": [_transaction(t, index, s) for t, _ in page],
+            "transactions": [_transaction(t, index) for t, _ in page],
             "count": len(matches),
             "offset": offset,
             "truncated": offset + limit < len(matches),
@@ -569,7 +567,7 @@ def get_transaction(transaction_id: Annotated[str, Field(description="Id from se
         if t is None:
             raise ToolError("transaction not found")
         index = _index(s)
-        found = _transaction(t, index, s)
+        found = _transaction(t, index)
         found["related"] = [
             {"id": str(r.id), "date": r.date.isoformat(), "payee": r.payee} for r in s.transactions.related(t.id)
         ]
@@ -775,7 +773,7 @@ def _noticed(result: dict[str, Any], note: str | None) -> dict[str, Any]:
 
 
 def _recorded(saved: TransactionRead, made: bool, index: AccountIndex, s: Services) -> dict[str, Any]:
-    result: dict[str, Any] = {"recorded": _transaction(saved, index, s)}
+    result: dict[str, Any] = {"recorded": _transaction(saved, index)}
     if not made:
         result["already_recorded"] = True
     return result
@@ -933,7 +931,7 @@ def record_transactions(
             if isinstance(r.transaction, TransactionPreview):
                 shown = _dry_run("entry", r.transaction, index)["entry"]
             else:
-                shown = _transaction(r.transaction, index, s)
+                shown = _transaction(r.transaction, index)
             out.append({"entry": r.item, "status": r.status, "transaction": shown})
         return {
             "dry_run": result.dry_run,
@@ -1053,7 +1051,7 @@ def update_transaction(
         saved = s.transactions.update(transaction_uuid, TransactionUpdate(**changes))
         if saved is None:
             raise ToolError("transaction not found")
-        return _noticed({"updated": _transaction(saved, index, s)}, note)
+        return _noticed({"updated": _transaction(saved, index)}, note)
 
 
 @_tool_errors
@@ -1071,7 +1069,7 @@ def delete_transaction(
         if existing is None:
             raise ToolError("transaction not found")
         s.transactions.delete(transaction_uuid)
-        return {"deleted": _transaction(existing, index, s)}
+        return {"deleted": _transaction(existing, index)}
 
 
 @_tool_errors

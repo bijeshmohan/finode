@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -158,5 +158,129 @@ describe("the note and its tags", () => {
 
   it("cleans a typed tag as the server keeps it", () => {
     expect(cleanTag(" #Goa Trip ")).toBe("goa-trip");
+  });
+});
+
+describe("a contact named as the payee", () => {
+  it("is taken off again with its cross", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Add a payee" }));
+    await userEvent.type(screen.getByLabelText("Payee"), "@a");
+    await userEvent.click(await screen.findByRole("button", { name: "Ada" }));
+    await userEvent.click(screen.getByRole("button", { name: "Take the contact off" }));
+    expect(screen.queryByText("Nothing is owed.", { exact: false })).not.toBeInTheDocument();
+  });
+
+  it("an edit is offered the contacts only, since its payee is already said", async () => {
+    const { fetch } = renderInApp(
+      <EntryScreen form={view({ editing: true, total: "30.00" })} transactionId="t1" />,
+      BASE,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Add a payee" }));
+    await userEvent.type(screen.getByLabelText("Payee"), "@a");
+    await screen.findByRole("button", { name: "Ada" });
+    const asked = fetch.mock.calls.map(([r]) => new URL(r.url)).filter((u) => u.pathname.endsWith("payee-suggestions"));
+    expect(asked.at(-1)?.searchParams.get("only")).toBe("contacts");
+  });
+});
+
+describe("changing the day", () => {
+  it("takes the lines' own days with it once they are past", async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-11-02" } });
+    expect(screen.getByLabelText("Date").closest("label")).toHaveTextContent("2 Nov");
+  });
+
+  it("a line posted on another day goes back to the entry's when its day is cleared", async () => {
+    const { fetch } = await open();
+    await userEvent.click(screen.getByRole("button", { name: /^From/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));
+    await fromMenu("Posting day");
+    const day = await screen.findByLabelText(/Bank/, { selector: "input" });
+    fireEvent.change(day, { target: { value: "2026-11-20" } });
+    expect(day).toHaveValue("2026-11-20");
+    fireEvent.change(day, { target: { value: "" } });
+    expect(day).toHaveValue("2026-11-13");
+    fireEvent.change(day, { target: { value: "2026-11-21" } });
+    fireEvent.change(day, { target: { value: "2026-11-13" } });
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+    await userEvent.type(screen.getByLabelText("Amount"), "30");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(((await sent(fetch)).rows as { posted_on: string | null }[]).map((r) => r.posted_on)).toEqual([null, null]);
+  });
+});
+
+describe("finding the related entry", () => {
+  it("says when there is nothing, shows money in with its plus, and a change starts the search again", async () => {
+    await open({
+      "/api/views/related-entries": (url) =>
+        (url.searchParams.get("q") ?? "") === "zz"
+          ? [200, []]
+          : [200, [row({ id: "r2", title: "Salary", kind: "income", amount: "10.00", line: [] })]],
+    });
+    await fromMenu("Related entry");
+    await userEvent.type(await screen.findByLabelText("Search transactions"), "zz");
+    expect(await screen.findByText("Nothing matches.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Search transactions"));
+    const salary = await screen.findByRole("button", { name: /Salary/ });
+    expect(salary).toHaveTextContent("+10");
+    await userEvent.click(salary);
+    await fromMenu("Related entry");
+    await userEvent.click(await screen.findByRole("button", { name: /Change|Choose another/ }));
+    expect(await screen.findByLabelText("Search transactions")).toBeInTheDocument();
+  });
+
+  it("says when there is no earlier entry at all, and an edit never offers itself", async () => {
+    const { fetch } = renderInApp(<EntryScreen form={view({ editing: true, total: "30.00" })} transactionId="t1" />, {
+      ...BASE,
+      "/api/views/related-entries": [200, []],
+    });
+    await screen.findByLabelText("Amount");
+    await fromMenu("Related entry");
+    expect(await screen.findByText("No earlier transactions.")).toBeInTheDocument();
+    const asked = fetch.mock.calls.map(([r]) => new URL(r.url)).find((u) => u.pathname.endsWith("related-entries"));
+    expect(asked?.searchParams.get("exclude")).toBe("t1");
+  });
+});
+
+describe("the tags' keyboard", () => {
+  const field = () => screen.getByLabelText("Find or create a tag");
+  async function search() {
+    await fromMenu("Tags");
+    await userEvent.click(await screen.findByRole("button", { name: "Find or add a tag" }));
+  }
+
+  it("Enter makes a new tag, puts on one that matches, and ends the search when nothing is typed", async () => {
+    await open();
+    await search();
+    await screen.findByRole("button", { name: "goa-trip" });
+    await userEvent.type(field(), "2026{Enter}");
+    expect(field()).toHaveValue("2026");
+    await userEvent.clear(field());
+    await userEvent.type(field(), "lunch{Enter}");
+    expect(field()).toHaveValue("");
+    await userEvent.type(field(), "goa-trip{Enter}");
+    expect(screen.getByRole("button", { name: "goa-trip" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.type(field(), "{Enter}");
+    expect(screen.queryByLabelText("Find or create a tag")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Find or add a tag" }));
+    await userEvent.type(field(), "x{Escape}");
+    expect(screen.queryByLabelText("Find or create a tag")).not.toBeInTheDocument();
+    // A tap takes one off again.
+    await userEvent.click(screen.getByRole("button", { name: "goa-trip" }));
+    expect(screen.getByRole("button", { name: "goa-trip" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("a full entry takes no more, and its row opens the choosing again", async () => {
+    const tags = Array.from({ length: 10 }, (_, i) => `t${String(i)}`);
+    renderInApp(<EntryScreen form={view({ tags })} />, { ...BASE, "/api/tags/suggestions": "never" });
+    await userEvent.click(await screen.findByRole("button", { name: /^Tags: t0, / }));
+    await userEvent.click(screen.getByRole("button", { name: "Find or add a tag" }));
+    expect(screen.getByText("An entry can have at most 10 tags")).toBeInTheDocument();
+    await userEvent.type(field(), "lunch{Enter}");
+    expect(field()).toHaveValue("lunch");
+    expect(screen.queryByRole("button", { name: "lunch" })).not.toBeInTheDocument();
+    await userEvent.clear(field());
+    expect(screen.getByRole("button", { name: /goa-trip/ })).toBeDisabled();
   });
 });

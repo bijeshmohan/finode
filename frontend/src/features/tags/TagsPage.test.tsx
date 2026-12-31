@@ -127,3 +127,25 @@ describe("the Tags page", () => {
     expect(screen.getByRole("dialog", { name: "goa-trip" })).toBeInTheDocument();
   });
 });
+
+describe("a tag's sheet", () => {
+  it("shows one of Rename and Merge at a time, and folds it again", async () => {
+    open();
+    const sheet = within(await sheetOf("goa-trip"));
+    const rename = sheet.getByRole("button", { name: "Rename" });
+    await userEvent.click(rename);
+    expect(rename).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(sheet.getByRole("button", { name: "Merge into…" }));
+    expect(rename).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(sheet.getByRole("button", { name: "Merge into…" }));
+    expect(sheet.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("deletes nothing unless confirmed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { fetch } = open();
+    const sheet = within(await sheetOf("goa-trip"));
+    await userEvent.click(sheet.getByRole("button", { name: "Delete tag" }));
+    expect(sent(fetch, "DELETE")).toBeUndefined();
+  });
+});

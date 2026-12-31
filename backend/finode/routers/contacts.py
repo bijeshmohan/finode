@@ -4,7 +4,6 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import ValidationError
 
 from ..auth.identity import require_authenticated_user
 from ..dependencies import (
@@ -34,8 +33,6 @@ from ..schemas.contact import (
     TransferCreate,
     TransferRead,
 )
-from ..services.entries.validation import validation_message
-from ..services.ledger.account import SystemAccountError
 from ..services.pages.contacts_view import add_contact, reverse
 from .contact_utils import IdempotencyKey, refused
 
@@ -65,8 +62,6 @@ def create_contact(data: ContactCreate, contacts: Contacts, transfers: Transfers
     is recorded with them: both or neither."""
     try:
         return add_contact(contacts, transfers, data)
-    except ValidationError as e:
-        raise HTTPException(status_code=400, detail=validation_message(e)) from None
     except ValueError as e:
         raise refused(e) from None
 
@@ -84,8 +79,6 @@ def update_contact(contact_id: UUID, data: ContactUpdate, contacts: Contacts):
     """Change a contact's name (its accounts are renamed with it) or details; null clears email, phone or notes."""
     try:
         return contacts.update(contact_id, data)
-    except SystemAccountError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
     except ValueError as e:
         raise refused(e) from None
 

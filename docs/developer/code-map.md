@@ -100,6 +100,7 @@ Both are laid out alike (Apple's folders are capitalised) and share no code. Eac
 | `ui/<area>` | the screens: `accounts`, `categories`, `contacts`, `entry`, `envelopes`, `settings`, `tags`, `transactions`, with `app` around them (the bar, the side panel, sign-in, the app lock's page) and `components` for what several draw with |
 | `data/api`, `data/auth` | the API and the kept sign-in |
 | `data/books` | the books kept on the phone: what every page answers from them, and the changes waiting to be sent ([sync](reference/sync.md)) |
+| `android/app/src/test/`, `ios/FinodeTests/`, `ios/FinodeWidgetsTests/`, `ios/FinodeUITests/` | the tests, the whole-app ones (`…JourneyTest`, `…Journey`) included; each `README.md`, "Checks" |
 | `entry`, `money`, `remind` | the rules of an entry's form, writing amounts and days, bill reminders |
 
 ## `shared/`

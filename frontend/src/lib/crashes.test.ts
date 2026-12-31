@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api/client";
 import { chooseCrashReports, describeCrash, isLostConnection, readCrashChoice } from "./crashes";
@@ -61,5 +61,46 @@ describe("the choice", () => {
     expect(readCrashChoice()).toBe("on");
     chooseCrashReports(false);
     expect(readCrashChoice()).toBe("off");
+  });
+});
+
+describe("a browser that keeps nothing (a private window)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("is never asked and never sends", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    chooseCrashReports(true);
+    expect(readCrashChoice()).toBe("off");
+  });
+});
+
+describe("the browser in a report", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0", "Edge 143"],
+    ["Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0", "Firefox 146"],
+    ["Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36", "Chrome 143"],
+    ["Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/26.1 Mobile/15E148 Safari/604.1", "Safari 26"],
+    ["curl/8.0", "another browser"],
+  ])("%s is %s", (agent, expected) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+    expect(describeCrash(broken(`x@${HERE}/assets/a.js:1:2`))?.system).toBe(expected);
+  });
+
+  it("an error with no name is an Error, and one with no trace is not told of", () => {
+    expect(describeCrash(broken(`x@${HERE}/assets/a.js:1:2`, ""))?.error).toBe("Error");
+    const bare = new Error("x");
+    delete bare.stack;
+    expect(describeCrash(bare)).toBeNull();
   });
 });

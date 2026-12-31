@@ -16,6 +16,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 function dayMonth(iso: string): string {
   const [, month = "1", day = "1"] = iso.split("-");
+  /* v8 ignore next -- @preserve: the server's days are real ones */
   return `${day.padStart(2, "0")} ${MONTHS[Number(month) - 1] ?? ""}`;
 }
 

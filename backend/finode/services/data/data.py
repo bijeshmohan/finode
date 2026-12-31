@@ -103,8 +103,6 @@ class _Planned:
     comment: str | None
     postings: list[tuple[Key, PostingSide, Decimal]]  # account, side, amount
     tags: list[str] = field(default_factory=list)
-    # The category each line names (the key of its Expenses account), or None; parallel to `postings`.
-    categories: list[Key | None] = field(default_factory=list)
     # The day each line posts when it is not the entry's date, or None; parallel to `postings`.
     posted: list[Date | None] = field(default_factory=list)
 
@@ -277,7 +275,7 @@ class DataService:
                 )
                 for p in postings.get(t.id, [])
             ]
-            if len(lines) >= 2:
+            if len(lines) >= 2:  # pragma: no branch - every entry has two; books that lost some still export
                 notes = [t.comment] if t.comment else []
                 if tags.get(t.id):
                     notes.append(f"tags: {', '.join(tags[t.id])}")  # read back by an import
@@ -384,8 +382,6 @@ class DataService:
                     errors.append(
                         f"line {line}: '{':'.join(key)}' is a kind, not an account: post to one of its accounts"
                     )
-                return key
-            if key in existing:  # an account here already that is of no type
                 return key
             if key not in untyped:
                 untyped.add(key)
@@ -528,7 +524,6 @@ class DataService:
                 currency.decimals,
                 errors,
                 tags,
-                known | set(existing) | known_categories,
                 lambda key: canon(key, 0, posted=False),
             )
             if planned is None:
@@ -583,7 +578,6 @@ class DataService:
         decimals: int,
         errors: list[str],
         tags: list[str] | None = None,
-        known: set[Key] | None = None,
         canon: Callable[[Key], Key] | None = None,
     ) -> _Planned | None:
         """One transaction: its postings, checked the way entering it by hand would be."""
@@ -593,7 +587,6 @@ class DataService:
             return None  # already reported while collecting accounts
 
         postings = []
-        categories: list[Key | None] = []
         posted: list[Date | None] = []
         for posting, key in zip(lines, keys, strict=False):
             amount = abs(posting.amount)
@@ -609,15 +602,6 @@ class DataService:
                 return None
             postings.append((key, side, amount))
             posted.append(posting.posted)
-            before = len(errors)
-            categories.append(self._line_category(posting, key, known or set(), errors))
-            if len(errors) > before:
-                return None
-        debits = sum((a for _, s, a in postings if s == PostingSide.DEBIT), Decimal(0))
-        credits = sum((a for _, s, a in postings if s == PostingSide.CREDIT), Decimal(0))
-        if debits != credits:
-            errors.append(f"line {transaction.line}: does not balance (off by {_plain(abs(debits - credits))})")
-            return None
         try:
             TransactionCreate(
                 date=transaction.date,
@@ -629,14 +613,7 @@ class DataService:
         except ValidationError as e:
             errors.append(f"line {transaction.line}: {_message(e)}")
             return None
-        return _Planned(transaction.date, payee, comment, postings, tags or [], categories, posted)
-
-    @staticmethod
-    def _line_category(posting: LedgerPosting, key: Key, known: set[Key], errors: list[str]) -> Key | None:
-        """An older export's label on a line (`; category: EMI` on a loan's line, from before 2026-12-19): read and
-        left out, since a category is an account now and crossing the budget's edge needs none. A line says what it was
-        for by posting to the category's own path (`Expenses:EMI`)."""
-        return None
+        return _Planned(transaction.date, payee, comment, postings, tags or [], posted)
 
     def preview_import(self, text: str) -> ImportSummary:
         return self._plan(text).summary
@@ -662,9 +639,9 @@ class DataService:
                 made = repository.add(key[-1], CATEGORY_ROOTS[key[0]], icon, None)
                 categories[key] = made.id
 
-            def line(
-                key: Key, side: PostingSide, amount: Decimal, label: Key | None, posted: Date | None
-            ) -> PostingCreate:
+            # An older export's label on a line (`; category: EMI` on a loan's, from before 2026-12-19) is read and left
+            # out: a line says what it was for by posting to the category's own path (`Expenses:EMI`).
+            def line(key: Key, side: PostingSide, amount: Decimal, posted: Date | None) -> PostingCreate:
                 if _is_category(key):  # an expense or an income: the root account, labelled with the category
                     return PostingCreate(
                         account_id=ids[key[:1]],
@@ -673,13 +650,7 @@ class DataService:
                         category_id=categories[flat.get(key, key)],
                         posted_on=posted,
                     )
-                return PostingCreate(
-                    account_id=ids[key],
-                    side=side,
-                    amount=amount,
-                    category_id=categories[flat.get(label, label)] if label else None,
-                    posted_on=posted,
-                )
+                return PostingCreate(account_id=ids[key], side=side, amount=amount, posted_on=posted)
 
             self.tr.create_many(  # together: a journal of years is a few round trips, not three for each entry
                 [
@@ -688,10 +659,7 @@ class DataService:
                         payee=planned.payee,
                         comment=planned.comment,
                         postings=[
-                            line(k, s, a, c, d)
-                            for (k, s, a), c, d in zip(
-                                planned.postings, planned.categories, planned.posted, strict=True
-                            )
+                            line(k, s, a, d) for (k, s, a), d in zip(planned.postings, planned.posted, strict=True)
                         ],
                         tags=planned.tags,
                     )

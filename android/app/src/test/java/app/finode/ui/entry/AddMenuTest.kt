@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import app.finode.entry.Kind
 import app.finode.ui.components.FinodeTheme
@@ -75,5 +77,14 @@ class AddMenuTest {
         compose.waitForIdle()
         assertEquals(listOf(Kind.EXPENSE), picked)
         compose.onNodeWithContentDescription("New transaction").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a screen reader offers the same as an action`() {
+        val menu = compose.onNodeWithContentDescription("New transaction")
+        assertEquals("Add an expense", menu.fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
+        menu.performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+        assertEquals(listOf(Kind.EXPENSE), picked)
     }
 }

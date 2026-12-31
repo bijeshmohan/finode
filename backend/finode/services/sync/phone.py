@@ -400,7 +400,7 @@ class PhoneService:
                 self.accounts.close(action.id, action.date)
             case ReopenAccount():
                 self.accounts.reopen(action.id)
-            case DeleteAccount():
+            case DeleteAccount():  # pragma: no branch - the last of the kinds that come here
                 self.accounts.delete(action.id)
 
     def _dated(self, action: AddAccount | ChangeAccount) -> Dated:
@@ -430,7 +430,7 @@ class PhoneService:
                 self.contacts.archive(action.id)
             case RestoreContact():
                 self.contacts.restore(action.id)
-            case RemoveContact():
+            case RemoveContact():  # pragma: no branch - the last of the kinds that come here
                 self.contacts.delete(action.id)
 
     def _make_owed(self, action: OpenBalance | ChangeOpening | Settle | LetGo) -> None:
@@ -446,7 +446,7 @@ class PhoneService:
                 transfers.update_opening(action.id, action.change)
             case Settle():
                 transfers.settlements.record(action.contact_id, action.settlement, transaction_id=action.id)
-            case LetGo():
+            case LetGo():  # pragma: no branch - the last of the kinds that come here
                 transfers.settlements.forgive(action.contact_id, action.forgive, transaction_id=action.id)
 
     def _make_category(self, action: AddCategory | ChangeCategory | RemoveCategory | ReopenCategory) -> None:
@@ -462,7 +462,7 @@ class PhoneService:
                 self.categories.update(action.id, action.change.model_copy(update=tint))
             case RemoveCategory():
                 self.categories.delete(action.id, action.date)
-            case ReopenCategory():
+            case ReopenCategory():  # pragma: no branch - the last of the kinds that come here
                 self.categories.reopen(action.id)
 
     def _make_envelope(self, action: AddEnvelope | ChangeEnvelope | RemoveEnvelope | MergeEnvelope) -> None:
@@ -477,7 +477,7 @@ class PhoneService:
                 self.envelopes.update(action.id, action.change)
             case RemoveEnvelope():
                 self.envelopes.delete(action.id, action.date, action.move_id)
-            case MergeEnvelope():
+            case MergeEnvelope():  # pragma: no branch - the last of the kinds that come here
                 self.envelopes.merge(action.id, action.into)
 
     def _is_there(self, made_here: UUID, same: UUID) -> None:

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -49,5 +49,49 @@ describe("PeriodBars", () => {
       { id: "2026-11-15", name: "Now", amount: "90.00" },
     ]);
     expect(billBars([cycle])).toEqual([]);
+  });
+});
+
+describe("the bars on the screen", () => {
+  const wide = () => vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(600);
+  const within = (motion: string) => (
+    <div data-motion={motion}>
+      <PeriodBars bars={bars} selected="2026-11" onPick={vi.fn()} />
+    </div>
+  );
+
+  it("grow once when their page is opened, and not on the way back to it", async () => {
+    renderInApp(within("forward"));
+    const row = await screen.findByRole("group", { name: "Months" });
+    expect(row).toHaveAttribute("data-grow", "yes");
+    // The name React listens for where, as in jsdom, animations are the browser's own prefixed ones.
+    fireEvent(row, new Event("webkitAnimationEnd", { bubbles: true }));
+    expect(row).not.toHaveAttribute("data-grow");
+    cleanup();
+    renderInApp(within("back"));
+    expect(await screen.findByRole("group", { name: "Months" })).not.toHaveAttribute("data-grow");
+  });
+
+  it("bring a month from further back into view, its amount kept inside the row", async () => {
+    const width = wide();
+    renderInApp(<PeriodBars bars={bars} selected="2025-11" onPick={vi.fn()} />);
+    const row = await screen.findByRole("group", { name: "Months" });
+    expect(row.scrollLeft).toBe(0);
+    expect(screen.getByRole("button", { name: /^November 2025, / }).querySelector("[class*=first]")).not.toBeNull();
+    row.scrollLeft = 300;
+    fireEvent.scroll(row);
+    expect(screen.getByRole("button", { name: /^November 2025, / }).querySelector("[class*=first]")).toBeNull();
+    width.mockRestore();
+  });
+
+  it("are not drawn when there are none", async () => {
+    renderInApp(
+      <>
+        <p>page</p>
+        <PeriodBars bars={monthBars(undefined)} selected="2026-11" onPick={vi.fn()} />
+      </>,
+    );
+    await screen.findByText("page");
+    expect(screen.queryByRole("group", { name: "Months" })).toBeNull();
   });
 });

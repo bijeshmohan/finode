@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { entry } from "../../test/accounts";
-import { calledPaths, renderApp, SIGNED_IN } from "../../test/render";
+import { type Answers, calledPaths, renderApp, SIGNED_IN } from "../../test/render";
 import { categories, category, categoryForm, ids } from "./fixtures";
 
 const INR = { "/api/profile/": [200, { default_currency: "INR" }] as [number, unknown] };
@@ -323,5 +323,152 @@ describe("the category form", () => {
     await waitFor(() => {
       expect(router.state.location.pathname + router.state.location.search).toBe("/categories?tab=income");
     });
+  });
+});
+
+describe("what else a category's page says", () => {
+  const PATH = `/api/views/categories/${ids.food}`;
+  const open = (over: Parameters<typeof category>[0], more: Answers = {}, search = "") =>
+    renderApp(`/categories/${ids.food}${search}`, { ...SIGNED_IN, ...INR, [PATH]: [200, category(over)], ...more });
+  const MONTHS = [
+    { month: "2026-10", amount: "20.00" },
+    { month: "2026-11", amount: "350.00" },
+  ];
+
+  it("another month is chosen by its bar, and the way back stays in the address", async () => {
+    const { router, fetch } = open({ months: MONTHS, entries: [entry("t1")] }, {}, "?back=/tags");
+    expect(await screen.findByRole("link", { name: "Back" })).toHaveAttribute("href", "/tags");
+    await userEvent.click(screen.getByRole("button", { name: /^October 2026, / }));
+    expect(router.state.location.search).toBe("?month=2026-10&back=%2Ftags");
+    await waitFor(() => {
+      expect(fetch.mock.calls.some(([r]) => r.url.includes("month=2026-10"))).toBe(true);
+    });
+  });
+
+  it("without a way back the month is all the address has", async () => {
+    const { router } = open({ months: MONTHS, entries: [entry("t1")] });
+    await userEvent.click(await screen.findByRole("button", { name: /^October 2026, / }));
+    expect(router.state.location.search).toBe("?month=2026-10");
+  });
+
+  it("an empty month keeps the way back on its way to the nearest", async () => {
+    open({ months: MONTHS, nearest: "2026-10-03" }, {}, "?back=/tags");
+    expect(await screen.findByRole("link", { name: "Go to October" })).toHaveAttribute(
+      "href",
+      `/categories/${ids.food}?month=2026-10&back=%2Ftags`,
+    );
+  });
+
+  it.each([
+    ["expense", "Spending with no category shows here, month by month."],
+    ["income", "Income with no category shows here, month by month."],
+  ] as const)("the built-in one for %s says what lands on it", async (kind, words) => {
+    open({ built_in: true, kind });
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByText("built in")).toBeInTheDocument();
+  });
+
+  it("an entry opens over the page", async () => {
+    const { router } = open({ entries: [entry("t1")] }, { "/api/views/transactions/t1": "never" });
+    await userEvent.click(await screen.findByRole("button", { name: /Swiggy/ }));
+    expect(router.state.location.search).toContain("t1");
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("says when it could not be restored", async () => {
+    open(
+      { closed_on: "2026-11-05" },
+      { [`/api/categories/${ids.food}/reopen`]: [409, { detail: "another is called Food!" }] },
+    );
+    expect(await screen.findByText(/^Closed on 05 Nov 2026\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("More actions"));
+    await userEvent.click(screen.getByRole("button", { name: "Restore category" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("another is called Food!");
+  });
+
+  it("deletes nothing unless confirmed, and says a refusal on the page", async () => {
+    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    const path = `/api/categories/${ids.food}/delete`;
+    const { fetch } = open({}, { [path]: [409, { detail: "not now!" }] });
+    await userEvent.click(await screen.findByLabelText("More actions"));
+    await userEvent.click(screen.getByRole("button", { name: "Delete category" }));
+    expect(calledPaths(fetch)).not.toContain(path);
+    await userEvent.click(screen.getByRole("button", { name: "Delete category" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("not now!");
+  });
+});
+
+describe("the category form", () => {
+  const FORM = "/api/views/category-form";
+  const API = `/api/categories/${ids.food}`;
+  const food = categoryForm({ editing: true, name: "Food", icon: "utensils" });
+  const open = (path: string, more: Answers) => renderApp(path, { ...SIGNED_IN, ...INR, ...more });
+
+  it("asks for the kind the address names", async () => {
+    const { fetch } = open("/categories/new?root=income", { [FORM]: [200, categoryForm({ kind: "income" })] });
+    expect(await screen.findByPlaceholderText("e.g. Salary")).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([r]) => r.url.includes("root=income"))).toBe(true);
+    expect(screen.getAllByRole("link", { name: "Categories" }).map((a) => a.getAttribute("href"))).toContain(
+      "/categories",
+    );
+  });
+
+  it("with nothing changed sends nothing and goes back where it came from, by its name", async () => {
+    const { fetch, router } = open(`/categories/${ids.food}/edit?back=/categories/${ids.food}`, {
+      [FORM]: [200, food],
+    });
+    expect(await screen.findByRole("link", { name: "Food" })).toHaveAttribute("href", `/categories/${ids.food}`);
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/categories/${ids.food}`);
+    });
+    expect(fetch.mock.calls.some(([r]) => r.method === "PATCH")).toBe(false);
+  });
+
+  it("a refusal is said on the form", async () => {
+    open(`/categories/${ids.food}/edit`, { [FORM]: [200, food], [API]: [409, { detail: "another is called Rent!" }] });
+    await userEvent.clear(await screen.findByLabelText("Name"));
+    await userEvent.type(screen.getByLabelText("Name"), "Rent");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("another is called Rent!");
+  });
+
+  it("deletes after asking, and goes to the list", async () => {
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    const { fetch, router } = open(`/categories/${ids.food}/edit`, {
+      [FORM]: [200, food],
+      [`${API}/delete`]: [200, {}],
+      "/api/views/categories": [200, categories()],
+    });
+    const button = await screen.findByRole("button", { name: "Delete category" });
+    await userEvent.click(button);
+    expect(ask).toHaveBeenCalledWith("Delete category 'Food'?");
+    expect(calledPaths(fetch)).not.toContain(`${API}/delete`);
+    await userEvent.click(button);
+    expect(await screen.findByText("Category deleted")).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe("/categories?kind=expense");
+  });
+
+  it("says why it could not be deleted", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    open(`/categories/${ids.food}/edit`, { [FORM]: [200, food], [`${API}/delete`]: [409, { detail: "not now!" }] });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete category" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("not now!");
+  });
+});
+
+describe("a list of categories with none in it", () => {
+  it.each([
+    ["income", "Say where money comes from, such as Salary."],
+    ["expense", "Say what money went on, such as Food."],
+  ] as const)("says what %s categories are for", async (kind, words) => {
+    const { router } = renderApp(`/categories?kind=${kind}`, {
+      ...SIGNED_IN,
+      "/api/views/categories": [200, categories({ tab: kind, rows: [] })],
+    });
+    expect(await screen.findByRole("heading", { name: `No ${kind} categories` })).toBeInTheDocument();
+    expect(screen.getByText(words)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Income" }));
+    expect(router.state.location.search).toBe("");
   });
 });

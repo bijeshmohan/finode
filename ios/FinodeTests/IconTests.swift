@@ -23,6 +23,12 @@ final class IconTests: XCTestCase {
         XCTAssertEqual(box.minY, 7, accuracy: 0.05)
     }
 
+    func testAnArcsFlagsMayStandCloseTogetherAndAnUnknownLetterIsPassedOver() {
+        let close = PathData.parse("M2 12a5 5 0 0110 0").boundingRect, apart = PathData.parse("M2 12a5 5 0 0 1 10 0").boundingRect
+        XCTAssertEqual(close, apart)
+        XCTAssertEqual(PathData.parse("M2 2B5 5L10 10").boundingRect, CGRect(x: 2, y: 2, width: 8, height: 8))
+    }
+
     func testAnAccountTypeHasItsIcon() {
         XCTAssertFalse(IconBook.path("assets.cash").boundingRect.isEmpty)
     }

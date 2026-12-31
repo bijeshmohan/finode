@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -113,5 +113,42 @@ describe("an opening balance", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Add opening balance" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("enter the amount!");
     expect(fetch.mock.calls.some(([r]) => r.method === "POST")).toBe(false);
+  });
+});
+
+describe("what else an opening balance can say", () => {
+  const edit = `/contacts/${ids.alice}/opening/${ids.opening}/edit`;
+
+  it("is outside the budget when told so, with no note", async () => {
+    const { fetch } = open(`/contacts/${ids.alice}/opening`, view(), {
+      [`/api/contacts/${ids.alice}/opening-balance`]: [201, {}],
+    });
+    await userEvent.click(await screen.findByRole("radio", { name: "Outside the budget" }));
+    expect(
+      screen.getByText(/outside the budget it does not count in Unallocated \(a large loan\)/),
+    ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Amount"), "50000");
+    await userEvent.click(screen.getByRole("button", { name: "Add opening balance" }));
+    expect((await sent(fetch, "POST")).body).toMatchObject({ outside: true, description: null });
+  });
+
+  it("its day and note can be changed", async () => {
+    const { fetch } = open(edit, view({ ...EDITING, outside: true }), {
+      [`/api/transfers/${ids.opening}`]: [200, {}],
+    });
+    expect(await screen.findByText("Outside the budget.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Since"), { target: { value: "2026-02-01" } });
+    await userEvent.clear(screen.getByLabelText("Note (optional)"));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect((await sent(fetch, "PATCH")).body).toEqual({ date: "2026-02-01", description: null });
+  });
+
+  it("with nothing changed sends nothing and goes back", async () => {
+    const { fetch, router } = open(edit, view({ ...EDITING, description: "" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/contacts/${ids.alice}`);
+    });
+    expect(fetch.mock.calls.some(([r]) => r.method === "PATCH")).toBe(false);
   });
 });

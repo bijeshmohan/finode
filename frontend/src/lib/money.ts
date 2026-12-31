@@ -11,8 +11,9 @@ const SYMBOLS: Readonly<Record<string, string>> = { INR: "₹" };
 export function formatMoney(value: string, grouping: Grouping): string {
   const plain = plainDecimal(value.trim());
   if (plain === null) return value;
-  const [, sign = "", whole = "", fraction = ""] = /^(-?)(\d*)\.?(\d*)$/.exec(plain) ?? [];
-  const digits = whole.replace(/^0+(?=\d)/, "") || "0";
+  const sign = plain.startsWith("-");
+  const [whole = "", fraction = ""] = plain.replace("-", "").split(".");
+  const digits = whole.replace(/^0+(?=\d)/, "");
   const trimmed = fraction.replace(/0+$/, "");
   const decimals = trimmed ? "." + trimmed.padEnd(2, "0") : "";
   return (sign ? MINUS : "") + groupDigits(digits, grouping) + decimals;

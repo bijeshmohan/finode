@@ -9,6 +9,10 @@ from fastapi.testclient import TestClient
 from finode.auth import oauth
 from finode.auth.identity import require_cookie_session
 from finode.main import app
+from finode.repositories.oauth_grant import OAuthGrantRepository
+from finode.services.access.api_token import ApiTokenService
+from finode.services.access.oauth_grant import OAuthGrantService
+from tests.conftest import TEST_USER_ID
 
 
 def details(authorization_id: str, token: str, name: str = "Claude") -> oauth.AuthorizationDetails:
@@ -53,6 +57,12 @@ def test_a_bad_scope_is_refused(client: TestClient):
     assert client.post("/api/assistants/tokens", json={"name": "x", "scope": "everything"}).status_code == 422
     token_id = client.post("/api/assistants/tokens", json={"name": "x"}).json()["id"]
     assert client.post(f"/api/assistants/tokens/{token_id}/access", json={"scope": "root"}).status_code == 400
+
+
+def test_two_tokens_of_one_name_are_refused(client: TestClient):
+    assert client.post("/api/assistants/tokens", json={"name": "Laptop"}).status_code == 201
+    again = client.post("/api/assistants/tokens", json={"name": "laptop"})
+    assert again.status_code == 400 and "already have a token" in again.json()["detail"]
 
 
 def test_bearer_cannot_mint_tokens(client: TestClient):
@@ -107,6 +117,32 @@ def test_change_and_disconnect_an_app(client: TestClient, supabase: dict):
     assert client.post(f"/api/assistants/apps/{grant_id}/disconnect").status_code == 204
     assert supabase["revoke"] == [("client-1", "test-access-token")]
     assert client.get("/api/assistants/").json()["apps"] == []
+
+
+def test_an_app_cannot_be_given_an_access_nobody_knows(client: TestClient, supabase: dict):
+    client.post("/api/oauth/consent/auth-1", json={"decision": "allow", "access": "read"})
+    grant_id = client.get("/api/assistants/").json()["apps"][0]["id"]
+    assert client.post(f"/api/assistants/apps/{grant_id}/access", json={"scope": "root"}).status_code == 400
+
+
+def test_an_app_supabase_does_not_name_is_not_connected(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    nameless = oauth.AuthorizationDetails("", "", "", "", ())
+    monkeypatch.setattr(oauth, "authorization_details", lambda *_: nameless)
+    answer = client.post("/api/oauth/consent/auth-1", json={"decision": "allow", "access": "read"})
+    assert answer.status_code == 400 and "did not identify itself" in answer.json()["detail"]
+
+
+def test_a_consent_already_given_goes_only_to_a_web_address(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    given = oauth.AuthorizationDetails("client-1", "Claude", "", "", (), redirect_url="javascript:alert(1)")
+    monkeypatch.setattr(oauth, "authorization_details", lambda *_: given)
+    assert client.get("/api/oauth/consent/auth-1").status_code == 400
+
+
+def test_a_grant_is_only_for_an_access_there_is(session):
+    grants = OAuthGrantService(OAuthGrantRepository(session, TEST_USER_ID))
+    with pytest.raises(ValueError, match="access must be"):
+        grants.allow("client-1", "Claude", "root")
+    assert ApiTokenService.authenticate(session, "not-one-of-ours") is None
 
 
 def test_unknown_ids(client: TestClient):

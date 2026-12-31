@@ -14,7 +14,7 @@ from finode.schemas.category import CategoryCreate
 from finode.schemas.contact import ContactCreate
 from finode.schemas.transaction import PostingCreate, TransactionCreate
 from finode.services.contacts.contact import ContactService
-from finode.services.data.cash_flow import CashFlowConversion, ConversionRefused
+from finode.services.data.cash_flow import CashFlowConversion, ConversionPlan, ConversionRefused
 from finode.services.ledger.account_types import TYPE_KEYS, in_budget
 from finode.services.ledger.transaction import TransactionService
 from tests.conftest import TEST_USER_ID
@@ -351,3 +351,59 @@ def test_a_chosen_type_wins_over_the_group(books):
 def test_a_type_that_does_not_fit_the_root_is_refused(books):
     with pytest.raises(ValueError, match="cannot be a Credit"):
         books.plan(types={books.ids.wallets: "liabilities.cards"})
+
+
+def test_a_plan_of_nothing_is_not_carried_out(books):
+    with pytest.raises(ConversionRefused, match="plan first"):
+        books.conversion.apply(ConversionPlan())
+
+
+def test_an_account_that_is_not_there_is_not_retired(books):
+    assert [m.path for m in books.plan(retire_ids={OTHER_USER}).retired] == [
+        m.path for m in books.plan(retire_ids=set()).retired
+    ]
+
+
+def test_an_open_category_of_the_same_name_is_reused_as_it_is(books):
+    borrowed = books.s.categories.create(CategoryCreate(name="Borrowed", kind="income", icon="tag"))
+    books.put_old_sbi_in_budget()
+    result = _convert(books)
+    assert "Borrowed" not in result.categories_made
+    kept = [c for c in books.s.categories.list(include_closed=True) if c.name == "Borrowed"]
+    assert [c.id for c in kept] == [borrowed.id]
+
+
+def test_two_accounts_of_one_name_are_told_apart_by_their_old_groups(books):
+    books.s.accounts.ar.create(AccountBase(name="HDFC", parent_id=books.ids.wallets))
+    books.session.commit()
+    books.put_old_sbi_in_budget()
+    _convert(books)
+    names = {a.name for a in books.s.accounts.ar.list()}
+    assert {"HDFC", "HDFC (Wallets)"} <= names or {"HDFC", "HDFC (Bank Accounts)"} <= names
+
+
+def test_a_refund_and_a_loan_payment_in_one_entry_leave_through_opening_balances(books):
+    """Both would be lines on Expenses, one on each side, and an account is never on both sides of an entry."""
+    roots = books.s.accounts.ar.root_ids()
+    _entry(
+        books.s,
+        date(2026, 11, 4),
+        "Odd",
+        _line(books.ids.loan, "debit", "1000"),
+        _line(roots["Expenses"], "credit", "200"),
+        _line(books.ids.hdfc, "credit", "800"),
+    )
+    _entry(
+        books.s,
+        date(2026, 11, 5),
+        "Odder",
+        _line(books.ids.hdfc, "debit", "800"),
+        _line(roots["Income"], "debit", "200"),
+        _line(books.ids.loan, "credit", "1000"),
+    )
+    books.put_old_sbi_in_budget()
+    before = books.balances_by_day()
+    _convert(books)
+    assert ("Opening Balances", "debit", None) in books.lines_of("Odd")[0]
+    assert ("Opening Balances", "credit", None) in books.lines_of("Odder")[0]
+    assert books.balances_by_day() == before

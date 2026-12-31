@@ -199,8 +199,7 @@ class EnvelopeService:
     def _names(self, b: _Budget) -> dict[UUID, str]:
         """Every envelope's name a register may show: the person's and Credit Dues."""
         names = {e.id: e.name for e in b.envelopes.values()}
-        if CREDIT in b.system:
-            names[b.system[CREDIT]] = OWN_NAMES[CREDIT]
+        names[b.system[CREDIT]] = OWN_NAMES[CREDIT]
         return names
 
     def _credit_detail(self, envelope_id: UUID, as_of: date | None) -> EnvelopeDetailRead:
@@ -271,20 +270,13 @@ class EnvelopeService:
         names = self._names(b)
         mine = [s for s in b.spends if s.envelope_id == envelope.id]
         entries = self.tr.read_many(list({s.transaction_id for s in mine}))
-        # One line per entry: an entry with several lines in this envelope shows their total.
-        per_entry: dict[UUID, _Spend] = {}
-        for s in mine:
-            if s.transaction_id in per_entry:
-                per_entry[s.transaction_id].amount += s.amount
-            else:
-                per_entry[s.transaction_id] = _Spend(s.date, s.envelope_id, s.transaction_id, s.amount)
 
         events: list[tuple[date, int, EnvelopeLine]] = []
         for n, f in enumerate(b.fills):
             if envelope.id not in (f.from_id, f.to_id):
                 continue
             events.append((f.date, n, self._move_line(f, envelope.id, names)))
-        for n, s in enumerate(per_entry.values()):
+        for n, s in enumerate(mine):
             entry = entries.get(s.transaction_id)
             line = EnvelopeLine(
                 date=s.date,

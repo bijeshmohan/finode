@@ -97,7 +97,7 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
     ...(sameAmount(month.moved_out, "0") ? [] : [{ figure: money(month.moved_out), words: "moved out" }]),
   ];
   // Nothing ever went in or out: no month to choose and no ₹0, only the first step (2026-12-27).
-  const unused = days.length === 0 && view.nearest == null && sameAmount(me.balance, "0");
+  const unused = days.length === 0 && view.nearest == null;
   const pick = (chosen: string) => {
     onMonth(chosen === thisMonth ? null : chosen);
   };
@@ -160,9 +160,6 @@ function Body({ view, onMonth }: { view: EnvelopeView; onMonth: (month: string |
           address={(m) => (m === thisMonth ? "?" : `?month=${m}`)}
           under
         />
-      )}
-      {!unused && days.length === 0 && view.nearest == null && (
-        <p className={look.muted}>Nothing in {monthLabel(month.month, thisMonth)}.</p>
       )}
       {unused &&
         (view.system ? (

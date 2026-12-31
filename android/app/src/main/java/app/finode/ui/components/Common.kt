@@ -276,14 +276,14 @@ fun <T> LazyListScope.byDay(
     rows: List<T>,
     books: Books,
     date: (T) -> String,
-    key: ((T) -> Any)? = null,
+    key: (T) -> Any,
     spent: Map<String, String> = emptyMap(),
     first: Boolean = false,
     row: @Composable (T) -> Unit,
 ) {
     rows.groupBy(date).entries.forEachIndexed { at, (day, dayRows) ->
         stickyHeader(key = "day-$day") { DayHeading(day, books, spent[day], first = first && at == 0) }
-        itemsIndexed(dayRows, key = key?.let { k -> { _, r -> k(r) } }) { i, r ->
+        itemsIndexed(dayRows, key = { _, r -> key(r) }) { i, r ->
             ListPiece(i, dayRows.size) { row(r) }
         }
     }

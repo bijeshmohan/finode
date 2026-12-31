@@ -171,7 +171,7 @@ def home_view(
     reports: ReportService,
     transactions: TransactionService,
     budget: BudgetService,
-    coming: ComingUpService | None = None,
+    coming: ComingUpService,
 ) -> Home:
     """Home for the month beginning `when` (never one that has not started). `coming` adds Next 7 days."""
     this_month = local_today().replace(day=1)
@@ -230,8 +230,7 @@ def home_view(
         if glance.has_budget and left > 0:
             home.per_day = (left / home.days_left).quantize(Decimal(1), rounding=ROUND_DOWN)
         home.insight = _insight(when, today, daily, plan.lines, {w.envelope_id for w in home.watch})
-        if coming is not None:
-            home.soon = _soon(today, coming, accounts, categories, all_accounts)
+        home.soon = _soon(today, coming, accounts, categories, all_accounts)
         if has_account:
             now = net_worth(all_accounts).total
             before = net_worth(accounts.list(as_of=when - timedelta(days=1))).total

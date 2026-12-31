@@ -8,7 +8,7 @@ struct ActionForm<Content: View>: View {
     let title: String
     let button: String
     /// What is still missing, checked before anything is sent.
-    var check: () -> String? = { nil }
+    let check: () -> String?
     let save: () async throws -> Void
     let done: () -> Void
     @ViewBuilder let content: () -> Content

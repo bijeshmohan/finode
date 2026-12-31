@@ -16,7 +16,7 @@ struct SignInCodeBody: Encodable { let pending: String; let code: String }
 struct TwoStepRead: Decodable { let on: Bool }
 /// The key for an authenticator app, as text and as a link that opens one.
 struct TwoStepSetup: Decodable { let factorId: String; let secret: String; let uri: String }
-struct TwoStepBody: Encodable { var factorId: String? = nil; let code: String }
+struct TwoStepBody: Encodable { let factorId: String?; let code: String }
 /// `session` takes the place of the one the phone had, which can't be renewed any more.
 struct TwoStepChanged: Decodable { let on: Bool; let session: TokenPair? }
 struct RefreshBody: Encodable { let refreshToken: String }
@@ -265,7 +265,7 @@ struct Share: Codable, Equatable {
 struct SharePreviewAsk: Encodable { let total: String; let date: String; let payee: String; let share: Share }
 
 /// One share of a bill: yours (`contactId` nil) or a contact's.
-struct ShareLine: Decodable { let isSelf: Bool; var contactId: String? = nil; let name: String; let shareAmount: String }
+struct ShareLine: Decodable { let isSelf: Bool; let contactId: String?; let name: String; let shareAmount: String }
 
 struct ExpensePreview: Decodable {
     let userShare: String
@@ -276,7 +276,7 @@ struct ExpensePreview: Decodable {
 
 struct IncomePart: Decodable { let name: String; let amount: String }
 
-struct IncomePreview: Decodable { let yourIncome: String; let theirs: [IncomePart]; var receivedBy: [IncomePart] = [] }
+struct IncomePreview: Decodable { let yourIncome: String; let theirs: [IncomePart]; let receivedBy: [IncomePart] }
 
 struct SharePreview: Decodable { let kind: String; let expense: ExpensePreview?; let income: IncomePreview? }
 
@@ -314,8 +314,8 @@ struct AccountsView: Decodable {
     let inAccounts: String
     let owedOnCards: String
     /// The key under net worth (2026-12-14): the budget's accounts, Reserve and Loan's; nil in an older saved copy.
-    var inBudget: String? = nil
-    var outsideBudget: String? = nil
+    let inBudget: String
+    let outsideBudget: String
     let kinds: [KindRow]
     let hasClosed: Bool
 }
@@ -716,7 +716,7 @@ struct SharedWith: Decodable {
     let contacts: [SharedContact]
 }
 
-struct SharedContact: Decodable, Identifiable {
+struct SharedContact: Decodable {
     let contactId: String
     let name: String
     let share: String
@@ -725,7 +725,6 @@ struct SharedContact: Decodable, Identifiable {
     let outstanding: String
     /// The day the last of it was paid back, once nothing is owed.
     var settledOn: String? = nil
-    var id: String { contactId }
 }
 
 /// How an entry's expense or income is split across categories; `left` still waits on the root. `kind` "none": a
@@ -761,13 +760,12 @@ struct EnvelopeSplit: Decodable {
     var dues: String? = nil
 }
 
-struct EnvelopePart: Decodable, Identifiable {
+struct EnvelopePart: Decodable {
     let envelopeId: String
     let name: String
     let amount: String
     /// What it holds today.
     var balance: String? = nil
-    var id: String { envelopeId }
 }
 
 /// One part of a split as it is sent: a category's or an envelope's id with its amount.

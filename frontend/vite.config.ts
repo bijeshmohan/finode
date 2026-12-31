@@ -52,5 +52,14 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
+    // Every line and branch of the app is run by a test (the owner's rule, 2026-12-30). What no test can reach says why
+    // where it stands: `/* v8 ignore next -- @preserve: … */`.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/**/fixtures.ts", "src/lib/cases.ts", "**/*.d.ts"],
+      reporter: [["text", { skipFull: true }]],
+      thresholds: { 100: true },
+    },
   },
 });

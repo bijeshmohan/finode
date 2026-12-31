@@ -10,6 +10,7 @@ import pytest
 from sqlmodel import Session
 
 from finode.clock import local_today
+from finode.repositories.sync import SyncRepository
 from tests.api.test_sync import Phone
 from tests.books import category, new_envelope, post_account
 from tests.svc import services
@@ -734,3 +735,71 @@ def test_what_no_longer_fits_is_let_go_unless_it_is_money(client, books):
     assert pulled(client).tables == before
     lost = {"do": "record", "id": str(uuid4()), "form": spend({**books, "hdfc": str(uuid4())})}
     assert later(client, phone, lost)["status"] == "refused"
+
+
+def test_an_account_closed_elsewhere_is_open_again_when_money_moved_in_it(client, books):
+    """What a phone did in an account before it heard that it was closed: kept, in an account that is open again."""
+    phone = pulled(client)
+    who = str(uuid4())
+    assert later(client, phone, {"do": "add_contact", "id": who, "contact": {"name": "Asha"}})["status"] == "done"
+    lent = {
+        "kind": "transfer",
+        "date": str(local_today()),
+        "rows": [
+            {"choice": who, "side": "debit", "amount": "50"},
+            {"choice": books["hdfc"], "side": "credit", "amount": "50"},
+        ],
+    }
+    assert later(client, phone, {"do": "record", "id": str(uuid4()), "form": lent})["status"] == "done"
+    cash, today = books["cash"], str(local_today())
+    paid = {"direction": "received", "amount": "20", "date": today, "account_id": cash}
+    share = {"kind": "income", "account_id": cash, "contacts": [{"contact_id": who, "theirs": "5"}]}
+    income = {"kind": "income", "date": today, "payee": "Client", "total": "10", "share": share}
+    steps = [
+        {"do": "settle", "id": str(uuid4()), "contact_id": who, "settlement": paid},
+        {"do": "record", "id": str(uuid4()), "form": income},
+        {"do": "change_account", "id": cash, "date": today, "entry_id": str(uuid4()), "change": {"balance": "7"}},
+    ]
+    for step in steps:
+        held = Decimal(client.get(f"/api/accounts/{cash}").json()["balance"])
+        if held:
+            back = {"choice": cash, "side": "credit", "amount": str(held)}, {"choice": books["hdfc"], "side": "debit"}
+            rows = [back[0], {**back[1], "amount": str(held)}]
+            assert client.post("/api/entries", json={"kind": "transfer", "rows": rows}).status_code == 201
+        assert client.post(f"/api/accounts/{cash}/close").status_code == 200
+        assert later(client, phone, step)["status"] == "done", step
+        assert client.get(f"/api/accounts/{cash}").json()["closed_on"] is None
+    assert Decimal(client.get(f"/api/accounts/{cash}").json()["balance"]) == 7
+
+
+def test_a_debt_let_go_on_a_category_closed_elsewhere_waits(client, books):
+    phone = pulled(client)
+    who = str(uuid4())
+    later(client, phone, {"do": "add_contact", "id": who, "contact": {"name": "Asha"}})
+    opening = {"direction": "receivable", "amount": "50", "date": str(local_today())}
+    later(client, phone, {"do": "open_balance", "id": str(uuid4()), "contact_id": who, "opening": opening})
+    assert client.post(f"/api/categories/{books['food']}/close").status_code == 200
+    forgive = {"direction": "receivable", "amount": "50", "date": str(local_today()), "category_id": books["food"]}
+    entry = str(uuid4())
+    sent = later(client, phone, {"do": "forgive", "id": entry, "contact_id": who, "forgive": forgive})
+    assert sent["status"] == "done", sent
+    kept = client.get(f"/api/transactions/{entry}/categories").json()
+    assert Decimal(kept["left"]) == 50 and kept["parts"] == []
+
+
+def test_what_cannot_be_kept_is_told_only_when_it_is_money(client, books):
+    phone = pulled(client)
+    today = str(local_today())
+    renamed = {"do": "change_account", "id": books["cash"], "date": today, "entry_id": str(uuid4())}
+    assert later(client, phone, {**renamed, "change": {"name": "HDFC"}})["status"] == "done", "the name is taken"
+    assert client.get(f"/api/accounts/{books['cash']}").json()["name"] == "Wallet"
+    clash = {"do": "add_account", "id": str(uuid4()), "date": today, "entry_id": str(uuid4())}
+    account = {"name": "HDFC", "type": "assets.cash", "balance": "5"}
+    assert later(client, phone, {**clash, "account": account})["status"] == "refused"
+
+
+def test_a_change_without_its_receipt_is_never_called_done(client, books, monkeypatch):
+    phone = pulled(client)
+    monkeypatch.setattr(SyncRepository, "receipt", lambda self, key: None)
+    with pytest.raises(RuntimeError, match="without its receipt"):
+        send(client, phone, {"do": "record", "id": str(uuid4()), "form": spend(books)})

@@ -163,6 +163,8 @@ private struct EntryEditor: View {
     @State private var panel: Panel?
     /// The payee is being typed, in its place under the amount.
     @State private var naming = false
+    /// The payee's field has had the keyboard for a moment: until then iOS can take the focus back by itself.
+    @State private var settled = false
     /// The Tags row shows what can be chosen.
     @State private var tagging = false
     /// The note is being typed, in its own row.
@@ -214,7 +216,7 @@ private struct EntryEditor: View {
             .onChange(of: date) { _, _ in card.dated(day) }
             .onChange(of: writing) { before, now in
                 // Leaving the payee's field any way at all closes it.
-                if before == "payee", now != "payee" { naming = false }
+                if before == "payee", now != "payee", settled || now != nil { naming = false }
                 if before == "note", now != "note" { noting = false }
                 if now == "amount" || now == "payee" { tagging = false }
             }
@@ -280,7 +282,7 @@ private struct EntryEditor: View {
             .scrollContentBackground(.hidden)
             .background(Tokens.bg)
             .scrollDismissesKeyboard(.interactively)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 - 40 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = max($0 - 40, 100) }
             .onChange(of: problem) { _, now in if now != nil { withAnimation { scroll.scrollTo("top", anchor: .top) } } }
         }
         .animation(.snappy(duration: 0.25), value: naming)
@@ -674,7 +676,18 @@ private struct EntryEditor: View {
                 .onSubmit { naming = false }
                 .frame(minHeight: 38)
                 .padding(.horizontal, 20)
-                .onAppear { writing = "payee" }
+                .task {
+                    // The focus a field asks for as it comes is sometimes dropped at once: it is asked for again, and
+                    // only leaving the field after that closes it.
+                    settled = false
+                    writing = "payee"
+                    for _ in 0..<5 {
+                        try? await Task.sleep(for: .milliseconds(100))
+                        if Task.isCancelled { break }
+                        writing = writing ?? "payee"
+                    }
+                    settled = true
+                }
             let offeredContacts = canName ? suggestions.contacts : []
             if !suggestions.names.isEmpty || !offeredContacts.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -702,6 +715,8 @@ private struct EntryEditor: View {
         pickedName = name
         payee = name
         if let someone { contact = someone }
+        // The field is left before it goes: a tap on the name opens it again, and a late goodbye would close that one.
+        writing = nil
         naming = false
     }
 
@@ -969,10 +984,9 @@ private struct RowAt {
 }
 
 /// A row being chosen: one there is, or the one still open (`row` nil).
-private struct Picking: Identifiable, Hashable {
+private struct Picking: Hashable {
     let part: Part
     let row: UUID?
-    var id: String { part.rawValue }
 }
 
 /// A new account, category or envelope being made from a picker, for the row that was being chosen: when the form comes

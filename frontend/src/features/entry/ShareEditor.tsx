@@ -72,6 +72,11 @@ export function NoContacts({ what }: { what: string }) {
   );
 }
 
+function nameIn(contacts: { id: string; name: string }[], id: string): string {
+  /* v8 ignore next -- @preserve: only someone in the list is chosen */
+  return contacts.find((p) => p.id === id)?.name ?? "";
+}
+
 interface ContactsListProps<P extends { contactId: string }> {
   contacts: EntryFormView["contacts"];
   chosen: P[];
@@ -91,7 +96,7 @@ function ContactsList<P extends { contactId: string }>({
   before,
 }: ContactsListProps<P>) {
   const [adding, setAdding] = useState(false);
-  const nameOf = (id: string) => contacts.find((p) => p.id === id)?.name ?? "";
+  const nameOf = (id: string) => nameIn(contacts, id);
   const toggle = (id: string) => {
     onChange(chosen.some((p) => p.contactId === id) ? chosen.filter((p) => p.contactId !== id) : [...chosen, make(id)]);
   };
@@ -190,7 +195,7 @@ export function IncomeShareEditor({ share, contacts, groups, onChange }: IncomeP
   const set = (next: Partial<IncomeShareState>) => {
     onChange({ ...share, ...next });
   };
-  const nameOf = (id: string) => contacts.find((p) => p.id === id)?.name ?? "";
+  const nameOf = (id: string) => nameIn(contacts, id);
   return (
     <div className={styles.editor}>
       <FieldPick

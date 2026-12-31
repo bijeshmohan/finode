@@ -233,3 +233,30 @@ describe("the Transactions page", () => {
     expect(router.state.location.search).toContain("category=c1");
   });
 });
+
+describe("nothing that matches", () => {
+  const applied: TransactionsView["applied"] = [
+    { key: "category", label: "Category", name: "Food" },
+    { key: "tag", label: "Tag", name: "goa" },
+  ];
+  const open = (over: Partial<TransactionsView>, search: string) =>
+    renderApp(`/transactions?month=2026-11${search}`, {
+      ...SIGNED_IN,
+      "/api/views/transactions": [200, page({ rows: [], total: 0, ...over })],
+    });
+
+  it("under several filters offers to clear them all, and says whether another month has some", async () => {
+    open({ applied, months: [{ month: "2026-10", amount: "20.00" }] }, "&category=c1&tag=goa");
+    expect(await screen.findByRole("heading", { name: "Nothing matches in November" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute("href", "/transactions?month=2026-11");
+    expect(screen.getByText("Choose another month, or take the filters off.")).toBeInTheDocument();
+  });
+
+  it("what matches only ahead of today is open at once", async () => {
+    open(
+      { applied: applied.slice(0, 1), upcoming: [{ ...row({ title: "Rent", date: "2026-11-20" }), income: false }] },
+      "&category=c1",
+    );
+    expect(await screen.findByText("Rent")).toBeVisible();
+  });
+});

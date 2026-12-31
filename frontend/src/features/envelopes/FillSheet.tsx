@@ -37,7 +37,10 @@ function Body({ onClose, envelopes, unallocated }: Omit<FillSheetProps, "open">)
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const lastFill = (e: EnvelopeRow) => (e.last_kind === "fill" && e.last_amount ? e.last_amount : null);
-  const withLast = envelopes.filter((e) => lastFill(e) !== null);
+  const lastFills = envelopes.flatMap((e) => {
+    const last = lastFill(e);
+    return last === null ? [] : [[e.envelope_id, last] as const];
+  });
   const money = (value: string) => withCurrency(formatMoney(value, grouping), code);
   return (
     <form
@@ -63,12 +66,12 @@ function Body({ onClose, envelopes, unallocated }: Omit<FillSheetProps, "open">)
       }}
     >
       <p className={styles.sub}>Unallocated: {money(unallocated)}</p>
-      {withLast.length > 0 && (
+      {lastFills.length > 0 && (
         <button
           type="button"
           className={styles.same}
           onClick={() => {
-            setAmounts(Object.fromEntries(withLast.map((e) => [e.envelope_id, lastFill(e) ?? ""])));
+            setAmounts(Object.fromEntries(lastFills));
           }}
         >
           Same as last fill for all

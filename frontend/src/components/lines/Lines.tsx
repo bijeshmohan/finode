@@ -134,6 +134,7 @@ export function Lines<S extends LinesState>({
     update((now) => withRows(now, part, laid, next));
   };
   const choose = (part: Part, key: string, id: string | null) => {
+    /* v8 ignore else -- @preserve: only an empty choice is null, and this picker offers none */
     if (id !== null) setRows(part, (rows) => withChoice(rows, key, id));
   };
 
@@ -236,7 +237,7 @@ export function Lines<S extends LinesState>({
                   </span>
                 ) : (
                   <RowAmount
-                    label={name ?? title}
+                    label={text}
                     value={row.value}
                     symbol={symbol === "₹" ? symbol : ""}
                     rest={index === rest}
@@ -280,6 +281,7 @@ export function Lines<S extends LinesState>({
   ];
 
   const picked = picking ? state[picking.part] : [];
+  /* v8 ignore next -- @preserve: a row that is kept has a choice; only the drawn open one has none */
   const pickedIds = picked.flatMap((r) => (r.choice === null ? [] : [r.choice]));
   const pickedRow = picking ? picked.find((r) => r.key === picking.key) : undefined;
 
@@ -358,6 +360,7 @@ export function Lines<S extends LinesState>({
               {...(picking.part === "envelopes"
                 ? {
                     figure: (option: PickGroup["options"][number]) => {
+                      /* v8 ignore next -- @preserve: an envelope always says what it holds */
                       const now = envelopeAfter(option.balance ?? "0", "0", false);
                       return (
                         <span className={now.short ? `${pick.balance} ${pick.short}` : pick.balance}>

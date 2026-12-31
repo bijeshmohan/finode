@@ -117,3 +117,21 @@ describe("Coming up", () => {
     expect(await screen.findByRole("heading", { name: "Nothing is coming up" })).toBeInTheDocument();
   });
 });
+
+describe("what is coming up with nothing more to say", () => {
+  it("is only its name and amount", async () => {
+    const view = coming();
+    const row = view.days[0]?.rows[0];
+    if (!row) throw new Error("no row");
+    renderApp("/budget/coming-up", {
+      ...SIGNED_IN,
+      ...INR,
+      "/api/views/coming-up": [
+        200,
+        { ...view, count: 1, days: [{ date: "2026-11-14", total: null, rows: [{ ...row, line: [] }] }] },
+      ],
+    });
+    expect(await screen.findByText("Landlord")).toBeInTheDocument();
+    expect(screen.queryByText("Bank")).not.toBeInTheDocument();
+  });
+});

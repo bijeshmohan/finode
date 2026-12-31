@@ -24,6 +24,7 @@ export function Chips<T extends string>({ label, options, value, onChange }: Chi
     event.preventDefault();
     const at = (focusable + step + options.length) % options.length;
     const next = options[at];
+    /* v8 ignore next -- @preserve: a step taken round the choices always lands on one */
     if (!next) return;
     onChange(next.value);
     buttons.current[at]?.focus();

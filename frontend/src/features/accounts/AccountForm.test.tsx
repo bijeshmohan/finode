@@ -149,3 +149,78 @@ describe("editing an account", () => {
     expect(screen.queryByRole("radiogroup", { name: "Kind of account" })).not.toBeInTheDocument();
   });
 });
+
+describe("a card's bill days", () => {
+  const visa = accountForm({
+    editing: true,
+    name: "Visa",
+    details: "Joint card",
+    balance: "300.00",
+    type: "liabilities.cards",
+    types: [],
+    statement_day: 1,
+    due_day: 20,
+  });
+  const path = `/accounts/${ids.visa}/edit`;
+  const API = `/api/accounts/${ids.visa}`;
+
+  it("are numbers: anything else is said, and nothing is sent", async () => {
+    const { fetch } = open(path, { [FORM]: [200, visa] });
+    await userEvent.clear(await screen.findByLabelText(/Statement day/));
+    await userEvent.type(screen.getByLabelText(/Statement day/), "last");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("numbers from 1 to 31!");
+    expect(fetch.mock.calls.some(([r]) => r.method === "PATCH")).toBe(false);
+  });
+
+  it("are sent together with the rounding when one of them changes, and a new name too", async () => {
+    const { fetch } = open(path, { [FORM]: [200, visa], [API]: [200, { id: ids.visa }] });
+    await userEvent.clear(await screen.findByLabelText("Name"));
+    await userEvent.type(screen.getByLabelText("Name"), "Visa Gold");
+    await userEvent.selectOptions(screen.getByLabelText(/Round the bill/), "nearest");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await sent(fetch, API, "PATCH")).toEqual({
+      name: "Visa Gold",
+      statement_day: 1,
+      due_day: 20,
+      bill_rounding: "nearest",
+    });
+  });
+
+  it("can be taken away, and a refusal is said", async () => {
+    const { fetch } = open(path, { [FORM]: [200, visa], [API]: [400, { detail: "not now!" }] });
+    await userEvent.clear(await screen.findByLabelText(/Statement day/));
+    await userEvent.clear(screen.getByLabelText(/Payment due day/));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await sent(fetch, API, "PATCH")).toEqual({ statement_day: null, due_day: null, bill_rounding: "none" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("not now!");
+  });
+
+  it("are left alone when only the note changes", async () => {
+    const { fetch } = open(path, { [FORM]: [200, visa], [API]: [200, { id: ids.visa }] });
+    expect(await screen.findByText("Note")).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Notes"));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await sent(fetch, API, "PATCH")).toEqual({ details: null });
+  });
+
+  it("are not needed to add a card", async () => {
+    const { fetch } = open("/accounts/new", {
+      [FORM]: [200, accountForm({ type: "liabilities.cards" })],
+      "/api/accounts/": [201, { id: NEW, name: "Amex" }],
+    });
+    await userEvent.type(await screen.findByLabelText("Name"), "Amex");
+    await userEvent.click(screen.getByRole("button", { name: "Add account" }));
+    expect(await sent(fetch, "/api/accounts/", "POST")).toMatchObject({ statement_day: null, due_day: null });
+  });
+
+  it("deleting that is not confirmed deletes nothing, and a refusal is said", async () => {
+    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    const { fetch } = open(path, { [FORM]: [200, visa], [API]: [400, { detail: "Visa has entries!" }] });
+    const button = await screen.findByRole("button", { name: "Delete account" });
+    await userEvent.click(button);
+    expect(fetch.mock.calls.some(([r]) => r.method === "DELETE")).toBe(false);
+    await userEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Visa has entries!");
+  });
+});
