@@ -39,7 +39,7 @@ jobs:
       - name: What these tests run
         if: ${{ !cancelled() }}
         run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/parts.json
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: ios-ran-parts
@@ -107,7 +107,7 @@ jobs:
       - name: What these tests run
         if: ${{ !cancelled() }}
         run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/whole.json
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: ios-ran-whole-${{ matrix.part }}
