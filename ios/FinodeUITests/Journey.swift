@@ -1,5 +1,4 @@
 import SQLite3
-import UIKit
 import XCTest
 
 /// The whole app, used as a person does: what is on screen is tapped and typed in, and what was done is read off the screen
@@ -113,11 +112,6 @@ class Journey: XCTestCase {
 
     /// `seen`: what was on screen when it was not found, before scrolling for it.
     private func fail(_ says: String, _ seen: String? = nil, _ file: StaticString, _ line: UInt) {
-        let whole = XCUIScreen.main.screenshot().image, size = CGSize(width: 260, height: 260 * whole.size.height / whole.size.width)
-        let form = UIGraphicsImageRendererFormat()
-        form.scale = 1
-        let small = UIGraphicsImageRenderer(size: size, format: form).image { _ in whole.draw(in: CGRect(origin: .zero, size: size)) }
-        print("PICTURE \(small.jpegData(compressionQuality: 0.5)?.base64EncodedString() ?? "")")
         XCTFail("\(says) On screen:\n\(seen ?? screen())", file: file, line: line)
     }
 
