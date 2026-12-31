@@ -314,8 +314,8 @@ struct AccountsView: Decodable {
     let inAccounts: String
     let owedOnCards: String
     /// The key under net worth (2026-12-14): the budget's accounts, Reserve and Loan's; nil in an older saved copy.
-    var inBudget: String? = nil
-    var outsideBudget: String? = nil
+    let inBudget: String
+    let outsideBudget: String
     let kinds: [KindRow]
     let hasClosed: Bool
 }

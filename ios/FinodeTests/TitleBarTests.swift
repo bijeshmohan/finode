@@ -48,7 +48,7 @@ final class TitleBarTests: XCTestCase {
     func testAccountsTitleMovesToTheLeftOfTheBar() async throws {
         let cards = (1...40).map { #"{"id": "a\#($0)", "name": "Account \#($0)", "balance": "10.00", "owed": false, "closed": false}"# }
         ViewCache().write("\(base)/api/views/accounts", Data("""
-        {"net_worth": "400.00", "net_worth_lines": [], "in_accounts": "400.00", "owed_on_cards": "0.00",
+        {"net_worth": "400.00", "net_worth_lines": [], "in_accounts": "400.00", "owed_on_cards": "0.00", "in_budget": "400.00", "outside_budget": "0.00",
          "has_closed": false, "kinds": [{"type": "assets.cash", "name": "Cash", "icon": "banknote", "total": "400.00",
          "owed": false, "all_closed": false, "cards": [\(cards.joined(separator: ","))]}]}
         """.utf8))

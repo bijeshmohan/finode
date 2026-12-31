@@ -34,6 +34,12 @@ final class DrawnTests: XCTestCase {
         XCTAssertGreaterThan(said, blank + 100)
     }
 
+    func testAListsEndAsksForTheRestByItself() async throws {
+        var asked = 0
+        _ = try await ink(LoadsMore(failed: false, retry: {}, more: { asked += 1 }))
+        XCTAssertEqual(asked, 1)
+    }
+
     func testTheNextPartIsAskedForSomeWayBeforeTheEnd() {
         struct Line: Identifiable { let id: Int }
         XCTAssertEqual(LoadsMore.early((1...30).map(Line.init)), 20)

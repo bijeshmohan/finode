@@ -54,7 +54,7 @@ def test_what_nobody_wrote_or_nothing_can_run_is_not_counted(coverage: ModuleTyp
         8,
         18,
     ]
-    assert not counted.keys() & {2, 6, 11, 12, 14, 15, 16}
+    assert not counted.keys() & {2, 6, 9, 10, 11, 12, 14, 15, 16, 17}
 
 
 def test_a_mark_at_the_end_of_a_file_marks_nothing(coverage: ModuleType) -> None:

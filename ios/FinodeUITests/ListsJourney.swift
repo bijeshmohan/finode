@@ -50,7 +50,11 @@ final class ListsJourney: Journey {
     }
 
     private func longMonth() async throws {
-        try await household { api in for n in 0..<70 { try await api.spend("Tea \(n)", "\(n + 1)") } }
+        // Over the days of last month: a day is never cut in two, so seventy on one day would come all at once.
+        let month = ago(months: 1).prefix(7)
+        try await household { api in
+            for n in 0..<70 { try await api.spend("Tea \(n)", "\(n + 1)", date: month + String(format: "-%02d", n * 28 / 70 + 1)) }
+        }
         start()
     }
 
@@ -64,7 +68,9 @@ final class ListsJourney: Journey {
     func testALongMonthIsReadAsItIsScrolled() async throws {
         try await longMonth()
         tab("Transactions")
+        tap(bar(ago(months: 1)), part: true)
         shows("Tea 69", part: true)
+        XCTAssertFalse(app.staticTexts["Tea 0"].exists)
         toTheFirst()
     }
 
@@ -72,6 +78,8 @@ final class ListsJourney: Journey {
         try await longMonth()
         tab("Accounts")
         tap("HDFC", part: true)
+        tap(bar(ago(months: 1)), part: true)
+        shows("Tea 69", part: true)
         toTheFirst()
     }
 

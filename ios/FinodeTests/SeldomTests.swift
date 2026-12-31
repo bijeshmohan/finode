@@ -43,6 +43,19 @@ final class SeldomTests: XCTestCase {
                   total: total, share: share, envelopes: envelopes)
     }
 
+    func testBillsDueOnOneDayStandByTheirNames() async throws {
+        let food = try await category("Food"), days = (5, 20)
+        for name in ["Visa", "Amex"] {
+            try await add(name, "liabilities.cards", balance: "0", bill: days)
+            let ago = Day(local: Calendar.current.date(byAdding: .day, value: -40, to: Day(day)!.localDate)!).iso
+            try await api.save(EntryForm(kind: "expense", date: ago, payee: "Taj", comment: nil, rows: [
+                EntryRow(choice: try await account(name), side: "credit", amount: "100"), EntryRow(choice: food, side: "debit", amount: "100"),
+            ]))
+        }
+        let todo = try await api.todo()
+        XCTAssertEqual((todo.cardBills + [todo.nextBill].compactMap { $0 }).first?.name, "Amex")
+    }
+
     func testAnEntryStartedFromACategoryBeginsOnItsSide() async throws {
         let food = try await category("Food"), salary = try await category("Salary", "income")
         let spent = try await api.entryForm(ask: ["category": food])

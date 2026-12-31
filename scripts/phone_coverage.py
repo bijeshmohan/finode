@@ -6,7 +6,7 @@
 
 Android's report is JaCoCo's XML (`./gradlew createDebugUnitTestCoverageReport`); the iPhone's is the result bundle of
 `xcodebuild test -enableCodeCoverage YES` and needs a Mac (`xcrun xccov`). Only lines are counted: a branch in Compose or
-SwiftUI code is mostly the compiler's own. So is a line that holds only brackets, `else` or an annotation, and one that only
+SwiftUI code is mostly the compiler's own. So is a line that holds only a comment, brackets, `else` or an annotation, and one that only
 opens a `data class` (what Kotlin wrote for the values one may leave out). `--save` keeps what one part of the tests ran, for
 `saved` to put the parts together (a line is run when any part ran it).
 
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 Lines = dict[int, bool]  # a line that can run, and whether it did
 
 
-NOTHING_SAID = re.compile(r"\s*(@\w+)?[\s(){}\[\],]*(else)?[\s{]*|\s*((private|internal) )?data class \w+\(\s*")
+NOTHING_SAID = re.compile(r"\s*//.*|\s*(@\w+)?[\s(){}\[\],]*(else)?[\s{]*|\s*((private|internal) )?data class \w+\(\s*")
 MARK = re.compile(r"//\s*no test can run this:\s*\S")
 
 
