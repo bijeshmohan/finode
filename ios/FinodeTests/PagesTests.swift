@@ -88,7 +88,7 @@ final class PagesTests: XCTestCase {
         return AccountScreen(api: api, books: books, id: id, changes: 0, changed: {})
     }
 
-    private func moved(_ day: String, by days: Int) -> String {
+    nonisolated private func moved(_ day: String, by days: Int) -> String {
         Day(local: Calendar.current.date(byAdding: .day, value: days, to: Day(day)!.localDate)!).iso
     }
 
