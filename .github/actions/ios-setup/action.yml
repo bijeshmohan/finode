@@ -60,3 +60,17 @@ runs:
           done
         done
         xcrun simctl bootstatus "$PHONE" -b > /dev/null
+    # The simulator draws the phone's wallpapers over and over, a process for each: they take the whole Mac (a load of
+    # 588 was seen), and a test then waits minutes for an answer, or for ever. Nobody looks at them here, so they are
+    # ended as they come. The Mac's own log service, busy with all that the simulator says, is switched off too.
+    - name: Keep the Mac for the tests
+      shell: bash
+      run: |
+        sudo launchctl bootout system/com.apple.diagnosticd || echo "The log service stays on"
+        cat > "$RUNNER_TEMP/wallpapers.sh" <<'END'
+        while sleep 3; do
+          # By name, which macOS cuts to 16 letters (KaleidoscopePost); never PosterBoard, which they belong to.
+          pgrep -l '[a-z0-9]Post(er|$)' && pkill -9 '[a-z0-9]Post(er|$)'
+        done
+        END
+        nohup bash "$RUNNER_TEMP/wallpapers.sh" > "$RUNNER_TEMP/wallpapers.log" 2>&1 &
