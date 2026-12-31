@@ -93,7 +93,9 @@ jobs:
       - name: Which files
         id: which
         run: |
-          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          if [ ${{ matrix.part }} = 1 ]; then only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == 1' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          else only="-test-iterations 14 -only-testing:FinodeUITests/AccountsJourney/testACardsOlderBillsAreLookedAtAndAQuietCycleLeadsToTheNearest -only-testing:FinodeUITests/ContactsJourney/testAContactIsMetWithWhatTheyOweChangedArchivedAndRestored"; fi
+          mkdir -p build; nohup ../scripts/_hang.sh "$PWD/build/out.log" > build/hang.log 2>&1 &
           echo "$only"
           echo "only=$only" >> "$GITHUB_OUTPUT"
       - run: >
@@ -103,7 +105,11 @@ jobs:
           -collect-test-diagnostics never -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
           ${{ steps.which.outputs.only }}
           CODE_SIGN_IDENTITY=-
-          FINODE_API_URL=http://localhost:8000
+          FINODE_API_URL=http://localhost:8000 2>&1 | tee build/out.log
+        shell: bash
+      - name: Where it hung
+        if: ${{ !cancelled() }}
+        run: cat build/hang.log
       - name: What these tests run
         if: ${{ !cancelled() }}
         run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/whole.json
