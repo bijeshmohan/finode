@@ -44,6 +44,7 @@ final class RecordJourney: Journey {
         start()
         add("Expense")
         shows("Next")
+        XCTAssertTrue(app.keyboards.keys["."].exists)
         app.typeText("75.50")
         press("Next")
         tap("Wallet", part: true)
@@ -58,17 +59,20 @@ final class RecordJourney: Journey {
         }
         start()
         add("Expense")
-        type("Amount", "15.0")
+        type("Amount", "1500")
+        XCTAssertTrue(app.keyboards.keys["5"].exists)
+        XCTAssertFalse(app.keyboards.keys["."].exists, "Yen have no decimals, so their number pad has no point")
         tap("From: Account")
         tap("Yucho", part: true)
         tap("Save")
-        try await soon("saved") { try await whole(books.newest().row.amount) == "150" }
+        try await soon("saved") { try await whole(books.newest().row.amount) == "1500" }
         tap("Accounts")
         tap("Yucho", part: true)
         tap("More", "Edit")
-        type("Balance today", "80.00")
+        type("Balance today", "8000")
+        XCTAssertFalse(app.keyboards.keys["."].exists)
         tap("Save changes")
-        try await soon("put right") { try await whole(books.newest().row.amount) == "850" }
+        try await soon("put right") { try await whole(books.newest().row.amount) == "500" }
     }
 
     func testOneBillPaidFromTwoAccountsForTwoThingsOutOfTwoEnvelopes() async throws {
