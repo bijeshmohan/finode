@@ -255,6 +255,7 @@ struct Tabs: View {
         .onChange(of: made.stuck.count) { changes += 1 }
         .onChange(of: made.unsent.isEmpty) { _, all in if all { changes += 1 } }
         .onChange(of: online.connected) { _, up in
+            // no test can run this: the simulator is on its Mac's network, which a test can't take away
             if up, synced { changes += 1 } // back online: read the books again
         }
         .onChange(of: books.today) { changes += 1 } // another day: what was ahead may have come

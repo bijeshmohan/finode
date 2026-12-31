@@ -243,7 +243,7 @@ actor Api {
     }
 
     /// Does something to the books on the phone, to be sent when it can be. False when only the server can do it: the
-    /// phone has no books yet or no room to keep it.
+    /// phone has no books yet or no room to keep it. With nobody signed in there is no server to do it, so that is said.
     private func make(_ actions: [Action], seen: String? = nil) async throws -> Bool {
         await books.belong(to: tokens.load().flatMap { Api.person(of: $0.accessToken) })
         do {
@@ -251,7 +251,8 @@ actor Api {
         } catch let refusal as Refused {
             throw ApiError(message: refusal.message, status: 400)
         } catch {
-            return false
+            if hasSession { return false }
+            throw ApiError(message: "finode couldn’t save that on this phone. Free some space, then try again.")
         }
     }
 

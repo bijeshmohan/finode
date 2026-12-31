@@ -144,12 +144,25 @@ final class EnvelopesJourney: Journey {
     }
 
     func testAnotherMonthIsLookedAtByItsBar() async throws {
-        let old = ago(months: 2)
-        try await household { try await $0.spend("Old", "10", envelope: "Food", date: old) }
+        let old = ago(months: 2), before = ago(months: 1)
+        try await household { api in
+            try await api.spend("Old", "10", envelope: "Food", date: old)
+            try await api.spend("Older", "20", envelope: "Food", date: self.ago(months: 9))
+        }
         start()
         tap("Food", part: true)
         tap(bar(old), part: true)
         shows("Old", part: true)
+        tap(bar(before), part: true)
+        shows("Nothing in", part: true)
+        tap("Go to", part: true)
+        shows("Old", part: true)
+        // The bars are swiped to older months, let go between two, and stand still on one.
+        let months = shows(bar(old), part: true)
+        let from = months.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 210, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        tap(bar(ago(months: 6)), part: true)
+        shows("Nothing in", part: true)
         tab("Envelopes")
         tap("Coming up")
         shows("Nothing needs you", part: true)

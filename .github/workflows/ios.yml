@@ -116,7 +116,8 @@ jobs:
   coverage:
     name: iOS coverage
     needs: [build, whole]
-    if: ${{ !cancelled() }}
+    # A part that found no Mac has run nothing: there is no figure without it.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -125,4 +126,4 @@ jobs:
           pattern: ios-ran-*
           path: ran
       - name: What the tests run
-        run: python3 scripts/phone_coverage.py saved $(find ran -name '*.json') --floor 98
+        run: python3 scripts/phone_coverage.py saved $(find ran -name '*.json') --floor 100

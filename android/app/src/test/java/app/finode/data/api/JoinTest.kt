@@ -295,6 +295,21 @@ class JoinTest {
     }
 
     @Test
+    fun `with nobody signed in, what the phone has no room for is said`() = runBlocking {
+        val site = Site(household)
+        var full = false
+        val shelf = object : Shelf by this@JoinTest.shelf {
+            override fun write(change: Change?, waiting: List<Waiting>) = if (full) error("no room left") else this@JoinTest.shelf.write(change, waiting)
+        }
+        val api = phone(site, shelf)
+        full = true
+        val said = assertThrows(ApiError::class.java) { runBlocking { api.newAccount(NewAccount("Axis", "assets.cash")) } }
+        assertEquals("finode couldn’t save that on this phone. Free some space, then try again.", said.message)
+        assertEquals(emptyList<Any>(), site.asked)
+        assertFalse(api.names().contains("Axis"))
+    }
+
+    @Test
     fun `signing in again sends what was done meanwhile`() = runBlocking {
         val site = Site(household)
         var api = phone(site)

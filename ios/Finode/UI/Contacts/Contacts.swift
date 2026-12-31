@@ -391,7 +391,7 @@ struct ContactFormSheet: View {
 }
 
 /// What a person already owed before finode: a new opening balance, or one to change (`transactionId`).
-private struct OpeningSheet: View {
+struct OpeningSheet: View {
     let api: Api
     let books: Books
     let contactId: String
@@ -486,7 +486,7 @@ private struct OpeningFields: View {
 }
 
 /// Letting a debt go: what they owe you as spending in a category, or what you owed them (they let you off) as earning.
-private struct ForgiveSheet: View {
+struct ForgiveSheet: View {
     let api: Api
     let books: Books
     let contactId: String

@@ -95,8 +95,10 @@ final class ListsJourney: Journey {
         app.descendants(matching: .any)["trip"].firstMatch.press(forDuration: 1.2)
         tap("Rename or merge")
         shows("Naming another of your tags merges the two.")
-        tap("Cancel")
-        tap("trip", part: true)
+        type("Name", "tour")
+        tap("Rename")
+        try await soon("renamed in the list") { try await books.tags().map(\.tag) == ["tour"] }
+        tap("tour", part: true)
         tap("Go to", part: true)
         shows("Shell", part: true)
     }

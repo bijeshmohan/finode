@@ -87,6 +87,16 @@ final class SignInTests: XCTestCase {
         XCTAssertEqual(CodeField.digits("١٢٣"), "")
     }
 
+    func testABackupIsPutAsideOrNothingGoesOn() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        XCTAssertThrowsError(try putAside(Data("books".utf8), as: "a.json", in: folder)) {
+            XCTAssertTrue($0.localizedDescription.hasPrefix("finode couldn’t save the backup on this phone, so nothing was changed."))
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try putAside(Data("books".utf8), as: "a.json", in: folder)
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("a.json")), Data("books".utf8))
+    }
+
     func testTheSyncLineSaysWhatWaitsAndWhatNeedsThePerson() {
         func line(waiting: Int = 0, stuck: Int = 0, online: Bool = true) -> String {
             syncLine(synced: true, own: false, email: "asha@example.com", waiting: waiting, stuck: stuck, online: online)

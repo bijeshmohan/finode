@@ -113,7 +113,50 @@ final class AccountsJourney: Journey {
         shows("No transactions yet")
         tap("Record a transaction")
         shows("Car loan", part: true)
-        tap("Close")
+        type("Amount", "300")
+        tap("Category: Optional", "Dining")
+        tap("Save")
+        shows("Balance", part: true)
+        try await soon("recorded") { try await books.newest().fromLines.map(\.name) == ["Car loan"] }
+    }
+
+    func testACardsOlderBillsAreLookedAtAndAQuietCycleLeadsToTheNearest() async throws {
+        let old = ago(months: 3)
+        try await household { try await $0.spend("Old", "70", from: "Visa", date: old) }
+        start()
+        tab("Accounts")
+        tap("Visa", part: true)
+        shows("Spent so far", part: true)
+        let cycles = try await books.account(books.card(named: "Visa")).cycle!.cycles!.sorted { $0.end < $1.end }
+        let with = cycles.first { $0.end >= old }!, last = cycles[cycles.count - 2]
+        tap(bar(last.end), part: true)
+        shows("Nothing", part: true)
+        tap("Go to", part: true)
+        shows("Old", part: true)
+        shows("Was due", part: true)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", bar(with.end))).firstMatch.exists)
+    }
+
+    func testACategorysQuietMonthLeadsToTheNearestAndAnUnusedOneToRecording() async throws {
+        let old = ago(months: 2), last = ago(months: 1)
+        try await household { try await $0.spend("Old", "10", date: old) }
+        start()
+        tab("Categories")
+        tap("Expense")
+        tap("Dining", part: true)
+        tap(bar(last), part: true)
+        shows("Nothing in", part: true)
+        tap("Go to", part: true)
+        shows("Old", part: true)
+        back()
+        tap("Fuel", part: true)
+        tap("Record an expense")
+        shows("Category: Fuel")
+        type("Amount", "40")
+        tap("From: Account")
+        tap("HDFC", part: true)
+        tap("Save")
+        shows("₹40 spent", part: true)
     }
 
     func testACategoryIsMadeLookedAtChangedClosedRestoredAndDeleted() async throws {

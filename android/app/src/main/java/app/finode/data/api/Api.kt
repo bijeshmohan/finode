@@ -301,7 +301,9 @@ class Api(
         } catch (e: Refused) {
             throw ApiError(e.message ?: "Something went wrong.", 400)
         } catch (_: RuntimeException) {
-            false // the phone cannot keep it (no room left): the server may
+            // The phone cannot keep it (no room left): the server may, once someone is signed in.
+            if (tokens.load() == null) throw ApiError("finode couldn’t save that on this phone. Free some space, then try again.")
+            false
         }
         if (made) toSend()
         made

@@ -2,6 +2,15 @@ import SwiftUI
 
 private let minPassword = 8
 
+/// Saves a backup of the books that are not kept in the phone's Files app, before anything is changed.
+func putAside(_ file: Data, as name: String, in folder: URL) throws {
+    do {
+        try file.write(to: folder.appendingPathComponent(name), options: .atomic)
+    } catch {
+        throw ApiError(message: "finode couldn’t save the backup on this phone, so nothing was changed. Free some space, then try again.")
+    }
+}
+
 /// Turns sync on: sign in, or (where this server allows it) sign up, with an invite code or with a code emailed to the
 /// person. The server checks everything again. When the phone and the account both have books, the person picks.
 struct SignInScreen: View {
@@ -67,12 +76,7 @@ struct SignInScreen: View {
     private func keep(phones: Bool) {
         run {
             let (name, file) = try await api.leftBehind(phones: phones)
-            do {
-                let folder = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                try file.write(to: folder.appendingPathComponent(name), options: .atomic)
-            } catch {
-                throw ApiError(message: "finode couldn’t save the backup on this phone, so nothing was changed. Free some space, then try again.")
-            }
+            try putAside(file, as: name, in: .documentsDirectory)
             try await api.keep(phones: phones)
             dismiss()
         }

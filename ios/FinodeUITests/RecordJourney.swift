@@ -228,9 +228,16 @@ final class RecordJourney: Journey {
         shows("Yours ₹2,000")
         tap("With Asha", part: true)
         shows("Asha (you hold it for them)")
+        // Ravi has no part of it, and half of it was paid to him.
+        tap("Shared with, Asha", "Ravi", "Done")
+        type("Amount", "0")
+        turn("Someone else received some of it for you")
+        type("Amount", "1500")
+        shows("Ravi owes you")
         tap("Done")
         tap("Save")
         try await soon("held for Asha") { try await whole(books.contact(books.person(named: "Asha")).payable) == "1000" }
+        same("1500", whole(try await books.contact(books.person(named: "Ravi")).receivable))
     }
 
     func testTheFirstContactIsMadeWhileSharing() async throws {
@@ -250,6 +257,45 @@ final class RecordJourney: Journey {
         add("Income")
         tap("With: just me")
         shows("Split with contacts")
+    }
+
+    func testTheFirstContactIsMadeWhileSharingAnIncomeAndGoesAloneOnTheirSide() async throws {
+        try await begin { api in
+            for name in ["HDFC", "Wallet"] {
+                try await api.newAccount(NewAccount(name: name, type: "assets.cash", balance: "500", statementDay: nil, dueDay: nil))
+            }
+        }
+        start()
+        add("Income")
+        type("Amount", "100")
+        tap("With: just me")
+        shows("No contacts yet")
+        tap("Add contact")
+        type("Name", "Meera")
+        tap("Add contact")
+        shows("Shared with, Meera")
+        tap("Done", "Close")
+        add("Transfer")
+        type("Amount", "100")
+        tap("From: Account", "Select")
+        tap("HDFC", part: true)
+        tap("Meera", part: true)
+        tap("Done")
+        shows("A contact goes alone on their side.")
+    }
+
+    func testAnEntryTakesTenTagsAndNoMore() async throws {
+        let ten = (1...10).map { "tag-\($0)" }.map { $0.replacingOccurrences(of: "tag-10", with: "tag-ten") }
+        try await household { try await $0.spend("Taj", "900", tags: ten) }
+        start()
+        tab("Transactions")
+        tap("Taj", part: true)
+        shows("tag-ten")
+        tap("Edit")
+        tap("Tags:", part: true)
+        tap("Find or add a tag")
+        shows("An entry can have at most 10 tags")
+        tap("Close the search", "Done with tags", "Close")
     }
 
     func testAnEntryIsRepeatedRelatedChangedAndDeletedFromItsPage() async throws {

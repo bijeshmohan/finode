@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 
 /// The whole app, used as a person does: what is on screen is tapped and typed in, and what was done is read off the screen
@@ -60,6 +61,25 @@ class Journey: XCTestCase {
             for name in ["Asha", "Ravi"] { try await api.addContact(ContactWrite(name: name, phone: "", email: "", notes: "")) }
             try await also(api)
         }
+    }
+
+    /// Has the books' file refuse what is written to `table` from now on, as a phone with no room left does: "mark" with
+    /// every change to the phone's own books, "waiting" with what is to be sent.
+    func noRoom(_ table: String = "mark") { inFile("CREATE TRIGGER full BEFORE INSERT ON \(table) BEGIN SELECT RAISE(ABORT, 'no room left'); END") }
+
+    func roomAgain() { inFile("DROP TRIGGER full") }
+
+    private func inFile(_ sql: String) {
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
+        sqlite3_busy_timeout(db, 2000)
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+    }
+
+    /// Leaves the phone without its copy of the books.
+    func loseBooks() {
+        for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: file.path + end) }
     }
 
     /// The first day of this one's month and the like: a date `days` before today.

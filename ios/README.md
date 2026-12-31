@@ -72,7 +72,7 @@ There are three sets, and every change comes with its tests in them (AGENTS.md, 
 
 `-only-testing:FinodeTests` runs one set. With `-enableCodeCoverage YES -resultBundlePath build/tests.xcresult`,
 `python3 ../scripts/phone_coverage.py ios build/tests.xcresult` then lists every line that no test runs. CI fails under
-its floor, which only goes up.
+100%. What only iOS itself can run is marked `// no test can run this: <the reason>` and left out.
 
 ## Reading a crash report
 

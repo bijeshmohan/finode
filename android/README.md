@@ -51,7 +51,8 @@ result off the screen and out of the books, with a small server on the computer 
 with its tests (AGENTS.md, "Testing"), a new way through the app with a journey.
 `./gradlew createDebugUnitTestCoverageReport`, then
 `python3 ../scripts/phone_coverage.py android "$(find app/build/reports/coverage -name report.xml | head -1)"`, lists every
-line that no test runs. CI fails under its floor, which only goes up.
+line that no test runs. CI fails under 100%. What only Android itself can run is marked `// no test can run this:
+<the reason>` and left out.
 
 ## Reading a crash report
 

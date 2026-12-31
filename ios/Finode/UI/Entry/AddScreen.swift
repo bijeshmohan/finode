@@ -969,10 +969,9 @@ private struct RowAt {
 }
 
 /// A row being chosen: one there is, or the one still open (`row` nil).
-private struct Picking: Identifiable, Hashable {
+private struct Picking: Hashable {
     let part: Part
     let row: UUID?
-    var id: String { part.rawValue }
 }
 
 /// A new account, category or envelope being made from a picker, for the row that was being chosen: when the form comes

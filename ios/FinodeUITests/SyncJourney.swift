@@ -249,6 +249,12 @@ final class SyncJourney: Journey {
         XCUIDevice.shared.press(.home)
         app.activate()
         shows("nothing new can be labelled with it.", part: true)
+        // The phone has no room for the change, and the server does not take it either.
+        noRoom("waiting")
+        tap("Restore category")
+        shows("Couldn't change this category")
+        tap("OK")
+        roomAgain()
         tap("Restore category")
         gone("Restore category")
         try await soon("open again") { try await books.categoryChoices("expense").contains { $0.id == id } }

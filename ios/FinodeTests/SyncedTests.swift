@@ -41,11 +41,23 @@ final class SyncedTests: XCTestCase {
     }
 
     /// Has the books' file refuse all that is written from now on, as a phone with no room left does.
-    private func fill(_ file: URL) {
+    private func fill(_ file: URL, _ table: String) {
         var db: OpaquePointer?
         XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
-        XCTAssertEqual(sqlite3_exec(db, "CREATE TRIGGER full BEFORE INSERT ON waiting BEGIN SELECT RAISE(ABORT, 'no room left'); END", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "CREATE TRIGGER full BEFORE INSERT ON \(table) BEGIN SELECT RAISE(ABORT, 'no room left'); END", nil, nil, nil), SQLITE_OK)
         sqlite3_close(db)
+    }
+
+    func testWithNobodySignedInWhatThePhoneHasNoRoomForIsSaid() async throws {
+        let file = noBooks()
+        api = Api(base: URL(string: site.address)!, changes: changes, booksFile: file, onSession: { _ in })
+        _ = await api.open(currency: "INR")
+        fill(file, "mark")
+        let said = await refused { try await add("Axis") }
+        XCTAssertEqual(said.message, "finode couldn’t save that on this phone. Free some space, then try again.")
+        XCTAssertEqual(site.asked, [])
+        let left = try await names()
+        XCTAssertEqual(left, [])
     }
 
     func testWhatThePhoneHasNoRoomForGoesToTheServer() async throws {
@@ -55,7 +67,7 @@ final class SyncedTests: XCTestCase {
         site.books = try Server("household")
         _ = try await api.signIn(email: "asha@example.com", password: "secret")
         let before = try await names()
-        fill(file)
+        fill(file, "waiting")
         site["POST /api/accounts/"] = (400, #"{"detail": "The limit of accounts is reached."}"#)
         let said = await refused { try await add("Axis") }
         XCTAssertEqual(said.message, "The limit of accounts is reached.")
