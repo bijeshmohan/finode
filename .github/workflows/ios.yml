@@ -93,7 +93,7 @@ jobs:
       - name: Which files
         id: which
         run: |
-          only="-test-iterations 12 -only-testing:FinodeUITests/EnvelopesJourney/testAnotherMonthIsLookedAtByItsBar"
+          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
           echo "$only"
           echo "only=$only" >> "$GITHUB_OUTPUT"
       - run: >
