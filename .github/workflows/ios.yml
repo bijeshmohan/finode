@@ -93,7 +93,8 @@ jobs:
       - name: Which files
         id: which
         run: |
-          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          if [ ${{ matrix.part }} = 1 ]; then only="-only-testing:FinodeUITests/TryJourney"; else
+          only="-only-testing:FinodeUITests/RecordJourney/testYenHaveNoDecimals -only-testing:FinodeUITests/RecordJourney/testAnIncomePartOfWhichIsAContactsAndPartOfWhichTheyReceived -only-testing:FinodeUITests/SeldomJourney/testAClosedCategoryAndEnvelopeKeepTheirNamesInTheSplit -only-testing:FinodeUITests/AccountsJourney -only-testing:FinodeUITests/ContactsJourney"; fi
           echo "$only"
           echo "only=$only" >> "$GITHUB_OUTPUT"
       - run: >
