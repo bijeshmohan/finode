@@ -11,7 +11,7 @@ class Journey: XCTestCase {
     private var folder: URL!
     /// Something was not so: what comes after it is let go. (Stopping at once, `continueAfterFailure = false`, leaves an
     /// async test hanging until its time is up.)
-    nonisolated(unsafe) private var broken = false
+    nonisolated(unsafe) private(set) var broken = false
 
     nonisolated override func record(_ issue: XCTIssue) {
         super.record(issue)
@@ -231,7 +231,7 @@ class Journey: XCTestCase {
         // What another app draws in this one (the share sheet) says it can't be reached, and can.
         let drawn = app.buttons.matching(called(words, part)).firstMatch
         if types.contains(.button), drawn.exists { return drawn }
-        fail("“\(words)” can't be tapped.", seen, file, line)
+        fail("“\(words)” can't be tapped\(any.exists ? " at \(any.frame)" : "").", seen, file, line)
         return nil
     }
 

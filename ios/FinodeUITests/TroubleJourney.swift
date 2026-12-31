@@ -66,9 +66,11 @@ final class TroubleJourney: Journey {
         tap("Currency", part: true)
         tap("KWD", part: true)
         shows(full)
+        tap("OK")
         back()
         tap("Order of account types")
         shows("Loan", part: true)
+        guard !broken else { return }
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
         handles.element(boundBy: handles.count - 1).press(forDuration: 0.6, thenDragTo: handles.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.5)
         shows(full)
@@ -122,6 +124,7 @@ final class TroubleJourney: Journey {
         tap("Close")
 
         // Nothing to back up.
+        back()
         go("Settings")
         tap("Back up", part: true)
         shows("Not found", part: true)

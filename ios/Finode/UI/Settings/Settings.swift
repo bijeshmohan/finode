@@ -343,7 +343,6 @@ private struct CurrencyList: View {
     var body: some View {
         Loaded(key: "currencies", load: { try api.currencies() }) { (list: [CurrencyRead]) in
             List {
-                if let problem { Text(problem).foregroundStyle(Tokens.danger) }
                 ForEach(list) { c in
                     Button {
                         guard c.code != current else { return }
@@ -368,6 +367,12 @@ private struct CurrencyList: View {
         }
         .contentMargins(.top, titleGap, for: .scrollContent)
         .navigationTitle("Currency")
+        // Not in the list: the one tapped can be far down it.
+        .alert("Couldn't change the currency", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
     }
 }
 
