@@ -15,14 +15,10 @@ permissions:
   contents: read
 
 jobs:
-  try:
-    name: Wallpapers, ${{ matrix.way }}
+  build:
+    name: iOS unit tests and release build
+    # The Xcode 27 image: the app uses the iOS 27 SDK (TabRole.prominent), which macos-latest's Xcode 26 lacks.
     runs-on: xcode-27
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        way: [stop, off]
     defaults:
       run:
         working-directory: ios
@@ -30,52 +26,110 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/ios-setup
         id: setup
-      - name: Measure
-        env:
-          P: ${{ steps.setup.outputs.simulator }}
-        run: |
-          set +e
-          busy() { # what it is like for 80 s
-            sleep 45
-            echo "== $1 $(date +%T)"; uptime
-            top -l 2 -s 40 -n 12 -o cpu -stats pid,command,cpu,time | tail -13
-            top -l 2 -n 0 -s 5 | grep "CPU usage" | tail -1
-            ps -Ao pid,pcpu,state,etime,comm | grep -iE "poster(board)?[A-Za-z]*$" | sed -E 's|/private.*/||'
-          }
-          (ps -A | grep -c diagnosticd)
-          xcrun simctl spawn "$P" launchctl list | grep -iE "poster|wallpaper|apsd|duet"
-          xcrun simctl spawn "$P" launchctl managername
-          xcrun simctl spawn "$P" launchctl print-disabled system | head -20
-          sort "$RUNNER_TEMP/wallpapers.log" | awk '{print $2}' | uniq -c
-          busy "ended as they come"
-          sort "$RUNNER_TEMP/wallpapers.log" | awk '{print $2}' | sort | uniq -c
-          pkill -f wallpapers.sh
-          if [ ${{ matrix.way }} = stop ]; then
-            busy "left alone"
-            (while sleep 3; do pkill -STOP '[a-z0-9]Post(er|$)'; done) & 
-            busy "stopped"
-            busy "stopped, later"
-          else
-            for name in com.apple.PosterBoard; do
-              for where in system user/501 user/$(id -u) gui/$(id -u) user/foreground; do
-                echo "$where: $(xcrun simctl spawn "$P" launchctl disable $where/$name 2>&1) $(xcrun simctl spawn "$P" launchctl bootout $where/$name 2>&1)"
-              done
-            done
-            pkill -9 '[a-z0-9]Post(er|$)'
-            busy "PosterBoard off"
-            xcrun simctl shutdown "$P"; xcrun simctl bootstatus "$P" -b > /dev/null
-            busy "PosterBoard off, on again"
-            xcrun simctl spawn "$P" launchctl list | grep -iE "poster"
-            busy "PosterBoard off, later"
-          fi
-          exit 0
+      # Signed for this machine only: without a signature the simulator gives an app no Keychain, so nobody can be signed in.
+      # FINODE_API_URL: a repository variable pointing at the server; else the simulator's localhost.
       - run: >
           xcodebuild test -project Finode.xcodeproj -scheme Finode
           -destination "id=${{ steps.setup.outputs.simulator }}"
+          -enableCodeCoverage YES -resultBundlePath build/tests.xcresult
+          -collect-test-diagnostics never -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300
+          -skip-testing:FinodeUITests
+          CODE_SIGN_IDENTITY=-
+          FINODE_API_URL="${{ vars.FINODE_API_URL || 'http://localhost:8000' }}"
+      - name: What these tests run
+        if: ${{ !cancelled() }}
+        run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/parts.json
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-ran-parts
+          path: ios/build/parts.json
+      # What the store would get, but for the signature: the release build for a phone, and what App Store Connect
+      # refuses an upload for.
+      - name: Release build
+        run: >
+          xcodebuild build -project Finode.xcodeproj -scheme Finode -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build/release -quiet
+          CODE_SIGNING_ALLOWED=NO FINODE_API_URL=https://finode.example
+      - name: Check what the store checks
+        run: |
+          app=build/release/Build/Products/Release-iphoneos/Finode.app
+          widgets=$app/PlugIns/FinodeWidgets.appex
+          value() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+          for bundle in "$app" "$widgets"; do
+            plutil -lint "$bundle/PrivacyInfo.xcprivacy"
+            echo "$bundle $(value "$bundle" CFBundleShortVersionString) $(value "$bundle" CFBundleVersion)"
+          done
+          test "$(value "$app" CFBundleShortVersionString)" = "$(value "$widgets" CFBundleShortVersionString)"
+          test "$(value "$app" CFBundleVersion)" = "$(value "$widgets" CFBundleVersion)"
+          test "$(value "$app" ITSAppUsesNonExemptEncryption)" = false
+          test "$(value "$app" FinodeAPIURL)" = https://finode.example
+          test "$(value "$app" CFBundleIdentifier)" = app.finode
+          test "$(value "$app" CFBundleDisplayName)" = finode
+      - name: Check that what Xcode runs is an app of its own
+        run: |
+          settings=$(xcodebuild -project Finode.xcodeproj -target Finode -configuration Debug -showBuildSettings)
+          for line in "PRODUCT_BUNDLE_IDENTIFIER = app.finode.dev" "FINODE_NAME = finode Dev" "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon-Dev"; do
+            grep -qF "$line" <<< "$settings" || { echo "no: $line"; exit 1; }
+          done
+
+  # The whole app used as a person does (ios/FinodeUITests). Each part takes every second of its files, so a new one is
+  # taken by itself. Not more parts: GitHub has few of these Macs, and cancels a job that found none for 20 minutes.
+  whole:
+    name: iOS whole-app tests (${{ matrix.part }} of 2)
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/ios-setup
+        id: setup
+      - name: Which files
+        id: which
+        run: |
+          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          echo "$only"
+          echo "only=$only" >> "$GITHUB_OUTPUT"
+      - run: >
+          xcodebuild test -project Finode.xcodeproj -scheme Finode
+          -destination "id=${{ steps.setup.outputs.simulator }}"
+          -enableCodeCoverage YES -resultBundlePath build/tests.xcresult
           -collect-test-diagnostics never -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
-          -test-iterations 3 -only-testing:FinodeUITests/AccountsJourney/testACardIsMadeWithItsBillDaysChangedAndItsBillPaid
-          -only-testing:FinodeUITests/ContactsJourney/testAContactIsMetWithWhatTheyOweChangedArchivedAndRestored
+          ${{ steps.which.outputs.only }}
           CODE_SIGN_IDENTITY=-
           FINODE_API_URL=http://localhost:8000
-      - if: ${{ !cancelled() }}
-        run: uptime; ps -Ao pcpu,etime,comm -r | head -12 || true
+      # A test that hung or took minutes: was it the app, or a Mac with too much to do?
+      - name: How busy the Mac was
+        if: ${{ !cancelled() }}
+        run: |
+          uptime
+          ps -Ao pcpu,etime,comm -r | head -9 || true
+      - name: What these tests run
+        if: ${{ !cancelled() }}
+        run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/whole.json
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-ran-whole-${{ matrix.part }}
+          path: ios/build/whole.json
+
+  coverage:
+    name: iOS coverage
+    needs: [build, whole]
+    # A part that found no Mac has run nothing: there is no figure without it.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: ios-ran-*
+          path: ran
+      - name: What the tests run
+        run: python3 scripts/phone_coverage.py saved $(find ran -name '*.json') --floor 100
