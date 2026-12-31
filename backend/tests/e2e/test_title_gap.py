@@ -11,7 +11,7 @@ from finode.clock import local_today
 
 from ..books import leg
 from .conftest import Api
-from .test_hero_cards import filled  # noqa: F401 (a fixture)
+from .test_hero_cards import filled, month_end  # noqa: F401 (filled is a fixture)
 
 # From the end of the title (the top bar for a title in it, else the title with its quiet line) to the first card,
 # switch, button or line of text, and to the first card.
@@ -60,14 +60,16 @@ def pages(api: Api, filled) -> dict[str, str]:
     spent = [leg(filled["food"], "debit", "7"), leg(filled["card"], "credit", "7")]
     api.post("/transactions/", date=local_today().isoformat(), payee="Lunch", postings=spent)
     api.post("/envelopes/moves", to_envelope_id=filled["groceries_envelope"]["id"], amount="20")
+    # On a month's last day Coming up is an empty page: it looks no further than today.
+    coming_up = {"coming-up": "/budget/coming-up"} if local_today() < month_end(local_today()) else {}
     return {
+        **coming_up,
         "envelopes": "/envelopes",
         "accounts": "/accounts",
         "categories": "/categories",
         "tags": "/tags",
         "transactions": "/transactions",
         "to-sort": "/envelopes/to-sort",
-        "coming-up": "/budget/coming-up",
         "contacts": "/contacts",
         "contact": f"/contacts/{filled['alice']['id']}",
         "account": f"/accounts/{filled['checking']['id']}",
