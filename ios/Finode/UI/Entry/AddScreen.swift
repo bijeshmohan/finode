@@ -291,17 +291,7 @@ private struct EntryEditor: View {
         .animation(.snappy(duration: 0.25), value: outside)
         .toolbar { bar }
         // A new entry starts at its amount, with the number pad up.
-        .task {
-            guard editId == nil, card.total.isEmpty else { return }
-            let how = ProcessInfo.processInfo.environment["FINODE_TRY"] ?? "0"
-            if how == "again" {
-                writing = "amount"
-                try? await Task.sleep(for: .milliseconds(500))
-                writing = nil
-                try? await Task.sleep(for: .milliseconds(20))
-            } else { try? await Task.sleep(for: .milliseconds(Int(how) ?? 0)) }
-            writing = "amount"
-        }
+        .task { if editId == nil, card.total.isEmpty { writing = "amount" } }
     }
 
     private func rows(_ only: [Part]?) -> some View {
