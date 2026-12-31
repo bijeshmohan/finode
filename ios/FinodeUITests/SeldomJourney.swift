@@ -69,11 +69,16 @@ final class SeldomJourney: Journey {
         shows("Loan", part: true)
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
         let last = handles.element(boundBy: handles.count - 1), first = handles.element(boundBy: 0)
-        last.press(forDuration: 0.6, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 0.5)
-        try await soon("Loan moved up") {
+        func moved() async throws -> Bool {
             let order = try await books.profile().accountTypeOrder
             return !order.isEmpty && order.last != "liabilities.loan"
         }
+        // A press while the page still slides in picks nothing up, and the drag after it moves nothing.
+        for _ in 0..<3 where (try? await moved()) != true {
+            last.press(forDuration: 0.8, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 0.5)
+            try await Task.sleep(for: .seconds(1))
+        }
+        try await soon("Loan moved up", moved)
     }
 
     func testAnEntryOfADayToComeWaitsAboveTheOthers() async throws {
