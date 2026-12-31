@@ -702,6 +702,8 @@ private struct EntryEditor: View {
         pickedName = name
         payee = name
         if let someone { contact = someone }
+        // The field is left before it goes: a tap on the name opens it again, and a late goodbye would close that one.
+        writing = nil
         naming = false
     }
 

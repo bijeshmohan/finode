@@ -51,8 +51,9 @@ final class TroubleJourney: Journey {
         tap("Reverse", "Reverse")
         shows(full)
         tap("Close")
+        back()
         go("Tags")
-        app.descendants(matching: .any)["treat"].firstMatch.press(forDuration: 1.2)
+        hold("treat")
         tap("Delete tag", "Delete")
         shows(full)
         go("Settings")
@@ -69,7 +70,7 @@ final class TroubleJourney: Journey {
         tap("Order of account types")
         shows("Loan", part: true)
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
-        handles.element(boundBy: handles.count - 1).press(forDuration: 0.6, thenDragTo: handles.element(boundBy: 0))
+        handles.element(boundBy: handles.count - 1).press(forDuration: 0.6, thenDragTo: handles.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.5)
         shows(full)
         same("INR", try await books.profile().defaultCurrency)
     }
@@ -93,11 +94,11 @@ final class TroubleJourney: Journey {
             site["GET \(try XCTUnwrap(page["path"] as? String))"] = (200, String(decoding: answer, as: UTF8.self))
         }
         site["GET /api/auth/session"] = (200, #"{"email": "asha@example.com", "today": "2026-09-10"}"#)
-        site["GET /api/profile/"] = (200, #"{"default_currency": "INR"}"#)
+        site["GET /api/profile/"] = (200, #"{"default_currency": "INR", "account_type_order": []}"#)
         start(again: true)
 
         // Merging an envelope: what would come of it is the server's to say.
-        tap("Spare", part: true)
+        tap("Shop", part: true)
         tap("More", "Merge into…")
         tap("Into", part: true)
         tap("Home", part: true)
@@ -111,7 +112,7 @@ final class TroubleJourney: Journey {
         tap("From: Account")
         tap("HDFC", part: true)
         tap("With: just me")
-        tap("Bob")
+        tap("Bob", part: true)
         shows("Bob can't share this.")
         tap("Done")
         tap("Envelope: Optional")

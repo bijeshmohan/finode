@@ -260,6 +260,11 @@ class Journey: XCTestCase {
         if one.isHittable { one.tap() } else { one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
     }
 
+    /// A long press, for what is offered then.
+    func hold(_ words: String, file: StaticString = #filePath, line: UInt = #line) {
+        find(words, true, Self.taps, file, line)?.press(forDuration: 1.2)
+    }
+
     /// Opens a page of the web, which Safari shows over finode, and closes it.
     func visits(_ page: String, file: StaticString = #filePath, line: UInt = #line) {
         tap(page, file: file, line: line)
