@@ -104,11 +104,6 @@ struct BillSplitSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
                 }
-                // The number pad has no key of its own to put it away.
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") { typing = nil }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         onDone(split)
@@ -116,6 +111,10 @@ struct BillSplitSheet: View {
                     }
                     .buttonStyle(.inkProminent)
                 }
+            }
+            .keyboardBar(typing != nil) {
+                Spacer()
+                Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") { typing = nil }
             }
         }
         .presentationDetents(valued ? [.large] : [.medium, .large])

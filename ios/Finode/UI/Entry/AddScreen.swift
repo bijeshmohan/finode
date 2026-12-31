@@ -290,6 +290,17 @@ private struct EntryEditor: View {
         .animation(.snappy(duration: 0.25), value: dating)
         .animation(.snappy(duration: 0.25), value: outside)
         .toolbar { bar }
+        // Its tools ride above the keyboard then, with Next or Done.
+        .toolbarVisibility(writing == nil ? .automatic : .hidden, for: .bottomBar)
+        .keyboardBar(writing != nil) {
+            tools
+            Spacer()
+            if writing == "amount", let open = openAccount {
+                Button("Next") { pick(open, nil) }.accessibilityHint("Choose the account")
+            } else {
+                Button("Done") { writing = nil }
+            }
+        }
         // A new entry starts at its amount, with the number pad up.
         .task { if editId == nil, card.total.isEmpty { writing = "amount" } }
     }
@@ -316,16 +327,6 @@ private struct EntryEditor: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItemGroup(placement: .bottomBar) { tools }
         ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItemGroup(placement: .keyboard) {
-            tools
-            Spacer()
-            // The number pad has no Next or Done of its own.
-            if writing == "amount", let open = openAccount {
-                Button("Next") { pick(open, nil) }.accessibilityHint("Choose the account")
-            } else {
-                Button("Done") { writing = nil }
-            }
-        }
     }
 
     private var kindMenu: some View {
