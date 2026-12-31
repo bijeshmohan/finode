@@ -667,7 +667,7 @@ struct FillEnvelopesSheet: View {
                             }
                             AmountRow(title: "Fill \(e.name)", amount: Binding(
                                 get: { amounts[e.envelopeId] ?? "" },
-                                set: { amounts[e.envelopeId] = $0 }))
+                                set: { amounts[e.envelopeId] = $0 }), books: books)
                             if let last = lastFill(e) {
                                 Button("Same as last fill · \(plainMoney(last, books))") { amounts[e.envelopeId] = last }
                                     .font(.footnote)
