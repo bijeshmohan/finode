@@ -41,11 +41,11 @@ final class ListsJourney: Journey {
         try await household { try await $0.spend("Old", "10", date: old) }
         start()
         tab("Transactions")
-        tap(bar(between), part: true)
+        tap(bar(between))
         shows("The last one before it was on", part: true)
         tap("Go to", part: true)
         shows("Old", part: true)
-        tap(bar(before), part: true)
+        tap(bar(before))
         shows("Your first transaction was on", part: true)
     }
 
@@ -68,7 +68,7 @@ final class ListsJourney: Journey {
     func testALongMonthIsReadAsItIsScrolled() async throws {
         try await longMonth()
         tab("Transactions")
-        tap(bar(ago(months: 1)), part: true)
+        tap(bar(ago(months: 1)))
         shows("Tea 69", part: true)
         XCTAssertFalse(app.staticTexts["Tea 0"].exists)
         toTheFirst()
@@ -78,7 +78,7 @@ final class ListsJourney: Journey {
         try await longMonth()
         tab("Accounts")
         tap("HDFC", part: true)
-        tap(bar(ago(months: 1)), part: true)
+        tap(bar(ago(months: 1)))
         shows("Tea 69", part: true)
         toTheFirst()
     }

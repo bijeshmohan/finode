@@ -406,6 +406,7 @@ extension Api {
 }
 
 /// What a day's month is called among the bars: "December 2026".
+/// Asked for by the whole name: a page also says it in a sentence, with the year once that is not this one.
 func bar(_ day: String) -> String { "\(monthName(day)) \(day.prefix(4))" }
 
 /// An amount without its decimals.
