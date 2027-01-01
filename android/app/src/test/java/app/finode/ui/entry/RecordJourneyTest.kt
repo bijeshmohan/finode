@@ -8,6 +8,8 @@ import app.finode.ui.app.Journey
 import app.finode.ui.components.Books
 import app.finode.ui.components.FinodeTheme
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -195,21 +197,25 @@ class RecordJourneyTest : Journey() {
         }
         start()
         tap("Transactions")
+        // In the month's first days it is on last month's list.
+        val spent = LocalDate.parse(read { day() }).minusDays(3)
+        val month = spent.toString().take(7)
+        tap(spent.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), part = true)
         tap("Taj", part = true)
         tap("Edit")
         tap("More")
         tap("Posting day")
         tap("Visa posts it on another day")
         // The day after the entry's own.
-        val day = LocalDate.parse(read { day() }).minusDays(2)
-        tap(day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy")), part = true)
+        val day = spent.plusDays(1)
+        tap(day.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy")), part = true)
         tap("OK")
         shows("Visa posts it on: ", part = true)
         tap("Done")
         shows("Posts ", part = true)
         tap("Save")
         said("Saved")
-        assertEquals(day.toString(), read { newest() }.fromLines.single().postedOn)
+        assertEquals(day.toString(), read { newest(month) }.fromLines.single().postedOn)
         tap("Edit")
         tap("More")
         tap("Posting day")
@@ -217,7 +223,7 @@ class RecordJourneyTest : Journey() {
         tap("Done")
         tap("Save")
         said("Saved")
-        assertNull(read { newest() }.fromLines.single().postedOn)
+        assertNull(read { newest(month) }.fromLines.single().postedOn)
     }
 
     @Test

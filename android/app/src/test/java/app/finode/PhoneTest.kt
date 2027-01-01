@@ -130,7 +130,7 @@ class PhoneTest {
     private fun lockable() = Shadow.extract<ShadowBiometricManager>(phone.getSystemService(BiometricManager::class.java)).setCanAuthenticate(true)
 
     /** A card with a bill due tomorrow or, at the end of a month, just overdue. */
-    private fun household() = runBlocking {
+    private fun household(spentAgo: Long = 10) = runBlocking {
         val today = LocalDate.now()
         api.open { "INR" }
         api.newAccount(NewAccount("HDFC", "assets.cash", balance = "50000"))
@@ -140,7 +140,7 @@ class PhoneTest {
         val visa = api.accounts().kinds.flatMap { it.cards }.first { it.name == "Visa" }.id
         fun spent(payee: String, amount: String, on: LocalDate) =
             EntryForm("expense", on.toString(), payee, rows = listOf(EntryRow(visa, "credit", amount), EntryRow(null, "debit", amount)))
-        api.saveEntry(spent("Taj", "900", today.minusDays(10)))
+        api.saveEntry(spent("Taj", "900", today.minusDays(spentAgo)))
         api.newEnvelope(NewEnvelope("Food"))
     }
 
@@ -322,7 +322,7 @@ class PhoneTest {
         runBlocking { api.open { "INR" } }
         read()
         assertEquals("No budget yet", text(left, R.id.widget_none_title))
-        household()
+        household(spentAgo = 0) // the widget counts this month only
         read()
         assertEquals("Spent", text(left, R.id.widget_label))
         assertEquals("₹900", text(left, R.id.widget_figure))

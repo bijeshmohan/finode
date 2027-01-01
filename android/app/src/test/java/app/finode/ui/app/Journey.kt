@@ -142,7 +142,7 @@ abstract class Journey {
     protected suspend fun Api.envelopeId(name: String) = envelopes().let { it.short + it.rows }.first { it.name == name }.envelopeId
     protected suspend fun Api.categoryId(name: String, kind: String = "expense") = categoryChoices(kind).first { it.label == name }.id
     protected suspend fun Api.contactId(name: String) = contacts().rows.first { it.name == name }.id
-    protected suspend fun Api.newest() = entry(transactions().rows.first { it.title != "Opening balance" }.id)
+    protected suspend fun Api.newest(month: String? = null) = entry(transactions(month).rows.first { it.title != "Opening balance" }.id)
 
     /** An expense, a line on each side; [on] null: with no category. */
     protected suspend fun Api.spend(payee: String, amount: String, from: String = "HDFC", on: String? = "Dining", envelope: String? = null, date: String? = null, tags: List<String> = emptyList()) = saveEntry(
