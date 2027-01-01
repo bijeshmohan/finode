@@ -6,6 +6,8 @@ struct AmountField: View {
     @Binding var amount: String
     let books: Books
     let label: String
+    /// How many decimals it can have, when it is not money (a percentage).
+    var places: Int?
     /// What stands there while nothing is typed: "0", or what the row comes to.
     let placeholder: String
     /// Whether the placeholder is a figure that holds, and not a hint.
@@ -15,9 +17,9 @@ struct AmountField: View {
 
     var body: some View {
         TextField(label, text: Binding(get: { amount.isEmpty ? "" : prefix + typedFigure(amount, books.grouping) },
-                                       set: { amount = typedInto(amount, $0) }),
+                                       set: { amount = typedInto(amount, $0, places: places ?? books.places) }),
                   prompt: Text(placeholder).foregroundStyle(settled ? Tokens.text : Tokens.faint))
-            .keyboardType(.decimalPad)
+            .keyboardType(amountPad(places ?? books.places))
             .foregroundStyle(Tokens.text)
             .accessibilityLabel(label)
     }

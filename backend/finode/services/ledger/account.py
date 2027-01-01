@@ -186,7 +186,7 @@ class AccountService:
     def delete_contact_account(self, account_id: UUID) -> None:
         """Remove the account of a contact that never had money move (the caller commits)."""
         if self.tr.postings_for_account(account_id):
-            raise AccountInUseError("account has postings")
+            raise AccountInUseError("a contact with entries can't be deleted: archive them instead!")
         self.ar.delete(account_id)
 
     def ensure_roots(self) -> builtins.list[Account]:
@@ -1207,7 +1207,7 @@ class AccountService:
         if self.ar.has_children(account_id):
             raise AccountInUseError("account has sub-accounts")
         if self.tr.postings_for_account(account_id):
-            raise AccountInUseError("account has postings")
+            raise AccountInUseError(f"'{account.name}' has entries, so it can't be deleted: close it instead!")
 
         account_read = self._to_read(account, all_accounts)
         deleted = self.ar.delete(account_id)

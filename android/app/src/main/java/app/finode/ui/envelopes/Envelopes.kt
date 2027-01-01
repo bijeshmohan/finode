@@ -245,7 +245,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
     adding?.let { name -> EnvelopeFormSheet(api, { adding = null }, done, startName = name) }
     // Until the phone has books of its own or is signed in: someone with a new phone may have theirs on the server.
     val begun by produceState(true, changes) { value = api.begun() }
-    if (addingAccount) NewAccountSheet(api, { addingAccount = false }, done)
+    if (addingAccount) NewAccountSheet(api, books, { addingAccount = false }, done)
     Loaded(changes, load = { api.envelopes() }, modifier = modifier) { v: EnvelopesView ->
         val t = LocalTokens.current
         val all = v.short + v.rows
@@ -271,7 +271,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                             EnvelopeLineRow("Unallocated", balanceText(need.amount, books), short = over) {
                                 if (over && fullest != null) {
                                     LineButton("Take back", lead = true) {
-                                        moving = Moving("Take back", fullest.envelopeId, UNALLOCATED, startAmount(need.amount))
+                                        moving = Moving("Take back", fullest.envelopeId, UNALLOCATED, startAmount(need.amount, books.places))
                                     }
                                 } else if (!over && v.hasBudgetAccounts && all.isNotEmpty()) {
                                     LineButton("Fill", lead = true, says = "Fill envelopes") { filling = true }
@@ -282,7 +282,7 @@ fun EnvelopesScreen(api: Api, books: Books, changes: Int, modifier: Modifier, op
                             LineButton("Cover", says = "Cover ${need.row.name}") {
                                 // With nothing in Unallocated the money has to come out of an envelope: the fullest, to begin with.
                                 val from = if (signOf(v.unallocated) == Sign.IN) null else fullestEnvelope(v)?.envelopeId
-                                moving = Moving("Cover ${need.row.name}", from ?: UNALLOCATED, need.row.envelopeId, startAmount(need.row.toCover))
+                                moving = Moving("Cover ${need.row.name}", from ?: UNALLOCATED, need.row.envelopeId, startAmount(need.row.toCover, books.places))
                             }
                         }
                         is EnvelopeNeed.ToSort -> EnvelopeLineRow(
@@ -428,7 +428,7 @@ fun EnvelopeScreen(api: Api, books: Books, id: String, changes: Int, modifier: M
                         val fill = if (v.system && me.short) "Cover" else "Fill"
                         val padding = PaddingValues(horizontal = 16.dp)
                         Button(
-                            onClick = { moving = Moving("$fill ${me.name}", UNALLOCATED, me.envelopeId, if (me.short) startAmount(me.toCover) else "") },
+                            onClick = { moving = Moving("$fill ${me.name}", UNALLOCATED, me.envelopeId, if (me.short) startAmount(me.toCover, books.places) else "") },
                             contentPadding = padding,
                         ) {
                             FinIcon("plus", size = 18.dp, tint = t.onInk)
@@ -511,7 +511,7 @@ private fun EnvelopeMoveSheet(api: Api, books: Books, start: Moving, groups: Lis
     ActionSheet(start.title, onDismiss) {
         PickField("From", groups, from, books) { from = it; short = false }
         PickField("To", groups, to, books) { to = it }
-        MoneyField(amount, { amount = it; short = false }, "Amount")
+        MoneyField(amount, { amount = it; short = false }, "Amount", books)
         if (short) Text("That is more than ${name(from)} holds: it will be short. Move it anyway?", color = t.negative, style = MaterialTheme.typography.bodyMedium)
         SaveButton(if (short) "Move anyway" else "Move money", saving) {
             val f = from
@@ -607,7 +607,7 @@ private fun FillEnvelopesSheet(
     val t = LocalTokens.current
     val amounts = remember { mutableStateMapOf<String, String>() }
     val saving = rememberSaving()
-    val lastFill = { e: EnvelopeRowRead -> if (e.lastKind == "fill") startAmount(e.lastAmount).ifEmpty { null } else null }
+    val lastFill = { e: EnvelopeRowRead -> if (e.lastKind == "fill") startAmount(e.lastAmount, books.places).ifEmpty { null } else null }
     val withLast = envelopes.filter { lastFill(it) != null }
     ActionSheet("Fill envelopes", onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -625,7 +625,7 @@ private fun FillEnvelopesSheet(
                     Text(e.name, color = t.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(balanceText(e.balance, books), color = if (e.short) t.negative else t.muted, fontFamily = FigureFont, style = MaterialTheme.typography.bodyMedium)
                 }
-                MoneyField(amounts[e.envelopeId] ?: "", { amounts[e.envelopeId] = it }, "Fill ${e.name}")
+                MoneyField(amounts[e.envelopeId] ?: "", { amounts[e.envelopeId] = it }, "Fill ${e.name}", books)
                 lastFill(e)?.let { last ->
                     TextButton(onClick = { amounts[e.envelopeId] = last }) { Text("Same as last fill · ${plainMoney(last, books)}") }
                 }

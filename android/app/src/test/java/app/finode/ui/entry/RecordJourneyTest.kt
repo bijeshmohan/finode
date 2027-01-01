@@ -8,6 +8,8 @@ import app.finode.ui.app.Journey
 import app.finode.ui.components.Books
 import app.finode.ui.components.FinodeTheme
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -64,6 +66,27 @@ class RecordJourneyTest : Journey() {
         assertEquals(listOf("Dining"), e.categories!!.parts.map { it.name })
         assertEquals(listOf("Food"), e.envelopes!!.parts.map { it.name })
         assertEquals(listOf("HDFC"), e.fromLines.map { it.name })
+    }
+
+    @Test
+    fun `yen have no decimals`() {
+        books("JPY") { newAccount(NewAccount("Yucho", "assets.cash", balance = "9000")) }
+        add("Expense")
+        type("Amount", "150.75")
+        shows("150")
+        tap("From: Account")
+        tap("Yucho", part = true)
+        tap("Save")
+        said("Saved")
+        assertEquals("150.00", read { newest() }.row.amount)
+        tap("Accounts")
+        tap("Yucho", part = true)
+        tap("More")
+        tap("Edit")
+        type("Balance today", "8000.4")
+        tap("Save changes")
+        gone("Save changes")
+        assertEquals("850.00", read { newest() }.row.amount)
     }
 
     @Test
@@ -174,21 +197,25 @@ class RecordJourneyTest : Journey() {
         }
         start()
         tap("Transactions")
+        // In the month's first days it is on last month's list.
+        val spent = LocalDate.parse(read { day() }).minusDays(3)
+        val month = spent.toString().take(7)
+        tap(spent.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), part = true)
         tap("Taj", part = true)
         tap("Edit")
         tap("More")
         tap("Posting day")
         tap("Visa posts it on another day")
         // The day after the entry's own.
-        val day = LocalDate.parse(read { day() }).minusDays(2)
-        tap(day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy")), part = true)
+        val day = spent.plusDays(1)
+        tap(day.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy")), part = true)
         tap("OK")
         shows("Visa posts it on: ", part = true)
         tap("Done")
         shows("Posts ", part = true)
         tap("Save")
         said("Saved")
-        assertEquals(day.toString(), read { newest() }.fromLines.single().postedOn)
+        assertEquals(day.toString(), read { newest(month) }.fromLines.single().postedOn)
         tap("Edit")
         tap("More")
         tap("Posting day")
@@ -196,7 +223,7 @@ class RecordJourneyTest : Journey() {
         tap("Done")
         tap("Save")
         said("Saved")
-        assertNull(read { newest() }.fromLines.single().postedOn)
+        assertNull(read { newest(month) }.fromLines.single().postedOn)
     }
 
     @Test
@@ -421,11 +448,19 @@ class RecordJourneyTest : Journey() {
         shows("Yours ₹2,000")
         tap("With Asha", part = true)
         shows("Asha (you hold it for them)")
-        tap("Someone else received some of it for you")
+        // Ravi has no part of it, and half of it was paid to them.
+        tap("Shared with: Asha")
+        tap("Ravi")
+        tap("Done")
+        shows("Ravi received")
+        shows("Say each contact's part")
+        type("Amount", "1500")
+        shows("Ravi owes you")
         tap("Done")
         tap("Save")
         said("Saved")
         assertEquals("1000", read { contact(contactId("Asha")) }.payable.substringBefore("."))
+        assertEquals("1500", read { contact(contactId("Ravi")) }.receivable.substringBefore("."))
     }
 
     @Test

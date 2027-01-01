@@ -33,6 +33,9 @@ final class ShareTests: XCTestCase {
                        .ready(Share(kind: "income", categoryId: "salary", accountId: "bank",
                                     contacts: [ShareContact(contactId: "asha", theirs: "300", received: "200")])))
         XCTAssertEqual(incomeShare("1000", from: "salary", to: "bank", contacts: ["asha"], values: [:]), .missing("Say each contact's part"))
+        // One who only received some of it has no part to say.
+        XCTAssertEqual(incomeShare("1000", from: "salary", to: "bank", contacts: ["asha"], values: ["asha": ""], received: ["asha": "200"]),
+                       .ready(Share(kind: "income", categoryId: "salary", accountId: "bank", contacts: [ShareContact(contactId: "asha", received: "200")])))
     }
 
     func testAnEntrysPageSaysWhoStillOwesYou() {

@@ -176,7 +176,7 @@ def test_delete_account_with_postings_conflicts(client: TestClient, root_account
 
     response = client.delete(f"/api/accounts/{account['id']}")
     assert response.status_code == 409
-    assert response.json()["detail"] == "account has postings"
+    assert response.json()["detail"] == "'wallet' has entries, so it can't be deleted: close it instead!"
 
 
 def test_delete_account_not_found(client: TestClient):

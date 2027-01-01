@@ -80,8 +80,8 @@ fun rememberSaving(): Saving {
 }
 
 /** An amount as the sheet starts it: the figure without its sign, or empty for nothing. */
-internal fun startAmount(value: String?): String {
-    val clean = cleanAmount((value ?: "").trimStart('-', '−'), 2)
+internal fun startAmount(value: String?, places: Int): String {
+    val clean = cleanAmount((value ?: "").trimStart('-', '−'), places)
     return if (clean.any { it in '1'..'9' }) clean else ""
 }
 
@@ -132,14 +132,17 @@ internal fun <T : Any> SheetData(key: Any, load: suspend () -> T, content: @Comp
     }
 }
 
+/** The number pad for an amount: without a point where the currency has no decimals. */
+internal fun amountPad(places: Int): KeyboardType = if (places == 0) KeyboardType.Number else KeyboardType.Decimal
+
 @Composable
-fun MoneyField(value: String, onChange: (String) -> Unit, label: String) {
+fun MoneyField(value: String, onChange: (String) -> Unit, label: String, books: Books) {
     FilledField(
         value = value,
-        onValueChange = { onChange(cleanAmount(it, 2)) },
+        onValueChange = { onChange(cleanAmount(it, books.places)) },
         label = { Text(label) },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        keyboardOptions = KeyboardOptions(keyboardType = amountPad(books.places)),
         modifier = Modifier.fillMaxWidth(),
     )
 }

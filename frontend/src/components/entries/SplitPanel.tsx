@@ -13,7 +13,13 @@ import { type Choice, Split } from "./Split";
 
 export type Splitting = "categories" | "envelopes";
 
-/** The editor for one part, with what it can name: open categories of the entry's kind, or every open envelope. */
+/** What a split's rows can name: what is open, and what the entry already has, which may be closed by now. */
+const withUsed = (open: Choice[], used: Choice[]): Choice[] => [
+  ...open,
+  ...used.filter((u) => !open.some((o) => o.id === u.id)),
+];
+
+/** The editor for one part, with what it can name: the categories of the entry's kind, or the envelopes. */
 export function SplitPanel({
   what,
   transactionId,
@@ -34,13 +40,11 @@ export function SplitPanel({
   const saveCategories = useSaveCategories(transactionId);
   const saveEnvelopes = useSaveEnvelopes(transactionId);
   if (what === "categories") {
-    const choices: Choice[] = (categoryChoices.data ?? []).map((x) => ({
-      id: x.id,
-      name: x.name,
-      icon: x.icon,
-      tint: x.tint,
-    }));
     if (!categoryChoices.data) return null;
+    const choices = withUsed(
+      categoryChoices.data.map((x) => ({ id: x.id, name: x.name, icon: x.icon, tint: x.tint })),
+      c.parts.map((p) => ({ id: p.category_id, name: p.name, icon: p.icon, tint: p.tint })),
+    );
     return (
       <Split
         what="categories"
@@ -59,11 +63,12 @@ export function SplitPanel({
   }
   const view = envelopeView.data;
   if (!view) return null;
-  const choices: Choice[] = [...view.short, ...view.rows].map((x) => ({
+  const choice = (x: { envelope_id: string; name: string; balance: string }): Choice => ({
     id: x.envelope_id,
     name: x.name,
     sub: `${cash(x.balance, x.balance.startsWith("-") ? "−" : "")} in it`,
-  }));
+  });
+  const choices = withUsed([...view.short, ...view.rows].map(choice), e.parts.map(choice));
   const whole = cash(e.flow, "");
   return (
     <Split

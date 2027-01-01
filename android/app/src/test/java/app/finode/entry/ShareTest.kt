@@ -46,6 +46,11 @@ class ShareTest {
             incomeShare("1000", "salary", "bank", listOf("asha"), mapOf("asha" to "300"), mapOf("asha" to "200")),
         )
         assertEquals(ShareDraft.Missing("Say each contact's part"), incomeShare("1000", "salary", "bank", listOf("asha"), emptyMap()))
+        // One who only received some of it has no part to say.
+        assertEquals(
+            ShareDraft.Ready(Share("income", categoryId = "salary", accountId = "bank", contacts = listOf(ShareContact("asha", received = "200")))),
+            incomeShare("1000", "salary", "bank", listOf("asha"), mapOf("asha" to ""), mapOf("asha" to "200")),
+        )
     }
 
     @Test

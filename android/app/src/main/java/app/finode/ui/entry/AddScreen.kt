@@ -54,7 +54,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.finode.data.api.Api
 import app.finode.data.api.ApiError
@@ -105,6 +104,7 @@ import app.finode.ui.components.FinIcon
 import app.finode.ui.components.GroupButton
 import app.finode.ui.components.LoadError
 import app.finode.ui.components.LocalTokens
+import app.finode.ui.components.amountPad
 import app.finode.ui.components.Open
 import app.finode.ui.components.Page
 import app.finode.ui.components.PickerSheet
@@ -164,7 +164,7 @@ fun AddScreen(
         EntryEditor(api, books, f, modifier, null, onBack, onSaved, reload, sharedWith = sharedWith, startKind = startKind)
         return
     }
-    when (val start = editStart(f)) {
+    when (val start = editStart(f, books.places)) {
         is EditStart.Ready -> EntryEditor(api, books, f, modifier, editId, onBack, onSaved, reload, seen = seen)
         is EditStart.Elsewhere -> EditElsewhere(start.why, f, modifier, onBack, open)
     }
@@ -231,7 +231,7 @@ private fun EntryEditor(
     val envelopes = form.envelopes
     var card by rememberSaveable(stateSaver = cardSaver) {
         // The kind picked from the + sheet wins: a blank form still says a kind (expense), which must not override it.
-        mutableStateOf(started(form).let { if (startKind != null && editId == null) it.turned(startKind, form.groups) else it })
+        mutableStateOf(started(form, books.places).let { if (startKind != null && editId == null) it.turned(startKind, form.groups) else it })
     }
     // The row that takes the number pad next.
     var typing by remember { mutableStateOf<TypingRow?>(null) }
@@ -707,7 +707,7 @@ private fun EntryEditor(
             reload()
         }
         when (what.what) {
-            "account" -> NewAccountSheet(api, dismiss, done)
+            "account" -> NewAccountSheet(api, books, dismiss, done)
             "envelope" -> EnvelopeFormSheet(api, dismiss, done, startName = what.name)
             else -> NewCategorySheet(api, what.what, dismiss, done, startName = what.name)
         }
@@ -770,12 +770,12 @@ private fun IncomeShareFields(
     val t = LocalTokens.current
     val names = options.associate { it.id to it.label }
     ContactsField(options, contacts, onContacts)
-    contacts.forEach { id -> ShareValueField(names[id].orEmpty(), values[id].orEmpty(), "Amount") { values[id] = it } }
+    contacts.forEach { id -> ShareValueField(names[id].orEmpty(), values[id].orEmpty(), "Amount", books) { values[id] = it } }
     if (contacts.isNotEmpty()) {
         Text("Each contact's part of the income", color = t.muted, style = MaterialTheme.typography.bodyMedium)
         TickRow("Someone else received some of it for you", othersReceived, onOthers)
         if (othersReceived) {
-            contacts.forEach { id -> ShareValueField(names[id].orEmpty() + " received", received[id].orEmpty(), "Amount") { received[id] = it } }
+            contacts.forEach { id -> ShareValueField(names[id].orEmpty() + " received", received[id].orEmpty(), "Amount", books) { received[id] = it } }
         }
     }
     if (income == null) {
@@ -791,16 +791,16 @@ private fun IncomeShareFields(
 
 /** One person's share (or part) as typed: their name, and the figure at the right. */
 @Composable
-private fun ShareValueField(name: String, value: String, label: String, onChange: (String) -> Unit) {
+private fun ShareValueField(name: String, value: String, label: String, books: Books, onChange: (String) -> Unit) {
     val t = LocalTokens.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(name, color = t.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         FilledField(
             value = value,
-            onValueChange = { onChange(cleanAmount(it, 2)) },
+            onValueChange = { onChange(cleanAmount(it, books.places)) },
             label = { Text(label) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            keyboardOptions = KeyboardOptions(keyboardType = amountPad(books.places)),
             modifier = Modifier.width(140.dp),
         )
     }

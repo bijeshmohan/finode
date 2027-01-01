@@ -60,3 +60,16 @@ runs:
           done
         done
         xcrun simctl bootstatus "$PHONE" -b > /dev/null
+    # The simulator draws a gallery of wallpapers now and then, a process for each: they take the whole Mac (a load of 588
+    # was seen), and a test then waits minutes for an answer, or for ever. Ending them one by one only brings them back,
+    # so what draws them is switched off; so is the Mac's own log service, busy with all that the simulator says.
+    - name: Keep the Mac for the tests
+      shell: bash
+      env:
+        PHONE: ${{ steps.sim.outputs.id }}
+      run: |
+        sudo launchctl bootout system/com.apple.diagnosticd || echo "The log service stays on"
+        xcrun simctl spawn "$PHONE" launchctl disable user/foreground/com.apple.PosterBoard
+        xcrun simctl spawn "$PHONE" launchctl disable system/com.apple.PosterBoard
+        xcrun simctl spawn "$PHONE" launchctl bootout system/com.apple.PosterBoard || true
+        if xcrun simctl spawn "$PHONE" launchctl list | grep PosterBoard; then echo "The wallpapers stay on"; fi

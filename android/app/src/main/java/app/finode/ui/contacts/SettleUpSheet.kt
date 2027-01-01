@@ -34,7 +34,7 @@ fun SettleUpSheet(api: Api, books: Books, contact: ContactView, onDismiss: () ->
     // What is owed inside the budget; outside it is settled from the Add screen.
     val net = contact.insideNet ?: contact.net
     val theyOwe = signOf(net) == Sign.IN
-    var amount by rememberSaveable { mutableStateOf(startAmount(net)) }
+    var amount by rememberSaveable { mutableStateOf(startAmount(net, books.places)) }
     var account by rememberSaveable { mutableStateOf<String?>(null) }
     val saving = rememberSaving()
     ActionSheet("Settle up", onDismiss) {
@@ -45,7 +45,7 @@ fun SettleUpSheet(api: Api, books: Books, contact: ContactView, onDismiss: () ->
                 color = t.muted,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            MoneyField(amount, { amount = it }, "Amount")
+            MoneyField(amount, { amount = it }, "Amount", books)
             PickField(if (theyOwe) "Paid into" else "Paid from", groups, account, books) { account = it }
             SaveButton("Settle up", saving) {
                 val a = account

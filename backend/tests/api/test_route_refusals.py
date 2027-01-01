@@ -63,7 +63,7 @@ CASES = [
     ("patch", "/api/accounts/{assets}", {"name": "New"}, 400, "cannot change name"),
     ("delete", "/api/accounts/{gone}", NO_BODY, 404, "account not found"),
     ("delete", "/api/accounts/{cash}", NO_BODY, 400, "cannot delete system account 'Cash'"),
-    ("delete", "/api/accounts/{bank}", NO_BODY, 409, "account has postings"),
+    ("delete", "/api/accounts/{bank}", NO_BODY, 409, "'HDFC' has entries, so it can't be deleted: close it instead!"),
     ("post", "/api/accounts/{gone}/close", NO_BODY, 404, "account not found"),
     ("post", "/api/accounts/{gone}/reopen", NO_BODY, 404, "account not found"),
     ("patch", "/api/categories/{gone}", {"name": "New"}, 404, "not found"),

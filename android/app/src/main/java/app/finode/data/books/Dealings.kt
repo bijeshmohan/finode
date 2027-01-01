@@ -4,6 +4,9 @@ import app.finode.data.api.EntryForm
 import app.finode.data.api.EntryRow as FormLine
 import app.finode.data.api.EnvelopePartBody
 import app.finode.data.api.Share
+import app.finode.money.formatMoney
+import app.finode.money.groupingFor
+import app.finode.money.withCurrency
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -103,8 +106,10 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
                 .fold(ZERO) { sum, line -> if (line.debit) sum + BigDecimal(line.amount) else sum - BigDecimal(line.amount) }
             if (held.signum() == 0) continue
             val receivable = type.startsWith("assets")
+            val currency = rows.profile.currency
             throw Refused(
-                "${contact.name} ${if (receivable) "owes you" else "is owed by you"} ${(if (receivable) held else held.negate()).money()}" +
+                (if (receivable) "${contact.name} still owes you " else "You still owe ${contact.name} ") +
+                    withCurrency(formatMoney(held.abs().toPlainString(), groupingFor(currency)), currency) +
                     (if (type in BUDGET_TYPES) "" else " outside the budget") + ": settle up first!",
             )
         }
@@ -589,7 +594,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
     fun split(share: Share, total: BigDecimal): List<Part> {
         checkContacts(share)
         if (share.contacts.isEmpty()) throw Refused("choose who shares it!")
-        if (total.stripTrailingZeros().scale() > places) throw Refused("amounts can have at most $places decimal places!")
+        if (tooFine(total, rows.profile.currency)) throw Refused("amounts can have at most $places decimal places!")
         val ids = share.contacts.map { it.contactId }
         if (ids.distinct().size != ids.size) throw Refused("a contact is listed twice!")
         ids.forEach(::active)
@@ -607,7 +612,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
             "shares" -> if (sum.signum() == 0) throw Refused("at least one participant needs a share above zero!") else shared(total, values, places)
             "percentage" -> if (sum.compareTo(HUNDRED) != 0) throw Refused("the percentages add up to ${sum.toPlainString()}, not 100!") else shared(total, values, places)
             else -> {
-                if (values.any { it.stripTrailingZeros().scale() > places }) throw Refused("amounts can have at most $places decimal places!")
+                if (values.any { tooFine(it, rows.profile.currency) }) throw Refused("amounts can have at most $places decimal places!")
                 if (sum.compareTo(total) != 0) throw Refused("the amounts add up to ${sum.toPlainString()}, not the total ${total.toPlainString()}!")
                 values
             }
@@ -647,7 +652,7 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
         val received = share.contacts.mapNotNull { one -> typed(one.received)?.let { one.contactId to it } }
         val landed = total - received.fold(ZERO) { sum, (_, amount) -> sum + amount }
         if (landed.signum() > 0 && share.accountId == null) throw Refused("choose the account it was paid into!")
-        if ((listOf(total) + (theirs + received).map { it.second }).any { it.stripTrailingZeros().scale() > places }) {
+        if ((listOf(total) + (theirs + received).map { it.second }).any { tooFine(it, rows.profile.currency) }) {
             throw Refused("amounts can have at most $places decimal places!")
         }
         share.categoryId?.let { id ->
@@ -695,11 +700,14 @@ internal class Dealings(private var rows: Rows, private val now: Instant, privat
 }
 
 /** How many decimals a currency has (backend/finode/currencies.py). */
-internal fun decimalsOf(currency: String): Int = when (currency) {
+internal fun decimalsOf(currency: String?): Int = when (currency) {
     in NO_DECIMALS -> 0
     in THREE_DECIMALS -> 3
     else -> 2
 }
+
+/** Whether an amount has more decimals than its currency. */
+internal fun tooFine(amount: BigDecimal, currency: String?): Boolean = amount.stripTrailingZeros().scale() > decimalsOf(currency)
 
 private val NO_DECIMALS = setOf("BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF")
 private val THREE_DECIMALS = setOf("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND")

@@ -397,7 +397,7 @@ internal fun ContactFormSheet(api: Api, books: Books, contact: ContactView?, onD
         if (contact == null) {
             Text("Already owed? (optional)", color = t.muted, style = MaterialTheme.typography.bodyMedium)
             KindToggle(listOf("receivable" to "They owe you", "payable" to "You owe them"), direction) { direction = it }
-            MoneyField(amount, { amount = it }, "Amount")
+            MoneyField(amount, { amount = it }, "Amount", books)
             if (amount.isNotEmpty()) DateChoice("Since", date, books) { date = it }
         }
         SaveButton(if (contact == null) "Add contact" else "Save changes", saving) {
@@ -452,7 +452,7 @@ private fun OpeningFields(
 ) {
     val t = LocalTokens.current
     var direction by rememberSaveable { mutableStateOf(form.direction) }
-    var amount by rememberSaveable { mutableStateOf(cleanAmount(form.amount ?: "", 2)) }
+    var amount by rememberSaveable { mutableStateOf(cleanAmount(form.amount ?: "", books.places)) }
     var date by rememberSaveable { mutableStateOf(form.date) }
     var note by rememberSaveable { mutableStateOf(form.description) }
     var outside by rememberSaveable { mutableStateOf(form.outside) }
@@ -474,7 +474,7 @@ private fun OpeningFields(
     } else if (outside) {
         Text("Outside the budget.", color = t.muted, style = MaterialTheme.typography.bodyMedium)
     }
-    MoneyField(amount, { amount = it }, "Amount")
+    MoneyField(amount, { amount = it }, "Amount", books)
     paid?.let { Text("${formatMoney(it, books.grouping)} of it is paid back already, so it can't go below that.", color = t.muted, style = MaterialTheme.typography.bodyMedium) }
     DateChoice("Since", date, books) { date = it }
     FilledField(note, { note = it.take(200) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
@@ -489,7 +489,7 @@ private fun OpeningFields(
             } else {
                 val change = OpeningChange(
                     direction = direction.takeIf { it != form.direction },
-                    amount = amount.takeIf { it != cleanAmount(form.amount ?: "", 2) },
+                    amount = amount.takeIf { it != cleanAmount(form.amount ?: "", books.places) },
                     date = date.takeIf { it != form.date },
                     description = note.trim().takeIf { it != form.description },
                 )
@@ -519,7 +519,7 @@ private fun ForgiveFields(api: Api, books: Books, contactId: String, form: Forgi
         Text("Nothing is owed either way with ${form.contactName}.", color = t.muted)
         return
     }
-    var amount by rememberSaveable { mutableStateOf(cleanAmount(form.owed, 2)) }
+    var amount by rememberSaveable { mutableStateOf(cleanAmount(form.owed, books.places)) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var date by rememberSaveable { mutableStateOf(form.date) }
     var note by rememberSaveable { mutableStateOf("") }
@@ -538,7 +538,7 @@ private fun ForgiveFields(api: Api, books: Books, contactId: String, form: Forgi
         color = t.muted,
         style = MaterialTheme.typography.bodyMedium,
     )
-    MoneyField(amount, { amount = it }, "Amount")
+    MoneyField(amount, { amount = it }, "Amount", books)
     if (!outside) PickField(if (theyOwe) "Spent as" else "Earned as", form.categories, category, books) { category = it }
     DateChoice("Date", date, books) { date = it }
     FilledField(note, { note = it.take(200) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())

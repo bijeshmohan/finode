@@ -64,16 +64,17 @@ func billShare(_ amount: String, _ split: BillSplit) -> ShareDraft {
 }
 
 /// An income: `from` is the earning category, `to` the account it was paid into, `values` each contact's part of it, and
-/// `received` what each of them received of it for you.
+/// `received` what each of them received of it for you. One who only received some of it has no part.
 func incomeShare(_ amount: String, from: String?, to: String?, contacts: [String], values: [String: String],
                  received: [String: String] = [:]) -> ShareDraft {
     if nothing(amount) { return .missing("Enter an amount") }
     guard let from else { return .missing("Choose a category for shared income") }
     guard let to else { return .missing("Choose where it was paid into") }
     if contacts.isEmpty { return .missing("Choose who shares it") }
-    if contacts.contains(where: { (values[$0] ?? "").isEmpty }) { return .missing("Say each contact's part") }
+    func typed(_ amounts: [String: String], _ id: String) -> String? { amounts[id].flatMap { $0.isEmpty ? nil : $0 } }
+    if contacts.contains(where: { typed(values, $0) == nil && typed(received, $0) == nil }) { return .missing("Say each contact's part") }
     return .ready(Share(kind: "income", categoryId: from, accountId: to, contacts: contacts.map { id in
-        ShareContact(contactId: id, theirs: values[id], received: (received[id] ?? "").isEmpty ? nil : received[id])
+        ShareContact(contactId: id, theirs: typed(values, id), received: typed(received, id))
     }))
 }
 

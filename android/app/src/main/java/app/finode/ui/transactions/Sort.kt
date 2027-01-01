@@ -118,6 +118,9 @@ internal fun firstEnvelope(whole: String, out: Boolean, spent: Boolean): String 
     return "${if (spent) "Make one for what this was spent on" else "Make one"}, and the $whole comes out of it."
 }
 
+/** What a split's rows can name: what is [open], and what the entry already has ([used]), which may be closed by now. */
+internal fun withUsed(open: List<PickOption>, used: List<PickOption>): List<PickOption> = open + used.filter { one -> open.none { it.id == one.id } }
+
 /** The Split sheet: a row per category or envelope with its amount; what the rows leave is shown live ("All ₹1,000 is
  * in envelopes", "₹400 with no category yet"). Saving sends the whole split; the server checks it. */
 @Composable
@@ -129,8 +132,8 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, s
     val from = remember { seen }
     val lines = remember {
         mutableStateListOf<SplitLine>().apply {
-            if (categories) d.categories?.parts?.forEach { add(SplitLine(it.categoryId, cleanAmount(it.amount, 2))) }
-            else d.envelopes?.parts?.forEach { add(SplitLine(it.envelopeId, cleanAmount(it.amount, 2))) }
+            if (categories) d.categories?.parts?.forEach { add(SplitLine(it.categoryId, cleanAmount(it.amount, books.places))) }
+            else d.envelopes?.parts?.forEach { add(SplitLine(it.envelopeId, cleanAmount(it.amount, books.places))) }
         }
     }
     var groups by remember { mutableStateOf<List<PickGroup>>(emptyList()) }
@@ -145,14 +148,15 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, s
                 listOf(
                     PickGroup(
                         if (kind == "income") "Income categories" else "Expense categories",
-                        api.categoryChoices(kind),
+                        withUsed(api.categoryChoices(kind), d.categories?.parts.orEmpty().map { PickOption(it.categoryId, it.name, icon = it.icon, tint = it.tint) }),
                     ),
                 )
             } else {
                 val v = api.envelopes()
                 val envelopes = (v.short + v.rows).map { PickOption(it.envelopeId, it.name, balance = it.balance) }
-                if (made && lines.isEmpty()) envelopes.firstOrNull()?.let { lines.add(SplitLine(it.id, cleanAmount(total, 2))) }
-                listOf(PickGroup("Envelopes", envelopes))
+                if (made && lines.isEmpty()) envelopes.firstOrNull()?.let { lines.add(SplitLine(it.id, cleanAmount(total, books.places))) }
+                val used = d.envelopes?.parts.orEmpty().map { PickOption(it.envelopeId, it.name, balance = it.balance) }
+                listOf(PickGroup("Envelopes", withUsed(envelopes, used)))
             }
         } catch (e: ApiError) {
             saving.problem = e.message
@@ -177,14 +181,14 @@ fun SplitSheet(api: Api, books: Books, what: SplitWhat, d: TransactionDetails, s
                 PickField(if (categories) "Category ${i + 1}" else "Envelope ${i + 1}", groups, line.category, books) {
                     lines[i] = line.copy(category = it)
                 }
-                MoneyField(line.amount, { lines[i] = line.copy(amount = it) }, "Amount")
+                MoneyField(line.amount, { lines[i] = line.copy(amount = it) }, "Amount", books)
                 TextButton(onClick = { lines.removeAt(i) }) { Text("Remove", color = t.danger) }
             }
             HorizontalDivider(color = t.border)
         }
         TextButton(onClick = {
-            val rest = if (signOf(left) == Sign.IN) cleanAmount(left, 2) else ""
-            lines.add(SplitLine(amount = if (lines.isEmpty()) cleanAmount(total, 2) else rest))
+            val rest = if (signOf(left) == Sign.IN) cleanAmount(left, books.places) else ""
+            lines.add(SplitLine(amount = if (lines.isEmpty()) cleanAmount(total, books.places) else rest))
         }) { Text(if (categories) "Add a category" else "Add an envelope") }
         Text(
             when (signOf(left)) {

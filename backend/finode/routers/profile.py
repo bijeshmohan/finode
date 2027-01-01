@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth.identity import require_authenticated_user
-from ..currencies import CURRENCIES
+from ..currencies import offered
 from ..dependencies import Profiles
 from ..schemas.profile import CurrencyRead, ProfileRead, ProfileUpdate
 
@@ -28,6 +28,7 @@ def update_profile(data: ProfileUpdate, profiles: Profiles):
 
 
 @router.get("/currencies", response_model=list[CurrencyRead])
-def currencies():
+def currencies(profiles: Profiles):
     """The currencies you can choose for your books (changing it relabels, never converts)."""
-    return [CurrencyRead(code=c.code, name=c.name, decimals=c.decimals, symbol=c.symbol) for c in CURRENCIES.values()]
+    mine = profiles.read().default_currency
+    return [CurrencyRead(code=c.code, name=c.name, decimals=c.decimals, symbol=c.symbol) for c in offered(mine)]

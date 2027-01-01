@@ -1,9 +1,9 @@
 import Foundation
 
-/// The amount after a change on the number pad: digits and one point, at most two places. One too long to be real stays
-/// as it was. A pad whose point is a comma types one at the end, where no comma of the grouping ever stands.
-func typedInto(_ before: String, _ typed: String) -> String {
-    let clean = cleanAmount(typed.hasSuffix(",") ? typed.dropLast() + "." : typed, places: 2)
+/// The amount after a change on the number pad: digits and one point, no more decimals than the currency has
+/// (`places`). One too long to be real stays as it was. A pad whose point is a comma types one at the end, where no comma of the grouping ever stands.
+func typedInto(_ before: String, _ typed: String, places: Int) -> String {
+    let clean = cleanAmount(typed.hasSuffix(",") ? typed.dropLast() + "." : typed, places: places)
     return clean.count <= 13 ? clean : before
 }
 

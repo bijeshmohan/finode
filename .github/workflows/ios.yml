@@ -104,6 +104,12 @@ jobs:
           ${{ steps.which.outputs.only }}
           CODE_SIGN_IDENTITY=-
           FINODE_API_URL=http://localhost:8000
+      # A test that hung or took minutes: was it the app, or a Mac with too much to do?
+      - name: How busy the Mac was
+        if: ${{ !cancelled() }}
+        run: |
+          uptime
+          ps -Ao pcpu,etime,comm -r | head -9 || true
       - name: What these tests run
         if: ${{ !cancelled() }}
         run: python3 ../scripts/phone_coverage.py ios build/tests.xcresult --save build/whole.json

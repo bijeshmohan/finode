@@ -92,7 +92,7 @@ class AccountsJourneyTest : Journey() {
         tap("More")
         tap("Delete")
         tap("Delete")
-        shows("account has postings")
+        shows("'Wallet' has entries, so it can't be deleted: close it instead!")
         tap("Back")
         tap("Visa", part = true)
         tap("More")

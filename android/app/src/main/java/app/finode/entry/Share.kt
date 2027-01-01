@@ -58,7 +58,7 @@ fun billShare(amount: String, split: BillSplit): ShareDraft {
 }
 
 /** An income: [from] is the earning category, [to] the account it was paid into, [values] each contact's part of it, and
- * [received] what each of them received of it for you. */
+ * [received] what each of them received of it for you. One who only received some of it has no part. */
 fun incomeShare(
     amount: String,
     from: String?,
@@ -71,13 +71,13 @@ fun incomeShare(
     if (from == null) return ShareDraft.Missing("Choose where it was earned from")
     if (to == null) return ShareDraft.Missing("Choose where it was paid into")
     if (contacts.isEmpty()) return ShareDraft.Missing("Choose who shares it")
-    if (contacts.any { values[it].isNullOrEmpty() }) return ShareDraft.Missing("Say each contact's part")
+    if (contacts.any { values[it].isNullOrEmpty() && received[it].isNullOrEmpty() }) return ShareDraft.Missing("Say each contact's part")
     return ShareDraft.Ready(
         Share(
             "income",
             categoryId = from,
             accountId = to,
-            contacts = contacts.map { id -> ShareContact(id, theirs = values.getValue(id), received = received[id]?.takeIf { it.isNotEmpty() }) },
+            contacts = contacts.map { id -> ShareContact(id, theirs = values[id]?.ifEmpty { null }, received = received[id]?.ifEmpty { null }) },
         ),
     )
 }

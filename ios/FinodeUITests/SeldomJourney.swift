@@ -69,11 +69,16 @@ final class SeldomJourney: Journey {
         shows("Loan", part: true)
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
         let last = handles.element(boundBy: handles.count - 1), first = handles.element(boundBy: 0)
-        last.press(forDuration: 0.6, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 0.5)
-        try await soon("Loan moved up") {
+        func moved() async throws -> Bool {
             let order = try await books.profile().accountTypeOrder
             return !order.isEmpty && order.last != "liabilities.loan"
         }
+        // A press while the page still slides in picks nothing up, and the drag after it moves nothing.
+        for _ in 0..<3 where (try? await moved()) != true {
+            last.press(forDuration: 0.8, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 0.5)
+            try await Task.sleep(for: .seconds(1))
+        }
+        try await soon("Loan moved up", moved)
     }
 
     func testAnEntryOfADayToComeWaitsAboveTheOthers() async throws {
@@ -107,6 +112,29 @@ final class SeldomJourney: Journey {
         try await soon("split") {
             try await books.newest().categories?.parts.map { "\($0.name) \(whole($0.amount))" }.sorted() == ["Dining 600", "Fuel 300"]
         }
+    }
+
+    func testAClosedCategoryAndEnvelopeKeepTheirNamesInTheSplit() async throws {
+        try await household { api in
+            try await api.spend("Taj", "900")
+            let e = try await api.newest(), food = try await api.envelope(named: "Food")
+            try await api.setEntryEnvelopes(e.row.id, [SplitPart(id: food, amount: "900")])
+            _ = try await api.deleteCategory(try XCTUnwrap(e.categories?.parts.first?.id))
+            _ = try await api.deleteEnvelope(food)
+        }
+        start()
+        tab("Transactions")
+        tap("Taj", part: true)
+        tap("Food", part: true)
+        shows("Envelope, Food")
+        type("Amount", "800")
+        tap("Save")
+        try await soon("kept") { try await books.newest().envelopes?.parts.map { "\($0.name) \(whole($0.amount))" } == ["Food 800"] }
+        tap("Dining", part: true)
+        shows("Category, Dining")
+        type("Amount", "600")
+        tap("Save")
+        try await soon("kept") { try await books.newest().categories?.parts.map { "\($0.name) \(whole($0.amount))" } == ["Dining 600"] }
     }
 
     func testAFilterWithNothingToChooseSaysWhy() async throws {

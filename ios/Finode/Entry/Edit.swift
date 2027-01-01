@@ -10,10 +10,10 @@ enum EditStart: Equatable {
     case elsewhere(String)
 }
 
-func editStart(_ form: EntryFormView) -> EditStart {
+func editStart(_ form: EntryFormView, places: Int = 2) -> EditStart {
     if form.contactPage != nil { return .elsewhere("contact") }
     guard Kind(rawValue: form.kind ?? "") != nil else { return .elsewhere("other") }
-    return .ready(started(form))
+    return .ready(started(form, places: places))
 }
 
 private func number(_ text: String?) -> Decimal? { text.flatMap { Decimal(string: $0, locale: Locale(identifier: "en_US_POSIX")) } }
@@ -47,21 +47,23 @@ func startIncome(_ form: EntryFormView) -> IncomeStart {
     guard form.mode == "split", form.kind == Kind.income.rawValue, let contacts = form.incomeShare?.contacts else { return IncomeStart() }
     var start = IncomeStart(contacts: contacts.map(\.contactId))
     for one in contacts {
-        start.parts[one.contactId] = typedShare(one.theirs ?? "0")
+        start.parts[one.contactId] = typedShare(one.theirs)
         if let got = one.received { start.received[one.contactId] = typedShare(got) }
     }
     return start
 }
 
 /// The form's rows and envelopes as the card shows them. An unknown kind (every account offered, on the web) is an expense.
-func started(_ form: EntryFormView) -> EntryCard {
+/// `places`: how many decimals the currency has.
+func started(_ form: EntryFormView, places: Int = 2) -> EntryCard {
     let known = Set(form.groups.flatMap { $0.options.map(\.id) })
     var card = EntryCard(kind: Kind(rawValue: form.kind ?? "") ?? .expense)
-    card.total = typedAmount(form.total ?? form.fromRows?.first?.amount ?? form.toRows?.first?.amount)
+    card.places = places
+    card.total = typedAmount(form.total ?? form.fromRows?.first?.amount ?? form.toRows?.first?.amount, places: places)
     // An income shared with contacts says where it came from and went apart from its rows.
     let income = form.mode == "split" && form.kind == Kind.income.rawValue ? form.incomeShare : nil
-    card.from = startRows(income.map { [FormRow(choice: $0.categoryId)] } ?? form.fromRows ?? [], offers: known.contains)
-    card.to = startRows(income.map { [FormRow(choice: $0.accountId)] } ?? form.toRows ?? [], offers: known.contains)
+    card.from = startRows(income.map { [FormRow(choice: $0.categoryId)] } ?? form.fromRows ?? [], places: places, offers: known.contains)
+    card.to = startRows(income.map { [FormRow(choice: $0.accountId)] } ?? form.toRows ?? [], places: places, offers: known.contains)
     for part in [Part.from, .to] {
         for i in card[part].indices where card[part][i].postsOn == form.date { card[part][i].postsOn = nil }
     }
@@ -70,7 +72,7 @@ func started(_ form: EntryFormView) -> EntryCard {
     let covers = layOut(card, form.groups, bill: bill, outside: form.outside ?? false).whole[.envelopes]
     let envelopes = Set((form.envelopes ?? []).map(\.id))
     card.envelopes = startRows((form.envelopeRows ?? []).map { FormRow(choice: $0.envelopeId, amount: $0.amount) }, whole: covers,
-                               offers: envelopes.contains)
+                               places: places, offers: envelopes.contains)
     // A shared bill's rows are of your own share already.
     if let bill { card.typedFor = [.to: bill.mine, .envelopes: covers ?? ""] }
     return card

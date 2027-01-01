@@ -75,17 +75,18 @@ struct ActionSheet<Content: View>: View {
     }
 }
 
-/// An amount as it is typed: digits and one point, two decimals at most.
+/// An amount as it is typed: digits and one point, no more decimals than the currency has.
 struct AmountRow: View {
     let title: String
     @Binding var amount: String
+    let books: Books
 
     var body: some View {
         TextField(title, text: $amount)
             .font(.figure(.title3))
-            .keyboardType(.decimalPad)
+            .keyboardType(amountPad(books.places))
             .onChange(of: amount) { _, typed in
-                let clean = cleanAmount(typed, places: 2)
+                let clean = cleanAmount(typed, places: books.places)
                 if clean != typed { amount = clean }
             }
     }
@@ -116,8 +117,11 @@ struct PickRow: View {
     }
 }
 
+/// The number pad for an amount: without a point where the currency has no decimals.
+func amountPad(_ places: Int) -> UIKeyboardType { places == 0 ? .numberPad : .decimalPad }
+
 /// An amount as a sheet starts it: the figure without its sign, or empty for nothing.
-func startAmount(_ value: String) -> String {
-    let clean = cleanAmount(value.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: minus, with: ""), places: 2)
+func startAmount(_ value: String, places: Int) -> String {
+    let clean = cleanAmount(value.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: minus, with: ""), places: places)
     return clean.contains(where: { ("1"..."9").contains($0) }) ? clean : ""
 }

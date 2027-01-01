@@ -132,6 +132,13 @@ class CardTest {
     }
 
     @Test
+    fun rowsAreScaledInTheDecimalsOfTheCurrency() {
+        val card = EntryCard(total = "3000", from = listOf(row("bank")), to = listOf(row("food", "2000"), row("emi", "1000")), places = 0)
+        assertEquals(listOf("food 667", "emi 333"), values(card, Part.TO, BillShare("1000", "2000")))
+        assertEquals(listOf("food 666.667", "emi 333.333"), values(card.copy(places = 3), Part.TO, BillShare("1000", "2000")))
+    }
+
+    @Test
     fun moneyWithAContactHasEnvelopesOnlyOutsideTheBudget() {
         val lend = EntryCard(Kind.TRANSFER, "500", listOf(row("bank")), listOf(row("asha")), listOf(row("fun")))
         fun way(card: EntryCard) = layOut(card, CARD_GROUPS, outside = true).way

@@ -23,7 +23,6 @@ CURRENCIES: dict[str, Currency] = {
         Currency("AFN", "Afghan Afghani", 2, None),
         Currency("ALL", "Albanian Lek", 2, None),
         Currency("AMD", "Armenian Dram", 2, None),
-        Currency("ANG", "Netherlands Antillean Guilder", 2, None),
         Currency("AOA", "Angolan Kwanza", 2, None),
         Currency("ARS", "Argentine Peso", 2, None),
         Currency("AUD", "Australian Dollar", 2, "A$"),
@@ -32,7 +31,6 @@ CURRENCIES: dict[str, Currency] = {
         Currency("BAM", "Bosnia-Herzegovina Convertible Mark", 2, None),
         Currency("BBD", "Barbadian Dollar", 2, None),
         Currency("BDT", "Bangladeshi Taka", 2, None),
-        Currency("BGN", "Bulgarian Lev", 2, None),
         Currency("BHD", "Bahraini Dinar", 3, None),
         Currency("BIF", "Burundian Franc", 0, None),
         Currency("BMD", "Bermudian Dollar", 2, None),
@@ -168,6 +166,7 @@ CURRENCIES: dict[str, Currency] = {
         Currency("WST", "Samoan Tala", 2, None),
         Currency("XAF", "Central African CFA Franc", 0, None),
         Currency("XCD", "East Caribbean Dollar", 2, None),
+        Currency("XCG", "Caribbean Guilder", 2, None),
         Currency("XOF", "West African CFA Franc", 0, None),
         Currency("XPF", "CFP Franc", 0, None),
         Currency("YER", "Yemeni Rial", 2, None),
@@ -177,6 +176,22 @@ CURRENCIES: dict[str, Currency] = {
     )
 }
 
+# Withdrawn from ISO 4217: no longer offered, but books kept in one stay in it.
+RETIRED: dict[str, Currency] = {
+    c.code: c
+    for c in (
+        Currency("ANG", "Netherlands Antillean Guilder", 2, None),  # 2025, for the Caribbean guilder
+        Currency("BGN", "Bulgarian Lev", 2, None),  # 2026, for the euro
+    )
+}
+
 
 def find(code: str | None) -> Currency | None:
-    return CURRENCIES.get((code or "").strip().upper())
+    code = (code or "").strip().upper()
+    return CURRENCIES.get(code) or RETIRED.get(code)
+
+
+def offered(current: str | None) -> list[Currency]:
+    """What a person can choose, and what they have, when that is no longer offered."""
+    retired = RETIRED.get(current or "")
+    return [*CURRENCIES.values(), *([retired] if retired else [])]

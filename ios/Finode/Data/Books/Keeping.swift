@@ -27,7 +27,7 @@ struct Keeping {
             return put(account)
         case .deleteAccount(let id):
             let account = try mine(id)
-            if rows.lines.contains(where: { $0.accountId == id }) { throw Refused("account has postings") }
+            if rows.lines.contains(where: { $0.accountId == id }) { throw Refused("'\(account.name)' has entries, so it can't be deleted: close it instead!") }
             return without(account)
         case .addCategory(let id, let new):
             let root = new.kind == "income" ? "Income" : "Expenses"

@@ -227,7 +227,7 @@ struct EnvelopesScreen: View {
             }
         }
         .sheet(item: $adding) { new in EnvelopeFormSheet(api: api, startName: new.name, done: { reread += 1; changed() }) }
-        .sheet(isPresented: $addingAccount) { NewAccountSheet(api: api, done: { reread += 1; changed() }) }
+        .sheet(isPresented: $addingAccount) { NewAccountSheet(api: api, books: books, done: { reread += 1; changed() }) }
     }
 
     /// The first step: an account to share out the money of, then an envelope, with a few names to start from (only
@@ -272,7 +272,7 @@ struct EnvelopesScreen: View {
                 EnvelopeFigure(text: balanceText(amount, books), short: over)
                 if over, let fullest = v.fullest {
                     Button {
-                        moving = Moving(title: "Take back", from: fullest.envelopeId, to: unallocated, amount: startAmount(amount))
+                        moving = Moving(title: "Take back", from: fullest.envelopeId, to: unallocated, amount: startAmount(amount, places: books.places))
                     } label: { LineActionLabel("Take back") }
                         .lineAction(lead: true)
                 } else if !over, v.hasBudgetAccounts, !(v.short + v.rows).isEmpty {
@@ -288,7 +288,7 @@ struct EnvelopesScreen: View {
                     // With nothing in Unallocated the money has to come out of an envelope: the fullest, to begin with.
                     let from = sign(of: v.unallocated) == .incoming ? unallocated : v.fullest?.envelopeId ?? unallocated
                     moving = Moving(title: "Cover \(row.name)", from: from, to: row.envelopeId,
-                                    amount: startAmount(row.toCover ?? row.balance))
+                                    amount: startAmount(row.toCover ?? row.balance, places: books.places))
                 } label: { LineActionLabel("Cover") }
                     .lineAction()
                     .accessibilityLabel("Cover \(row.name)")
@@ -352,7 +352,7 @@ struct EnvelopeScreen: View {
                             let fill = own && me.short ? "Cover" : "Fill"
                             Button {
                                 moving = Moving(title: "\(fill) \(me.name)", from: unallocated, to: me.envelopeId,
-                                                amount: me.short ? startAmount(me.toCover ?? me.balance) : "")
+                                                amount: me.short ? startAmount(me.toCover ?? me.balance, places: books.places) : "")
                             } label: {
                                 // Not a Label: in a list it takes the list's own shape, which lost its word here.
                                 HStack(spacing: 5) {
@@ -536,7 +536,7 @@ struct EnvelopeMoveSheet: View {
                 Section {
                     PickRow(title: "From", groups: groups, books: books, selection: $from)
                     PickRow(title: "To", groups: groups, books: books, selection: $to)
-                    AmountRow(title: "Amount", amount: $amount)
+                    AmountRow(title: "Amount", amount: $amount, books: books)
                 } footer: {
                     if short {
                         Text("That is more than \(name(from)) holds: it will be short. Move it anyway?")
@@ -637,7 +637,7 @@ struct FillEnvelopesSheet: View {
     @State private var amounts: [String: String] = [:]
 
     private func lastFill(_ e: EnvelopeRowRead) -> String? {
-        e.lastKind == "fill" ? e.lastAmount.map(startAmount) : nil
+        e.lastKind == "fill" ? e.lastAmount.map { startAmount($0, places: books.places) } : nil
     }
 
     var body: some View {
@@ -667,7 +667,7 @@ struct FillEnvelopesSheet: View {
                             }
                             AmountRow(title: "Fill \(e.name)", amount: Binding(
                                 get: { amounts[e.envelopeId] ?? "" },
-                                set: { amounts[e.envelopeId] = $0 }))
+                                set: { amounts[e.envelopeId] = $0 }), books: books)
                             if let last = lastFill(e) {
                                 Button("Same as last fill · \(plainMoney(last, books))") { amounts[e.envelopeId] = last }
                                     .font(.footnote)

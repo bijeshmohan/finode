@@ -165,3 +165,14 @@ def test_extra_fields_from_older_clients_are_ignored(client, root_accounts, acco
     assert made.status_code == 201
     created = post_account(client, {"name": "Old", "parent_id": root_accounts["Assets"], "commodity": "USD"})
     assert created.status_code == 201
+
+
+def test_a_currency_withdrawn_from_iso_4217_stays_with_who_has_it_and_is_offered_to_nobody_else(client):
+    def codes() -> list[str]:
+        return [c["code"] for c in client.get("/api/profile/currencies").json()]
+
+    assert "XCG" in codes()
+    assert not {"ANG", "BGN"} & set(codes())
+    assert client.patch("/api/profile/", json={"default_currency": "BGN"}).status_code == 200
+    assert codes()[-1] == "BGN"
+    assert "ANG" not in codes()

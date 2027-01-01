@@ -197,7 +197,7 @@ The reports (trial balance, net worth, summary, breakdown: `services/ledger/repo
 |---|---|---|
 | `GET` | `/profile/` | Your name, the currency (`default_currency`) and the order of the account types (`account_type_order`). |
 | `PATCH` | `/profile/` | Change any of them; `account_type_order` must name each of the types once. |
-| `GET` | `/profile/currencies` | The currencies you can choose for your books (changing it relabels, never converts). |
+| `GET` | `/profile/currencies` | The currencies you can choose for your books (changing it relabels, never converts): ISO 4217's, and your own when it was withdrawn from there. |
 
 ## Backup, restore, import and export
 

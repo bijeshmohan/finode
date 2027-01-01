@@ -98,7 +98,7 @@ class EditTest {
         assertEquals(listOf("salary") to listOf("bank"), card.from.map { it.choice } to card.to.map { it.choice })
         val start = startIncome(shared)
         assertEquals(listOf("asha", "ravi"), start.contacts)
-        assertEquals(mapOf("asha" to "400", "ravi" to "0") to mapOf("ravi" to "100"), start.parts to start.received)
+        assertEquals(mapOf("asha" to "400", "ravi" to "") to mapOf("ravi" to "100"), start.parts to start.received)
     }
 
     @Test

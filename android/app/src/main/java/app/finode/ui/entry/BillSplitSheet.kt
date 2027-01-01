@@ -168,6 +168,7 @@ internal fun BillSplitSheet(
                             placeholder = "0",
                             label = label,
                             style = MaterialTheme.typography.bodyLarge.copy(color = t.text, fontFamily = FigureFont, fontWeight = FontWeight.SemiBold),
+                            places = if (split.method == Method.EXACT) books.places else 2,
                             wanted = wanted == id.orEmpty(),
                             onFocus = { wanted = null },
                         )

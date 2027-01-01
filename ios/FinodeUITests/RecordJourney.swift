@@ -38,6 +38,43 @@ final class RecordJourney: Journey {
         same(["HDFC"], e.fromLines.map(\.name))
     }
 
+    /// The number pad is up as the page opens, and its Next leads on (it was not drawn there once).
+    func testANewEntryIsTypedAtOnceAndNextLeadsToTheAccount() async throws {
+        try await household()
+        start()
+        add("Expense")
+        shows("Next")
+        XCTAssertTrue(app.keyboards.keys["."].exists)
+        app.typeText("75.50")
+        press("Next")
+        tap("Wallet", part: true)
+        tap("Save")
+        try await soon("saved") { try await books.newest().fromLines.map(\.name) == ["Wallet"] }
+        same("75.50", String(try await books.newest().row.amount.prefix(5)))
+    }
+
+    func testYenHaveNoDecimals() async throws {
+        try await begin("JPY") { api in
+            try await api.newAccount(NewAccount(name: "Yucho", type: "assets.cash", balance: "9000", statementDay: nil, dueDay: nil))
+        }
+        start()
+        add("Expense")
+        type("Amount", "1500")
+        XCTAssertTrue(app.keyboards.keys["5"].exists)
+        XCTAssertFalse(app.keyboards.keys["."].exists, "Yen have no decimals, so their number pad has no point")
+        tap("From: Account")
+        tap("Yucho", part: true)
+        tap("Save")
+        try await soon("saved") { try await whole(books.newest().row.amount) == "1500" }
+        tap("Accounts")
+        tap("Yucho", part: true)
+        tap("More", "Edit")
+        type("Balance today", "8000")
+        XCTAssertFalse(app.keyboards.keys["."].exists)
+        tap("Save changes")
+        try await soon("put right") { try await whole(books.newest().row.amount) == "500" }
+    }
+
     func testOneBillPaidFromTwoAccountsForTwoThingsOutOfTwoEnvelopes() async throws {
         try await household()
         start()
@@ -65,7 +102,7 @@ final class RecordJourney: Journey {
         type("Amount for HDFC", "600")
         tap("Category: Optional", "Select", "Dining", "Fuel", "Done")
         type("Amount for Dining", "700")
-        rest() // the number pad lies over the envelopes
+        tap("Done") // the number pad lies over the envelopes
         tap("Envelope: Optional", "Select")
         tap("Food", part: true)
         tap("Car", part: true)
@@ -228,9 +265,9 @@ final class RecordJourney: Journey {
         shows("Yours ₹2,000")
         tap("With Asha", part: true)
         shows("Asha (you hold it for them)")
-        // Ravi has no part of it, and half of it was paid to him.
+        // Ravi has no part of it, and half of it was paid to them.
         tap("Shared with, Asha", "Ravi", "Done")
-        type("Amount", "0")
+        shows("Say each contact's part")
         turn("Someone else received some of it for you")
         type("Amount", "1500")
         shows("Ravi owes you")

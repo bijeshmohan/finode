@@ -154,7 +154,7 @@ internal class Keeping(private val rows: Rows, private val now: Instant, private
     }
 
     private fun delete(account: AccountRow): Rows {
-        if (rows.lines.any { it.accountId == account.id }) throw Refused("account has postings")
+        if (rows.lines.any { it.accountId == account.id }) throw Refused("'${account.name}' has entries, so it can't be deleted: close it instead!")
         return rows.copy(accounts = rows.accounts - account)
     }
 
