@@ -4,7 +4,7 @@ has something the row does not show (a note, a person, where a transfer went), a
 the text."""
 
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -16,7 +16,11 @@ from ..books import leg
 
 @pytest.fixture
 def spent(api, books):
-    today = local_today()
+    return _spend(api, books, local_today())
+
+
+def _spend(api, books, today: date):
+    """Two entries on that day and one on the day before."""
     for payee, days, category, amount, note in (
         ("Swiggy", 0, "food", "640", None),
         ("Blue Tokai", 0, "food", "320", "with the team"),
@@ -42,15 +46,17 @@ GLYPHS = """() => [...document.querySelectorAll('main [data-icon-glyph]')].map(g
 })"""
 
 
-@pytest.mark.parametrize("path", ["/transactions"])
-def test_each_day_is_a_card_of_rows_led_by_a_bare_icon(signed_in_page: Page, spent, path: str):
+def test_each_day_is_a_card_of_rows_led_by_a_bare_icon(signed_in_page: Page, api, books):
     page = signed_in_page
-    page.goto(path)
+    # The end of last month: on the 1st, the day before today is on another month's list.
+    last = local_today().replace(day=1) - timedelta(days=1)
+    _spend(api, books, last)
+    page.goto(f"/transactions?month={last:%Y-%m}")
     expect(page.locator("main [data-icon-glyph]").first).to_be_visible()
     glyphs = page.evaluate(GLYPHS)
     assert len(glyphs) >= 3, glyphs
-    assert len({g["card"] for g in glyphs}) == 2, f"{path}: one card a day, {glyphs}"
-    assert len({round(g["left"]) for g in glyphs}) == 1, f"{path}: the icons stand in one column, {glyphs}"
+    assert len({g["card"] for g in glyphs}) == 2, f"one card a day, {glyphs}"
+    assert len({round(g["left"]) for g in glyphs}) == 1, f"the icons stand in one column, {glyphs}"
     for glyph in glyphs:
         assert round(glyph["width"]) == 24, glyph
         assert abs(glyph["middle"] - glyph["textMiddle"]) < 2, f"centred on its text, {glyph}"
