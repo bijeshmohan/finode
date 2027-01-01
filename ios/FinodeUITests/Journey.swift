@@ -228,9 +228,10 @@ class Journey: XCTestCase {
         } while Date() < end
         let seen = screen()
         if let one = scroll({ any.exists ? reach(words, part, types) : nil }) { return one }
-        // What another app draws in this one (the share sheet) says it can't be reached, and can.
+        // What another app draws in this one (the share sheet) says it can't be reached, and can. Its buttons get their
+        // names a while after they are drawn.
         let drawn = app.buttons.matching(called(words, part)).firstMatch
-        if types.contains(.button), drawn.exists { return drawn }
+        if types.contains(.button), there(drawn, within: 8) { return drawn }
         fail("“\(words)” can't be tapped\(any.exists ? " at \(any.frame)" : "").", seen, file, line)
         return nil
     }
