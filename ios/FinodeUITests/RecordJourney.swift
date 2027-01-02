@@ -38,42 +38,16 @@ final class RecordJourney: Journey {
         same(["HDFC"], e.fromLines.map(\.name))
     }
 
-    /// The number pad is up as the page opens, with the usual accounts above it: +, the account, Save.
-    func testAnExpenseIsThreeTaps() async throws {
-        try await household()
-        start()
-        tap("Add")
-        press("HDFC")
-        gone("All accounts")
-        shows("From: HDFC")
-        app.typeText("250")
-        tap("Save")
-        try await soon("saved") { try await books.newest().fromLines.map(\.name) == ["HDFC"] }
-        same("250", whole(try await books.newest().row.amount))
-    }
-
-    func testATransferIsAskedForOneSideAndThenTheOther() async throws {
-        try await household()
-        start()
-        add("Transfer")
-        press("HDFC")
-        shows("From: HDFC")
-        press("Visa")
-        shows("To: Visa")
-        app.typeText("500")
-        tap("Save")
-        try await soon("saved") { try await books.newest().toLines.map(\.name) == ["Visa"] }
-    }
-
-    /// The whole list is a tap behind the usual ones, and the account goes along to an income and back.
-    func testANewEntryIsTypedAtOnceAndAllLeadsToEveryAccount() async throws {
+    /// The + opens an expense with the number pad up, and its Next leads on (it was not drawn there once). The account goes
+    /// along to an income and back.
+    func testANewEntryIsTypedAtOnceAndNextLeadsToTheAccount() async throws {
         try await household()
         start()
         add("Expense")
-        shows("All accounts")
+        shows("Next")
         XCTAssertTrue(app.keyboards.keys["."].exists)
         app.typeText("75.50")
-        press("All accounts")
+        press("Next")
         tap("Wallet", part: true)
         tap("Income")
         shows("Into: Wallet")
@@ -114,7 +88,7 @@ final class RecordJourney: Journey {
         tap("Add a payee")
         type("Payee", "Bazaar")
         type("Amount", "1000")
-        tap("All accounts", "Select")
+        tap("Next", "Select")
         shows("0 selected")
         type("Search or add new", "nowhere")
         shows("No Results", part: true)

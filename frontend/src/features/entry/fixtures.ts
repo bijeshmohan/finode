@@ -40,7 +40,6 @@ export function view(overrides: Partial<EntryFormView> = {}): EntryFormView {
       { id: envelopeIds.rent, label: "Rent", balance: "-120.00" },
     ],
     envelope_rows: [],
-    usual_accounts: { expense: [], income: [], transfer_from: [], transfer_to: [] },
     ...overrides,
   };
 }

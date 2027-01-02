@@ -11,7 +11,6 @@ import app.finode.data.api.PickGroup
 import app.finode.data.api.PickOption
 import app.finode.data.api.Share
 import app.finode.data.api.ShareContact
-import app.finode.data.api.UsualAccounts
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -34,39 +33,7 @@ class FormPages(
         val held = spent(entryId ?: ask["repeat"])
         val offered = envelopes(entryId, if (entryId == null) emptySet() else held.mapTo(mutableSetOf()) { it.envelopeId })
         val ids = offered.mapTo(mutableSetOf()) { it.id }
-        return form.copy(envelopes = offered, envelopeRows = held.filter { it.envelopeId in ids }, usualAccounts = usual())
-    }
-
-    /** What each account with a type did in the last three months (services/entries/usual_accounts.py), and the accounts
-     * to offer for it: the ones used most first (of two, the one used last), then the budget's others as the picker lists
-     * them. */
-    private fun usual(): UsualAccounts {
-        val since = today.minusDays(USUAL_DAYS).toString()
-        val uses = mutableMapOf<String, MutableMap<String, Pair<Int, String>>>()
-        for (entry in ledger.entries.filter { it.date >= since && it.date <= today.toString() }) {
-            val lines = ledger.linesOf(entry.id)
-            fun on(root: String, debit: Boolean) = lines.any { it.debit == debit && ledger.root(it.accountId) == root }
-            val typed = lines.filter { ledger.accounts.getValue(it.accountId).type != null }
-            val moved = typed.size == lines.size
-            for (line in typed) {
-                val did = when {
-                    moved -> if (line.debit) "to" else "from"
-                    line.debit -> if (on("Income", false)) "income" else continue
-                    else -> if (on("Expenses", true)) "expense" else continue
-                }
-                val of = uses.getOrPut(did) { mutableMapOf() }
-                of[line.accountId] = (of[line.accountId]?.first ?: 0) + 1 to entry.date // the entries come oldest first
-            }
-        }
-        val open = ledger.accounts.values.filter { it.type != null && it.contactId == null && it.closedOn == null }
-            .sortedWith(compareBy({ ledger.typeOrder.indexOf(it.type) }, { it.name.lowercase() }))
-        fun ranked(did: String): List<String> {
-            val of = uses[did].orEmpty()
-            val (used, rest) = open.partition { it.id in of }
-            return (used.sortedWith(compareByDescending<AccountRow> { of.getValue(it.id).first }.thenByDescending { of.getValue(it.id).second }) + rest.filter { it.type in BUDGET_TYPES })
-                .map { it.id }.take(MOST_USUAL)
-        }
-        return UsualAccounts(ranked("expense"), ranked("income"), ranked("from"), ranked("to"))
+        return form.copy(envelopes = offered, envelopeRows = held.filter { it.envelopeId in ids })
     }
 
     /** What an entry's envelopes paid (or got back), most first. */
@@ -326,8 +293,6 @@ class FormPages(
     private companion object {
         const val MOST_NAMES = 6
         const val MOST_CONTACTS = 8
-        const val USUAL_DAYS = 90L
-        const val MOST_USUAL = 4
         val BLANK = listOf(FormRow())
         val OWN = setOf("Assets", "Liabilities")
         val LENT = setOf("loan", "borrowing")

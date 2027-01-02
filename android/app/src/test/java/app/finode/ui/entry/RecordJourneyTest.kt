@@ -1,11 +1,7 @@
 package app.finode.ui.entry
 
-import android.view.ViewGroup
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import app.finode.data.api.NewAccount
 import app.finode.money.Grouping
 import app.finode.ui.app.Journey
@@ -28,27 +24,16 @@ class RecordJourneyTest : Journey() {
         chosen(kind)
     }
 
-    /** The number pad comes up or goes away, as the phone tells the page. */
-    private fun pad(height: Int) {
-        val view = screenOfPhone().findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-        compose.runOnUiThread {
-            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height)).build()
-            ViewCompat.dispatchApplyWindowInsets(view, insets)
-        }
-        compose.waitForIdle()
-    }
-
     @Test
-    fun `an expense is three taps`() {
+    fun `the + opens an expense, and nothing but its account is asked for`() {
         household()
         start()
         tap("New transaction")
         chosen("Expense")
         type("Amount", "250")
-        gone("Fund") // outside the budget and never used
+        shows("From: Account")
+        tap("From: Account")
         tap("HDFC")
-        gone("All accounts")
-        shows("From: HDFC")
         tap("Save")
         said("Saved")
         val e = read { newest() }
@@ -57,52 +42,15 @@ class RecordJourneyTest : Journey() {
     }
 
     @Test
-    fun `a transfer is asked for one side and then the other`() {
-        household()
-        add("Transfer")
-        type("Amount", "500")
-        tap("HDFC")
-        shows("From: HDFC")
-        gone("HDFC") // what it came from is not offered again
-        tap("Visa")
-        shows("To: Visa")
-        tap("Save")
-        said("Saved")
-        assertEquals(listOf("Visa"), read { newest() }.toLines.map { it.name })
-    }
-
-    @Test
-    fun `an account goes along between an expense and an income, and All lists every one`() {
+    fun `the account goes along between an expense and an income`() {
         household()
         add("Expense")
-        type("Amount", "70")
-        tap("All accounts")
+        tap("From: Account")
         tap("Fund")
-        shows("From: Fund")
         tap("Income")
         shows("Into: Fund")
         tap("Expense")
         shows("From: Fund")
-    }
-
-    @Test
-    fun `the usual accounts stand over the number pad and leave with it`() {
-        household()
-        add("Expense")
-        type("Amount", "70")
-        pad(800)
-        shows("All accounts")
-        pad(0)
-        gone("All accounts")
-        shows("Tags")
-        // Typing something else says nothing of accounts either.
-        type("Amount", "80")
-        shows("All accounts")
-        tap("Add a payee")
-        gone("All accounts")
-        pad(800)
-        pad(0)
-        shows("Payee")
     }
 
     @Test

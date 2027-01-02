@@ -25,8 +25,7 @@ PAGES = [
 # brought these down from 10 to 21 each; a page that climbs back has probably started loading something twice.
 # /transactions and / read a chunk of the month, count what is left and, when a day runs over the chunk, finish the day (up to 3 more).
 CEILING = {
-    # the Add screen; + the envelopes it offers (2026-12-24); + which accounts the last three months used (2027-01-02)
-    "/api/views/entry-form": 6,
+    "/api/views/entry-form": 5,  # the Add screen; + the envelopes it offers (2026-12-24)
     # Transactions reads + the categories (their names for the rows) + the tags of the rows shown (one query, whatever
     # the number of rows).
     "/api/views/transactions": 12,
@@ -533,9 +532,9 @@ def test_a_backup_does_not_read_once_per_shared_bill(client, root_accounts, sess
 
 # The Add screen's other views, for the finode app, with what each asks today and one to spare. Editing a bill shared
 # with contacts reads the entry, who it was made with (contacts, their accounts), the bill with its shares and what is owed,
-# the gift and related entry, then the picker groups, the envelopes (2026-12-24) and the accounts used lately (2027-01-02); the related picker reads the newest entries and their names; the
+# the gift and related entry, then the picker groups and the envelopes (2026-12-24); the related picker reads the newest entries and their names; the
 # Split's preview reads the contacts and the currency. None of them asks per row or per person.
-SHARE_CEILING = {"edit": 18, "related": 7, "preview": 7}
+SHARE_CEILING = {"edit": 17, "related": 7, "preview": 7}
 
 
 def test_the_add_screens_other_views_do_not_grow_with_the_books(client, root_accounts, count_queries):

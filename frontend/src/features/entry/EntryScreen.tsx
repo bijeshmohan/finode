@@ -373,7 +373,6 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
           typing={typing}
           onTyping={setTyping}
           accountTypes={form.account_types}
-          usual={form.usual_accounts}
           autoFocus={!editing && state.total === ""}
           hideSides={split && !bill}
           shared={

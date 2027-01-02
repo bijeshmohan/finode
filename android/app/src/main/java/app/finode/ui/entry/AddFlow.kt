@@ -32,7 +32,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedSuggestionChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -75,10 +74,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.finode.data.api.PickOption
 import app.finode.entry.Kind
 import app.finode.money.formatMoney
-import app.finode.ui.accounts.TypeIcon
 import app.finode.ui.components.AmountField
 import app.finode.ui.components.Books
 import app.finode.ui.components.Done
@@ -125,8 +122,7 @@ internal data class MenuLine(val label: String, val icon: String, val onClick: (
 /** The record page (2026-12-25, the owner's choice, the plain form, project files record-page-slip/), Google's full-screen
  * form in the app's own colours: Close and Save at the top, and under them the switch for the kind, words alone in the
  * owner's order (2027-01-02); the [amount] large, with [payee] right under it; then the [cards] of labelled rows. What the
- * entry does not say yet waits on Material's floating toolbar: [tools], and the rest behind "…" ([menu]); while the amount
- * is typed the [usual] accounts stand there instead. */
+ * entry does not say yet waits on Material's floating toolbar: [tools], and the rest behind "…" ([menu]). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FormPage(
@@ -141,7 +137,6 @@ internal fun FormPage(
     onClose: () -> Unit,
     onKind: (Kind) -> Unit,
     onSave: () -> Unit,
-    usual: (@Composable (Modifier) -> Unit)?,
     amount: @Composable (room: Dp) -> Unit,
     payee: @Composable () -> Unit,
     cards: @Composable () -> Unit,
@@ -181,9 +176,7 @@ internal fun FormPage(
                 }
                 cards()
             }
-            if (usual != null) {
-                usual(Modifier.align(Alignment.BottomCenter))
-            } else if (!quiet && (tools.isNotEmpty() || menu.isNotEmpty())) {
+            if (!quiet && (tools.isNotEmpty() || menu.isNotEmpty())) {
                 HorizontalFloatingToolbar(
                     expanded = true,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).semantics { contentDescription = "Add to this entry" },
@@ -204,27 +197,6 @@ internal fun KindDot(kind: Kind, size: Dp = 24.dp) {
     val paint = kindDot(kind, isDarkLook())
     Box(Modifier.size(size).clip(CircleShape).background(paint.dot), contentAlignment = Alignment.Center) {
         FinIcon(kind.glyph, size = size * 0.6f, tint = paint.ink)
-    }
-}
-
-/** The accounts usually picked ([usual]), a tap each, and the whole list behind All: over the number pad while the amount
- * is typed, since an account is what comes next (the owner's choice, 2027-01-02). None is chosen for the person. */
-@Composable
-internal fun UsualAccountsRow(usual: List<PickOption>, modifier: Modifier, onPick: (String) -> Unit, onAll: () -> Unit) {
-    val t = LocalTokens.current
-    val colors = SuggestionChipDefaults.elevatedSuggestionChipColors(containerColor = t.surface, labelColor = t.text)
-    Row(modifier.fillMaxWidth().background(t.bg).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            usual.forEach { account ->
-                ElevatedSuggestionChip(
-                    onClick = { onPick(account.id) },
-                    label = { Text(account.label) },
-                    icon = { TypeIcon(account.icon ?: "landmark", account.budget, size = 18.dp) },
-                    colors = colors,
-                )
-            }
-        }
-        ElevatedSuggestionChip(onClick = onAll, label = { Text("All") }, colors = colors, modifier = Modifier.semantics { contentDescription = "All accounts" })
     }
 }
 
@@ -251,7 +223,7 @@ private fun MoreMenu(lines: List<MenuLine>) {
 
 /** The amount, large, typed on the phone's number pad; a tap anywhere on it brings the pad back. */
 @Composable
-internal fun Figure(amount: String, onChange: (String) -> Unit, dense: Boolean, room: Dp, books: Books, wanted: Boolean, onFocus: () -> Unit, onLeave: () -> Unit, onNext: (() -> Unit)?) {
+internal fun Figure(amount: String, onChange: (String) -> Unit, dense: Boolean, room: Dp, books: Books, wanted: Boolean, onFocus: () -> Unit, onNext: (() -> Unit)?) {
     val t = LocalTokens.current
     val density = LocalDensity.current
     val figure = typedFigure(amount, books)
@@ -272,7 +244,6 @@ internal fun Figure(amount: String, onChange: (String) -> Unit, dense: Boolean, 
             style = TextStyle(color = t.text, fontFamily = FigureFont, fontFeatureSettings = "tnum", fontSize = size.text(), fontWeight = FontWeight.Bold),
             wanted = wanted,
             onFocus = onFocus,
-            onLeave = onLeave,
             onNext = onNext,
         )
     }

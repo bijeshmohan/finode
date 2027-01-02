@@ -8,13 +8,12 @@ Tap **+** (phone) or **New transaction** (wide screen).
 
 1. **Kind**: it starts as an **Expense**. For money that came in or moved between your own accounts, tap **Income** or **Transfer** at the top.
 2. **Amount**: type it; a number pad opens by itself on a phone. Amounts are grouped as you type (1,24,500 for rupees).
-3. **The account**: the ones you use most are offered (on a phone above the number pad), a tap each; **All** shows every one.
-4. **The rows** under the amount are the things to choose. Only the account is needed:
+3. **The rows** under it are the things to choose. Only the account is needed:
    - Expense: **From**, the account or card you paid with, then a **Category** and an **Envelope**.
    - Income: **Into**, the account it came into, then a **Category** (such as Salary). It goes to **Unallocated**; tap that to give it back to an envelope instead, for a refund.
    - Transfer: **From** and **To** your own accounts (including paying a card or a loan). An **Envelope** row appears only when the money leaves or enters your budget, such as a SIP or an EMI.
-5. **+ Payee**, under the amount, and the **Date**, in the card under the rows, if you want them. Tags and a note wait under that card (in a small bar at the bottom of the phone apps); swapping the two accounts of a transfer is behind **…** there. What you add becomes a row; tap it to change it.
-6. **Save** (✓ at the top right on an iPhone). To enter a similar one next, open the saved entry and tap **Repeat**.
+4. **+ Payee**, under the amount, and the **Date**, in the card under the rows, if you want them. Tags and a note wait under that card (in a small bar at the bottom of the phone apps); swapping the two accounts of a transfer is behind **…** there. What you add becomes a row; tap it to change it.
+5. **Save** (✓ at the top right on an iPhone). To enter a similar one next, open the saved entry and tap **Repeat**.
 
 Category and envelope are optional: what you leave out waits under **To sort** on Envelopes. Choosing a category never chooses an envelope for you.
 

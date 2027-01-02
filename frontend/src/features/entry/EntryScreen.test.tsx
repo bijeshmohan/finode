@@ -644,62 +644,13 @@ describe("any account on either side", () => {
   });
 });
 
-describe("the usual accounts", () => {
-  const usual_accounts = {
-    expense: [ids.card, ids.bank, ids.fund, ids.loan],
-    income: [ids.bank],
-    transfer_from: [ids.bank, ids.card],
-    transfer_to: [ids.bank, ids.fund, ids.home, ids.card],
-  };
-  const usual = (side: string) => within(screen.getByRole("group", { name: `Usual accounts, ${side}` }));
-  const offered = (side: string) =>
-    usual(side)
-      .getAllByRole("button")
-      .map((account) => account.textContent);
-
-  it("an expense is an amount, an account and Save", async () => {
-    const { fetch } = await screenWith(view({ usual_accounts }));
-    await userEvent.type(screen.getByLabelText("Amount"), "30");
-    expect(offered("From"), "three, and nothing is chosen for the person").toEqual(["Visa", "Bank", "Index fund"]);
-    await userEvent.click(usual("From").getByRole("button", { name: "Visa" }));
-    expect(screen.queryByRole("group", { name: "Usual accounts, From" })).toBeNull();
-    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Visa");
-    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
-    await waitFor(() => {
-      expect(calledPaths(fetch)).toContain("/api/entries");
-    });
-    expect(await bodySent(fetch)).toMatchObject({ rows: [{ choice: ids.card, side: "credit" }, { side: "debit" }] });
-  });
-
-  it("All opens the whole list", async () => {
-    await screenWith(view({ usual_accounts }));
-    await userEvent.click(screen.getByRole("button", { name: "From: All accounts" }));
-    const list = await screen.findByRole("dialog", { name: "From" });
-    await userEvent.click(within(list).getByRole("button", { name: /Home loan/ }));
-    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Home loan");
-  });
-
-  it("a transfer offers them on both sides, never the one the other side has", async () => {
-    await screenWith(view({ usual_accounts, kind: "transfer" }));
-    expect([offered("From"), offered("To")]).toEqual([
-      ["Bank", "Visa"],
-      ["Bank", "Index fund", "Home loan"],
-    ]);
-    await userEvent.click(usual("From").getByRole("button", { name: "Bank" }));
-    expect(offered("To")).toEqual(["Index fund", "Home loan", "Visa"]);
-  });
-
-  it("the account goes along between an expense and an income", async () => {
-    await screenWith(view({ usual_accounts }));
-    await userEvent.click(usual("From").getByRole("button", { name: "Visa" }));
+describe("the account when the kind changes", () => {
+  it("goes along between an expense and an income", async () => {
+    await screenWith();
+    await choose("From", "Visa");
     await pickKind("Income");
     expect(screen.getByRole("button", { name: /^Into/ })).toHaveTextContent("Visa");
     await pickKind("Expense");
     expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Visa");
-  });
-
-  it("one that no picker knows of is left out", async () => {
-    await screenWith(view({ usual_accounts: { ...usual_accounts, income: ["gone"] }, kind: "income" }));
-    expect(screen.queryByRole("group", { name: "Usual accounts, Into" })).toBeNull();
   });
 });

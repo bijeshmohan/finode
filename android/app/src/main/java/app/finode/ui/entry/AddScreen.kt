@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -50,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -93,7 +90,6 @@ import app.finode.entry.startBill
 import app.finode.entry.startIncome
 import app.finode.entry.started
 import app.finode.entry.tagsOf
-import app.finode.entry.usualOn
 import app.finode.money.cleanAmount
 import app.finode.money.dateChip
 import app.finode.money.formatMoney
@@ -231,17 +227,9 @@ private fun EntryEditor(
     val groups = form.groups
     val envelopes = form.envelopes
     var card by rememberSaveable(stateSaver = cardSaver) { mutableStateOf(started(form, books.places)) }
-    // The entry's own amount is being typed: the usual accounts stand over the number pad. The pad put away ends it.
-    var counting by remember { mutableStateOf(false) }
-    val pad = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    var padShown by remember { mutableStateOf(false) }
     // The row that takes the number pad next.
     var typing by remember { mutableStateOf<TypingRow?>(null) }
     val focus = LocalFocusManager.current
-    LaunchedEffect(pad) {
-        if (padShown && !pad && counting) focus.clearFocus()
-        padShown = pad
-    }
     // A new entry starts at its amount, with the number pad up.
     val starts = remember { editId == null && card.total.isEmpty() }
     var date by rememberSaveable { mutableStateOf(form.date) }
@@ -467,9 +455,8 @@ private fun EntryEditor(
         if (kind == Kind.EXPENSE || friends.isEmpty()) splittingBill = true else if (sharesIncome) panel = Panel.INCOME else shareIncome(true)
     }
     val labels = tagsOf(tags)
-    // The first account still to choose: whose usual ones are offered, and where the number pad's Next goes.
+    // The first account still to choose: where the number pad's Next goes.
     val open = listOf(Part.FROM, Part.TO).firstOrNull { it != categoryPart(kind) && card[it].isEmpty() }
-    val usual = if (open == null || !counting) emptyList() else usualOn(kind, open, form.usualAccounts, (card.from + card.to).map { it.choice }, groups)
     FormPage(
         kind = kind,
         modifier = modifier,
@@ -516,9 +503,6 @@ private fun EntryEditor(
         onClose = { onBack?.invoke() },
         onKind = { turn(it) },
         onSave = { save() },
-        usual = open?.takeIf { usual.isNotEmpty() }?.let { part ->
-            { place -> UsualAccountsRow(usual, place, onPick = { card = card.chosen(it, part, null) }, onAll = { pick(part, null) }) }
-        },
         amount = { room ->
             Figure(
                 card.total,
@@ -528,11 +512,9 @@ private fun EntryEditor(
                 books = books,
                 wanted = starts,
                 onFocus = {
-                    counting = true
                     naming = false
                     tagging = false
                 },
-                onLeave = { counting = false },
                 onNext = open?.let { part -> { pick(part, null) } },
             )
         },

@@ -22,7 +22,6 @@ import {
   offered,
   screenOrder,
   type Side,
-  usualOn,
   withContact,
 } from "./kinds";
 import {
@@ -38,7 +37,7 @@ import styles from "./Lines.module.css";
 import { Picker } from "./Picker";
 import pick from "./Picker.module.css";
 import { QuickAdd, type QuickKind } from "./QuickAdd";
-import type { AccountTypeOption, PickGroup, UsualAccounts } from "./queries";
+import type { AccountTypeOption, PickGroup } from "./queries";
 import { RowAmount } from "./RowAmount";
 import { OPEN, restIndex, type RowState, withAmount, withChoice, withTicked } from "./rows";
 
@@ -91,8 +90,6 @@ interface LinesProps<S extends LinesState> {
   groups: PickGroup[];
   envelopes: EnvelopeOption[];
   accountTypes: AccountTypeOption[];
-  /** The accounts usually picked: a side that has none yet offers them in one tap. */
-  usual: UsualAccounts;
   typing: Typing;
   onTyping: (row: Typing) => void;
   /** Whether the amount takes the focus at once. */
@@ -116,7 +113,6 @@ export function Lines<S extends LinesState>({
   groups,
   envelopes,
   accountTypes,
-  usual,
   typing,
   onTyping,
   autoFocus = false,
@@ -189,44 +185,8 @@ export function Lines<S extends LinesState>({
     );
   };
 
-  /** An empty side's usual accounts, a tap each, and the whole list after them. */
-  const suggested = (side: Side, key: string, options: PickGroup["options"]) => (
-    <div key={key} className={`${styles.row} ${styles.suggested}`}>
-      <div className={styles.usual} role="group" aria-label={`Usual accounts, ${titleOf(side)}`}>
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            className={styles.suggestion}
-            onClick={() => {
-              choose(side, key, option.id);
-            }}
-          >
-            <span className={option.budget ? `${styles.mark} ${styles.budget}` : styles.mark}>
-              <CategoryIcon name={option.icon ?? "landmark"} />
-            </span>
-            {option.label}
-          </button>
-        ))}
-      </div>
-      <button
-        type="button"
-        className={styles.suggestion}
-        aria-label={`${titleOf(side)}: All accounts`}
-        aria-haspopup="dialog"
-        onClick={() => {
-          setPicking({ part: side, key });
-        }}
-      >
-        All
-      </button>
-    </div>
-  );
-
   const group = (part: Part) => {
     const rows = laid[part];
-    const used = [...state.credit, ...state.debit].map((r) => r.choice);
-    const usuals = part === "envelopes" ? [] : usualOn(state.kind, part, usual, used, groups);
     const whole = laid.whole[part];
     const rest = restIndex(rows);
     const title = titleOf(part);
@@ -242,8 +202,6 @@ export function Lines<S extends LinesState>({
         </h2>
         <div className={rows.length > 1 ? `${styles.rows} ${styles.several}` : styles.rows}>
           {rows.map((row, index) => {
-            if (part !== "envelopes" && rows.length === 1 && row.choice === null && usuals.length > 0)
-              return suggested(part, row.key, usuals);
             const name = nameOf(part, row.choice);
             const valueId = `${base}-${part}-${row.key}`;
             const active = typing?.part === part && typing.key === row.key;

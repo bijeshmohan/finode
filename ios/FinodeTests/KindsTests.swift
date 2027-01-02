@@ -13,19 +13,6 @@ final class KindsTests: XCTestCase {
         XCTAssertNil(categoryPart(.transfer))
     }
 
-    func testTheUsualAccountsAreThreeAndNotOnesTheEntryHas() {
-        let groups = [PickGroup(title: "Cash", options: ["a", "b", "c", "d"].map { PickOption(id: $0, label: $0.uppercased(), balance: nil) })]
-        let usual = UsualAccounts(expense: ["d", "gone", "c", "b", "a"], income: ["b"], transferFrom: ["c"], transferTo: ["a", "c"])
-        func ids(_ kind: Kind, _ part: Part, used: [String] = []) -> [String] { usualOn(kind, part, usual, used: used, groups).map(\.id) }
-        XCTAssertEqual(ids(.expense, .from), ["d", "c", "b"])
-        XCTAssertEqual(ids(.expense, .from, used: ["c"]), ["d", "b", "a"])
-        XCTAssertEqual(ids(.income, .to), ["b"])
-        XCTAssertEqual(ids(.transfer, .from), ["c"])
-        XCTAssertEqual(ids(.transfer, .to, used: ["c"]), ["a"])
-        // A form from before the server told them.
-        XCTAssertEqual(usualOn(.expense, .from, nil, used: [], groups), [])
-    }
-
     func testTheRowsAreSentInTheServersWords() throws {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase

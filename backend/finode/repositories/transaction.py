@@ -639,20 +639,6 @@ class TransactionRepository:
         )
         return list(remembered(self.db, ("posting_rows", self.uid, date_to), lambda: self.db.exec(statement).all()))
 
-    def sides_between(self, first: date, last: date) -> builtins.list[tuple[UUID, date, UUID, PostingSide]]:
-        """Which account stood on which side of the entries of a period, as (transaction, date, account, side) rows."""
-        rows = self.db.exec(
-            select(Posting.transaction_id, Transaction.date, Posting.account_id, Posting.side)
-            .join(Transaction, Transaction.id == Posting.transaction_id)
-            .where(
-                Posting.user_id == self.uid,
-                Transaction.user_id == self.uid,
-                Transaction.date >= first,
-                Transaction.date <= last,
-            )
-        ).all()
-        return [(transaction_id, day, account_id, side) for transaction_id, day, account_id, side in rows]
-
     def all_postings(self) -> builtins.list[Posting]:
         return self.db.exec(select(Posting).where(Posting.user_id == self.uid)).all()
 

@@ -2,7 +2,6 @@ package app.finode.entry
 
 import app.finode.data.api.PickGroup
 import app.finode.data.api.PickOption
-import app.finode.data.api.UsualAccounts
 
 // What each kind of entry offers on each side, and what the sides are called.
 
@@ -52,12 +51,3 @@ fun groupOf(id: String?, groups: List<PickGroup>): String? =
 
 fun optionOf(id: String?, groups: List<PickGroup>): PickOption? =
     if (id == null) null else groups.firstNotNullOfOrNull { g -> g.options.firstOrNull { it.id == id } }
-
-private const val USUAL_SHOWN = 3
-
-/** The accounts a side offers in one tap: the ones usually picked there, without what the entry already has ([used]). */
-fun usualOn(kind: Kind, part: Part, usual: UsualAccounts, used: List<String?>, groups: List<PickGroup>): List<PickOption> = when (kind) {
-    Kind.EXPENSE -> usual.expense
-    Kind.INCOME -> usual.income
-    Kind.TRANSFER -> if (part == Part.FROM) usual.transferFrom else usual.transferTo
-}.filter { it !in used }.mapNotNull { optionOf(it, groups) }.take(USUAL_SHOWN)

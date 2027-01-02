@@ -5,8 +5,6 @@ import re
 
 from playwright.sync_api import Page, expect
 
-from finode.clock import local_today
-
 from ..books import leg
 from .conftest import Api, expect_kind, new_entry, pick_kind
 
@@ -66,15 +64,9 @@ def test_the_kind_buttons_narrow_the_pickers(signed_in_page: Page, books):
     assert len(offered(page, "From")) == 5, "no kind offers every account"
 
 
-def test_an_expense_is_three_taps(signed_in_page: Page, books, api: Api):
-    """+, an account, Save (the owner's choice, 2027-01-02): the + asks nothing, and the usual accounts are a tap each."""
+def test_the_plus_opens_an_expense(signed_in_page: Page, books, api: Api):
+    """The + asks nothing (the owner's choice, 2027-01-02), and no account is chosen or offered ahead of the list."""
     page = signed_in_page
-    for _ in range(2):
-        api.post(
-            "/transactions/",
-            date=str(local_today()),
-            postings=[leg(books["food"], "debit", "5"), leg(books["card"], "credit", "5")],
-        )
     page.goto("/")
     new_entry(page)
     page.wait_for_url(re.compile(r"/transactions/new$"))
@@ -83,9 +75,8 @@ def test_an_expense_is_three_taps(signed_in_page: Page, books, api: Api):
     expect_kind(page, "Expense")
     expect(page.get_by_label("Amount", exact=True)).to_be_focused()
     page.keyboard.type("250")
-    usual = page.get_by_role("group", name="Usual accounts, From")
-    expect(usual.get_by_role("button")).to_have_text(["Visa", "Cash", "Checking"])
-    usual.get_by_role("button", name="Visa").click()
+    expect(side(page, "From")).to_contain_text("Account")
+    choose(page, "From", "Visa")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = [t for t in api.get("/transactions/") if t["postings"][0]["amount"] == "250.00"]
@@ -206,7 +197,7 @@ def test_a_payee_chip_fills_the_payee_only_and_closes_the_field(signed_in_page: 
     expect(page.get_by_label("Payee", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Add a payee")).to_have_count(0)
     expect(chips(page)).to_have_count(0)
-    expect(side(page, "From")).to_have_accessible_name("From: All accounts")  # still none chosen
+    expect(side(page, "From")).to_contain_text("Account")
 
 
 def test_the_chips_narrow_as_you_type(signed_in_page: Page, books, api: Api):
@@ -467,8 +458,8 @@ def tile(page: Page, title: str):
 def test_an_empty_row_is_words_only_and_a_chosen_one_has_its_icon(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    expect(side(page, "Category")).to_contain_text("Optional")
-    expect(side(page, "Category").locator("svg")).to_have_count(0)
+    expect(side(page, "From")).to_contain_text("Account")
+    expect(side(page, "From").locator("svg")).to_have_count(0)
     choose(page, "From", "Checking")
     expect(tile(page, "From")).to_have_attribute("data-icon", "banknote")
     choose(page, "Category", "Groceries")

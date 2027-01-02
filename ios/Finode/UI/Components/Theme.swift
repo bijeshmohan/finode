@@ -456,7 +456,7 @@ private func hex(_ value: UInt32) -> Color {
 /// tokens.css draws them, at the top of an entry's page (2026-12-26). It is the only place a kind's colour shows.
 struct KindDot: View {
     let kind: Kind
-    var size: CGFloat = 24
+    let size: CGFloat
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {

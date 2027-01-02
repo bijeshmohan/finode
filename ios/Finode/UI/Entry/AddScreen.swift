@@ -244,7 +244,7 @@ private struct EntryEditor: View {
     /// Apple's parts: a sheet with Close and ✓ at the top, and under them the switch for the kind (2027-01-02; under the
     /// bar as in Calendar's New Event, since Apple keeps it out of a toolbar); the amount large, with + Payee right under
     /// it; then the system's grouped list of labelled rows. What the entry does not say yet waits in the bar at the
-    /// bottom. The number pad shows only while an amount is typed, and above it then the accounts usually chosen.
+    /// bottom, which rides above the keyboard. The number pad shows only while an amount is typed.
     private var page: some View {
         ScrollViewReader { scroll in
             List {
@@ -293,15 +293,14 @@ private struct EntryEditor: View {
         .animation(.snappy(duration: 0.25), value: dating)
         .animation(.snappy(duration: 0.25), value: outside)
         .toolbar { bar }
-        // Above the keyboard stands what comes next: the accounts usually chosen until one is, then the tools and Done.
+        // Its tools ride above the keyboard then, with Next or Done.
         .toolbarVisibility(writing == nil ? .automatic : .hidden, for: .bottomBar)
         .keyboardBar(writing != nil) {
+            tools
+            Spacer()
             if writing == "amount", let open = openAccount {
-                UsualAccountsBar(usual: usualOn(kind, open, form.usualAccounts, used: (card.from + card.to).map(\.choice), groups), groups: groups,
-                                 onPick: { card.choose($0, open, row: nil) }, onAll: { pick(open, nil) })
+                Button("Next") { pick(open, nil) }.accessibilityHint("Choose the account")
             } else {
-                tools
-                Spacer()
                 Button("Done") { writing = nil }
             }
         }
@@ -364,7 +363,7 @@ private struct EntryEditor: View {
 
     private var canOutside: Bool { laid.contact && !isShared }
 
-    /// The first account still to choose: whose usual ones are offered while the amount is typed.
+    /// The first account still to choose: where Next goes from the amount.
     private var openAccount: Part? { [Part.from, .to].first { $0 != categoryPart(kind) && card[$0].isEmpty } }
 
     /// The number pad and the keyboard are only for what is being typed: anything else puts them away.

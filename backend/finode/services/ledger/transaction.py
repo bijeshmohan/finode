@@ -870,28 +870,6 @@ class TransactionService:
             )
         return found
 
-    def account_uses(self, first: date, last: date) -> dict[str, dict[UUID, tuple[int, date]]]:
-        """How often each account with a type was used in a period, and the last day, by what it did there: paid an
-        `expense`, took in an `income`, or gave (`transfer_from`) or got (`transfer_to`) a transfer's money."""
-        accounts = {a.id: a for a in self.ar.list()}
-        entries: dict[UUID, builtins.list[tuple[date, UUID, PostingSide]]] = {}
-        for transaction_id, day, account_id, side in self.tr.sides_between(first, last):
-            entries.setdefault(transaction_id, []).append((day, account_id, side))
-        uses: dict[str, dict[UUID, tuple[int, date]]] = {}
-        for lines in entries.values():
-            roots = {(AccountService.root_name(accounts[a], accounts), side) for _, a, side in lines}
-            if all(accounts[a].type is not None for _, a, _ in lines):
-                paid, got = "transfer_from", "transfer_to"
-            else:
-                paid = "expense" if ("Expenses", PostingSide.DEBIT) in roots else ""
-                got = "income" if ("Income", PostingSide.CREDIT) in roots else ""
-            for day, account_id, side in lines:
-                did = paid if side == PostingSide.CREDIT else got
-                if did and accounts[account_id].type is not None:
-                    count, latest = uses.setdefault(did, {}).get(account_id, (0, day))
-                    uses[did][account_id] = (count + 1, max(latest, day))
-        return uses
-
     def payees(self) -> builtins.list[tuple[str, int]]:
         """Who you have paid or been paid by, most used first, for the transactions filter."""
         return self.tr.payees()
