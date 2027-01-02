@@ -1,5 +1,5 @@
 // What each kind of entry offers on each side and what the sides are called: an expense is paid from an
-// account and spent on a category, income is earned from a category and paid into an account, a transfer moves between
+// account and spent on a category, income is earned from a category and paid into an account (both say Account), a transfer moves between
 // accounts and contacts, and "other" (the chosen kind tapped again) offers everything.
 import type { PickGroup } from "./queries";
 
@@ -16,12 +16,12 @@ const CATEGORIES = ["Expenses", "Income"];
 
 export const KINDS: Record<Kind, Record<Side, { roots: string[] | null; title: string }>> = {
   expense: {
-    credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "From" },
+    credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Account" },
     debit: { roots: ["Expenses"], title: "Category" },
   },
   income: {
     credit: { roots: ["Income"], title: "Category" },
-    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Into" },
+    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS], title: "Account" },
   },
   transfer: {
     credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "Contacts"], title: "From" },

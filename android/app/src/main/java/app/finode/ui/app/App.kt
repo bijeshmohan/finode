@@ -3,7 +3,6 @@ package app.finode.ui.app
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -41,7 +40,6 @@ import app.finode.data.api.ProfileRead
 import app.finode.data.api.SessionRead
 import app.finode.data.api.savedCopy
 import app.finode.data.books.unsent
-import app.finode.entry.Kind
 import app.finode.lock.AppLock
 import app.finode.money.groupingFor
 import app.finode.ui.accounts.AccountScreen
@@ -55,7 +53,7 @@ import app.finode.ui.components.LoadError
 import app.finode.ui.components.LocalMenu
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.Open
-import app.finode.ui.entry.AddMenu
+import app.finode.ui.entry.AddButton
 import app.finode.ui.entry.AddScreen
 import app.finode.ui.envelopes.EnvelopeScreen
 import app.finode.ui.envelopes.EnvelopesScreen
@@ -156,8 +154,8 @@ fun App(api: Api) {
     Tabs(api, ready, who, signedIn) { attempt++ }
 }
 
-/** The Add page, from an empty page's button: on Expense, as holding the + does. */
-val RECORD = "new/${Kind.EXPENSE.name}"
+/** The Add page: a new entry, which starts as an expense. */
+const val RECORD = "add"
 
 private data class Who(val email: String?)
 
@@ -177,12 +175,12 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
-    // The + asks which kind first (AddMenu); the pick opens the Add page, full screen in that kind's colour.
-    // Closing or saving it comes back to the tab.
-    val startAdd: (Kind) -> Unit = { kind -> stack = "new/${kind.name}" }
+    // The + opens the Add page, full screen, as an expense (the owner's choice, 2027-01-02). Closing or saving it comes
+    // back to the tab.
+    val startAdd: () -> Unit = { stack = RECORD }
     val pageRoute = (page ?: "").substringBefore("/")
     // Add and Edit fill the screen: no navigation bar and no + over them.
-    val bare = pageRoute == "new" || pageRoute == "add" || pageRoute == "edit"
+    val bare = pageRoute == "add" || pageRoute == "edit"
 
     // The home screen widgets follow the books: read again at the start and after every change.
     val context = LocalContext.current
@@ -197,7 +195,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
     val shortcut by Shortcuts.pending.collectAsState()
     LaunchedEffect(shortcut) {
         when (shortcut) {
-            "add" -> startAdd(Kind.EXPENSE) // the long-press shortcut goes straight to Expense, as holding + does
+            "add" -> startAdd()
             "budgets" -> { stack = ""; tab = Tab.BUDGETS }
             "transactions" -> { stack = ""; tab = Tab.TRANSACTIONS }
             else -> return@LaunchedEffect
@@ -286,10 +284,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
         topBar = { if (barred) StuckBar(stuck.size) { deciding = true } },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (pageRoute !in ALONE && !bare) {
-                // The menu keeps its own 16dp to the screen's edges, which the slot has too.
-                key(stack, tab) { AddMenu(Modifier.offset(x = 16.dp, y = 16.dp), onPick = startAdd) }
-            }
+            if (pageRoute !in ALONE && !bare) AddButton(startAdd)
         },
         bottomBar = {
             if (!bare) Column {
@@ -353,9 +348,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
                 }
                 "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id, done = done)
                 "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open) { saved("Deleted") } }
-                // The pick from the + menu.
-                "new" -> AddScreen(api, books, full, onBack = back, startKind = Kind.valueOf(id), onSaved = saved)
-                // A new entry started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
+                // A new entry: from the +, or started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
                 "add" -> AddScreen(api, books, full, ask = askOf(id), onBack = back, open = open, onSaved = saved)
                 "edit" -> AddScreen(api, books, full, editId = id, onBack = back, open = open, onSaved = saved)
                 "account" -> AccountScreen(api, books, id, changes, modifier, open, back, done)

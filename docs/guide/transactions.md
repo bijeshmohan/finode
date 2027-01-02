@@ -6,14 +6,15 @@ A transaction is money moving from one or more places to one or more places. Eve
 
 Tap **+** (phone) or **New transaction** (wide screen).
 
-1. **Kind**: choose **Expense**, **Income** or **Transfer**. Tap its name at the top of the page to change it.
+1. **Kind**: it starts as an **Expense**. For money that came in or moved between your own accounts, tap **Income** or **Transfer** at the top.
 2. **Amount**: type it; a number pad opens by itself on a phone. Amounts are grouped as you type (1,24,500 for rupees).
-3. **The rows** under it are the things to choose. Only the account is needed:
-   - Expense: **From**, the account or card you paid with, then a **Category** and an **Envelope**.
-   - Income: **Into**, the account it came into, then a **Category** (such as Salary). It goes to **Unallocated**; tap that to give it back to an envelope instead, for a refund.
+3. **Payee**, **Date** and **Split** (who shares it) are in the first card, if you want them.
+4. **The cards** under it say where the money went. Only the account is needed:
+   - Expense: **Account**, the account or card you paid with, then a **Category** and an **Envelope**.
+   - Income: **Account**, the account it came into, then a **Category** (such as Salary). It goes to **Unallocated**; tap that to give it back to an envelope instead, for a refund.
    - Transfer: **From** and **To** your own accounts (including paying a card or a loan). An **Envelope** row appears only when the money leaves or enters your budget, such as a SIP or an EMI.
-4. **+ Payee**, under the amount, and the **Date**, in the card under the rows, if you want them. Tags and a note wait under that card (in a small bar at the bottom of the phone apps); swapping the two accounts of a transfer is behind **…** there. What you add becomes a row; tap it to change it.
-5. **Save** (✓ at the top right on an iPhone). To enter a similar one next, open the saved entry and tap **Repeat**.
+5. **A note** and **Tags** have a card each. Swapping the two accounts of a transfer is behind **…** at the top.
+6. **Save** (✓ at the top right on an iPhone). To enter a similar one next, open the saved entry and tap **Repeat**.
 
 Category and envelope are optional: what you leave out waits under **To sort** on Envelopes. Choosing a category never chooses an envelope for you.
 
@@ -33,9 +34,9 @@ Some cards bill an entry in a later statement than its date (for example a tax l
 
 ### Tags
 
-A tag is a label on an entry (`goa-trip`, `reimbursable`, `emi`), apart from its note. On the Add page, tap **Tags** (**#** in the phone apps): one row of tags opens: the tags you usually use with this payee come first, then your most recent ones. Tap a tag to put it on (it turns solid with a tick) and tap it again to take it off. The search button at the start of the row turns it into a field: type to find a tag, or tap **Create** to make a new one. A tag is lower-case letters, digits and hyphens, up to 30: it starts with a letter, doesn't end with a hyphen and never has two hyphens together (a space you type becomes a hyphen). If a name breaks a rule, the row says why. An entry can have up to 10 tags. A `#` you type in the note is just text.
+A tag is a label on an entry (`goa-trip`, `reimbursable`, `emi`), apart from its note. On the Add page, tap **Tags**: one row of tags opens: the tags you usually use with this payee come first, then your most recent ones. Tap a tag to put it on (it turns solid with a tick) and tap it again to take it off. The search button at the start of the row turns it into a field: type to find a tag, or tap **Create** to make a new one. A tag is lower-case letters, digits and hyphens, up to 30: it starts with a letter, doesn't end with a hyphen and never has two hyphens together (a space you type becomes a hyphen). If a name breaks a rule, the row says why. An entry can have up to 10 tags. A `#` you type in the note is just text.
 
-In the app: a row shows the note but not the tags. The details sheet and the edit form show them: the sheet has a **Tags** row; tap a tag to see that month's entries that carry it. The **Filter** sheet has a **Tag** row that opens a searchable list of your tags (how many entries, the last day, and what they come to when they all go one way); with a tag chosen, the line under the title adds up what the entries came to ("12 transactions · 43,200.00 spent"), and the ✕ removes the filter. The **Tags** page (a tab on the web, under **≡** in the phone apps) lists all your tags: tap one to **rename** it (a misspelling is fixed once, for every entry), **merge** it into another tag, or **delete** it (the entries stay, only the label goes). In the phone apps you can also do this from a tag's own page, in its **…** menu. A tag that no entry carries any more disappears by itself.
+In the app: a row shows the note but not the tags. The details sheet and the edit form show them: the sheet has a **Tags** card; tap a tag to see that month's entries that carry it. The **Filter** sheet has a **Tag** row that opens a searchable list of your tags (how many entries, the last day, and what they come to when they all go one way); with a tag chosen, the line under the title adds up what the entries came to ("12 transactions · 43,200.00 spent"), and the ✕ removes the filter. The **Tags** page (a tab on the web, under **≡** in the phone apps) lists all your tags: tap one to **rename** it (a misspelling is fixed once, for every entry), **merge** it into another tag, or **delete** it (the entries stay, only the label goes). In the phone apps you can also do this from a tag's own page, in its **…** menu. A tag that no entry carries any more disappears by itself.
 
 ### Where an entry came from
 
@@ -47,7 +48,7 @@ Open a transaction, tap **…** and **Repeat** to start a new one pre-filled wit
 
 ### Related entries
 
-A refund, a reversal or a cash-back belongs with the purchase it follows. Open the original, tap **…** and **Related**: a new, empty entry opens with a "Related to…" line under the payee, and you fill it in as usual. On the web you can also tap **…** and **Related entry** and pick one from a searchable list, which is how to link something you have already recorded (tap the line to take the link off, on a new entry or when editing).
+A refund, a reversal or a cash-back belongs with the purchase it follows. Open the original, tap **…** and **Related**: a new, empty entry opens with the original in a **Related** card, and you fill it in as usual. On the web you can also tap **…** and **Related entry** and pick one from a searchable list, which is how to link something you have already recorded (tap it to take the link off, on a new entry or when editing).
 
 In the lists the linked entry (the refund) carries a small grey pill after its payee with a link glyph and the original's date and amount; tap the pill to open the original, tap the row to open the refund itself. The original has no marker. Both entries show the link in their details sheet: the new one says "Related to" the original, the original lists what is related to it, and tapping either opens the other. A link is only a link: it changes no amounts, balances or budget, and deleting the original simply drops it.
 

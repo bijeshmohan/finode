@@ -42,7 +42,7 @@ async function open(answers: Answers = {}) {
 
 async function saveExpense() {
   await userEvent.type(screen.getByLabelText("Amount"), "30");
-  await userEvent.click(screen.getByRole("button", { name: /^From/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Account/ }));
   await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));
   await userEvent.click(screen.getByRole("button", { name: /^Category/ }));
   await userEvent.click(await screen.findByRole("button", { name: /Food/ }));
@@ -59,7 +59,7 @@ async function sent(fetch: Awaited<ReturnType<typeof open>>["fetch"]) {
 }
 
 describe("the payee", () => {
-  it("takes no room until it is asked for, and none when left empty", async () => {
+  it("is a row that turns into its field when tapped, and back when left empty", async () => {
     await open();
     expect(screen.queryByLabelText("Payee")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add a payee" }));
@@ -77,13 +77,13 @@ describe("the payee", () => {
     expect(chips).toHaveTextContent("Swiggy Instamart");
     expect(chips).not.toHaveTextContent(/^Swiggy$/);
     await userEvent.click(screen.getByRole("button", { name: "Swiggy Instamart" }));
-    // The name stands under the amount, the field and the button are gone; a tap on it opens the field again.
+    // The row says the name; a tap on it opens the field again.
     expect(screen.queryByLabelText("Payee")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add a payee" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Payee: Swiggy Instamart" }));
     expect(screen.getByLabelText("Payee")).toHaveValue("Swiggy Instamart");
     await userEvent.type(screen.getByLabelText("Payee"), "{Enter}");
-    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Account");
+    expect(screen.getByRole("button", { name: /^Account/ })).toHaveTextContent("Choose");
   });
 
   it("after an @, a contact is named on the entry and sent with it", async () => {
@@ -132,11 +132,10 @@ describe("a related entry", () => {
 describe("the note and its tags", () => {
   it("tags picked in the row and made in its search are sent; a # in the note stays text", async () => {
     const { fetch } = await open();
-    await fromMenu("Note");
     await userEvent.type(screen.getByLabelText("Note"), "lunch #work{Enter}");
     expect(screen.getByLabelText("Note")).toHaveValue("lunch #work");
     expect(screen.queryByRole("group", { name: "Tags" })).not.toBeInTheDocument();
-    await fromMenu("Tags");
+    await userEvent.click(screen.getByRole("button", { name: "Add tags" }));
     await userEvent.click(await screen.findByRole("button", { name: "goa-trip" }));
     expect(screen.getByRole("button", { name: "goa-trip" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "Find or add a tag" }));
@@ -193,7 +192,7 @@ describe("changing the day", () => {
 
   it("a line posted on another day goes back to the entry's when its day is cleared", async () => {
     const { fetch } = await open();
-    await userEvent.click(screen.getByRole("button", { name: /^From/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Account/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));
     await fromMenu("Posting day");
     const day = await screen.findByLabelText(/Bank/, { selector: "input" });
@@ -246,7 +245,7 @@ describe("finding the related entry", () => {
 describe("the tags' keyboard", () => {
   const field = () => screen.getByLabelText("Find or create a tag");
   async function search() {
-    await fromMenu("Tags");
+    await userEvent.click(screen.getByRole("button", { name: "Add tags" }));
     await userEvent.click(await screen.findByRole("button", { name: "Find or add a tag" }));
   }
 

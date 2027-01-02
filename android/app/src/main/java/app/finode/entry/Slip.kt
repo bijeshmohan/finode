@@ -8,8 +8,8 @@ import app.finode.money.shortDate
 import app.finode.money.signOf
 import app.finode.money.signOfKind
 
-// Everything about one entry on a single slip (2026-12-23, the owner's pick, direction A of project files
-// transaction-page/): a group per fact with a quiet label at the left. What each row says is worked out here, as the
+// Everything about one entry, in the cards of related rows that it is recorded in (2027-01-02, project files
+// transaction-page/cards/): a group per fact with a quiet label at the left. What each row says is worked out here, as the
 // web's Slip.tsx and iOS's Slip.swift do; ui/transactions/Slip.kt draws it.
 
 /** What leads a row. */
@@ -44,7 +44,10 @@ data class SlipItem(
     val goal: SlipGoal? = null,
 )
 
-data class SlipGroup(val label: String, val items: List<SlipItem>)
+/** The card a group stands in: under the entry's first line, with the accounts, or one of its own. */
+enum class SlipPlace { TOP, ACCOUNTS, ENVELOPE, RELATED }
+
+data class SlipGroup(val label: String, val items: List<SlipItem>, val place: SlipPlace)
 
 /** From this many rows the slip draws them closer together, so a long entry still fits the screen. */
 const val LONG_SLIP = 13
@@ -111,7 +114,7 @@ private fun envelopeItems(d: TransactionDetails, money: (String) -> String): Lis
     }
 }
 
-/** The slip's groups in their order. [money] writes an amount with its currency. */
+/** The slip's groups, card by card in their order; the note and the tags stand between the last two. [money] writes an amount with its currency. */
 fun slipGroups(d: TransactionDetails, today: String, money: (String) -> String): List<SlipGroup> {
     val kind = d.row.kind
     // A line without an account is a category's or what waits for one: the Category group says those.
@@ -149,14 +152,16 @@ fun slipGroups(d: TransactionDetails, today: String, money: (String) -> String):
         val whole = money(only.amount.orEmpty().removePrefix("-")) == money(d.row.amount)
         return listOf(if (whole) only.copy(amount = null) else only)
     }
-    val accounts = listOf(SlipGroup("From", needed(fromItems)), SlipGroup(if (kind == "income") "Into" else "To", needed(toItems)))
-    // Money in reads the other way round: where it went first, then where it came from.
-    val groups = (if (kind == "income") accounts.reversed() else accounts) + listOf(
-        SlipGroup("Category", needed(categoryItems(d))),
-        SlipGroup("Envelope", needed(envelopeItems(d, money))),
-        SlipGroup("With", with),
-        SlipGroup("Related", related),
-    )
+    // An expense's and an income's own account comes first; a transfer reads From, then To.
+    val paid = SlipGroup(if (kind == "expense") "Account" else "From", needed(fromItems), SlipPlace.ACCOUNTS)
+    val reached = SlipGroup(if (kind == "income") "Account" else "To", needed(toItems), SlipPlace.ACCOUNTS)
+    val groups = listOf(SlipGroup("Split", with, SlipPlace.TOP)) +
+        (if (kind == "income") listOf(reached, paid) else listOf(paid, reached)) +
+        listOf(
+            SlipGroup("Category", needed(categoryItems(d)), SlipPlace.ACCOUNTS),
+            SlipGroup("Envelope", needed(envelopeItems(d, money)), SlipPlace.ENVELOPE),
+            SlipGroup("Related", related, SlipPlace.RELATED),
+        )
     return groups.filter { it.items.isNotEmpty() }
         .map { group -> group.copy(items = group.items.map { it.copy(amount = it.amount?.removePrefix("-")) }) }
 }

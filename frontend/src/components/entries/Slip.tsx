@@ -1,7 +1,7 @@
-// Everything about one entry on a single slip (2026-12-23, the owner's pick, direction A of project files
-// transaction-page/): one line with its kind's mark, the payee over the day and the figure (2026-12-26, direction C
-// of transaction-page/top/), then a group per fact with a quiet label at the left: the accounts, Category, Envelope,
-// With, Related, Tags, Note, who added it. A row says an amount only where it is not simply the whole.
+// Everything about one entry, in the cards of related rows that it is recorded in (2027-01-02, project files
+// transaction-page/cards/): its first line (the kind's mark, the payee over the day and the figure) with who shares it
+// (Split); the accounts and the category; the envelopes; the note; the tags; a related entry. A card shows only when it
+// has something to say, a row an amount only where it is not simply the whole.
 // Category and Envelope open their split editor when tapped; what is missing there says so and offers Choose.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -12,7 +12,7 @@ import { useToday } from "../../hooks/session";
 import { CategoryIcon, IconTile, iconTint } from "../CategoryIcon";
 import { Figure } from "../Figure";
 import { Icon } from "../Icon";
-import { type EntryKind, KIND_NAMES, KindDot } from "../KindSheet";
+import { type EntryKind, KIND_NAMES, KindDot } from "../KindDot";
 import { SignedAmount } from "../SignedAmount";
 import { dateChip, shortDate } from "../../lib/dates";
 import type { Sign } from "../../lib/money";
@@ -135,12 +135,43 @@ function ItemRow({ item, withAmount }: { item: Item; withAmount: boolean }) {
   return <div className={styles.row}>{inside}</div>;
 }
 
+interface GroupOfRows {
+  label: string;
+  items: Item[];
+  /** Every row says its amount, also a single one. */
+  always?: boolean;
+  /** A quiet line under the rows. */
+  reason?: string | null | undefined;
+}
+
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className={styles.group} aria-label={label}>
       <h3 className={styles.label}>{label}</h3>
       <div className={styles.rows}>{children}</div>
     </section>
+  );
+}
+
+/** A card of related rows; nothing at all when none of them has anything to say. */
+function Card({ groups, whole }: { groups: GroupOfRows[]; whole: string }) {
+  const said = groups.filter((group) => group.items.length > 0);
+  if (said.length === 0) return null;
+  return (
+    <div className={styles.card}>
+      {said.map(({ label, items, always = false, reason }) => (
+        <Group key={label} label={label}>
+          {items.map((item) => (
+            <ItemRow
+              key={item.key}
+              item={item}
+              withAmount={always || items.length > 1 || !sameAmount(size(item.amount), size(whole))}
+            />
+          ))}
+          {reason && <p className={styles.reason}>{reason}</p>}
+        </Group>
+      ))}
+    </div>
   );
 }
 
@@ -237,71 +268,73 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
     },
   }));
 
-  const groups: { label: string; items: Item[]; always?: boolean }[] = [
-    { label: "From", items: accounts(from) },
-    { label: row.kind === "income" ? "Into" : "To", items: accounts(to) },
-    { label: "Category", items: category },
-    { label: "Envelope", items: envelope },
-    {
-      label: "With",
-      items: [
-        ...contacts.map((p) => ({
-          key: p.contact_id,
-          icon: tile("user"),
-          name: p.name,
-          sub: standing(p, today, money),
-          amount: p.share,
-          to: `/contacts/${p.contact_id}`,
-        })),
-        ...alongside.map((line) => accountItem(line, today)),
-      ],
-      always: true,
-    },
-    { label: "Related", items: related, always: true },
-  ].filter((group) => group.items.length > 0);
-  // Money in reads the other way round: where it went first, then where it came from.
-  if (row.kind === "income") groups.sort((a, b) => Number(b.label === "Into") - Number(a.label === "Into"));
+  const sharers: Item[] = [
+    ...contacts.map((p) => ({
+      key: p.contact_id,
+      icon: tile("user"),
+      name: p.name,
+      sub: standing(p, today, money),
+      amount: p.share,
+      to: `/contacts/${p.contact_id}`,
+    })),
+    ...alongside.map((line) => accountItem(line, today)),
+  ];
+  // An expense's and an income's own account comes first; a transfer reads From, then To.
+  const paid: GroupOfRows = { label: row.kind === "expense" ? "Account" : "From", items: accounts(from) };
+  const reached: GroupOfRows = { label: row.kind === "income" ? "Account" : "To", items: accounts(to) };
+  const where: GroupOfRows[] = [
+    ...(row.kind === "income" ? [reached, paid] : [paid, reached]),
+    { label: "Category", items: category, reason: c.editable ? null : c.reason },
+  ];
+  const envelopes: GroupOfRows = { label: "Envelope", items: envelope };
+  const relatives: GroupOfRows = { label: "Related", items: related, always: true };
 
-  const rowCount = groups.reduce((n, group) => n + group.items.length, 0) + (d.tags.length > 0 ? 1 : 0);
+  const rowCount =
+    [...where, envelopes, relatives].reduce((n, group) => n + group.items.length, sharers.length) +
+    (d.tags.length > 0 ? 1 : 0);
   const kind: EntryKind = row.kind === "expense" || row.kind === "income" ? row.kind : "transfer";
 
   return (
-    <div className={styles.slip} data-long={rowCount >= LONG ? "" : undefined}>
+    <div className={styles.slip} data-cards="" data-long={rowCount >= LONG ? "" : undefined}>
       <div className={styles.bar}>{actions}</div>
-      <div className={styles.head}>
-        <div className={styles.who}>
-          <KindDot kind={kind} />
-          <div>
-            <h2 className={styles.title} title={row.title}>
-              {row.title}
-            </h2>
-            <p className={styles.day}>
-              <span className="sr-only">{KIND_NAMES[kind]}, </span>
-              {dateChip(row.date, today)}
+      <div className={styles.card}>
+        <div className={styles.head}>
+          <div className={styles.who}>
+            <KindDot kind={kind} />
+            <div>
+              <h2 className={styles.title} title={row.title}>
+                {row.title}
+              </h2>
+              <p className={styles.day}>
+                <span className="sr-only">{KIND_NAMES[kind]}, </span>
+                {dateChip(row.date, today)}
+              </p>
+            </div>
+          </div>
+          <div className={styles.sum}>
+            <p className={row.kind === "income" ? `${styles.figure} ${styles.income}` : styles.figure}>
+              <Figure value={row.amount} sign={SIGNS[row.kind] ?? ""} />
             </p>
+            {d.shared_with && <p className={styles.share}>Your share {cash(d.shared_with.your_share, "")}</p>}
           </div>
         </div>
-        <div className={styles.sum}>
-          <p className={row.kind === "income" ? `${styles.figure} ${styles.income}` : styles.figure}>
-            <Figure value={row.amount} sign={SIGNS[row.kind] ?? ""} />
-          </p>
-          {d.shared_with && <p className={styles.share}>Your share {cash(d.shared_with.your_share, "")}</p>}
-        </div>
-      </div>
-      <div className={styles.groups}>
-        {groups.map(({ label, items, always = false }) => (
-          <Group key={label} label={label}>
-            {items.map((item) => (
-              <ItemRow
-                key={item.key}
-                item={item}
-                withAmount={always || items.length > 1 || !sameAmount(size(item.amount), size(row.amount))}
-              />
+        {sharers.length > 0 && (
+          <Group label="Split">
+            {sharers.map((item) => (
+              <ItemRow key={item.key} item={item} withAmount />
             ))}
-            {label === "Category" && !c.editable && c.reason && <p className={styles.reason}>{c.reason}</p>}
           </Group>
-        ))}
-        {d.tags.length > 0 && (
+        )}
+      </div>
+      <Card groups={where} whole={row.amount} />
+      <Card groups={[envelopes]} whole={row.amount} />
+      {d.comment && (
+        <section className={styles.card} aria-label="Note">
+          <p className={styles.text}>{d.comment}</p>
+        </section>
+      )}
+      {d.tags.length > 0 && (
+        <div className={styles.card}>
           <Group label="Tags">
             <div className={styles.tags}>
               {d.tags.map((tag) => (
@@ -311,13 +344,9 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
               ))}
             </div>
           </Group>
-        )}
-        {d.comment && (
-          <Group label="Note">
-            <p className={styles.text}>{d.comment}</p>
-          </Group>
-        )}
-      </div>
+        </div>
+      )}
+      <Card groups={[relatives]} whole={row.amount} />
     </div>
   );
 }

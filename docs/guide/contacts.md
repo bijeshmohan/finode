@@ -38,16 +38,16 @@ An entry you already recorded can become a loan too: open it, choose **Transfer*
 
 ## A gift
 
-A gift to or from a contact is an ordinary expense or income. Tap **+ Payee**, type **@** and choose the contact: the entry is saved in their **Activity** as a gift and nothing is owed. Type over the name, or tap the cross, to take them off again. It can be edited and deleted like any other entry.
+A gift to or from a contact is an ordinary expense or income. Tap **Payee**, type **@** and choose the contact: the entry is saved in their **Activity** as a gift and nothing is owed. Type over the name, or tap the cross, to take them off again. It can be edited and deleted like any other entry.
 
 ## Share an expense or an income
 
-**With**, on an expense or an income, says who shares it. It reads *Just me* until you choose contacts. In the phone apps you can add a new contact from the same list.
+**Split**, on an expense or an income, says who shares it. It reads *Just me* until you choose contacts. In the phone apps you can add a new contact from the same list.
 
-  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **With** and tick the contacts who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each contact takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page, the **With** rows say who owes what; tap one to change it. The categories and envelopes you choose cover only your share. If you had filled them in for the whole bill, finode scales them to your share and says so; take the contacts off again and your own amounts come back.
+  - **Expense:** a bill you paid and share. Type the amount, choose the account you paid from (or several), then tap **Split** and tick the contacts who share it. You are always in it. Choose **Equally**, **Amounts**, **%** or **Shares**; for the last three, a box next to each contact takes their amount, percentage or weight. Two lines at the bottom say your share, the only part your budget sees, and what the others owe you. Back on the page, the **Split** rows say who owes what; tap one to change it. The categories and envelopes you choose cover only your share. If you had filled them in for the whole bill, finode scales them to your share and says so; take the contacts off again and your own amounts come back.
   - **Income:** money that came in, part of it not yours (rent you collect for a co-owner). Choose the category it is earned under and the account it was paid into, tap **Add contacts** to choose them, and type each contact's part in the box next to their name. Only the rest is your income; the parts you hold for contacts are money you owe them. If someone else received some of it for you, open **Someone else received some of it for you**: they now owe you that amount. A contact is on one side only.
 
-A transfer has no With row of this kind: contacts are simply listed with your accounts on it (see above).
+A transfer has no Split row: contacts are simply listed with your accounts on it (see above).
 
 A shared bill or income can be changed later: open it, tap **Edit**, change it and save. It keeps its date, tags and related link. None of this works once a share has been paid back. **Expense** on a contact's page opens the same screen with that contact ticked.
 
@@ -62,7 +62,7 @@ The sheet divides the amount like this:
 
 The accounts you paid from must add up to the bill. Pennies that don't divide evenly go to the first people, so the shares always add up exactly.
 
-The entry's page shows your share and, under **With**, who still owes you. **Category** and **Envelope** there split only your share: tap either one to change it.
+The entry's page shows your share and, under **Split**, who still owes you. **Category** and **Envelope** there split only your share: tap either one to change it.
 
 If a friend paid the bill, record nothing that day. When you pay them back, record that as an ordinary expense.
 

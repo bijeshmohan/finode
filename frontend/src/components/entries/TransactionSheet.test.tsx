@@ -55,7 +55,7 @@ describe("TransactionSheet", () => {
       ],
     });
     expect(await screen.findByText(/^Your share .*1,000$/)).toBeInTheDocument();
-    const contacts = screen.getByRole("region", { name: "With" });
+    const contacts = screen.getByRole("region", { name: "Split" });
     expect(within(contacts).getByRole("link", { name: /^Asha\s*owes you/ })).toHaveAttribute("href", "/contacts/a");
     expect(within(contacts).getByRole("link", { name: /Ravi/ })).toHaveTextContent(/paid 10 Nov/);
   });
@@ -92,7 +92,7 @@ describe("TransactionSheet", () => {
     expect(await screen.findByRole("heading", { name: "DMart" })).toBeInTheDocument();
     expect(screen.getByText("Today, 13 Nov")).toBeInTheDocument();
     expect(screen.getByText("Expense,")).toBeInTheDocument();
-    const from = screen.getByRole("region", { name: "From" });
+    const from = screen.getByRole("region", { name: "Account" });
     expect(within(from).getByRole("link")).toHaveTextContent(/^HDFCon 20 Nov$/);
     const category = screen.getByRole("region", { name: "Category" });
     expect(within(category).getByRole("button", { name: /^Food/ })).toHaveTextContent(/^Food\D*70$/);
@@ -114,7 +114,7 @@ describe("TransactionSheet", () => {
         }),
       ],
     });
-    expect(await screen.findByRole("region", { name: "Into" })).toHaveTextContent("HDFC");
+    expect(await screen.findByRole("region", { name: "Account" })).toHaveTextContent("HDFC");
     expect(screen.getByRole("region", { name: "Envelope" })).toHaveTextContent(/Unallocated$/);
     expect(screen.queryByText("Choose")).not.toBeInTheDocument();
   });

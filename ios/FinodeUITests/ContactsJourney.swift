@@ -76,10 +76,10 @@ final class ContactsJourney: Journey {
         try await household()
         with("Asha")
         tap("Lend")
-        turn("Inside budget") // from a contact's page it starts outside
         type("Amount", "1000")
         tap("From: Account")
         tap("HDFC", part: true)
+        turn("Inside budget") // from a contact's page it starts outside; while an amount is typed its keys lie over this
         tap("Save")
         shows("Asha owes you", part: true)
         tap("Settle")
@@ -146,7 +146,7 @@ final class ContactsJourney: Journey {
         shows("You owe ₹50 inside the budget", part: true)
         tap("Lend or borrow", "Lend", "Close")
         tap("Settle outside")
-        shows("Kind: Transfer")
+        chosen("Transfer")
         type("Amount", "500")
         tap("To: Account")
         tap("HDFC", part: true)
@@ -182,7 +182,7 @@ final class ContactsJourney: Journey {
         tap("Lend", "Close")
         tap("Borrow", "Close")
         tap("Expense")
-        shows("With Asha", part: true)
+        shows("Split with Asha", part: true)
         tap("Close")
     }
 }

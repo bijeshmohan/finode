@@ -349,8 +349,16 @@ class Journey: XCTestCase {
     /// Opens the form of a kind from the +.
     func add(_ kind: String) {
         tap("Add")
-        tap(kind)
-        shows("Kind: \(kind)")
+        chosen("Expense")
+        if kind != "Expense" { tap(kind) }
+        chosen(kind)
+    }
+
+    /// A switch stands on that one.
+    func chosen(_ words: String, file: StaticString = #filePath, line: UInt = #line) {
+        let one = app.segmentedControls.buttons[words].firstMatch
+        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isSelected == true"), object: one)
+        if !broken, XCTWaiter().wait(for: [on], timeout: 8) != .completed { fail("“\(words)” is not chosen.", screen(), file, line) }
     }
 
     func same<Value: Equatable>(_ expected: Value, _ found: Value?, file: StaticString = #filePath, line: UInt = #line) {

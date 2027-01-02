@@ -59,10 +59,10 @@ Navigation is a bottom tab bar on phones (Envelopes, Accounts, Categories, Tags,
 
 The Add screen (`features/entry`, described in full in `reference/ui-pages.md`) is the most used and the most designed:
 
-- A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. A new entry starts there, on the device's own number pad, which shows only while an amount is typed. **+ Payee** sits right under it, and becomes the field, then the name.
-- The kind, **Expense**, **Income** or **Transfer**, is at the top with its small round mark, the only colour of its own on the page: a tap changes it. The kind only narrows the account pickers.
-- **Labelled rows** in one card: the accounts, the contacts of a shared bill, the category and the envelope. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
-- The **date** has a second card, and nothing optional takes room before it is used: a split, tags, a note and the rest wait in one quiet line (a floating toolbar on the phones), and become a row once said.
+- A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. A new entry starts there, on the device's own number pad, which shows only while an amount is typed.
+- The kind is a switch at the top, **Income · Expense · Transfer**; a new entry starts as an expense. The kind only narrows the account pickers.
+- **Labelled rows in cards, what belongs together in one**: payee, date and who shares it; the account with the category, or From with To; the envelope; the note; the tags. An entry's own page has the same cards. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
+- What few entries need (swapping a transfer's accounts, the day a card posts a line) is behind **…** at the top.
 - **Payee suggestions** only while typing, one row on any width.
 
 ## Amounts

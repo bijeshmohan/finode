@@ -23,7 +23,7 @@ def lend(api: Api, books: dict, who: dict, amount: str = "500") -> dict:
 
 
 def side(page: Page, title: str):
-    return page.locator("main").get_by_role("button", name=re.compile(f"^{title}"))
+    return page.locator("main").get_by_role("button", name=re.compile(rf"^{title}\b"))
 
 
 def choose(page: Page, title: str, label: str):

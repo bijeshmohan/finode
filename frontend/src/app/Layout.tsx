@@ -1,7 +1,7 @@
 // The frame of every signed-in screen: on phones a top bar and a tab bar with the "+" docked in the middle; from 60rem a
 // sidebar instead of the tab bar. The top bar's left side is the page's own (components/TopBar: its title or its back
 // link), its right side its own "…" menu, then the bell and Settings (your initial), all three the same round button; the name finode stays only in the sidebar.
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   Link,
   NavigationType,
@@ -14,7 +14,6 @@ import {
 } from "react-router";
 
 import { Icon, type IconName } from "../components/Icon";
-import { type EntryKind, KindSheet } from "../components/KindSheet";
 import { BarSlotProvider } from "../components/TopBar";
 import { TodoBell } from "../features/todo/TodoBell";
 import styles from "./Layout.module.css";
@@ -62,63 +61,15 @@ function isEntryPage(pathname: string): boolean {
   return /^\/transactions\/(new|[^/]+\/edit)\/?$/.test(pathname);
 }
 
-/** Where the + leads for a kind: its usual address with ?kind= added. */
-function withKind(url: string, kind: EntryKind): string {
-  return `${url}${url.includes("?") ? "&" : "?"}kind=${kind}`;
-}
-
-const HOLD_MS = 450;
-
-/** The "+": a tap asks which kind (KindSheet); holding it goes straight to an expense. */
+/** The "+": straight to a new entry, which starts as an expense; its page has the switch for the other kinds (the
+ * owner's choice, 2027-01-02). */
 function NewEntryButton({ className, children }: { className: string; children: ReactNode }) {
   const url = useNewEntryUrl();
   const navigate = useNavigate();
-  const [asking, setAsking] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const held = useRef(false);
-  const go = (kind: EntryKind) => void navigate(withKind(url, kind));
-  const stop = () => {
-    clearTimeout(timer.current);
-  };
   return (
-    <>
-      <button
-        type="button"
-        className={className}
-        aria-label="New transaction"
-        aria-haspopup="dialog"
-        onPointerDown={() => {
-          held.current = false;
-          stop();
-          timer.current = setTimeout(() => {
-            held.current = true;
-            go("expense");
-          }, HOLD_MS);
-        }}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
-        onContextMenu={(event) => {
-          event.preventDefault();
-        }}
-        onClick={() => {
-          if (held.current) {
-            held.current = false;
-            return;
-          }
-          setAsking(true);
-        }}
-      >
-        {children}
-      </button>
-      <KindSheet
-        open={asking}
-        onClose={() => {
-          setAsking(false);
-        }}
-        onPick={go}
-      />
-    </>
+    <button type="button" className={className} aria-label="New transaction" onClick={() => void navigate(url)}>
+      {children}
+    </button>
   );
 }
 

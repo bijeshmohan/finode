@@ -453,11 +453,10 @@ private func hex(_ value: UInt32) -> Color {
 }
 
 /// The round mark of each kind (2026-12-25, the owner's choice): Expense red, Income green, Transfer yellow, as the web's
-/// tokens.css draws them: on the record page, in its kind menu (2026-12-29) and at the top of an entry's page (2026-12-26). It is the only place a kind's
-/// colour shows: both pages keep the app's own colours.
+/// tokens.css draws them, at the top of an entry's page (2026-12-26). It is the only place a kind's colour shows.
 struct KindDot: View {
     let kind: Kind
-    var size: CGFloat = 24
+    let size: CGFloat
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -483,31 +482,12 @@ extension Kind {
         }
     }
 
-    /// The round mark for the system's menu, which takes a picture and no view: the symbol's own circle, in the mark's
-    /// colours. Drawn into a plain picture first: a menu paints a symbol in the text's colour, whatever colours it was
-    /// given (seen on the simulator, 2026-12-29).
-    func menuMark(_ scheme: ColorScheme) -> UIImage {
-        let (dot, ink) = colours(scheme)
-        let look = UIImage.SymbolConfiguration(textStyle: .body, scale: .large)
-            .applying(UIImage.SymbolConfiguration(paletteColors: [UIColor(ink), UIColor(dot)]))
-        guard let mark = UIImage(systemName: symbol + ".circle.fill", withConfiguration: look) else { return UIImage() }
-        return UIGraphicsImageRenderer(size: mark.size).image { _ in mark.draw(at: .zero) }.withRenderingMode(.alwaysOriginal)
-    }
-
-    /// The kind sheet's glyph and its line.
+    /// The round mark's arrow.
     var symbol: String {
         switch self {
         case .expense: "arrow.up.right"
         case .income: "arrow.down.left"
         case .transfer: "arrow.left.arrow.right"
-        }
-    }
-
-    var hint: String {
-        switch self {
-        case .expense: "Money going out"
-        case .income: "Money coming in"
-        case .transfer: "Money between your accounts"
         }
     }
 }

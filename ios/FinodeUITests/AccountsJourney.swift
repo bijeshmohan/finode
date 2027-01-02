@@ -153,7 +153,7 @@ final class AccountsJourney: Journey {
         tap("Record an expense")
         shows("Category: Fuel")
         type("Amount", "40")
-        tap("From: Account")
+        tap("Account: Choose")
         tap("HDFC", part: true)
         tap("Save")
         shows("₹40 spent", part: true)

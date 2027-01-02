@@ -43,7 +43,7 @@ class SlipTest {
         )
         assertEquals(
             listOf(
-                "From: HDFC on 24 Dec",
+                "Account: HDFC on 24 Dec",
                 "Category: Food [600.00]; Choose a category [400.00]",
                 "Envelope: Eating out ₹2,058.40 left [700.00]; Home ₹250 short [300.00]",
             ),
@@ -82,10 +82,33 @@ class SlipTest {
             categories = CategorySplit("expense", "600.00", "600.00", "0.00", listOf(CategoryPart("f", "Food", "utensils", amount = "600.00"))),
             sharedWith = shared,
         )
-        assertEquals(listOf("From: HDFC", "Category: Food [600.00]", "With: Asha owes you [400.00]"), said(bill))
+        assertEquals(listOf("Split: Asha owes you [400.00]", "Account: HDFC", "Category: Food [600.00]"), said(bill))
 
         val epf = DetailLine("EPF", "200.00", accountId = "epf", icon = "trending-up")
         val salary = entry("income", listOf(DetailLine("Salary", "1000.00")), listOf(hdfc.copy(amount = "800.00"), epf))
-        assertEquals(listOf("Into: HDFC [800.00]; EPF [200.00]"), said(salary))
+        assertEquals(listOf("Account: HDFC [800.00]; EPF [200.00]"), said(salary))
+    }
+
+    @Test
+    fun relatedRowsStandInOneCard() {
+        val refund = DetailRow("r", "Refund", "100.00", "income", today)
+        val d = entry("expense", listOf(hdfc), listOf(food)).copy(
+            categories = CategorySplit("expense", "1000.00", "0.00", "1000.00", emptyList()),
+            envelopes = EnvelopeSplit("out", "1000.00", "0.00", "1000.00"),
+            sharedWith = SharedWith("600.00", "400.00", listOf(SharedContact("asha", "Asha", "400.00", "receivable", "400.00"))),
+            related = listOf(refund),
+        )
+        val cards = slipGroups(d, today) { it }.groupBy({ it.place }, { it.label })
+        assertEquals(
+            mapOf(
+                SlipPlace.TOP to listOf("Split"),
+                SlipPlace.ACCOUNTS to listOf("Account", "Category"),
+                SlipPlace.ENVELOPE to listOf("Envelope"),
+                SlipPlace.RELATED to listOf("Related"),
+            ),
+            cards,
+        )
+        val moved = slipGroups(entry("transfer", listOf(hdfc), listOf(food.copy(accountId = "f"))), today) { it }
+        assertEquals(listOf("From" to SlipPlace.ACCOUNTS, "To" to SlipPlace.ACCOUNTS), moved.map { it.label to it.place })
     }
 }

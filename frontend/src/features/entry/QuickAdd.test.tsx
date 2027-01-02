@@ -61,7 +61,7 @@ describe("adding from the picker", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "New category" })).not.toBeInTheDocument();
     });
-    await userEvent.click(screen.getByRole("button", { name: /^From/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Account/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Bank/ }));
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect((await sent(fetch, "/api/entries")).rows).toContainEqual(
@@ -86,7 +86,7 @@ describe("adding from the picker", () => {
 
   it("an account of the type chosen, with a balance", async () => {
     const { fetch } = await screenWith(view(PARENTS), { "/api/accounts/": [201, { id: NEW, name: "Pluxee" }] });
-    const sheet = await openNew("From", "account");
+    const sheet = await openNew("Account", "account");
     const kind = within(sheet).getByRole("radiogroup", { name: "Kind of account" });
     expect(
       within(kind)
@@ -111,7 +111,7 @@ describe("adding from the picker", () => {
     await screenWith(view(PARENTS), {
       "/api/accounts/": [400, { detail: "'Assets' already has an account called 'Bank'!" }],
     });
-    const sheet = await openNew("From", "account");
+    const sheet = await openNew("Account", "account");
     await userEvent.type(within(sheet).getByLabelText("Name"), "Bank");
     await userEvent.click(within(sheet).getByRole("button", { name: "Add account" }));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent("already has an account called 'Bank'!");
@@ -120,10 +120,10 @@ describe("adding from the picker", () => {
 
   it("Cancel keeps the row as it was", async () => {
     await screenWith(view(PARENTS), {});
-    const sheet = await openNew("From", "account");
+    const sheet = await openNew("Account", "account");
     await userEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog", { name: "New account" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Account");
+    expect(screen.getByRole("button", { name: /^Account/ })).toHaveTextContent("Choose");
   });
 });
 
@@ -133,13 +133,13 @@ describe("the kind a new account starts with", () => {
       view({ account_types: [{ key: "liabilities.cards", name: "Credit", icon: "credit-card", root: "Liabilities" }] }),
       {},
     );
-    const sheet = await openNew("From", "account");
+    const sheet = await openNew("Account", "account");
     expect(within(sheet).getByRole("radio", { name: "Credit" })).toBeInTheDocument();
   });
 
   it("with no kinds to give, nothing is sent", async () => {
     const { fetch } = await screenWith(view({ account_types: [] }), {});
-    const sheet = await openNew("From", "account");
+    const sheet = await openNew("Account", "account");
     await userEvent.type(within(sheet).getByLabelText("Name"), "Pluxee");
     await userEvent.click(within(sheet).getByRole("button", { name: "Add account" }));
     expect(fetch.mock.calls.some(([r]) => new URL(r.url).pathname === "/api/accounts/")).toBe(false);

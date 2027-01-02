@@ -34,7 +34,7 @@ def done(sheet: Locator):
 
 
 def split_row(page: Page) -> Locator:
-    return page.get_by_role("button", name=re.compile("^With"))
+    return page.get_by_role("button", name=re.compile("^Split"))
 
 
 def add_contacts(page: Page, *names: str):
@@ -67,12 +67,12 @@ def test_a_bill_paid_from_two_accounts_and_shared(signed_in_page: Page, books, a
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("3000")
     type_payee(page, "Dinner")
-    choose_several(page, "From", "Checking", "Visa")
+    choose_several(page, "Account", "Checking", "Visa")
     amount_of(page, "Checking").fill("2000")
     split(page, "Alice", "Bob")
-    expect(split_row(page)).to_have_accessible_name(re.compile("^With Alice and Bob"))
+    expect(split_row(page)).to_have_accessible_name(re.compile("^Split with Alice and Bob"))
     expect(split_row(page)).to_have_accessible_name(re.compile(r"owe .*2,000"))
-    expect(page.get_by_role("button", name=re.compile("^From"))).to_have_count(2)
+    expect(page.get_by_role("button", name=re.compile("^Account"))).to_have_count(2)
     saved(page)
     assert float(api.get(f"/contacts/{alice['id']}")["receivable"]) == 1000
     assert float(api.get(f"/contacts/{bob['id']}")["receivable"]) == 1000
@@ -85,7 +85,7 @@ def test_the_sheet_shows_each_share_as_you_type(signed_in_page: Page, books, api
     page.goto(f"/transactions/new?mode=split&with={alice['id']}")
     expect(split_row(page)).to_contain_text("Alice")
     page.get_by_label("Amount", exact=True).fill("900")
-    choose(page, "From", "Checking")
+    choose(page, "Account", "Checking")
     sheet = open_split(page)
     expect(sheet.get_by_text("Alice owes you")).to_be_visible()
     expect(sheet.get_by_text(re.compile("450")).first).to_be_visible()
@@ -127,11 +127,11 @@ def test_an_old_expense_is_shared_then_sorted_and_made_ordinary_again(signed_in_
     page.goto(f"/transactions?month=2026-10&open={entry['id']}")
     sheet = page.get_by_role("dialog", name="Transaction details")
     expect(sheet.get_by_text(re.compile("^Your share"))).to_contain_text("1,000")
-    expect(sheet.get_by_role("region", name="With").get_by_text("owes you")).to_have_count(2)
+    expect(sheet.get_by_role("region", name="Split").get_by_text("owes you")).to_have_count(2)
     expect(sheet.get_by_role("region", name="Category")).to_contain_text(re.compile("Groceries.*1,000"))
 
     page.goto(f"/transactions/{entry['id']}/edit")
-    expect(split_row(page)).to_have_accessible_name(re.compile("^With Alice and Bob"))
+    expect(split_row(page)).to_have_accessible_name(re.compile("^Split with Alice and Bob"))
     split(page, "Alice", "Bob")  # unticked
     expect(page.get_by_role("button", name=re.compile("^Category"))).to_contain_text("Groceries")
     saved(page)
@@ -163,7 +163,7 @@ def test_income_shared_with_a_contact(signed_in_page: Page, books, api: Api):
     type_payee(page, "Rent, Flat 4B")
     split_row(page).click()
     field(page, "Category", "Salary")
-    field(page, "Into", "Checking")
+    field(page, "Account", "Checking")
     add_contacts(page, "Alice")
     page.get_by_label("Alice's part").fill("4000")
     expect(preview(page)).to_contain_text("Your income")
@@ -179,12 +179,12 @@ def test_income_shared_with_a_contact(signed_in_page: Page, books, api: Api):
 
 
 def test_the_page_keeps_the_apps_own_colours_whatever_the_kind(signed_in_page: Page, books, api: Api):
-    """The kind's colour is only on its mark (the owner's choice, 2026-12-25)."""
+    """The owner's choice, 2026-12-25: no page of its own colour for a kind, and the switch is words alone (2027-01-02)."""
     page = signed_in_page
+    page.goto("/transactions/new")
     seen = set()
-    for kind in ("expense", "income", "transfer"):
-        page.goto(f"/transactions/new?kind={kind}")
-        mark = page.get_by_role("button", name=re.compile("^Kind: ")).locator("[data-kind]")
-        expect(mark).to_have_attribute("data-kind", kind)
+    for kind in ("Expense", "Income", "Transfer"):
+        pick_kind(page, kind)
+        expect(page.locator("main form [data-kind]")).to_have_count(0)
         seen.add(page.locator("main form").evaluate("(el) => getComputedStyle(el).color"))
     assert seen == {page.evaluate("getComputedStyle(document.body).color")}, seen

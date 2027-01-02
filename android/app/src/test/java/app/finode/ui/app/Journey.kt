@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onLast
@@ -227,6 +228,11 @@ abstract class Journey {
     protected fun press(what: SemanticsMatcher, words: String) {
         find(what, words).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
+    }
+
+    /** One of a switch's choices that is on. */
+    protected fun chosen(words: String) {
+        find(named(words) and isOn(), "$words, chosen")
     }
 
     /** Ticks the last box on screen. */

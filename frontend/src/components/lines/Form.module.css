@@ -46,67 +46,27 @@
   cursor: pointer;
 }
 /* Payee, the date and related chips, the note and its tags (.payee-field, .date-chip, .related-chip, .tags-box). */
-.payee {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
 .payeeLabel input {
   width: 100%;
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-2-5);
-  font: inherit;
-  font-size: var(--text-input);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-sm);
-}
-.payeeLabel input {
-  font-weight: 500;
-}
-/* + Payee, right under the amount; the name takes its place. */
-.addPayee {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-height: 2.375rem;
-  padding: 0 var(--space-4) 0 var(--space-3-5);
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-body);
-  font-weight: 600;
-  cursor: pointer;
-}
-.addPayee :global(.icon) {
-  width: 1rem;
-  height: 1rem;
-}
-/* The name once there is one: a tap changes it. */
-.payeeName {
-  align-self: center;
-  max-width: 100%;
-  min-height: 2.375rem;
-  padding: 0 var(--space-3);
-  overflow: hidden;
+  min-height: var(--row-h);
+  padding: 0;
   border: 0;
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: var(--text-xl);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
+  font-size: var(--text-input);
+  font-weight: 550;
+}
+.payeeLabel input:focus,
+.payeeLabel input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -2px 0 var(--muted); /* a quiet underline instead of a box */
 }
 .chips {
   display: flex;
   flex-wrap: nowrap;
-  justify-content: safe center;
   gap: var(--space-2);
+  padding-bottom: var(--space-2-5);
   overflow-x: auto;
 }
 .chip {
@@ -128,6 +88,7 @@
   font-weight: 600;
 }
 .chipNote {
+  margin-bottom: var(--space-2-5);
   display: flex;
   align-items: center;
   gap: var(--space-3);

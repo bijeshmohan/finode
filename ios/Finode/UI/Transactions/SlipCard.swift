@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Everything about one entry on a single card: its kind's mark, the payee over the day and the figure on one line, then a
-/// group per fact (Entry/Slip.swift). Category and Envelope open their split sheet when tapped.
+/// Everything about one entry, in the cards of related rows that it is recorded in (the owner's choice, 2027-01-02): its
+/// kind's mark, the payee over the day and the figure on one line, with who shares it; the accounts and the category; the
+/// envelope; the note; the tags; a related entry (Entry/Slip.swift). Category and Envelope open their split sheet when tapped.
 struct SlipCard: View {
     let details: TransactionDetails
     let books: Books
@@ -22,50 +23,78 @@ struct SlipCard: View {
         let fit = SlipFit(items: groups.reduce(0) { $0 + $1.items.count } + (d.tags.isEmpty ? 0 : 1),
                           words: note == nil ? 0 : 1)
         let height = self.height(fit)
-        VStack(alignment: .leading, spacing: 0) {
-            head
-            VStack(spacing: 0) {
-                ForEach(groups) { group in
-                    fact(group.label, height: height) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
-                                row(item, fit)
-                            }
-                            if group.label == "Category", let c = d.categories, !c.editable, let reason = c.reason {
-                                Text(reason).font(.footnote).foregroundStyle(Tokens.muted).padding(.bottom, 8)
-                            }
-                        }
-                    }
+        func at(_ place: SlipPlace) -> [SlipGroup] { groups.filter { $0.place == place } }
+        return VStack(spacing: fit == .list ? 12 : 8) {
+            card {
+                head.padding(.vertical, 14)
+                ForEach(at(.top)) { group in
+                    line
+                    rows(group, fit)
                 }
-                if !d.tags.isEmpty {
-                    fact("Tags", height: height) {
-                        let blue = Tokens.tints["blue"]
-                        Wrapped(spacing: 6) {
-                            ForEach(d.tags, id: \.self) { tag in
-                                NavigationLink(value: Page.tag(tag)) {
-                                    Text(tag)
-                                        .font(.footnote.weight(.medium))
-                                        .foregroundStyle(blue?.1 ?? Tokens.text)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
-                                        .background(blue?.0 ?? Tokens.surface2, in: Capsule())
-                                        // Taller than the chip: a tap between two lines of tags still finds one.
-                                        .frame(minHeight: tagLine)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, max(0, (height - tagLine) / 2))
-                    }
-                }
-                if let note { words("Note", note, fit) }
             }
-            .padding(.top, 14)
+            card(at(.accounts), fit)
+            card(at(.envelope), fit)
+            if let note { card { words(note, fit) } }
+            if !d.tags.isEmpty {
+                card { fact("Tags", height: height) { tags(height) } }
+            }
+            card(at(.related), fit)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    /// A card of related rows; nothing at all without any.
+    @ViewBuilder private func card(_ groups: [SlipGroup], _ fit: SlipFit) -> some View {
+        if !groups.isEmpty {
+            card {
+                ForEach(groups) { group in
+                    if group != groups.first { line }
+                    rows(group, fit)
+                }
+            }
+        }
+    }
+
+    private var line: some View { Rectangle().fill(Tokens.border).frame(height: 1) }
+
+    private func rows(_ group: SlipGroup, _ fit: SlipFit) -> some View {
+        fact(group.label, height: height(fit)) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
+                    row(item, fit)
+                }
+                if group.label == "Category", let c = details.categories, !c.editable, let reason = c.reason {
+                    Text(reason).font(.footnote).foregroundStyle(Tokens.muted).padding(.bottom, 8)
+                }
+            }
+        }
+    }
+
+    private func tags(_ height: CGFloat) -> some View {
+        let blue = Tokens.tints["blue"]
+        return Wrapped(spacing: 6) {
+            ForEach(details.tags, id: \.self) { tag in
+                NavigationLink(value: Page.tag(tag)) {
+                    Text(tag)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(blue?.1 ?? Tokens.text)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(blue?.0 ?? Tokens.surface2, in: Capsule())
+                        // Taller than the chip: a tap between two lines of tags still finds one.
+                        .frame(minHeight: tagLine)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, max(0, (height - tagLine) / 2))
     }
 
     /// The payee stays on one line and ends in "…" when it is long (the owner's choice, 2026-12-26: one line, and only what
@@ -105,18 +134,15 @@ struct SlipCard: View {
         }
     }
 
-    /// A group: a hairline, its label in the quiet column, its rows beside it.
+    /// A group: its label in the quiet column, its rows beside it.
     private func fact<Content: View>(_ label: String, height: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(Tokens.border).frame(height: 1)
-            HStack(alignment: .top, spacing: 0) {
-                Text(label)
-                    .font(.footnote)
-                    .foregroundStyle(Tokens.muted)
-                    .frame(width: labelWidth, alignment: .leading)
-                    .frame(minHeight: height)
-                content().frame(maxWidth: .infinity, alignment: .leading)
-            }
+        HStack(alignment: .top, spacing: 0) {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(Tokens.muted)
+                .frame(width: labelWidth, alignment: .leading)
+                .frame(minHeight: height)
+            content().frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
@@ -130,15 +156,14 @@ struct SlipCard: View {
         }
     }
 
-    private func words(_ label: String, _ text: String, _ fit: SlipFit) -> some View {
-        fact(label, height: height(fit)) {
-            Text(text)
-                .font(fit == .list ? .body : .subheadline)
-                .foregroundStyle(Tokens.text)
-                .padding(.vertical, fit == .list ? 15 : 6)
-                .frame(minHeight: height(fit))
-                .textSelection(.enabled)
-        }
+    /// The note is its card: no label, plain text as tall as it is.
+    private func words(_ text: String, _ fit: SlipFit) -> some View {
+        Text(text)
+            .font(fit == .list ? .body : .subheadline)
+            .foregroundStyle(Tokens.text)
+            .padding(.vertical, fit == .list ? 15 : 6)
+            .frame(minHeight: height(fit))
+            .textSelection(.enabled)
     }
 
     @ViewBuilder private func row(_ item: SlipItem, _ fit: SlipFit) -> some View {

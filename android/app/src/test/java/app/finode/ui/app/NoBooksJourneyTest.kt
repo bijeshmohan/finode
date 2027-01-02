@@ -85,7 +85,6 @@ class NoBooksJourneyTest : Journey() {
         site.answers["GET /api/views/entry-form"] = 500 to "{}"
         start()
         tap("New transaction")
-        tap("Expense")
         shows("finode is having trouble. Please try again.")
         site.answers["GET /api/views/entry-form"] = 200 to pages.getValue("/api/views/entry-form")
         site.answers["GET /api/transactions/payee-suggestions"] = 500 to "{}"
@@ -98,9 +97,9 @@ class NoBooksJourneyTest : Journey() {
             compose.mainClock.advanceTimeBy(100)
             site.asked.any { it.first.startsWith("GET /api/transactions/payee-suggestions?payee=Ta") }
         }
-        tap("From: Account")
+        tap("Account: Choose")
         tap("HDFC", part = true)
-        tap("With: just me")
+        tap("Split: just me")
         tap("Bob")
         tap("Done")
         tap("Envelope: Optional")
@@ -120,10 +119,9 @@ class NoBooksJourneyTest : Journey() {
         shows("account", part = true)
         back()
         tap("New transaction")
-        tap("Expense")
         type("Amount", "12")
         site.answers["POST /api/entries"] = 400 to """{"detail": "The day's limit is reached."}"""
-        tap("From", part = true)
+        tap("Account: Choose")
         tap("HDFC", part = true)
         tap("Save")
         shows("The day's limit is reached.")

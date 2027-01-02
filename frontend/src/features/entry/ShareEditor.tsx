@@ -209,7 +209,7 @@ export function IncomeShareEditor({ share, contacts, groups, onChange }: IncomeP
         }}
       />
       <FieldPick
-        label="Into"
+        label="Account"
         empty="Choose…"
         value={share.accountId}
         groups={only(groups, ACCOUNT_GROUPS)}

@@ -113,7 +113,6 @@ struct BillSplitSheet: View {
                 }
             }
             .keyboardBar(typing != nil) {
-                Spacer()
                 Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") { typing = nil }
             }
         }

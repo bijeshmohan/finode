@@ -1,15 +1,15 @@
-// The payee (optional) has one place, right under the amount (the owner's choice, 2026-12-24): a "+ Payee" button, which
-// turns into the field, which turns into the name, and a tap on the name opens the field again. With the chips of contacts
-// you pay: names only, while you type; a chip fills the
-// payee, never an account. After an "@", your contacts: choosing one names them on an expense
-// or an income (a gift, nothing owed), shown in a chip with ✕ to take them off.
+// The payee (optional) has one place, the first row of the first card (the owner's choice, 2027-01-02; before, a "+ Payee"
+// under the amount): "Optional", which turns into the field, which turns into the name, and a tap on the name opens the
+// field again. With the chips of contacts you pay: names only, while you type; a chip fills the payee, never an account.
+// After an "@", your contacts: choosing one names them on an expense or an income (a gift, nothing owed), shown in a chip
+// with ✕ to take them off.
 import { useQuery } from "@tanstack/react-query";
 import { type MouseEvent, useState } from "react";
 
 import { data } from "../../api/client";
 import { useApi } from "../../api/context";
-import { Icon } from "../Icon";
 import styles from "./Form.module.css";
+import lines from "./Lines.module.css";
 
 interface PayeeProps {
   value: string;
@@ -61,102 +61,104 @@ export function PayeeField({
   const names = shown?.names ?? [];
   const contacts = canName ? (shown?.contacts ?? []) : [];
 
-  if (!open && typed === "") {
-    return (
-      <button type="button" className={styles.addPayee} aria-label="Add a payee" onClick={onOpen}>
-        <Icon name="plus" />
-        Payee
-      </button>
-    );
-  }
   return (
-    <div className={styles.payee}>
-      {!open && (
-        <button type="button" className={styles.payeeName} aria-label={`Payee: ${typed}`} onClick={onOpen}>
-          {typed}
-        </button>
-      )}
-      {open && (
-        <label className={styles.payeeLabel}>
-          <span className="sr-only">Payee</span>
-          <input
-            id="payee"
-            type="text"
-            maxLength={40}
-            placeholder="Payee"
-            enterKeyHint="done"
-            // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field opens because the person asked to type in it
-            autoFocus
-            autoComplete="off"
-            autoCapitalize="words"
-            value={value}
-            onChange={(event) => {
-              setPicked(false);
-              onChange(event.target.value);
-            }}
-            onBlur={onClose}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== "Escape") return;
-              event.preventDefault(); // Enter ends the name, it does not save the entry
-              onClose();
-            }}
-          />
-        </label>
-      )}
-      {contact && (
-        <div className={styles.chipNote}>
-          <span>
-            <small>
-              Saved in <b>{contact.name}</b>&apos;s activity. Nothing is owed.
-            </small>
-          </span>
-          <button
-            type="button"
-            className={styles.linkButton}
-            aria-label="Take the contact off"
-            onClick={() => {
-              onContact(null);
-            }}
-          >
-            ✕
-          </button>
-        </div>
-      )}
-      {(names.length > 0 || contacts.length > 0) && (
-        <div className={styles.chips} role="group" aria-label="People you pay">
-          {names.map((name) => (
+    <div className={lines.group}>
+      <span className={lines.label}>Payee</span>
+      <div className={lines.rows}>
+        {!open && (
+          <div className={lines.row} data-open={typed === "" ? "" : undefined}>
             <button
-              key={name}
               type="button"
-              className={styles.chip}
-              onMouseDown={keepFocus}
-              onClick={() => {
-                setPicked(true);
-                onChange(name);
+              className={lines.pick}
+              aria-label={typed === "" ? "Add a payee" : `Payee: ${typed}`}
+              onClick={onOpen}
+            >
+              <span className={lines.name}>{typed === "" ? "Optional" : typed}</span>
+            </button>
+          </div>
+        )}
+        {open && (
+          <label className={styles.payeeLabel}>
+            <span className="sr-only">Payee</span>
+            <input
+              id="payee"
+              type="text"
+              maxLength={40}
+              placeholder="Payee"
+              enterKeyHint="done"
+              // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field opens because the person asked to type in it
+              autoFocus
+              autoComplete="off"
+              autoCapitalize="words"
+              value={value}
+              onChange={(event) => {
+                setPicked(false);
+                onChange(event.target.value);
+              }}
+              onBlur={onClose}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" && event.key !== "Escape") return;
+                event.preventDefault(); // Enter ends the name, it does not save the entry
                 onClose();
               }}
-            >
-              {name}
-            </button>
-          ))}
-          {contacts.map((p) => (
+            />
+          </label>
+        )}
+        {contact && (
+          <div className={styles.chipNote}>
+            <span>
+              <small>
+                Saved in <b>{contact.name}</b>&apos;s activity. Nothing is owed.
+              </small>
+            </span>
             <button
-              key={p.id}
               type="button"
-              className={`${styles.chip} ${styles.contactChip}`}
-              onMouseDown={keepFocus}
+              className={styles.linkButton}
+              aria-label="Take the contact off"
               onClick={() => {
-                setPicked(true);
-                onChange(p.name);
-                onContact({ id: p.id, name: p.name });
-                onClose();
+                onContact(null);
               }}
             >
-              {p.name}
+              ✕
             </button>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+        {(names.length > 0 || contacts.length > 0) && (
+          <div className={styles.chips} role="group" aria-label="People you pay">
+            {names.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className={styles.chip}
+                onMouseDown={keepFocus}
+                onClick={() => {
+                  setPicked(true);
+                  onChange(name);
+                  onClose();
+                }}
+              >
+                {name}
+              </button>
+            ))}
+            {contacts.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`${styles.chip} ${styles.contactChip}`}
+                onMouseDown={keepFocus}
+                onClick={() => {
+                  setPicked(true);
+                  onChange(p.name);
+                  onContact({ id: p.id, name: p.name });
+                  onClose();
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

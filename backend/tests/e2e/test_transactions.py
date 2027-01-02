@@ -53,7 +53,7 @@ def test_tapping_a_row_opens_the_details_sheet(signed_in_page: Page, books, api:
     expect(sheet(page)).to_be_visible()
     expect(sheet(page)).to_contain_text("597")
     expect(sheet(page)).to_contain_text("₹597")
-    expect(sheet(page).get_by_role("region", name="From")).to_contain_text("Visa")
+    expect(sheet(page).get_by_role("region", name="Account")).to_contain_text("Visa")
 
 
 def test_the_sheet_closes_with_escape_and_with_a_tap_outside(signed_in_page: Page, books, api: Api):
@@ -61,11 +61,11 @@ def test_the_sheet_closes_with_escape_and_with_a_tap_outside(signed_in_page: Pag
     add(api, books, "Swiggy", "food", "card")
     page.goto("/transactions")
     row(page, "Swiggy").click()
-    expect(sheet(page).get_by_role("region", name="From")).to_be_visible()
+    expect(sheet(page).get_by_role("region", name="Account")).to_be_visible()
     page.keyboard.press("Escape")
     expect(sheet(page)).to_be_hidden()
     row(page, "Swiggy").click()
-    expect(sheet(page).get_by_role("region", name="From")).to_be_visible()
+    expect(sheet(page).get_by_role("region", name="Account")).to_be_visible()
     page.wait_for_function("() => document.getAnimations().length === 0")
     page.mouse.click(20, 60)  # on the dimmed page behind it
     expect(sheet(page)).to_be_hidden()

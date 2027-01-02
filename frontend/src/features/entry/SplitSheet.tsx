@@ -192,6 +192,7 @@ export function SplitPart({
   opens,
   contacts,
   total,
+  preview,
   onOpen,
 }: {
   /** null: nobody shares it. */
@@ -200,11 +201,12 @@ export function SplitPart({
   opens: boolean;
   contacts: EntryFormView["contacts"];
   total: string;
+  /** The page's own: asked once, or a second asking would take the answer off the page again for a moment. */
+  preview: ReturnType<typeof useSharePreview>;
   onOpen: () => void;
 }) {
   const cash = useSignedMoney();
   const ask = share && askOf(total, share);
-  const preview = useSharePreview(ask);
   const theirs = contacts.filter((p) => share?.contacts.some((q) => q.contactId === p.id));
   const bill = ask !== null && !preview.isError ? preview.data?.expense : undefined;
   const says = bill
@@ -215,7 +217,7 @@ export function SplitPart({
   return (
     <section className={lines.group} aria-labelledby="split-with">
       <h2 id="split-with" className={lines.label}>
-        With
+        Split
       </h2>
       <div className={theirs.length > 1 ? `${lines.rows} ${lines.several}` : lines.rows}>
         {theirs.length === 0 && (
@@ -224,7 +226,7 @@ export function SplitPart({
               type="button"
               className={lines.pick}
               aria-haspopup={opens ? "dialog" : undefined}
-              aria-label="With: just me"
+              aria-label="Split: just me"
               onClick={onOpen}
             >
               <span className={lines.name}>Just me</span>
@@ -239,7 +241,7 @@ export function SplitPart({
                 type="button"
                 className={lines.pick}
                 aria-haspopup="dialog"
-                aria-label={index === 0 ? `With ${namesOf(theirs.map((q) => q.name))} ${says}`.trim() : p.name}
+                aria-label={index === 0 ? `Split with ${namesOf(theirs.map((q) => q.name))} ${says}`.trim() : p.name}
                 onClick={onOpen}
               >
                 <span className={lines.name}>{p.name}</span>

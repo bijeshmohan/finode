@@ -6,6 +6,8 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from finode.config import settings
+
 from .conftest import Api, new_entry
 
 
@@ -54,7 +56,7 @@ def test_a_first_month_from_no_account_to_a_filled_and_spent_envelope(signed_in_
     page.goto("/")
     new_entry(page)
     page.get_by_label("Amount", exact=True).fill("1200")
-    choose(page, "From", "HDFC")
+    choose(page, "Account", "HDFC")
     choose(page, "Category", "Groceries")
     choose(page, "Envelope", "Food")
     save(page)
@@ -174,7 +176,15 @@ def test_a_persons_name_and_their_order_of_the_types_are_kept(signed_in_page: Pa
         ("/signup", "Sign up"),
     ],
 )
-def test_the_pages_for_anyone_open_without_signing_in(page: Page, address: str, title: str):
+def test_the_pages_for_anyone_open_without_signing_in(
+    page: Page, monkeypatch: pytest.MonkeyPatch, address: str, title: str
+):
+    # Where sign-up is closed its page leads to signing in, as soon as the server has said so.
+    for name, value in (("open_signup", True), ("supabase_url", "http://x.test"), ("supabase_anon_key", "x")):
+        monkeypatch.setattr(settings, name, value)
     page.goto(address)
     expect(page).to_have_title(re.compile(title, re.IGNORECASE))
     expect(page.get_by_role("heading", level=1)).to_be_visible()
+    if address == "/signup":
+        expect(page.get_by_label("Email")).to_be_visible()  # the form itself: the title alone is there before it
+        expect(page).to_have_title(re.compile(title, re.IGNORECASE))

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One entry: everything about it on one card (`SlipCard`), Edit and a menu with the rest above it; Delete asks first.
+/// One entry: everything about it in cards of related rows (`SlipCard`), Edit and a menu with the rest above it; Delete asks first.
 struct EntryScreen: View {
     let api: Api
     let books: Books

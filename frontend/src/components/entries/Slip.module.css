@@ -1,5 +1,9 @@
-/* One entry on a single slip: a head (mark, payee and day, figure) and a group per fact, its label in a quiet column. */
+/* One entry in cards of related rows, as it is recorded: a head (mark, payee and day, figure), then a group per fact,
+   its label in a quiet column. */
 .slip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   --tile: 1.875rem;
   --tile-icon: 1.125rem;
   --slip-row: var(--tap);
@@ -7,6 +11,7 @@
 .slip[data-long] {
   --tile: 1.625rem;
   --tile-icon: 1rem;
+  gap: var(--space-2);
   --slip-row: 2.125rem;
 }
 .slip [data-icon-tile] svg {
@@ -19,6 +24,16 @@
   display: flex;
   justify-content: flex-end;
 }
+.card {
+  padding: 0 var(--space-3-5);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.group + .group,
+.head + .group {
+  border-top: 1px solid var(--border);
+}
 /* One line for every entry. Only a figure too wide to leave the payee any room goes under it. */
 .head {
   display: flex;
@@ -26,7 +41,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-1) var(--space-3);
-  margin-top: var(--space-2);
+  padding: var(--space-3) 0;
 }
 .who {
   display: flex;
@@ -81,12 +96,8 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.groups {
-  margin-top: var(--space-3);
-}
 .group {
   display: flex;
-  border-top: 1px solid var(--border);
 }
 .label {
   flex: 0 0 4.25rem;
@@ -195,6 +206,7 @@ button.row {
   margin: 0;
   padding: var(--space-3) 0;
   font-size: var(--text-base);
+  font-weight: 400;
   line-height: 1.25rem;
   overflow-wrap: anywhere;
 }

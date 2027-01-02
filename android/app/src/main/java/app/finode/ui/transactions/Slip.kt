@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -54,8 +54,10 @@ import app.finode.data.api.TransactionDetails
 import app.finode.entry.Kind
 import app.finode.entry.LONG_SLIP
 import app.finode.entry.SlipGoal
+import app.finode.entry.SlipGroup
 import app.finode.entry.SlipItem
 import app.finode.entry.SlipMark
+import app.finode.entry.SlipPlace
 import app.finode.entry.slipGroups
 import app.finode.money.Sign
 import app.finode.money.dateChip
@@ -66,51 +68,69 @@ import app.finode.money.withCurrency
 import app.finode.ui.components.Books
 import app.finode.ui.components.FigureFont
 import app.finode.ui.components.FinIcon
-import app.finode.ui.components.HeroCard
 import app.finode.ui.components.HeroFigure
 import app.finode.ui.components.IconTile
 import app.finode.ui.components.LocalTokens
 import app.finode.ui.components.Open
 import app.finode.ui.components.Page
+import app.finode.ui.entry.FormPart
 import app.finode.ui.entry.KindDot
 
-/** Everything about one entry on a single card: its kind's mark, the payee over the day and the figure on one line, then a
- * group per fact (entry/Slip.kt). Category and Envelope open their split sheet when tapped. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Everything about one entry, in the cards of related rows that it is recorded in (the owner's choice, 2027-01-02): its
+ * kind's mark, the payee over the day and the figure on one line, with who shares it; the accounts and the category; the
+ * envelope; the note; the tags; a related entry (entry/Slip.kt). Category and Envelope open their split sheet when tapped. */
 @Composable
 fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat) -> Unit) {
-    val t = LocalTokens.current
     val money = { amount: String -> withCurrency(formatMoney(amount, books.grouping), books.currency) }
     val groups = slipGroups(d, books.today, money)
     val long = groups.sumOf { it.items.size } + (if (d.tags.isEmpty()) 0 else 1) >= LONG_SLIP
     val height = if (long) 36.dp else 48.dp
-    HeroCard {
-        Column {
-            Head(d, books, money)
-            Column(Modifier.padding(top = 14.dp)) {
-                groups.forEach { group ->
-                    Fact(group.label, height) {
-                        group.items.forEach { SlipRow(it, books, height, open, split) }
-                        val reason = d.categories?.takeIf { group.label == "Category" && !it.editable }?.reason
-                        if (reason != null) Text(reason, color = t.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
-                    }
-                }
-                if (d.tags.isNotEmpty()) {
-                    Fact("Tags", height) {
-                        // Material's chip keeps 48dp for itself, which would part two lines of tags: here it is only as
-                        // tall as it looks, and Compose still takes a tap just beside it.
-                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(vertical = (height - SuggestionChipDefaults.Height) / 2),
-                            ) {
-                                d.tags.forEach { tag -> TagChip(tag) { open("tag/$tag") } }
-                            }
-                        }
-                    }
-                }
-                d.comment?.takeIf { it.isNotBlank() }?.let { Fact("Note", height) { Words(it, height) } }
+    val rows = { place: SlipPlace ->
+        groups.filter { it.place == place }.map<SlipGroup, @Composable () -> Unit> { group -> { GroupRows(group, d, books, height, open, split) } }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(if (long) 8.dp else 12.dp)) {
+        SlipPart(listOf<@Composable () -> Unit>({ Box(Modifier.padding(vertical = 14.dp)) { Head(d, books, money) } }) + rows(SlipPlace.TOP))
+        SlipPart(rows(SlipPlace.ACCOUNTS))
+        SlipPart(rows(SlipPlace.ENVELOPE))
+        // The note is its card: no label, plain text as tall as it is.
+        d.comment?.takeIf { it.isNotBlank() }?.let { note -> SlipPart(listOf { Words(note, height) }) }
+        if (d.tags.isNotEmpty()) SlipPart(listOf { Tags(d.tags, height, open) })
+        SlipPart(rows(SlipPlace.RELATED))
+    }
+}
+
+/** A card of related rows, each a piece of Material's segmented list; nothing at all without any. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SlipPart(rows: List<@Composable () -> Unit>) {
+    if (rows.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        rows.forEachIndexed { i, row -> FormPart(i, rows.size) { Box(Modifier.padding(horizontal = 16.dp)) { row() } } }
+    }
+}
+
+@Composable
+private fun GroupRows(group: SlipGroup, d: TransactionDetails, books: Books, height: Dp, open: Open, split: (SplitWhat) -> Unit) {
+    Fact(group.label, height) {
+        group.items.forEach { SlipRow(it, books, height, open, split) }
+        val reason = d.categories?.takeIf { group.label == "Category" && !it.editable }?.reason
+        if (reason != null) Text(reason, color = LocalTokens.current.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Tags(tags: List<String>, height: Dp, open: Open) {
+    Fact("Tags", height) {
+        // Material's chip keeps 48dp for itself, which would part two lines of tags: here it is only as tall as it looks,
+        // and Compose still takes a tap just beside it.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = (height - SuggestionChipDefaults.Height) / 2),
+            ) {
+                tags.forEach { tag -> TagChip(tag) { open("tag/$tag") } }
             }
         }
     }
@@ -168,13 +188,12 @@ private fun Payee(name: String, day: String, kind: Kind, modifier: Modifier) {
     }
 }
 
-/** A group: a hairline, its label in the quiet column, its rows beside it. */
+/** A group: its label in the quiet column, its rows beside it. */
 @Composable
 private fun Fact(label: String, height: Dp, rows: @Composable ColumnScope.() -> Unit) {
     val t = LocalTokens.current
     // As wide as the longest label at the person's own text size.
     val column = with(LocalDensity.current) { 76.sp.toDp() }
-    HorizontalDivider(color = t.border)
     Row(Modifier.fillMaxWidth()) {
         Box(Modifier.width(column).heightIn(min = height), contentAlignment = Alignment.CenterStart) {
             Text(label, color = t.muted, style = MaterialTheme.typography.bodyMedium)

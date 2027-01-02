@@ -1,0 +1,21 @@
+/* A kind's round mark. */
+.dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+}
+.dot[data-kind="expense"] {
+  background: var(--expense-dot);
+  color: var(--expense-dot-ink);
+}
+.dot[data-kind="income"] {
+  background: var(--income-dot);
+  color: var(--income-dot-ink);
+}
+.dot[data-kind="transfer"] {
+  background: var(--transfer-dot);
+  color: var(--transfer-dot-ink);
+}

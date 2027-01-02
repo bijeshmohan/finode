@@ -10,7 +10,6 @@ They need a browser. `uv run pytest` skips them when there is none. To run them:
 """
 
 import os
-import re
 import threading
 import time
 import warnings
@@ -257,16 +256,17 @@ def books(api: Api) -> dict:
 
 
 def pick_kind(page, name: str) -> None:
-    """The Add screen asks its kind in a sheet (2026-12-13): its kind button opens it, a tap picks one."""
+    """The Add screen's switch."""
+    page.get_by_role("radiogroup", name="Kind").get_by_role("radio", name=name, exact=True).click()
+
+
+def expect_kind(page, name: str) -> None:
     from playwright.sync_api import expect
 
-    page.get_by_role("button", name=re.compile(r"^Kind: ")).click()
-    sheet = page.get_by_role("dialog", name="What are you adding?")
-    sheet.get_by_role("button", name=name, exact=True).click()
-    expect(sheet).to_be_hidden()
+    chosen = page.get_by_role("radiogroup", name="Kind").get_by_role("radio", checked=True)
+    expect(chosen).to_have_text([name] if name else [])
 
 
-def new_entry(page, kind: str = "Expense") -> None:
-    """The tab bar's +: it asks which kind, then opens that kind's page."""
+def new_entry(page) -> None:
+    """The tab bar's +: straight to the form, as an expense."""
     page.get_by_role("navigation", name="Tab bar").get_by_role("button", name="New transaction").click()
-    page.get_by_role("dialog", name="What are you adding?").get_by_role("button", name=kind, exact=True).click()

@@ -1,6 +1,6 @@
-// What the Add screen is about (the owner's choice, 2026-12-25, the form): the amount with the payee under it, then one
-// card with a labelled part for the accounts, what it was for (Category) and which envelopes paid (Envelope), as on the
-// entry's own page. Each is chosen in our own picker, with "＋ New" to make one on the way. Categories and envelopes are optional: what is left out waits in To sort.
+// What the Add screen is about (the owner's choice, 2027-01-02, project files record-page-cards/): the amount, then a card
+// for each group of related rows: who, when and who shares it (the screen's own rows), the account with what it was for
+// (Category; a transfer's From and To), and which envelopes paid (Envelope). Each is chosen in our own picker, with "＋ New" to make one on the way. Categories and envelopes are optional: what is left out waits in To sort.
 // All the arithmetic is worked out from what was typed (layout.ts); the server decides what the choices record.
 import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
@@ -59,10 +59,13 @@ const isNothing = (amount: string) => amount !== "" && !positive(amount);
 
 const other = (side: Side): Side => (side === "credit" ? "debit" : "credit");
 
-/** The state with another kind: what the new kind does not offer is unchosen, its envelopes with it. Tapping the kind
- * it has offers every account ("other"). */
-export function withKindChosen<S extends LinesState>(now: S, tapped: Kind, groups: PickGroup[]): S {
-  const kind: Kind = tapped === now.kind ? "other" : tapped;
+/** The state with another kind: what the new kind does not offer is unchosen, its envelopes with it. Between an expense
+ * and an income the account goes along: it was paid from, and is now paid into. */
+export function withKindChosen<S extends LinesState>(now: S, kind: Kind, groups: PickGroup[]): S {
+  if (now.kind === "expense" && kind === "income")
+    return { ...now, kind, credit: [], debit: now.credit, envelopes: [], typedFor: {} };
+  if (now.kind === "income" && kind === "expense")
+    return { ...now, kind, credit: now.debit, debit: [], envelopes: [], typedFor: {} };
   const keep = (side: Side): RowState[] => now[side].filter((r) => keepsChoice(kind, side, r.choice, groups));
   return { ...now, kind, credit: keep("credit"), debit: keep("debit"), envelopes: [] };
 }
@@ -93,12 +96,10 @@ interface LinesProps<S extends LinesState> {
   autoFocus?: boolean;
   /** The rows are not drawn (an income's Split says both sides itself). */
   hideSides?: boolean;
-  /** Drawn in the card after the accounts (who shares a bill). */
-  shared?: ReactNode;
-  /** Drawn at the top of a second card, which then holds the envelopes too (where money with a contact is kept). */
+  /** The rows of the first card: the payee, the date, who shares it. */
+  facts: ReactNode;
+  /** Drawn at the top of the envelopes' card (where money with a contact is kept). */
   budget?: ReactNode;
-  /** Drawn right under the amount (the payee, and what else was said). */
-  afterTotal?: ReactNode;
   /** Drawn after the rows (what a person or a shared income asks). */
   below?: ReactNode;
 }
@@ -114,9 +115,8 @@ export function Lines<S extends LinesState>({
   onTyping,
   autoFocus = false,
   hideSides = false,
-  shared,
+  facts,
   budget,
-  afterTotal,
   below,
 }: LinesProps<S>) {
   const grouping = useGrouping();
@@ -160,7 +160,8 @@ export function Lines<S extends LinesState>({
     if (part === "envelopes" && laid.way === "in") return "Unallocated";
     const what = part === "envelopes" ? "envelope" : isFiling(part) ? "category" : "account";
     if (several && isFiling(part)) return `No ${what}`;
-    return isFiling(part) ? "Optional" : "Account";
+    if (isFiling(part)) return "Optional";
+    return titleOf(part) === "Account" ? "Choose" : "Account";
   };
 
   const mark = (part: Part, row: PartRow) => {
@@ -317,22 +318,19 @@ export function Lines<S extends LinesState>({
           />
           {symbol !== "₹" && <span className={styles.code}>{symbol}</span>}
         </div>
+      </div>
 
-        {afterTotal}
+      <div className={card} data-testid="facts-card">
+        {facts}
       </div>
 
       {!hideSides && (
         <div className={card} data-testid="entry-card">
-          {parts.slice(0, 1).map(group)}
-          {shared}
-          {parts
-            .slice(1)
-            .filter((part) => !(budget && part === "envelopes"))
-            .map(group)}
+          {parts.filter((part) => part !== "envelopes").map(group)}
         </div>
       )}
-      {!hideSides && budget && (
-        <div className={card} data-testid="budget-card">
+      {!hideSides && (Boolean(budget) || parts.includes("envelopes")) && (
+        <div className={card} data-testid="envelope-card">
           {budget}
           {parts.includes("envelopes") && group("envelopes")}
         </div>

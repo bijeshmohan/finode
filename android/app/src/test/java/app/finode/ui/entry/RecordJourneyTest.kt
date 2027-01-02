@@ -2,6 +2,7 @@ package app.finode.ui.entry
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onNodeWithContentDescription
 import app.finode.data.api.NewAccount
 import app.finode.money.Grouping
 import app.finode.ui.app.Journey
@@ -19,8 +20,59 @@ class RecordJourneyTest : Journey() {
     private fun add(kind: String) {
         start()
         tap("New transaction")
-        tap(kind)
-        shows("Kind: $kind")
+        chosen("Expense")
+        if (kind != "Expense") tap(kind)
+        chosen(kind)
+    }
+
+    @Test
+    fun `the + opens an expense, and nothing but its account is asked for`() {
+        household()
+        start()
+        tap("New transaction")
+        chosen("Expense")
+        type("Amount", "250")
+        shows("Account: Choose")
+        tap("Account: Choose")
+        tap("HDFC")
+        tap("Save")
+        said("Saved")
+        val e = read { newest() }
+        assertEquals("250.00", e.row.amount)
+        assertEquals(listOf("HDFC"), e.fromLines.map { it.name })
+    }
+
+    @Test
+    fun `related rows stand together, from who and when to the note and the tags`() {
+        household()
+        add("Expense")
+        fun top(name: String) = compose.onNodeWithContentDescription(name).fetchSemanticsNode().positionInRoot.y
+        val order = listOf("Add a payee", "Date: Today", "Split: just me", "Account: Choose", "Category: Optional", "Envelope: Optional", "Note", "Add tags")
+        val tops = order.map { top(it) }
+        assertEquals("$order at $tops", tops.sorted(), tops)
+        gone("More") // an expense with no account has nothing behind it
+        // The note takes the tap anywhere on its card, and the payee being typed and the tags give way to it.
+        tap("Add tags")
+        shows("Done with tags")
+        type("Note", "Lunch")
+        gone("Done with tags")
+        tap("Transfer")
+        shows("From: Account")
+        shows("To: Account")
+        gone("Split: just me")
+        shows("More")
+    }
+
+    @Test
+    fun `the account goes along between an expense and an income`() {
+        household()
+        add("Expense")
+        tap("Account: Choose")
+        tap("Fund")
+        tap("Income")
+        shows("Account: Fund")
+        tap("Expense")
+        shows("Account: Fund")
     }
 
     @Test
@@ -31,8 +83,8 @@ class RecordJourneyTest : Journey() {
         tap("Add a payee")
         type("Payee", "Taj")
         enter("Payee")
-        shows("Taj")
-        tap("From: Account")
+        shows("Payee: Taj")
+        tap("Account: Choose")
         tap("HDFC")
         tap("Category: Optional")
         tap("Dining")
@@ -40,7 +92,7 @@ class RecordJourneyTest : Journey() {
         shows("₹1,000 left")
         tap("Food")
         shows("₹250.50 short", part = true)
-        tap("Tags")
+        tap("Add tags")
         tap("Find or add a tag")
         type("Find or create a tag", "2")
         shows("letter", part = true)
@@ -53,7 +105,6 @@ class RecordJourneyTest : Journey() {
         tap("Close the search")
         tap("Done with tags")
         shows("Tags: treat")
-        tap("Note")
         type("Note", "Anniversary")
         enter("Note")
         tap("Save")
@@ -74,7 +125,7 @@ class RecordJourneyTest : Journey() {
         add("Expense")
         type("Amount", "150.75")
         shows("150")
-        tap("From: Account")
+        tap("Account: Choose")
         tap("Yucho", part = true)
         tap("Save")
         said("Saved")
@@ -98,11 +149,9 @@ class RecordJourneyTest : Journey() {
         type("Amount", "100")
         tap("Save")
         shows("Choose where it was paid from")
-        tap("Kind: Expense")
         tap("Income")
         tap("Save")
         shows("Choose where it was paid into")
-        tap("Kind: Income")
         tap("Transfer")
         tap("Save")
         shows("Choose both accounts")
@@ -251,14 +300,14 @@ class RecordJourneyTest : Journey() {
         household()
         add("Expense")
         type("Amount", "75")
-        tap("From: Account")
+        tap("Account: Choose")
         type("Search or add new", "Meal card")
         tap("+ New account “Meal card”")
         tap("Cash")
         type("Name", "Meal card")
         type("Balance today", "300")
         tap("Add account")
-        shows("From: Meal card", part = true)
+        shows("Account: Meal card", part = true)
         tap("Category: Optional")
         type("Search or add new", "Snacks")
         tap("+ New category “Snacks”")
@@ -283,16 +332,16 @@ class RecordJourneyTest : Journey() {
         tap("Add a payee")
         type("Payee", "taj")
         tap("Taj Hotel")
-        tap("Taj Hotel")
+        tap("Payee: Taj Hotel")
         type("Payee", "@as")
         tap("@Asha")
         shows("In Asha's activity, nothing owed")
         tap("Take Asha off")
         gone("In Asha's activity, nothing owed")
-        tap("Change the payee")
+        tap("Payee: Asha")
         type("Payee", "@ra")
         tap("@Ravi")
-        tap("From: Account")
+        tap("Account: Choose")
         tap("HDFC")
         tap("Save")
         said("Saved")
@@ -306,9 +355,9 @@ class RecordJourneyTest : Journey() {
         household()
         add("Expense")
         type("Amount", "900")
-        tap("From: Account")
+        tap("Account: Choose")
         tap("HDFC")
-        tap("With: just me")
+        tap("Split: just me")
         shows("You")
         tap("Asha")
         shows("Asha owes you")
@@ -324,7 +373,7 @@ class RecordJourneyTest : Journey() {
         type("Asha's share", "400")
         shows("Asha owes you")
         tap("Done")
-        shows("With Asha, ₹400")
+        shows("Split with Asha, ₹400")
         shows("Your share ₹500")
         tap("Category: Optional")
         tap("Dining")
@@ -340,14 +389,14 @@ class RecordJourneyTest : Journey() {
         tap("Transactions")
         tap("Shared bill", part = true)
         tap("Edit")
-        shows("With Asha, ₹400")
-        tap("With Asha, ₹400")
+        shows("Split with Asha, ₹400")
+        tap("Split with Asha, ₹400")
         tap("%")
         type("Your share", "50")
         type("Asha's share", "50")
         shows("Your share")
         tap("Done")
-        shows("With Asha, ₹450")
+        shows("Split with Asha, ₹450")
         tap("Save")
         said("Saved")
         assertEquals("450", read { newest() }.sharedWith!!.yourShare.substringBefore("."))
@@ -358,7 +407,7 @@ class RecordJourneyTest : Journey() {
         household()
         add("Expense")
         type("Amount", "900")
-        tap("From: Account")
+        tap("Account: Choose")
         tap("HDFC")
         tap("Category: Optional")
         hold("Dining")
@@ -366,13 +415,13 @@ class RecordJourneyTest : Journey() {
         tap("Done")
         type("Amount for Dining", "600")
         type("Amount for Fuel", "300")
-        tap("With: just me")
+        tap("Split: just me")
         tap("Asha")
         tap("Amounts")
         tap("Done")
         tap("Save")
         shows("Give", part = true) // nobody's share is known yet
-        tap("With Asha", part = true)
+        tap("Split with Asha", part = true)
         tap("Equally")
         tap("Done")
         shows("Scaled to your ₹450 share")
@@ -416,10 +465,10 @@ class RecordJourneyTest : Journey() {
             FinodeTheme { AddScreen(api, Books(LocalDate.now().toString(), "INR", Grouping.INDIAN), Modifier, onBack = {}, open = {}) {} }
         }
         type("Amount", "75")
-        tap("From: Account")
+        tap("Account: Choose")
         tap("HDFC")
         phone.emulateSavedInstanceStateRestore()
-        shows("From: HDFC")
+        shows("Account: HDFC")
         shows("75", part = true)
     }
 
@@ -428,7 +477,7 @@ class RecordJourneyTest : Journey() {
         household()
         add("Income")
         type("Amount", "3000")
-        tap("With: just me")
+        tap("Split: just me")
         shows("Split with contacts")
         shows("Share an income you received with the contacts you choose.")
         tap("Shared with: Choose")
@@ -441,12 +490,12 @@ class RecordJourneyTest : Journey() {
         tap("Someone else received some of it for you")
         shows("Asha received")
         tap("Done")
-        tap("Into: Account")
+        tap("Account: Choose")
         tap("HDFC")
         tap("Category: Optional")
         tap("Salary")
         shows("Yours ₹2,000")
-        tap("With Asha", part = true)
+        tap("Split with Asha", part = true)
         shows("Asha (you hold it for them)")
         // Ravi has no part of it, and half of it was paid to them.
         tap("Shared with: Asha")
@@ -468,21 +517,21 @@ class RecordJourneyTest : Journey() {
         books { newAccount(NewAccount("HDFC", "assets.cash", balance = "500")) }
         add("Expense")
         type("Amount", "100")
-        tap("With: just me")
+        tap("Split: just me")
         shows("No contacts yet")
         tap("Add contact")
         type("Name", "Meera")
         tap("Add contact")
         shows("Meera owes you")
         tap("Done")
-        shows("With Meera, ₹50")
+        shows("Split with Meera, ₹50")
     }
 
     @Test
     fun `the first contact is made while sharing an income`() {
         books { newAccount(NewAccount("HDFC", "assets.cash", balance = "500")) }
         add("Income")
-        tap("With: just me")
+        tap("Split: just me")
         shows("No contacts yet")
         tap("Add contact")
         type("Name", "Meera")
@@ -503,7 +552,7 @@ class RecordJourneyTest : Journey() {
         tap("Related")
         shows("Related to Taj", part = true)
         type("Amount", "50")
-        tap("From: Account")
+        tap("Account: Choose")
         tap("HDFC")
         tap("Related to Taj", part = true)
         tap("Not related")
@@ -511,7 +560,7 @@ class RecordJourneyTest : Journey() {
         said("Saved")
         tap("More")
         tap("Repeat")
-        shows("From: HDFC")
+        shows("Account: HDFC")
         tap("Tags: treat")
         tap("treat")
         tap("Done with tags")

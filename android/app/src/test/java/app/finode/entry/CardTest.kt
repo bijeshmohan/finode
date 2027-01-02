@@ -165,6 +165,14 @@ class CardTest {
     }
 
     @Test
+    fun theAccountGoesAlongBetweenAnExpenseAndAnIncome() {
+        val card = EntryCard(total = "30", from = listOf(row("bank")), to = listOf(row("food")), envelopes = listOf(row("fun")))
+        val income = card.turned(Kind.INCOME, CARD_GROUPS)
+        assertEquals(EntryCard(Kind.INCOME, "30", to = listOf(row("bank"))), income)
+        assertEquals(EntryCard(total = "30", from = listOf(row("bank"))), income.turned(Kind.EXPENSE, CARD_GROUPS))
+    }
+
+    @Test
     fun tickingSeveralKeepsWhatWasTyped() {
         fun rows(card: EntryCard) = card.to.map { "${it.choice} ${it.amount}" }
         val card = EntryCard(total = "100", to = listOf(row("food", "60"), row("emi")))

@@ -26,13 +26,13 @@ data class SideSpec(val title: String, val groups: List<String>)
 fun side(kind: Kind, part: Part): SideSpec = when (part) {
     Part.ENVELOPES -> SideSpec("Envelope", emptyList())
     Part.FROM -> when (kind) {
-        Kind.EXPENSE -> SideSpec("From", ACCOUNT_GROUPS)
+        Kind.EXPENSE -> SideSpec("Account", ACCOUNT_GROUPS)
         Kind.INCOME -> SideSpec("Category", listOf(EARNING))
         Kind.TRANSFER -> SideSpec("From", TRANSFER_GROUPS)
     }
     Part.TO -> when (kind) {
         Kind.EXPENSE -> SideSpec("Category", listOf(SPENDING))
-        Kind.INCOME -> SideSpec("Into", ACCOUNT_GROUPS)
+        Kind.INCOME -> SideSpec("Account", ACCOUNT_GROUPS)
         Kind.TRANSFER -> SideSpec("To", TRANSFER_GROUPS)
     }
 }

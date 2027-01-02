@@ -148,6 +148,14 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(card.to, [row("bank")])
     }
 
+    func testTheAccountGoesAlongBetweenAnExpenseAndAnIncome() {
+        var card = EntryCard(total: "30", from: [row("bank")], to: [row("food")], envelopes: [row("fun")])
+        card.turn(.income, cardGroups)
+        XCTAssertEqual(card, EntryCard(kind: .income, total: "30", to: [row("bank")]))
+        card.turn(.expense, cardGroups)
+        XCTAssertEqual(card, EntryCard(total: "30", from: [row("bank")]))
+    }
+
     func testTickingSeveralKeepsWhatWasTyped() {
         var card = EntryCard(total: "100", to: [row("food", "60"), row("emi")])
         card.tick(["food", "rent", "emi"], .to)

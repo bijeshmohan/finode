@@ -1,6 +1,6 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { account, ids } from "../test/accounts";
 import { renderApp, SIGNED_IN } from "../test/render";
@@ -14,11 +14,7 @@ describe("the layout", () => {
       .getAllByRole("link")
       .map((link) => link.textContent);
     expect(names).toEqual(["Envelopes", "Accounts", "Categories", "Tags"]);
-    // The + asks which kind first (2026-12-13), then opens that kind's page.
-    await userEvent.click(within(tabs).getByRole("button", { name: "New transaction" }));
-    for (const name of ["Income", "Transfer", "Expense"]) {
-      expect(await screen.findByRole("button", { name })).toBeInTheDocument();
-    }
+    expect(within(tabs).getByRole("button", { name: "New transaction" })).toBeInTheDocument();
   });
 
   it("has a sidebar with every page for wide screens", async () => {
@@ -48,6 +44,16 @@ describe("the layout", () => {
 });
 
 describe("the plus", () => {
+  it("opens the form at once, with nothing asked first", async () => {
+    const { router } = renderApp("/accounts");
+    const tabs = await screen.findByRole("navigation", { name: "Tab bar" });
+    await userEvent.click(within(tabs).getByRole("button", { name: "New transaction" }));
+    await waitFor(() => {
+      expect(`${router.state.location.pathname}${router.state.location.search}`).toBe("/transactions/new");
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("on an account's page starts an entry for that account and comes back to it", async () => {
     const { router } = renderApp(`/accounts/${ids.hdfc}`, {
       ...SIGNED_IN,
@@ -56,10 +62,9 @@ describe("the plus", () => {
     await screen.findByRole("heading", { level: 1, name: "HDFC" });
     const tabs = screen.getByRole("navigation", { name: "Tab bar" });
     await userEvent.click(within(tabs).getByRole("button", { name: "New transaction" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Income" }));
     await waitFor(() => {
       expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
-        `/transactions/new?account=${ids.hdfc}&back=/accounts/${ids.hdfc}&kind=income`,
+        `/transactions/new?account=${ids.hdfc}&back=/accounts/${ids.hdfc}`,
       );
     });
   });
@@ -86,30 +91,6 @@ describe("the top bar (option B, the owner's choice, 2026-12-01)", () => {
     expect(within(bar).getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/accounts");
     expect(bar).not.toContainElement(heading);
     expect(screen.getByRole("main")).toContainElement(heading);
-  });
-});
-
-describe("holding the plus", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("goes straight to an expense, and the tap that ends it asks nothing", async () => {
-    const { router } = renderApp("/accounts");
-    const tabs = await screen.findByRole("navigation", { name: "Tab bar" });
-    const plus = within(tabs).getByRole("button", { name: "New transaction" });
-    expect(fireEvent.contextMenu(plus)).toBe(false);
-    vi.useFakeTimers();
-    fireEvent.pointerDown(plus);
-    act(() => {
-      vi.advanceTimersByTime(450);
-    });
-    fireEvent.click(plus);
-    vi.useRealTimers();
-    await waitFor(() => {
-      expect(`${router.state.location.pathname}${router.state.location.search}`).toBe("/transactions/new?kind=expense");
-    });
-    expect(screen.queryByRole("dialog", { name: "What are you adding?" })).toBeNull();
   });
 });
 
