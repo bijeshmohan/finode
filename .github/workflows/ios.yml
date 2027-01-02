@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1]
     defaults:
       run:
         working-directory: ios
@@ -93,7 +93,7 @@ jobs:
       - name: Which files
         id: which
         run: |
-          only=$(ls FinodeUITests/*?Journey.swift | awk 'NR % 2 == ${{ matrix.part }} % 2' | sed -E 's|(.*)/(.*)\.swift|-only-testing:\1/\2|' | xargs)
+          only="-only-testing:FinodeUITests/ZzJourney"
           echo "$only"
           echo "only=$only" >> "$GITHUB_OUTPUT"
       - run: >

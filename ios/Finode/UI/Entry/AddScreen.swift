@@ -275,7 +275,7 @@ private struct EntryEditor: View {
                         rows([.envelopes])
                     }
                 }
-                Section { noteField }
+                if diag != "1" { Section { noteField } }
                 Section { tagsRow }
                 if let related {
                     Section {
@@ -304,7 +304,7 @@ private struct EntryEditor: View {
         .keyboardBar(writing != nil) {
             Spacer()
             if writing == "amount", let open = openAccount {
-                Button("Next") { pick(open, nil) }.accessibilityHint("Choose the account")
+                Button("Next") { if diag != nil { problem = "pressed" }; pick(open, nil) }.accessibilityHint("Choose the account")
             } else {
                 Button("Done") { writing = nil }
             }
@@ -326,7 +326,7 @@ private struct EntryEditor: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             // Filled once there is an amount: a filled one that is off has a white ✓ on pale glass, which can't be seen.
-            let ready = !card.total.isEmpty
+            let ready = diag != "4" && !card.total.isEmpty
             Group {
                 if ready {
                     Button(action: save) { Image(systemName: "checkmark") }.buttonStyle(.inkProminent).disabled(saving)
@@ -478,7 +478,7 @@ private struct EntryEditor: View {
             .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
             // The whole card takes the tap, not only its first line.
             .contentShape(Rectangle())
-            .onTapGesture { writing = "note" }
+            .onTapGesture { if diag != "2" { writing = "note" } }
             .formRow(ends: true)
     }
 
@@ -978,3 +978,5 @@ private struct Making: Identifiable, Equatable {
     let known: Set<String>
     var id: String { what }
 }
+
+private let diag = ProcessInfo.processInfo.environment["DIAG"]

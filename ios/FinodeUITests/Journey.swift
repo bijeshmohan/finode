@@ -7,6 +7,7 @@ import XCTest
 @MainActor
 class Journey: XCTestCase {
     let app = XCUIApplication()
+    var diag: String?
     private(set) var site: Site!
     private var folder: URL!
     /// Something was not so: what comes after it is let go. (Stopping at once, `continueAfterFailure = false`, leaves an
@@ -100,6 +101,7 @@ class Journey: XCTestCase {
     func start(again: Bool = false, file chosen: URL? = nil) {
         app.launchEnvironment = ["FINODE_TEST_BOOKS": file.path, "FINODE_TEST_SERVER": site.address]
         if let chosen { app.launchEnvironment["FINODE_TEST_FILE"] = chosen.path }
+        if let diag { app.launchEnvironment["DIAG"] = diag }
         if again { app.launchEnvironment["FINODE_TEST_AGAIN"] = "1" }
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_IN"]
         app.launch()
