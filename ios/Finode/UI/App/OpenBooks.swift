@@ -11,8 +11,18 @@ struct ReloadProfile { let run: () -> Void }
 /// Opens the record form as the + does, from an empty page's button.
 struct Record { let run: () -> Void }
 
+/// A tag's page says its tag as it comes on screen, and again once it is renamed there: the page was opened by the old name.
+struct TagHere { let run: (String) -> Void }
+
+/// A new entry, and what it starts with (`AddScreen.ask`).
+private struct NewEntry: Identifiable {
+    let ask: [String: String]
+    var id: [String: String] { ask }
+}
+
 extension EnvironmentValues {
     @Entry var record = Record {}
+    @Entry var tagHere = TagHere { _ in }
     @Entry var reloadProfile = ReloadProfile {}
     /// Whether someone is signed in, so that the books sync. Without it the books are on this phone alone, or its sign-in
     /// ran out.
@@ -126,6 +136,18 @@ enum Page: Hashable {
     case signIn(new: Bool)
     case tag(String)
     case entry(String), account(String), category(String), contact(String), envelope(String)
+
+    /// What a new entry has filled in when the + is tapped on this page (the owner's rule, 2027-01-02). The form leaves out
+    /// what it does not offer: a closed one, or Credit Dues.
+    var fillsIn: [String: String] {
+        switch self {
+        case .account(let id): ["account": id]
+        case .category(let id): ["category": id]
+        case .envelope(let id): ["envelope": id]
+        case .tag(let name): ["tag": name]
+        default: [:]
+        }
+    }
 }
 
 /// Which tab is on screen, and the pages opened over each.
@@ -148,6 +170,13 @@ struct Whereabouts: Equatable {
     var onMainPage: Bool {
         let path = paths[tab] ?? []
         return path.isEmpty || path == [.mainContacts] || path == [.mainTags]
+    }
+
+    /// What the + fills in here; `tag`: what the tag whose page this is is called now.
+    func fillsIn(tag: String?) -> [String: String] {
+        guard let page = paths[tab]?.last else { return [:] }
+        if case .tag(let name) = page { return Page.tag(tag ?? name).fillsIn }
+        return page.fillsIn
     }
 
     mutating func go(_ place: Place) {
@@ -182,7 +211,9 @@ struct Tabs: View {
     @StateObject private var online = Online()
     @ObservedObject var quick = QuickActions.shared
     /// The + opens the record form in a sheet over the tabs, as an expense (the owner's choice, 2027-01-02).
-    @State private var adding = false
+    @State private var adding: NewEntry?
+    /// What the tag whose page is on screen is called now.
+    @State private var tagHere: String?
     /// What was done to the books on this phone (`changes` above only counts the times the pages must be read again).
     @EnvironmentObject private var made: Changes
     @Environment(\.scenePhase) private var phase
@@ -208,20 +239,21 @@ struct Tabs: View {
             tabs.modifier(StuckBar(api: api, books: books, stuck: made.stuck, old: synced ? made.old : nil))
         }
         .environment(\.openMenu, OpenMenu { slide(open: true) })
-        .sheet(isPresented: $adding) {
-            AddScreen(api: api, books: books) {
+        .sheet(item: $adding) { new in
+            AddScreen(api: api, books: books, ask: new.ask) {
                 changes += 1
-                adding = false
+                adding = nil
             }
             // Under the keyboard too, as it comes and goes.
             .presentationBackground(Tokens.bg)
         }
-        .environment(\.record, Record { adding = true })
+        .environment(\.record, Record { record() })
+        .environment(\.tagHere, TagHere { tagHere = $0 })
         // A long press on the icon: the place it names (QuickActions).
         .task(id: quick.pending) {
             guard let action = quick.pending else { return }
             switch action {
-            case "add": adding = true
+            case "add": adding = NewEntry(ask: [:])
             case "budgets": choose { $0.go(.tab(.budgets)) }
             case "transactions": choose { $0.go(.tab(.transactions)); $0.paths[.transactions] = [] }
             default: break
@@ -303,10 +335,13 @@ struct Tabs: View {
         .onChange(of: at.tab) { before, now in
             guard now == .add else { return at.leave(before) }
             at.tab = before
-            adding = true
+            record()
         }
         .tabBarMinimizeBehavior(.onScrollDown)
     }
+
+    /// A new entry, with the page on screen filled in.
+    private func record() { adding = NewEntry(ask: at.fillsIn(tag: tagHere)) }
 
     /// A place in the bar: its icon alone (the owner's choice, 2026-12-28), since four names ran into the selection beside
     /// them. The side panel names every place, and so does VoiceOver here.

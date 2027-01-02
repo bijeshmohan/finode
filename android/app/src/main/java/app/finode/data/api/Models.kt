@@ -203,13 +203,17 @@ data class EntryFormView(
     @SerialName("contact_page") val contactPage: String? = null,
     // Money with a contact kept outside the budget (their Outside account).
     val outside: Boolean = false,
-    // The envelopes it can take from, each with what it holds without this entry, and what each has of it.
+    // The envelopes it can take from, each with what it holds without this entry, and the ones it starts with.
     val envelopes: List<PickOption> = emptyList(),
-    @SerialName("envelope_rows") val envelopeRows: List<EnvelopePartBody> = emptyList(),
+    @SerialName("envelope_rows") val envelopeRows: List<EnvelopeStart> = emptyList(),
     // How a bill or an income is shared, for its kind ([mode] `split`).
     @SerialName("expense_share") val expenseShare: Share = Share("expense", method = "equal", contacts = emptyList()),
     @SerialName("income_share") val incomeShare: Share = Share("income", contacts = emptyList()),
 )
+
+/** An envelope the Add screen starts with. No amount: the one whose page it was opened from, which takes all it can. */
+@Serializable
+data class EnvelopeStart(@SerialName("envelope_id") val envelopeId: String, val amount: String? = null)
 
 /** One row of an entry as the Add screen starts it: an account, a category or a contact, with its amount. */
 @Serializable

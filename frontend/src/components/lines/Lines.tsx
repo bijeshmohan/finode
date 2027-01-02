@@ -60,13 +60,19 @@ const isNothing = (amount: string) => amount !== "" && !positive(amount);
 const other = (side: Side): Side => (side === "credit" ? "debit" : "credit");
 
 /** The state with another kind: what the new kind does not offer is unchosen, its envelopes with it. Between an expense
- * and an income the account goes along: it was paid from, and is now paid into. */
+ * and an income the account goes along: it was paid from, and is now paid into. So does a transfer's, where the new kind
+ * has it on the other side and that side is empty. */
 export function withKindChosen<S extends LinesState>(now: S, kind: Kind, groups: PickGroup[]): S {
   if (now.kind === "expense" && kind === "income")
     return { ...now, kind, credit: [], debit: now.credit, envelopes: [], typedFor: {} };
   if (now.kind === "income" && kind === "expense")
     return { ...now, kind, credit: now.debit, debit: [], envelopes: [], typedFor: {} };
-  const keep = (side: Side): RowState[] => now[side].filter((r) => keepsChoice(kind, side, r.choice, groups));
+  const keep = (side: Side): RowState[] => {
+    const fits = (rows: RowState[]) => rows.filter((r) => keepsChoice(kind, side, r.choice, groups));
+    const own = fits(now[side]);
+    const carries = (kind === "expense" || kind === "income") && !isCategorySide(kind, side);
+    return own.length > 0 || !carries ? own : fits(now[other(side)]);
+  };
   return { ...now, kind, credit: keep("credit"), debit: keep("debit"), envelopes: [] };
 }
 

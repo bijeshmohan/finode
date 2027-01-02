@@ -2276,8 +2276,8 @@ export interface paths {
         };
         /**
          * Entry Form
-         * @description Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a
-         *     `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
+         * @description Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from the page of an `account`, a
+         *     `category`, an `envelope` or a `tag`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
          *     inside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
          *     balances and budget flags, the contacts, the categories, the envelopes, and where a new account or category can go.
          */
@@ -4207,7 +4207,7 @@ export interface components {
             /** Date */
             date?: string | null;
             /** Envelopes */
-            envelopes?: components["schemas"]["EnvelopePart-Input"][] | null;
+            envelopes?: components["schemas"]["EnvelopePart"][] | null;
             /**
              * Kind
              * @default other
@@ -4255,7 +4255,7 @@ export interface components {
             /** Editing */
             editing: boolean;
             /** Envelope Rows */
-            envelope_rows: components["schemas"]["EnvelopePart-Output"][];
+            envelope_rows: components["schemas"]["EnvelopeStart"][];
             /** Envelopes */
             envelopes: components["schemas"]["EnvelopeOption"][];
             expense_share: components["schemas"]["ExpenseShare-Output"];
@@ -4503,22 +4503,9 @@ export interface components {
          * EnvelopePart
          * @description Part of an entry's money that crossed the budget's edge, from (or back into) one envelope.
          */
-        "EnvelopePart-Input": {
+        EnvelopePart: {
             /** Amount */
             amount: number | string;
-            /**
-             * Envelope Id
-             * Format: uuid
-             */
-            envelope_id: string;
-        };
-        /**
-         * EnvelopePart
-         * @description Part of an entry's money that crossed the budget's edge, from (or back into) one envelope.
-         */
-        "EnvelopePart-Output": {
-            /** Amount */
-            amount: string;
             /**
              * Envelope Id
              * Format: uuid
@@ -4601,7 +4588,20 @@ export interface components {
          */
         EnvelopeSplitWrite: {
             /** Parts */
-            parts: components["schemas"]["EnvelopePart-Input"][];
+            parts: components["schemas"]["EnvelopePart"][];
+        };
+        /**
+         * EnvelopeStart
+         * @description An envelope the form starts with. No amount: the one whose page it was opened from, which takes all it can.
+         */
+        EnvelopeStart: {
+            /** Amount */
+            amount: string | null;
+            /**
+             * Envelope Id
+             * Format: uuid
+             */
+            envelope_id: string;
         };
         /** EnvelopeUpdate */
         EnvelopeUpdate: {
@@ -6402,7 +6402,7 @@ export interface components {
              */
             id: string;
             /** Parts */
-            parts: components["schemas"]["EnvelopePart-Input"][];
+            parts: components["schemas"]["EnvelopePart"][];
         };
         /**
          * StepRead
@@ -6653,7 +6653,7 @@ export interface components {
              */
             date?: string;
             /** Envelopes */
-            envelopes?: components["schemas"]["EnvelopePart-Input"][];
+            envelopes?: components["schemas"]["EnvelopePart"][];
             /** External Id */
             external_id?: string | null;
             /** Payee */
@@ -6796,7 +6796,7 @@ export interface components {
             /** Date */
             date?: string | null;
             /** Envelopes */
-            envelopes?: components["schemas"]["EnvelopePart-Input"][] | null;
+            envelopes?: components["schemas"]["EnvelopePart"][] | null;
             /** External Id */
             external_id?: string | null;
             /** Payee */
@@ -11119,6 +11119,8 @@ export interface operations {
                 with?: string | null;
                 mode?: string;
                 outside?: boolean;
+                envelope?: string | null;
+                tag?: string;
             };
             header?: never;
             path?: never;

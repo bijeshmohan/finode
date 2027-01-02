@@ -77,6 +77,7 @@ def _forms(client, read, everything: list[dict], accounts: list[dict]) -> Iterat
     for a in accounts:
         if (a["type"] or "").startswith("liabilities."):
             yield read("views/entry-form", pay=a["id"], amount="1,250.50")
+    yield from _pages_with_a_plus(client, read, accounts)
     for c in everyone[:3]:
         for move in ("lend", "borrow", "settle"):
             yield read("views/entry-form", move=move, **{"with": c["id"]})
@@ -98,6 +99,23 @@ def _forms(client, read, everything: list[dict], accounts: list[dict]) -> Iterat
         yield read("tags/suggestions", payee=payee)
     for typed in ("a", "S", "@", "@a", "zz"):
         yield read("transactions/payee-suggestions", payee=typed)
+
+
+def _pages_with_a_plus(client, read, accounts: list[dict]) -> Iterator[tuple[str, Any]]:
+    """The + on an account's, a category's, an envelope's and a tag's page (a closed one's and finode's own too)."""
+    own = [a for a in accounts if a["type"] and not a["contact_account"]]
+    for a in [*own[:2], *(a for a in own if a["closed_on"])][:3]:
+        yield read("views/entry-form", account=a["id"])
+    categories = _in_order(client.get("/api/categories/", params={"include_closed": True}).json())
+    for kind in ("expense", "income"):
+        mine = [c for c in categories if c["kind"] == kind and c["system_key"] is None]
+        for c in [*(c for c in mine if c["closed_on"]), *mine][:2]:
+            yield read("views/entry-form", category=c["id"])
+    envelopes = _in_order(client.get("/api/sync").json()["rows"]["envelopes"])
+    for e in [*envelopes[:1], *(e for e in envelopes if e["closed_on"] or e["system_key"] == "credit")]:
+        yield read("views/entry-form", envelope=e["id"])
+    for tag in client.get("/api/tags/").json()[:1]:
+        yield read("views/entry-form", tag=tag["tag"])
 
 
 def _month_before(month: str) -> str:

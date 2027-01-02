@@ -82,10 +82,11 @@ import app.finode.ui.tags.RenameTagFields
  * One month's entries, newest first, under a heading per day; the rest loads as it scrolls. As on the web: the
  * Filter sheet (account, category, merchant, tag) with what is set shown under the title, the count of what matched
  * and what it came to, and what is dated ahead in one card at the top of the current month. With a [tag] it is that tag's
- * own page: the month, then a menu that filters, renames (or merges) and deletes it (the owner's ask, 2026-12-25).
+ * own page: the month, then a menu that filters, renames (or merges) and deletes it (the owner's ask, 2026-12-25); [onTag]
+ * hears what it is called.
  */
 @Composable
-fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: (() -> Unit)?, tag: String? = null, done: Done = {}) {
+fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier, open: Open, onBack: (() -> Unit)?, tag: String? = null, done: Done = {}, onTag: (String) -> Unit = {}) {
     val thisMonth = books.today.substring(0, 7)
     var month by rememberSaveable { mutableStateOf(thisMonth) }
     var filter by rememberSaveable(stateSaver = FilterSaver) { mutableStateOf(ListFilter(tag = tag)) }
@@ -101,6 +102,7 @@ fun TransactionsScreen(api: Api, books: Books, changes: Int, modifier: Modifier,
     var filtering by remember { mutableStateOf(false) }
     // The tag's name: another once it is renamed here.
     var called by rememberSaveable { mutableStateOf(tag) }
+    LaunchedEffect(called) { called?.let(onTag) }
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }

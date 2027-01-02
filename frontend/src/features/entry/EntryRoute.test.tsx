@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { type Answers, renderApp, SIGNED_IN } from "../../test/render";
-import { ids, view } from "./fixtures";
+import { envelopeIds, ids, view } from "./fixtures";
 
 describe("the Add and Edit addresses", () => {
   it("passes how the entry starts to the form's view", async () => {
@@ -18,6 +18,20 @@ describe("the Add and Edit addresses", () => {
     expect(await screen.findByRole("button", { name: "Payee: Swiggy" })).toBeInTheDocument();
     expect(asked[0]).toBe("?repeat=r1");
     expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/envelopes");
+  });
+
+  it("from an envelope's page or a tag's, the form has it filled in", async () => {
+    const asked: string[] = [];
+    renderApp(`/transactions/new?envelope=${envelopeIds.eating}&tag=goa-trip`, {
+      ...SIGNED_IN,
+      "/api/views/entry-form": (url) => {
+        asked.push(url.search);
+        return [200, view({ tags: ["goa-trip"], envelope_rows: [{ envelope_id: envelopeIds.eating, amount: null }] })];
+      },
+    });
+    expect(await screen.findByRole("button", { name: "Tags: goa-trip" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Envelope/ })).toHaveTextContent("Eating");
+    expect(asked[0]).toBe(`?envelope=${envelopeIds.eating}&tag=goa-trip`);
   });
 
   it("?mode=split&with= asks for a Split with the contact", async () => {

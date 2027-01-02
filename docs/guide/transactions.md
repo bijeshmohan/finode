@@ -4,7 +4,7 @@ A transaction is money moving from one or more places to one or more places. Eve
 
 ## Adding one
 
-Tap **+** (phone) or **New transaction** (wide screen).
+Tap **+** (phone) or **New transaction** (wide screen). On an account's, a category's, an envelope's or a tag's page, that one is already filled in, and you come back to the page when you save.
 
 1. **Kind**: it starts as an **Expense**. For money that came in or moved between your own accounts, tap **Income** or **Transfer** at the top.
 2. **Amount**: type it; a number pad opens by itself on a phone. Amounts are grouped as you type (1,24,500 for rupees).

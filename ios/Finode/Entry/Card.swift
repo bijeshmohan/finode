@@ -56,14 +56,17 @@ struct EntryCard: Equatable {
     }
 
     /// Another kind: what it does not offer is unchosen, and the envelopes with it (the money goes another way). Between an
-    /// expense and an income the account goes along: it was paid from, and is now paid into.
+    /// expense and an income the account goes along: it was paid from, and is now paid into. So does a transfer's, where the
+    /// new kind has it on the other side and that side is empty.
     mutating func turn(_ next: Kind, _ groups: [PickGroup]) {
         guard next != kind else { return }
         if kind != .transfer, next != .transfer { (from, to) = (next == .expense ? to : [], next == .income ? from : []) }
+        let other = next == .expense ? to : next == .income ? from : []
         kind = next
         for part in [Part.from, .to] {
             let options = Set(offered(side(next, part), groups).flatMap { $0.options.map(\.id) })
             self[part].removeAll { !options.contains($0.choice) }
+            if part != categoryPart(next), self[part].isEmpty { self[part] = other.filter { options.contains($0.choice) } }
         }
         envelopes = []
         typedFor = [:]

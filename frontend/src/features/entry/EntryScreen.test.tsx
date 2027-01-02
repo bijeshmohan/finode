@@ -69,6 +69,7 @@ describe("the Add screen", () => {
     expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Bank");
     await pickKind("Income");
     expect(screen.getByRole("button", { name: /^Category/ })).not.toHaveTextContent("Bank");
+    expect(screen.getByRole("button", { name: /^Account/ })).toHaveTextContent("Bank");
   });
 
   it("a transfer can swap its sides, an expense cannot", async () => {

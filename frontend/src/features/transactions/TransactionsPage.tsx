@@ -2,9 +2,10 @@
 // they come to; the Filter sheet; what is dated ahead in its own card; the rest of the month loads as the page scrolls. The
 // month, the filters and an open entry live in the address.
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import { useGrouping } from "../../hooks/currency";
+import { useNewEntryHere } from "../../hooks/newEntry";
 import { useToday } from "../../hooks/session";
 import { EmptyMonth as QuietMonth } from "../../components/EmptyPeriod";
 import { EmptyAction, EmptyState } from "../../components/EmptyState";
@@ -149,6 +150,12 @@ export function TransactionsPage() {
   // A tag's list (what Tags opens) is a page of its own: its quiet month says where the tag was used, as a category's does.
   const [only] = applied;
   const tag = applied.length === 1 && only?.key === "tag" ? only.name : undefined;
+  const here = useLocation().search;
+  useNewEntryHere(
+    tag === undefined
+      ? null
+      : `/transactions/new?${new URLSearchParams({ tag, back: `/transactions${here}` }).toString()}`,
+  );
   const chosen: Chosen = Object.fromEntries(applied.map((a) => [a.key, { value: filters[a.key] ?? "", name: a.name }]));
 
   return (

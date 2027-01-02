@@ -11,7 +11,7 @@ from .account import AccountMonth, AccountType, CardBill, CardCycle
 from .category import CategorySplitRead
 from .day import Day
 from .entry import ExpenseShare, IncomeShare, Share
-from .envelope import EnvelopeLine, EnvelopePart, EnvelopeSplitRead
+from .envelope import EnvelopeLine, EnvelopeSplitRead
 from .report import NetWorthLine
 from .shared_expense import ExpensePreview, SharedWithRead
 from .shared_income import IncomePreview
@@ -346,6 +346,13 @@ class EnvelopeOption(BaseModel):
     balance: Decimal
 
 
+class EnvelopeStart(BaseModel):
+    """An envelope the form starts with. No amount: the one whose page it was opened from, which takes all it can."""
+
+    envelope_id: UUID
+    amount: Decimal | None
+
+
 class EntryFormView(BaseModel):
     """Where the Add screen starts, and what its pickers offer."""
 
@@ -374,8 +381,8 @@ class EntryFormView(BaseModel):
     account_types: list[AccountTypeOption]
     # The open envelopes (and a closed one the entry already uses), A to Z.
     envelopes: list[EnvelopeOption]
-    # The envelopes the entry starts with: the ones an edited or repeated entry has.
-    envelope_rows: list[EnvelopePart]
+    # The envelopes the entry starts with: the ones an edited or repeated entry has, or the one it was opened from.
+    envelope_rows: list[EnvelopeStart]
 
 
 class SharePreviewAsk(BaseModel):

@@ -180,10 +180,16 @@ struct EntryFormView: Decodable {
     var outside: Bool? = nil
     /// The envelopes it can come from, A to Z, and the ones it starts with (an edited or repeated entry's).
     var envelopes: [PickOption]? = nil
-    var envelopeRows: [EnvelopePartBody]? = nil
+    var envelopeRows: [EnvelopeStart]? = nil
     /// How a bill or an income is shared, for its kind (`mode` split).
     var expenseShare: Share? = Share(kind: "expense", method: "equal", contacts: [])
     var incomeShare: Share? = Share(kind: "income", contacts: [])
+}
+
+/// An envelope the Add screen starts with. No amount: the one whose page it was opened from, which takes all it can.
+struct EnvelopeStart: Decodable, Equatable {
+    let envelopeId: String
+    var amount: String? = nil
 }
 
 /// One row of an entry as the Add screen starts it: an account, a category or a contact, with its amount.

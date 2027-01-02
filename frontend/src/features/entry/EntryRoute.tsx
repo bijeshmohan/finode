@@ -1,4 +1,4 @@
-// The Add and Edit addresses: /transactions/new (blank, or ?account=, ?category=, ?repeat=, ?related=, ?pay=&amount=,
+// The Add and Edit addresses: /transactions/new (blank, or ?account=, ?category=, ?envelope=, ?tag=, ?repeat=, ?related=, ?pay=&amount=,
 // ?move=&with=, ?mode=split&with=) and /transactions/:id/edit, each with an optional ?back=. Loads where the form starts
 // and opens it.
 import { Navigate, useParams, useSearchParams } from "react-router";
@@ -10,6 +10,8 @@ import { type FormQuery, useEntryForm } from "./queries";
 const STARTS = [
   "account",
   "category",
+  "envelope",
+  "tag",
   "repeat",
   "related",
   "pay",

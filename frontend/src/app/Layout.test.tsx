@@ -70,6 +70,104 @@ describe("the plus", () => {
   });
 });
 
+/** Where the + goes from the page on screen. */
+async function plusGoesTo(router: ReturnType<typeof renderApp>["router"]) {
+  const tabs = screen.getByRole("navigation", { name: "Tab bar" });
+  await userEvent.click(within(tabs).getByRole("button", { name: "New transaction" }));
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/transactions/new");
+  });
+  return Object.fromEntries(new URLSearchParams(router.state.location.search));
+}
+
+describe("the plus on an envelope's page", () => {
+  const FOOD = "11111111-1111-4111-8111-111111111111";
+  const open = async (over: object = {}) => {
+    const { router } = renderApp(`/envelopes/${FOOD}`, {
+      ...SIGNED_IN,
+      [`/api/views/envelope/${FOOD}`]: [
+        200,
+        {
+          envelope: {
+            envelope_id: FOOD,
+            name: "Food",
+            balance: "0.00",
+            short: false,
+            to_cover: "0.00",
+            last_kind: null,
+            last_amount: null,
+            last_date: null,
+          },
+          month: {
+            month: "2026-11",
+            current: true,
+            opening: "0.00",
+            closing: "0.00",
+            filled: "0.00",
+            spent: "0.00",
+            moved_out: "0.00",
+          },
+          closed: false,
+          system: false,
+          others: [],
+          lines: [],
+          ...over,
+        },
+      ],
+    });
+    await screen.findByRole("heading", { level: 1, name: "Food" });
+    return router;
+  };
+
+  it("starts an entry with that envelope and comes back to it", async () => {
+    expect(await plusGoesTo(await open())).toEqual({ envelope: FOOD, back: `/envelopes/${FOOD}` });
+  });
+
+  it.each([{ closed: true }, { system: true }])("fills in nothing where nothing can be taken: %o", async (over) => {
+    expect(await plusGoesTo(await open(over))).toEqual({});
+  });
+});
+
+describe("the plus on a list of entries", () => {
+  const TAG = { key: "tag", label: "Tag", name: "goa-trip" };
+  const FOOD = { key: "category", label: "Category", name: "Food" };
+  const open = async (address: string, applied: object[]) => {
+    const { router } = renderApp(address, {
+      ...SIGNED_IN,
+      "/api/views/transactions": [
+        200,
+        {
+          month: "2026-10",
+          is_current: false,
+          months: [],
+          rows: [],
+          days: [],
+          total: 0,
+          summary: null,
+          upcoming: [],
+          upcoming_total: null,
+          error: null,
+          nearest: "2026-11-02",
+          applied,
+        },
+      ],
+    });
+    await screen.findByRole("heading", { level: 2, name: /^(Nothing|No) / });
+    return router;
+  };
+
+  it("a tag's starts an entry with the tag and comes back to the same month of it", async () => {
+    const address = "/transactions?month=2026-10&tag=goa-trip";
+    expect(await plusGoesTo(await open(address, [TAG]))).toEqual({ tag: "goa-trip", back: address });
+  });
+
+  it("every other list fills in nothing", async () => {
+    expect(await plusGoesTo(await open("/transactions?month=2026-10&tag=goa-trip&category=c1", [TAG, FOOD]))).toEqual(
+      {},
+    );
+  });
+});
+
 describe("the top bar (option B, the owner's choice, 2026-12-01)", () => {
   it("holds a main page's title alone, not the name finode, which stays in the sidebar", async () => {
     renderApp("/accounts");
