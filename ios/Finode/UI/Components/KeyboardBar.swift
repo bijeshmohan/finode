@@ -13,7 +13,7 @@ extension View {
                     .menuStyle(.button)
                     .buttonStyle(BarKey())
                     .padding(.horizontal, 6)
-                    .glassEffect(ProcessInfo.processInfo.environment["DIAG"] == "3" ? .regular.interactive() : .regular, in: .capsule)
+                    .glassEffect(.regular, in: .capsule)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
             }
