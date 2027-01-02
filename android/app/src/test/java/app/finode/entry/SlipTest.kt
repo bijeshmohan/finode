@@ -66,7 +66,7 @@ class SlipTest {
     fun aCardsBillComesOutOfCreditDuesAndAnOpeningBalanceOutOfUnallocated() {
         val card = DetailLine("Visa", "1000.00", accountId = "visa", icon = "credit-card", inBudget = true)
         val bill = entry("transfer", listOf(hdfc), listOf(card)).copy(envelopes = EnvelopeSplit("none", dues = "1000.00"))
-        assertEquals(listOf("From: HDFC", "Into: Visa", "Envelope: Credit Dues"), said(bill))
+        assertEquals(listOf("From: HDFC", "To: Visa", "Envelope: Credit Dues"), said(bill))
 
         val opening = DetailLine("Opening Balances", "1000.00", accountId = "o", icon = "flag")
         val owed = entry("transfer", listOf(card), listOf(opening)).copy(envelopes = EnvelopeSplit("out", "1000.00", "0.00", "1000.00"))
@@ -109,6 +109,6 @@ class SlipTest {
             cards,
         )
         val moved = slipGroups(entry("transfer", listOf(hdfc), listOf(food.copy(accountId = "f"))), today) { it }
-        assertEquals(listOf("From" to SlipPlace.ACCOUNTS, "Into" to SlipPlace.ACCOUNTS), moved.map { it.label to it.place })
+        assertEquals(listOf("From" to SlipPlace.ACCOUNTS, "To" to SlipPlace.ACCOUNTS), moved.map { it.label to it.place })
     }
 }

@@ -19,7 +19,7 @@ If someone owed you (or you owed them) before you started with finode, fill in *
 
 ## Lend, borrow and settle
 
-All of it is a **Transfer** in **+** with a contact on one side and one of your accounts on the other (the **Lend**, **Borrow** and **Settle** buttons on a contact's page just open it for you). A contact on the **Into** side is money going to them; on the **From** side is money coming from them. A line under the form says what it will do before you save:
+All of it is a **Transfer** in **+** with a contact on one side and one of your accounts on the other (the **Lend**, **Borrow** and **Settle** buttons on a contact's page just open it for you). A contact on the **To** side is money going to them; on the **From** side is money coming from them. A line under the form says what it will do before you save:
 
 - Money to someone you owe pays back what you owe them first. Money from someone who owes you does the same. Only what is left over is new: a loan (to them) or a borrowing (from them).
 - With nothing owed that way, all of it is a loan or a borrowing.

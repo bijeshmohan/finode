@@ -279,9 +279,9 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
     })),
     ...alongside.map((line) => accountItem(line, today)),
   ];
-  // An expense's and an income's own account comes first; a transfer reads From, then Into.
+  // An expense's and an income's own account comes first; a transfer reads From, then To.
   const paid: GroupOfRows = { label: row.kind === "expense" ? "Account" : "From", items: accounts(from) };
-  const reached: GroupOfRows = { label: row.kind === "income" ? "Account" : "Into", items: accounts(to) };
+  const reached: GroupOfRows = { label: row.kind === "income" ? "Account" : "To", items: accounts(to) };
   const where: GroupOfRows[] = [
     ...(row.kind === "income" ? [reached, paid] : [paid, reached]),
     { label: "Category", items: category, reason: c.editable ? null : c.reason },

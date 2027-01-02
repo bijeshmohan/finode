@@ -152,9 +152,9 @@ fun slipGroups(d: TransactionDetails, today: String, money: (String) -> String):
         val whole = money(only.amount.orEmpty().removePrefix("-")) == money(d.row.amount)
         return listOf(if (whole) only.copy(amount = null) else only)
     }
-    // An expense's and an income's own account comes first; a transfer reads From, then Into.
+    // An expense's and an income's own account comes first; a transfer reads From, then To.
     val paid = SlipGroup(if (kind == "expense") "Account" else "From", needed(fromItems), SlipPlace.ACCOUNTS)
-    val reached = SlipGroup(if (kind == "income") "Account" else "Into", needed(toItems), SlipPlace.ACCOUNTS)
+    val reached = SlipGroup(if (kind == "income") "Account" else "To", needed(toItems), SlipPlace.ACCOUNTS)
     val groups = listOf(SlipGroup("Split", with, SlipPlace.TOP)) +
         (if (kind == "income") listOf(reached, paid) else listOf(paid, reached)) +
         listOf(

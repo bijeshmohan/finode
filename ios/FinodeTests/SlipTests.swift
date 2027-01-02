@@ -57,7 +57,7 @@ final class SlipTests: XCTestCase {
     func testACardsBillComesOutOfCreditDuesAndAnOpeningBalanceOutOfUnallocated() {
         let card = DetailLine(name: "Visa", amount: "1000.00", accountId: "visa", icon: "credit-card", inBudget: true)
         let paid = EnvelopeSplit(direction: "none", flow: "0.00", split: "0.00", left: "0.00", parts: [], dues: "1000.00")
-        XCTAssertEqual(said(entry("transfer", [hdfc()], [card], envelopes: paid)), ["From: HDFC", "Into: Visa", "Envelope: Credit Dues"])
+        XCTAssertEqual(said(entry("transfer", [hdfc()], [card], envelopes: paid)), ["From: HDFC", "To: Visa", "Envelope: Credit Dues"])
 
         let opening = DetailLine(name: "Opening Balances", amount: "1000.00", accountId: "o", icon: "flag")
         let out = EnvelopeSplit(direction: "out", flow: "1000.00", split: "0.00", left: "1000.00", parts: [])
@@ -96,7 +96,7 @@ final class SlipTests: XCTestCase {
         func cards(_ d: TransactionDetails) -> [String] { slipGroups(d, today: today, money: { $0 }).map { "\($0.place) \($0.label)" } }
         XCTAssertEqual(cards(d), ["top Split", "accounts Account", "accounts Category", "envelope Envelope", "related Related"])
         let icici = DetailLine(name: "ICICI", amount: "1000.00", accountId: "icici", icon: "banknote", inBudget: true)
-        XCTAssertEqual(cards(entry("transfer", [hdfc()], [icici])), ["accounts From", "accounts Into"])
+        XCTAssertEqual(cards(entry("transfer", [hdfc()], [icici])), ["accounts From", "accounts To"])
     }
 
     func testRowsStandCloserOnlyWhenAnEntryIsLong() {

@@ -1,6 +1,6 @@
 // What the Add screen is about (the owner's choice, 2027-01-02, project files record-page-cards/): the amount, then a card
 // for each group of related rows: who, when and who shares it (the screen's own rows), the account with what it was for
-// (Category; a transfer's From and Into), and which envelopes paid (Envelope). Each is chosen in our own picker, with "＋ New" to make one on the way. Categories and envelopes are optional: what is left out waits in To sort.
+// (Category; a transfer's From and To), and which envelopes paid (Envelope). Each is chosen in our own picker, with "＋ New" to make one on the way. Categories and envelopes are optional: what is left out waits in To sort.
 // All the arithmetic is worked out from what was typed (layout.ts); the server decides what the choices record.
 import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";

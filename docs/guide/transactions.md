@@ -12,7 +12,7 @@ Tap **+** (phone) or **New transaction** (wide screen).
 4. **The cards** under it say where the money went. Only the account is needed:
    - Expense: **Account**, the account or card you paid with, then a **Category** and an **Envelope**.
    - Income: **Account**, the account it came into, then a **Category** (such as Salary). It goes to **Unallocated**; tap that to give it back to an envelope instead, for a refund.
-   - Transfer: **From** and **Into** your own accounts (including paying a card or a loan). An **Envelope** row appears only when the money leaves or enters your budget, such as a SIP or an EMI.
+   - Transfer: **From** and **To** your own accounts (including paying a card or a loan). An **Envelope** row appears only when the money leaves or enters your budget, such as a SIP or an EMI.
 5. **A note** and **Tags** have a card each. Swapping the two accounts of a transfer is behind **…** at the top.
 6. **Save** (✓ at the top right on an iPhone). To enter a similar one next, open the saved entry and tap **Repeat**.
 

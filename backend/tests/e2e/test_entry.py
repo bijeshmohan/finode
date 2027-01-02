@@ -10,7 +10,7 @@ from .conftest import Api, expect_kind, new_entry, pick_kind
 
 
 def side(page: Page, title: str):
-    return page.locator("main").get_by_role("button", name=re.compile(f"^{title}"))
+    return page.locator("main").get_by_role("button", name=re.compile(rf"^{title}\b"))
 
 
 def choose(page: Page, title: str, label: str):
@@ -114,7 +114,7 @@ def test_a_sip_into_an_investment_is_a_plain_transfer(signed_in_page: Page, book
     pick_kind(page, "Transfer")
     page.get_by_label("Amount", exact=True).fill("500")
     choose(page, "From", "Checking")
-    choose(page, "Into", "Index fund")
+    choose(page, "To", "Index fund")
     expect(side(page, "What for")).to_have_count(0)
     type_payee(page, "Monthly SIP")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
@@ -132,10 +132,10 @@ def test_swapping_from_and_to_keeps_a_transfer_and_an_expense_has_no_swap(signed
     page.keyboard.press("Escape")
     pick_kind(page, "Transfer")
     choose(page, "From", "Checking")
-    choose(page, "Into", "Cash")
+    choose(page, "To", "Cash")
     from_menu(page, "Swap From and To")
     expect(side(page, "From")).to_contain_text("Cash")
-    expect(side(page, "Into")).to_contain_text("Checking")
+    expect(side(page, "To")).to_contain_text("Checking")
     expect_kind(page, "Transfer")
 
 
@@ -251,7 +251,7 @@ def test_add_related_opens_the_form_linked_and_saves_the_link(signed_in_page: Pa
     page.get_by_label("Amount", exact=True).fill("1000")
     from_menu(page, "Offer every account")
     choose(page, "From", "Groceries")
-    choose(page, "Into", "Visa")
+    choose(page, "To", "Visa")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     assert any(t.get("related_id") == first["id"] for t in api.get("/transactions/"))
@@ -281,8 +281,8 @@ def test_an_account_is_chosen_in_a_sheet_and_the_other_side_is_greyed(signed_in_
     page.goto("/transactions/new")
     pick_kind(page, "Transfer")
     choose(page, "From", "Checking")
-    side(page, "Into").click()
-    sheet = page.get_by_role("dialog", name="Into")
+    side(page, "To").click()
+    sheet = page.get_by_role("dialog", name="To")
     expect(sheet.get_by_role("button", name=re.compile("Checking"))).to_be_disabled()
     expect(sheet.get_by_role("button", name=re.compile("Cash"))).to_be_enabled()
 

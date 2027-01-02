@@ -25,9 +25,9 @@ export const KINDS: Record<Kind, Record<Side, { roots: string[] | null; title: s
   },
   transfer: {
     credit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "Contacts"], title: "From" },
-    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "Contacts"], title: "Into" },
+    debit: { roots: [...ACCOUNTS, ...OUTSIDE_GROUPS, "Contacts"], title: "To" },
   },
-  other: { credit: { roots: null, title: "From" }, debit: { roots: null, title: "Into" } },
+  other: { credit: { roots: null, title: "From" }, debit: { roots: null, title: "To" } },
 };
 
 export function offered(kind: Kind, side: Side, groups: PickGroup[]): PickGroup[] {

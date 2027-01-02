@@ -1,6 +1,6 @@
 // The Add / Edit screen, a form (the owner's choice, 2026-12-25): what kind of entry, the amount, and a card for each group
 // of related rows (2027-01-02, project files record-page-cards/): payee, date and split; account and category, or a
-// transfer's From and Into; envelope (components/lines/Lines); the note; the tags. What few entries need is behind the
+// transfer's From and To; envelope (components/lines/Lines); the note; the tags. What few entries need is behind the
 // "…" at the top. The server decides what the choices record (services/entries/entry.py); this screen only sends them.
 import { useEffect, useRef, useState } from "react";
 

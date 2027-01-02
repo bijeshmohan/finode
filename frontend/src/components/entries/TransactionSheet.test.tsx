@@ -99,7 +99,7 @@ describe("TransactionSheet", () => {
     expect(within(category).getByRole("button", { name: /^Choose a category/ })).toHaveTextContent(/30$/);
     const envelope = screen.getByRole("region", { name: "Envelope" });
     expect(within(envelope).getByRole("button")).toHaveTextContent(/^Eating out.*250 short$/);
-    expect(screen.queryByRole("region", { name: "Into" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "To" })).not.toBeInTheDocument();
   });
 
   it("puts money in where it went first, with what is in no envelope in Unallocated", async () => {

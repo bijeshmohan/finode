@@ -148,9 +148,9 @@ func slipGroups(_ d: TransactionDetails, today: String, money: (String) -> Strin
         guard items.count == 1, let only = items.first, let amount = only.amount, money(size(amount)) == money(d.row.amount) else { return items }
         return [SlipItem(mark: only.mark, name: only.name, sub: only.sub, goal: only.goal)]
     }
-    // An expense's and an income's own account comes first; a transfer reads From, then Into.
+    // An expense's and an income's own account comes first; a transfer reads From, then To.
     let paid = SlipGroup(label: kind == "expense" ? "Account" : "From", place: .accounts, items: needed(fromItems))
-    let reached = SlipGroup(label: kind == "income" ? "Account" : "Into", place: .accounts, items: needed(toItems))
+    let reached = SlipGroup(label: kind == "income" ? "Account" : "To", place: .accounts, items: needed(toItems))
     let groups = [SlipGroup(label: "Split", place: .top, items: with)] + (kind == "income" ? [reached, paid] : [paid, reached]) + [
         SlipGroup(label: "Category", place: .accounts, items: needed(category)),
         SlipGroup(label: "Envelope", place: .envelope, items: needed(envelope)),

@@ -40,7 +40,7 @@ class AccountsJourneyTest : Journey() {
         val bill = read { account(accountId("Visa")) }.bill!!
         if (bill.bill.substringBefore(".") == "900") {
             tap("Pay bill")
-            shows("Into: Visa")
+            shows("To: Visa")
             tap("From: Account")
             tap("HDFC")
             tap("Save")

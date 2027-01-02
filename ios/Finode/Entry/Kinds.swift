@@ -31,7 +31,7 @@ func side(_ kind: Kind, _ part: Part) -> SideSpec {
     case (.income, .from): return SideSpec(title: "Category", groups: [earningGroup])
     case (.income, .to): return SideSpec(title: "Account", groups: accountGroups)
     case (.transfer, .from): return SideSpec(title: "From", groups: transferGroups)
-    case (.transfer, .to): return SideSpec(title: "Into", groups: transferGroups)
+    case (.transfer, .to): return SideSpec(title: "To", groups: transferGroups)
     }
 }
 

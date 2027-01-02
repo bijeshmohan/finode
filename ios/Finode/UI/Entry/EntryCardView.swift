@@ -133,7 +133,7 @@ struct SplitRows: View {
 }
 
 /// What the record page is about, a card for each group of related rows (2027-01-02, the owner's choice, project files
-/// record-page-cards/): the account with the category, or a transfer's From and Into; then the envelope. Labelled rows of
+/// record-page-cards/): the account with the category, or a transfer's From and To; then the envelope. Labelled rows of
 /// the system's list; several of one part have an amount each, typed on the phone's number pad, and the last takes the
 /// rest. What the rows come to is Entry/Card.swift's.
 struct FormRows: View {

@@ -33,7 +33,7 @@ fun side(kind: Kind, part: Part): SideSpec = when (part) {
     Part.TO -> when (kind) {
         Kind.EXPENSE -> SideSpec("Category", listOf(SPENDING))
         Kind.INCOME -> SideSpec("Account", ACCOUNT_GROUPS)
-        Kind.TRANSFER -> SideSpec("Into", TRANSFER_GROUPS)
+        Kind.TRANSFER -> SideSpec("To", TRANSFER_GROUPS)
     }
 }
 

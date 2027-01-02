@@ -133,7 +133,7 @@ internal fun FormLine(
 }
 
 /** What the record page is about, a card for each group of related rows (2027-01-02, the owner's choice, project files
- * record-page-cards/): the account with the category, or a transfer's From and Into; then the envelope. Several of one part have a row and an amount
+ * record-page-cards/): the account with the category, or a transfer's From and To; then the envelope. Several of one part have a row and an amount
  * each, typed on the phone's number pad, and the last takes the rest. What the rows come to is entry/Card.kt's. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

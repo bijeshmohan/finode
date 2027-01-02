@@ -172,7 +172,7 @@ describe("the cards of an entry (2027-01-02)", () => {
     expect(cards()).toEqual([["Split"], ["Account", "Category"], ["Envelope"], ["Note"], ["Tags"], ["Related"]]);
   });
 
-  it("a transfer reads From, then Into; what it has nothing to say about has no card", async () => {
+  it("a transfer reads From, then To; what it has nothing to say about has no card", async () => {
     show({
       row: row({ kind: "transfer" }),
       from_lines: [line({ name: "HDFC", icon: "banknote" })],
@@ -181,7 +181,7 @@ describe("the cards of an entry (2027-01-02)", () => {
       envelopes: { ...details().envelopes, parts: [], left: "0.00", dues: "0.00", direction: "none" },
     });
     await group("From");
-    expect(cards()).toEqual([[], ["From", "Into"]]);
+    expect(cards()).toEqual([[], ["From", "To"]]);
   });
 });
 

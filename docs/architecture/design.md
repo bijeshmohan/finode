@@ -61,7 +61,7 @@ The Add screen (`features/entry`, described in full in `reference/ui-pages.md`) 
 
 - A large **amount** at the top, a bare figure: its width follows what is typed and the rupee sign sits right against it. A new entry starts there, on the device's own number pad, which shows only while an amount is typed.
 - The kind is a switch at the top, **Income · Expense · Transfer**; a new entry starts as an expense. The kind only narrows the account pickers.
-- **Labelled rows in cards, what belongs together in one**: payee, date and who shares it; the account with the category, or From with Into; the envelope; the note; the tags. An entry's own page has the same cards. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
+- **Labelled rows in cards, what belongs together in one**: payee, date and who shares it; the account with the category, or From with To; the envelope; the note; the tags. An entry's own page has the same cards. The category and the envelope are optional. Several of one kind each have an amount, and the last takes the rest.
 - What few entries need (swapping a transfer's accounts, the day a card posts a line) is behind **…** at the top.
 - **Payee suggestions** only while typing, one row on any width.
 

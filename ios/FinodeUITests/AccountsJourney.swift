@@ -35,7 +35,7 @@ final class AccountsJourney: Journey {
         shows("paid since", part: true)
         tap("This cycle", part: true)
         tap("Pay bill")
-        shows("Into: Visa")
+        shows("To: Visa")
         tap("From: Account")
         tap("HDFC", part: true)
         tap("Save")
