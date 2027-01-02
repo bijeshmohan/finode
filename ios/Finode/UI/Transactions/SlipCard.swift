@@ -9,6 +9,8 @@ struct SlipCard: View {
     @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 68
     /// A line of a list's text; the system's list leaves 15 points above and below it.
     @ScaledMetric(relativeTo: .body) private var listLine: CGFloat = 22
+    /// A line of tags: a chip is about 24 points tall, so two lines of them stand 8 apart.
+    @ScaledMetric(relativeTo: .footnote) private var tagLine: CGFloat = 32
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
@@ -37,21 +39,24 @@ struct SlipCard: View {
                 }
                 if !d.tags.isEmpty {
                     fact("Tags", height: height) {
+                        let blue = Tokens.tints["blue"]
                         Wrapped(spacing: 6) {
                             ForEach(d.tags, id: \.self) { tag in
                                 NavigationLink(value: Page.tag(tag)) {
                                     Text(tag)
                                         .font(.footnote.weight(.medium))
-                                        .foregroundStyle(Tokens.text)
+                                        .foregroundStyle(blue?.1 ?? Tokens.text)
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 4)
-                                        .background(Tokens.surface2, in: Capsule())
-                                        .frame(minHeight: height)
+                                        .background(blue?.0 ?? Tokens.surface2, in: Capsule())
+                                        // Taller than the chip: a tap between two lines of tags still finds one.
+                                        .frame(minHeight: tagLine)
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
+                        .padding(.vertical, max(0, (height - tagLine) / 2))
                     }
                 }
                 if let note { words("Note", note, fit) }
