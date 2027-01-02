@@ -2,6 +2,7 @@
 rest of a long month
 (ports of tests/e2e/test_transactions_page.py and test_side_panel.py)."""
 
+import itertools
 import re
 from datetime import date, timedelta
 
@@ -219,6 +220,33 @@ def test_a_split_entry_with_everything_on_it_fits_a_phone_without_scrolling(sign
         assert box and box["height"] >= 44, "a row is a full tap target"
     slip.get_by_role("region", name="Related").get_by_role("button").click()
     expect(slip.get_by_role("heading", name="Big Bazaar", exact=True)).to_be_visible()
+
+
+def test_lines_of_tags_stand_close_and_do_not_look_like_choose(signed_in_page: Page, books, api: Api):
+    page = signed_in_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    api.post(
+        "/transactions/",
+        payee="Apple",
+        tags=["from-email", "online", "subscription", "reimbursable"],
+        postings=[leg(books["food"], "debit", "219"), leg(books["checking"], "credit", "219")],
+    )
+    page.goto("/transactions")
+    open_row(page, "Apple")
+    slip = sheet(page)
+    row_ = slip.get_by_role("region", name="Tags")
+    expect(row_.get_by_role("link")).to_have_count(4)
+    chips = [chip.bounding_box() for chip in row_.locator("a span").all()]
+    lines = sorted({round(box["y"]) for box in chips if box})
+    assert len(lines) >= 2, f"the tags take more than one line: {chips}"
+    height = chips[0]["height"] if chips[0] else 0
+    for above, below in itertools.pairwise(lines):
+        assert 6 <= below - above - height <= 10, f"about 8px between two lines of tags: {chips}"
+    ground = "e => getComputedStyle(e).backgroundColor"
+    choose = slip.get_by_role("region", name="Envelope").get_by_text("Choose")
+    assert row_.locator("a span").first.evaluate(ground) != choose.evaluate(ground)
+    row_.get_by_role("link", name="subscription").click()
+    expect(page).to_have_url(re.compile(r"/transactions\?month=.*&tag=subscription"))
 
 
 def test_a_long_payee_stays_on_one_line_beside_the_whole_figure(signed_in_page: Page, books, api: Api):
