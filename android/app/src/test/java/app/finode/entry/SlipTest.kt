@@ -44,11 +44,22 @@ class SlipTest {
         assertEquals(
             listOf(
                 "From: HDFC on 24 Dec",
-                "Category: Food [600.00]; None yet [400.00]",
+                "Category: Food [600.00]; Choose a category [400.00]",
                 "Envelope: Eating out ₹2,058.40 left [700.00]; Home ₹250 short [300.00]",
             ),
             said(d),
         )
+    }
+
+    @Test
+    fun aCategoryThatIsNotChangedHereIsNotOffered() {
+        val waiting = entry("expense", listOf(hdfc), listOf(DetailLine("Uncategorised", "1000.00"))).copy(
+            categories = CategorySplit("expense", "1000.00", "0.00", "1000.00", emptyList()),
+        )
+        assertEquals("Category: Choose a category", said(waiting).last())
+        val fixed = waiting.copy(categories = waiting.categories?.copy(editable = false))
+        assertEquals("Category: None yet", said(fixed).last())
+        assertEquals(null, slipGroups(fixed, today) { it }.last().items.single().goal)
     }
 
     @Test

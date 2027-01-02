@@ -39,9 +39,19 @@ final class SlipTests: XCTestCase {
                       categories: onFood(total: "1000.00", left: "400.00"), envelopes: envelopes)
         XCTAssertEqual(said(d), [
             "From: HDFC on 24 Dec",
-            "Category: Food [600.00]; None yet [400.00]",
+            "Category: Food [600.00]; Choose a category [400.00]",
             "Envelope: Eating out ₹2,058.40 left [700.00]; Home ₹250 short [300.00]",
         ])
+    }
+
+    func testACategoryThatIsNotChangedHereIsNotOffered() {
+        func waiting(editable: Bool) -> TransactionDetails {
+            entry("expense", [hdfc()], [DetailLine(name: "Uncategorised", amount: "1000.00")],
+                  categories: CategorySplit(kind: "expense", total: "1000.00", split: "0.00", left: "1000.00", parts: [], editable: editable))
+        }
+        XCTAssertEqual(said(waiting(editable: true)).last, "Category: Choose a category")
+        XCTAssertEqual(said(waiting(editable: false)).last, "Category: None yet")
+        XCTAssertNil(slipGroups(waiting(editable: false), today: today, money: { $0 }).last?.items[0].goal)
     }
 
     func testACardsBillComesOutOfCreditDuesAndAnOpeningBalanceOutOfUnallocated() {

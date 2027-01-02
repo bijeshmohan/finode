@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Sorting entries (2026-12-20): categories and envelopes are two unrelated things. An entry's expense or income is
-// split across zero or more categories (what is left waits as "None yet"), and money that leaves the budget is
+// split across zero or more categories (what is left waits behind "Choose"), and money that leaves the budget is
 // split across zero or more envelopes (what is left is in no envelope and lowers Unallocated). Both are set from the
 // entry's own page; To sort lists the entries that still need either.
 

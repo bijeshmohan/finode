@@ -75,7 +75,7 @@ describe("an entry's slip", () => {
 
   it("what has no category yet is chosen from here", async () => {
     const { onSplit } = show({ categories: waits("597.00") });
-    await userEvent.click(within(await group("Category")).getByRole("button", { name: /None yet/ }));
+    await userEvent.click(within(await group("Category")).getByRole("button", { name: "Choose a category" }));
     expect(onSplit).toHaveBeenCalledExactlyOnceWith("categories");
   });
 
@@ -83,6 +83,8 @@ describe("an entry's slip", () => {
     show({ categories: { ...waits("597.00"), editable: false, reason: "Change it on the bill." } });
     const category = within(await group("Category"));
     expect(category.getByText("Change it on the bill.")).toBeInTheDocument();
+    expect(category.getByText("None yet")).toBeInTheDocument();
+    expect(category.queryByText(/Choose/)).toBeNull();
     expect(category.queryByRole("button")).toBeNull();
   });
 

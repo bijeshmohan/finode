@@ -149,15 +149,6 @@ struct SlipCard: View {
     private func inside(_ item: SlipItem, _ fit: SlipFit) -> some View {
         HStack(spacing: 10) {
             SlipMarkView(mark: item.mark, size: fit == .closest ? 26 : 30)
-            name(item, weight: fit == .list ? .regular : .medium).font(fit == .list ? .body : .subheadline)
-            Spacer(minLength: 0)
-            if let amount = item.amount {
-                Text(signedMoney(amount, books.grouping, books.currency, item.sign))
-                    .font(.figure(fit == .list ? .callout : .subheadline))
-                    .foregroundStyle(item.sign == .incoming ? Tokens.positive : Tokens.text)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
             if item.missing, item.goal != nil {
                 Text("Choose")
                     .font(.footnote.weight(.semibold))
@@ -165,6 +156,17 @@ struct SlipCard: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
                     .background(Tokens.surface2, in: Capsule())
+                    .fixedSize()
+                    .accessibilityLabel(item.name)
+            } else {
+                name(item, weight: fit == .list ? .regular : .medium).font(fit == .list ? .body : .subheadline)
+            }
+            Spacer(minLength: 0)
+            if let amount = item.amount {
+                Text(signedMoney(amount, books.grouping, books.currency, item.sign))
+                    .font(.figure(fit == .list ? .callout : .subheadline))
+                    .foregroundStyle(item.sign == .incoming ? Tokens.positive : Tokens.text)
+                    .lineLimit(1)
                     .fixedSize()
             }
         }

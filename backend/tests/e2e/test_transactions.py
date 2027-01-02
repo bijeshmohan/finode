@@ -207,7 +207,7 @@ def test_a_split_entry_with_everything_on_it_fits_a_phone_without_scrolling(sign
     category = slip.get_by_role("region", name="Category")
     expect(category.get_by_role("button")).to_have_count(2)
     expect(category).to_contain_text("₹600")
-    expect(slip.get_by_role("region", name="Envelope")).to_contain_text("None yet₹300Choose")
+    expect(slip.get_by_role("region", name="Envelope")).to_contain_text("Choose an envelope₹300")
     expect(slip.get_by_role("region", name="Related")).to_contain_text("Big Bazaar")
     expect(slip.get_by_role("region", name="Tags")).to_contain_text("monthly")
     expect(slip.get_by_role("region", name="Note")).to_contain_text("Monthly stock-up")

@@ -27,8 +27,8 @@ def test_an_entry_is_sorted_from_to_sort(signed_in_page: Page, api: Api, books):
 
     sheet = page.get_by_role("dialog")
     categories = sheet.get_by_role("region", name="Category")
-    expect(categories).to_contain_text("None yet")
-    categories.get_by_role("button", name=re.compile("^None yet")).click()
+    expect(categories).to_contain_text("Choose")
+    categories.get_by_role("button", name=re.compile("^Choose a category")).click()
     sheet.get_by_role("group", name="Choose a category").get_by_role("button", name="Groceries").click()
     sheet.get_by_label("Amount for Groceries").fill("600")
     expect(sheet.get_by_role("status")).to_have_text("₹400 with no category yet")
@@ -37,12 +37,12 @@ def test_an_entry_is_sorted_from_to_sort(signed_in_page: Page, api: Api, books):
     expect(categories).to_contain_text("₹400")
 
     envelopes = sheet.get_by_role("region", name="Envelope")
-    envelopes.get_by_role("button", name=re.compile("^None yet")).click()
+    envelopes.get_by_role("button", name=re.compile("^Choose an envelope")).click()
     sheet.get_by_role("group", name="Choose an envelope").get_by_role("button", name="Groceries").click()
     expect(sheet.get_by_role("status")).to_have_text("All ₹1,000 is in envelopes")
     sheet.get_by_role("button", name="Save").click()
     expect(envelopes).to_contain_text("Groceries")
-    expect(envelopes).not_to_contain_text("None yet")
+    expect(envelopes).not_to_contain_text("Choose")
     split = api.get(f"/transactions/{page.url.split('open=')[1]}/categories")
     assert (split["left"], split["parts"][0]["amount"]) == ("400.00", "600.00")
 
@@ -56,7 +56,7 @@ def test_with_no_envelopes_the_first_is_made_from_the_entry(signed_in_page: Page
     page.goto("/transactions")
     page.locator("main").get_by_role("button", name=re.compile("^Big Bazaar")).click()
     sheet = page.get_by_role("dialog").first
-    sheet.get_by_role("region", name="Envelope").get_by_role("button", name=re.compile("^None yet")).click()
+    sheet.get_by_role("region", name="Envelope").get_by_role("button", name=re.compile("^Choose an envelope")).click()
     expect(sheet.get_by_role("heading", name="No envelopes yet")).to_be_visible()
     expect(sheet).to_contain_text("Make one for what this was spent on, and the ₹3,000 comes out of it.")
     sheet.get_by_role("button", name="New envelope").click()

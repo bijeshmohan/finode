@@ -43,7 +43,7 @@ interface Item {
   sign?: Sign;
   to?: string | undefined;
   onClick?: (() => void) | undefined;
-  /** Nothing chosen yet: a dashed tile and Choose. */
+  /** Nothing chosen yet: a dashed tile, and Choose in the name's place where it can be chosen here. */
   missing?: boolean;
 }
 
@@ -104,7 +104,13 @@ function ItemRow({ item, withAmount }: { item: Item; withAmount: boolean }) {
     <>
       {item.icon}
       <span className={styles.main}>
-        <span className={item.missing ? styles.quiet : styles.name}>{item.name}</span>
+        {item.missing && item.onClick ? (
+          <span className={styles.choose}>
+            Choose <span className="sr-only">{item.name}</span>
+          </span>
+        ) : (
+          <span className={item.missing ? styles.quiet : styles.name}>{item.name}</span>
+        )}
         {item.sub && <span className={styles.sub}>{item.sub}</span>}
       </span>
       {withAmount && (
@@ -112,7 +118,6 @@ function ItemRow({ item, withAmount }: { item: Item; withAmount: boolean }) {
           <SignedAmount value={size(item.amount)} sign={item.sign ?? ""} />
         </span>
       )}
-      {item.missing && item.onClick && <span className={styles.choose}>Choose</span>}
     </>
   );
   if (item.to)
@@ -185,7 +190,7 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
           <CategoryIcon name="circle-dashed" size={20} />
         </IconTile>
       ),
-      name: "None yet",
+      name: c.editable ? "a category" : "None yet",
       amount: c.left,
       missing: true,
       onClick: c.editable
@@ -212,7 +217,7 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
     envelope.push({
       key: "left",
       icon: envelopeTile(!settled),
-      name: settled ? "Unallocated" : "None yet",
+      name: settled ? "Unallocated" : "an envelope",
       amount: e.left,
       missing: !settled,
       onClick: split,

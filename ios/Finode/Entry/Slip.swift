@@ -29,6 +29,7 @@ enum SlipGoal: Equatable {
 
 struct SlipItem: Equatable {
     let mark: SlipMark
+    /// For what is still to choose, what the Choose button in its place is read out as.
     let name: String
     var sub: String? = nil
     /// Without its sign; nil when it is simply the entry's whole amount.
@@ -110,7 +111,8 @@ func slipGroups(_ d: TransactionDetails, today: String, money: (String) -> Strin
     if let c = d.categories, c.kind != "none" {
         let goal: SlipGoal? = c.editable ? .split(.categories) : nil
         category = c.parts.map { SlipItem(mark: .tile($0.icon, tint: $0.tint), name: $0.name, amount: $0.amount, goal: goal) }
-        if isMore(c.left) { category.append(SlipItem(mark: .missing(envelope: false), name: "None yet", amount: c.left, goal: goal)) }
+        if isMore(c.left) { category.append(SlipItem(mark: .missing(envelope: false), name: c.editable ? "Choose a category" : "None yet",
+                                                      amount: c.left, goal: goal)) }
     }
 
     var envelope: [SlipItem] = []
@@ -122,7 +124,7 @@ func slipGroups(_ d: TransactionDetails, today: String, money: (String) -> Strin
         if e.direction != "none", isMore(e.left) {
             // Money coming in belongs in Unallocated, and so does an opening balance going out: neither is unfinished.
             let settled = e.direction == "in" || (d.fromLines + d.toLines).contains { $0.icon == openingIcon }
-            envelope.append(SlipItem(mark: settled ? .envelope : .missing(envelope: true), name: settled ? "Unallocated" : "None yet",
+            envelope.append(SlipItem(mark: settled ? .envelope : .missing(envelope: true), name: settled ? "Unallocated" : "Choose an envelope",
                                      amount: e.left, goal: .split(.envelopes)))
         }
         if let dues = e.dues, isMore(dues) { envelope.append(SlipItem(mark: .envelope, name: "Credit Dues", amount: dues)) }
