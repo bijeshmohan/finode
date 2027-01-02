@@ -184,6 +184,15 @@ struct EntryFormView: Decodable {
     /// How a bill or an income is shared, for its kind (`mode` split).
     var expenseShare: Share? = Share(kind: "expense", method: "equal", contacts: [])
     var incomeShare: Share? = Share(kind: "income", contacts: [])
+    var usualAccounts: UsualAccounts? = nil
+}
+
+/// The accounts the person usually picks for each kind of entry, most used first: offered in one tap, none chosen.
+struct UsualAccounts: Decodable, Equatable {
+    var expense: [String] = []
+    var income: [String] = []
+    var transferFrom: [String] = []
+    var transferTo: [String] = []
 }
 
 /// One row of an entry as the Add screen starts it: an account, a category or a contact, with its amount.

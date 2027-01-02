@@ -42,14 +42,14 @@ The iPhone and Android apps have **Transactions** in the bar in place of Tags. *
 
 ## 5. Your first expense
 
-1. Tap **+** and choose **Expense**.
+1. Tap **+**. It starts as an expense.
 2. Type the **amount**.
-3. Tap **From** and choose the account you paid with.
+3. Tap the account you paid with. The ones you use most are right there; **All** shows the rest.
 4. If you like, choose a **Category** (such as Groceries) and an **Envelope**. You can make a new one right there. What you leave out can be sorted later.
 5. Tap **+ Payee** to say who you paid, **Tags** or **Note** to add more, or the date if it was not today.
 6. **Save**.
 
-<img src="img/new-transaction.png" alt="Adding an expense: the amount with + Payee under it, a labelled row each for the account, who shares it, the category, the envelope and the date, and Save" width="300">
+<img src="img/new-transaction.png" alt="Adding an expense: the switch for income, expense and transfer, the amount with + Payee under it, the accounts used most, a labelled row each for the account, who shares it, the category, the envelope and the date, and Save" width="300">
 
 As you type a payee you have used before, tap its name to fill it in.
 

@@ -146,7 +146,7 @@ final class ContactsJourney: Journey {
         shows("You owe ₹50 inside the budget", part: true)
         tap("Lend or borrow", "Lend", "Close")
         tap("Settle outside")
-        shows("Kind: Transfer")
+        chosen("Transfer")
         type("Amount", "500")
         tap("To: Account")
         tap("HDFC", part: true)

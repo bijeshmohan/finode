@@ -8,7 +8,7 @@ struct Who {
 /// Reads the profile again (after a change of name, currency or order in Settings).
 struct ReloadProfile { let run: () -> Void }
 
-/// Opens the + sheet (which kind to record), from an empty page's button.
+/// Opens the record form as the + does, from an empty page's button.
 struct Record { let run: () -> Void }
 
 extension EnvironmentValues {
@@ -181,10 +181,8 @@ struct Tabs: View {
     @State private var changes = 0
     @StateObject private var online = Online()
     @ObservedObject var quick = QuickActions.shared
-    /// The + asks which kind first (2026-12-13); the pick opens the record form in a sheet over the tabs.
-    @State private var askingKind = false
-    @State private var picked: Kind?
-    @State private var adding: Kind?
+    /// The + opens the record form in a sheet over the tabs, as an expense (the owner's choice, 2027-01-02).
+    @State private var adding = false
     /// What was done to the books on this phone (`changes` above only counts the times the pages must be read again).
     @EnvironmentObject private var made: Changes
     @Environment(\.scenePhase) private var phase
@@ -210,32 +208,20 @@ struct Tabs: View {
             tabs.modifier(StuckBar(api: api, books: books, stuck: made.stuck, old: synced ? made.old : nil))
         }
         .environment(\.openMenu, OpenMenu { slide(open: true) })
-        .sheet(isPresented: $askingKind, onDismiss: {
-            // Opened once the sheet has gone: one presentation at a time.
-            if let kind = picked {
-                picked = nil
-                adding = kind
-            }
-        }) {
-            KindSheet { kind in
-                picked = kind
-                askingKind = false
-            }
-        }
-        .sheet(item: $adding) { kind in
-            AddScreen(api: api, books: books, startKind: kind) {
+        .sheet(isPresented: $adding) {
+            AddScreen(api: api, books: books) {
                 changes += 1
-                adding = nil
+                adding = false
             }
             // Under the keyboard too, as it comes and goes.
             .presentationBackground(Tokens.bg)
         }
-        .environment(\.record, Record { askingKind = true })
+        .environment(\.record, Record { adding = true })
         // A long press on the icon: the place it names (QuickActions).
         .task(id: quick.pending) {
             guard let action = quick.pending else { return }
             switch action {
-            case "add": adding = .expense // the long-press shortcut goes straight to Expense, as holding + does
+            case "add": adding = true
             case "budgets": choose { $0.go(.tab(.budgets)) }
             case "transactions": choose { $0.go(.tab(.transactions)); $0.paths[.transactions] = [] }
             default: break
@@ -309,7 +295,7 @@ struct Tabs: View {
                 }
             }
             // The role is what places a tab in its own glass circle beside the bar. It never stays selected: tapping it
-            // asks which kind, and the Add page opens over the tabs.
+            // opens the Add page over the tabs.
             Tab(AppTab.add.name, systemImage: AppTab.add.symbol, value: AppTab.add, role: Tabs.addRole) {
                 Color.clear
             }
@@ -317,7 +303,7 @@ struct Tabs: View {
         .onChange(of: at.tab) { before, now in
             guard now == .add else { return at.leave(before) }
             at.tab = before
-            askingKind = true
+            adding = true
         }
         .tabBarMinimizeBehavior(.onScrollDown)
     }

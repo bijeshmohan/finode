@@ -5,8 +5,10 @@ import re
 
 from playwright.sync_api import Page, expect
 
+from finode.clock import local_today
+
 from ..books import leg
-from .conftest import Api, pick_kind
+from .conftest import Api, expect_kind, new_entry, pick_kind
 
 
 def side(page: Page, title: str):
@@ -59,30 +61,38 @@ def test_the_kind_buttons_narrow_the_pickers(signed_in_page: Page, books):
     expect(side(page, "Envelope")).to_contain_text("Unallocated")
     pick_kind(page, "Transfer")
     assert offered(page, "From") == ["Cash", "Credit"]
-    pick_kind(page, "Transfer")  # tapping the selected kind again selects nothing
-    expect(page.get_by_role("button", name="Kind: Other")).to_be_visible()
+    from_menu(page, "Offer every account")
+    expect_kind(page, "")
     assert len(offered(page, "From")) == 5, "no kind offers every account"
 
 
-def test_the_order_and_the_default(signed_in_page: Page, books):
-    """The + asks the kind first, Expense lowest (nearest the thumb); a page opened plainly starts as an expense."""
+def test_an_expense_is_three_taps(signed_in_page: Page, books, api: Api):
+    """+, an account, Save (the owner's choice, 2027-01-02): the + asks nothing, and the usual accounts are a tap each."""
     page = signed_in_page
+    for _ in range(2):
+        api.post(
+            "/transactions/",
+            date=str(local_today()),
+            postings=[leg(books["food"], "debit", "5"), leg(books["card"], "credit", "5")],
+        )
     page.goto("/")
-    page.get_by_role("navigation", name="Tab bar").get_by_role("button", name="New transaction").click()
-    sheet = page.get_by_role("dialog", name="What are you adding?")
-    assert sheet.get_by_role("button").all_inner_texts()[:3] == [
-        "Income\nMoney coming in",
-        "Transfer\nMoney between your accounts",
-        "Expense\nMoney going out",
-    ]
-    sheet.get_by_role("button", name="Transfer", exact=True).click()
-    page.wait_for_url(re.compile(r"/transactions/new\?kind=transfer$"))
-    expect(page.get_by_role("button", name="Kind: Transfer")).to_be_visible()
-    expect(page.get_by_role("button", name="Kind: Transfer").locator("[data-kind]")).to_have_attribute(
-        "data-kind", "transfer"
-    )
-    page.goto("/transactions/new")
-    expect(page.get_by_role("button", name="Kind: Expense")).to_be_visible()
+    new_entry(page)
+    page.wait_for_url(re.compile(r"/transactions/new$"))
+    switch = page.get_by_role("radiogroup", name="Kind")
+    expect(switch.get_by_role("radio")).to_have_text(["Income", "Expense", "Transfer"])
+    expect_kind(page, "Expense")
+    expect(page.get_by_label("Amount", exact=True)).to_be_focused()
+    page.keyboard.type("250")
+    usual = page.get_by_role("group", name="Usual accounts, From")
+    expect(usual.get_by_role("button")).to_have_text(["Visa", "Cash", "Checking"])
+    usual.get_by_role("button", name="Visa").click()
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
+    page.wait_for_url(re.compile(r"/transactions(\?|$)"))
+    [entry] = [t for t in api.get("/transactions/") if t["postings"][0]["amount"] == "250.00"]
+    assert {(p["side"], p["account_id"]) for p in entry["postings"]} == {
+        ("credit", books["card"]["id"]),
+        ("debit", books["roots"]["Expenses"]),
+    }
 
 
 def test_a_choice_survives_a_kind_that_still_offers_it(signed_in_page: Page, books):
@@ -139,7 +149,7 @@ def test_swapping_from_and_to_keeps_a_transfer_and_an_expense_has_no_swap(signed
     from_menu(page, "Swap From and To")
     expect(side(page, "From")).to_contain_text("Cash")
     expect(side(page, "To")).to_contain_text("Checking")
-    expect(page.get_by_role("button", name="Kind: Transfer")).to_be_visible()
+    expect_kind(page, "Transfer")
 
 
 def test_editing_keeps_what_was_recorded(signed_in_page: Page, books, api: Api):
@@ -150,7 +160,7 @@ def test_editing_keeps_what_was_recorded(signed_in_page: Page, books, api: Api):
         postings=[leg(books["food"], "debit", "40"), leg(books["checking"], "credit", "40")],
     )
     page.goto(f"/transactions/{entry['id']}/edit")
-    expect(page.get_by_role("button", name="Kind: Expense")).to_be_visible()
+    expect_kind(page, "Expense")
     expect(page.get_by_label("Amount", exact=True)).to_have_value("40")
     page.get_by_label("Amount", exact=True).fill("55")
     page.get_by_role("button", name="Save changes").click()
@@ -196,7 +206,7 @@ def test_a_payee_chip_fills_the_payee_only_and_closes_the_field(signed_in_page: 
     expect(page.get_by_label("Payee", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Add a payee")).to_have_count(0)
     expect(chips(page)).to_have_count(0)
-    expect(side(page, "From")).to_contain_text("Account")
+    expect(side(page, "From")).to_have_accessible_name("From: All accounts")  # still none chosen
 
 
 def test_the_chips_narrow_as_you_type(signed_in_page: Page, books, api: Api):
@@ -252,8 +262,7 @@ def test_add_related_opens_the_form_linked_and_saves_the_link(signed_in_page: Pa
     page.goto(f"/transactions/new?related={first['id']}")
     expect(page.get_by_role("button", name=re.compile("^Related to Amazon"))).to_be_visible()
     page.get_by_label("Amount", exact=True).fill("1000")
-    pick_kind(page, "Transfer")
-    pick_kind(page, "Transfer")  # every account
+    from_menu(page, "Offer every account")
     choose(page, "From", "Groceries")
     choose(page, "To", "Visa")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
@@ -458,8 +467,8 @@ def tile(page: Page, title: str):
 def test_an_empty_row_is_words_only_and_a_chosen_one_has_its_icon(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    expect(side(page, "From")).to_contain_text("Account")
-    expect(side(page, "From").locator("svg")).to_have_count(0)
+    expect(side(page, "Category")).to_contain_text("Optional")
+    expect(side(page, "Category").locator("svg")).to_have_count(0)
     choose(page, "From", "Checking")
     expect(tile(page, "From")).to_have_attribute("data-icon", "banknote")
     choose(page, "Category", "Groceries")

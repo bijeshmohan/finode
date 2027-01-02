@@ -1,7 +1,7 @@
 // What each kind of entry offers on each side and what the sides are called: an expense is paid from an
 // account and spent on a category, income is earned from a category and paid into an account, a transfer moves between
-// accounts and contacts, and "other" (the chosen kind tapped again) offers everything.
-import type { PickGroup } from "./queries";
+// accounts and contacts, and "other" (the … menu's "Offer every account") offers everything.
+import type { PickGroup, UsualAccounts } from "./queries";
 
 export type Kind = "expense" | "income" | "transfer" | "other";
 export type Side = "credit" | "debit";
@@ -41,6 +41,28 @@ export function keepsChoice(kind: Kind, side: Side, choice: string | null, group
 
 export function isCategorySide(kind: Kind, side: Side): boolean {
   return (KINDS[kind][side].roots ?? []).some((root) => CATEGORIES.includes(root));
+}
+
+const USUAL_SHOWN = 3;
+
+/** The accounts a side offers in one tap: the ones usually picked there, without what the entry already has. */
+export function usualOn(
+  kind: Kind,
+  side: Side,
+  usual: UsualAccounts,
+  used: (string | null)[],
+  groups: PickGroup[],
+): PickGroup["options"] {
+  const ids: Partial<Record<string, string[]>> = {
+    "expense credit": usual.expense,
+    "income debit": usual.income,
+    "transfer credit": usual.transfer_from,
+    "transfer debit": usual.transfer_to,
+  };
+  return (ids[`${kind} ${side}`] ?? [])
+    .filter((id) => !used.includes(id))
+    .flatMap((id) => chosen(id, groups) ?? [])
+    .slice(0, USUAL_SHOWN);
 }
 
 /** The order the sides show in: the category side comes after the account. */

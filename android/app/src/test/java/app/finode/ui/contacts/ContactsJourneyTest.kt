@@ -194,7 +194,7 @@ class ContactsJourneyTest : Journey() {
         with("Asha")
         shows("You owe ₹50 inside the budget", part = true)
         tap("Settle outside")
-        shows("Kind: Transfer")
+        chosen("Transfer")
         type("Amount", "500")
         tap("To: Account")
         tap("HDFC")

@@ -54,6 +54,7 @@ internal fun AmountField(
     /** How many decimals it can have: the currency's, unless it is not money (a percentage). */
     places: Int = books.places,
     onFocus: () -> Unit = {},
+    onLeave: () -> Unit = {},
     /** What the pad's own Next does; none: it says Done. */
     onNext: (() -> Unit)? = null,
 ) {
@@ -75,7 +76,7 @@ internal fun AmountField(
             .width(IntrinsicSize.Max)
             .focusRequester(focus)
             .onFocusChanged {
-                if (it.isFocused && !active) onFocus()
+                if (it.isFocused != active) if (it.isFocused) onFocus() else onLeave()
                 active = it.isFocused
             }
             .semantics { contentDescription = label },

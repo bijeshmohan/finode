@@ -55,7 +55,7 @@ A group uses only the ones named here, never the other way round (`backend/tests
 | `budget/` | `envelope`, `budget` (a month read through the envelopes), `coming_up` (entries dated ahead) | `ledger` |
 | `contacts/` | `contact`, `contact_errors`, `contact_summary`, `transfer`, `expense_sharing`, `income_sharing`, `settlement`, `obligation`, `netting` (nobody is owed both ways) | `ledger` |
 | `pages/` | what each screen reads: `home`, `accounts_view`, `categories_view`, `budget_view`, `contacts_view`, `coming_up_view`, `transaction_rows` (how every list's rows read), `pickers`, `todo` (the to-do bell) | `ledger`, `budget`, `contacts` |
-| `entries/` | saving an entry from a form: `entry`, `entry_share`, `entry_form` (where the form starts), `payee_suggestions`, `validation` | `ledger`, `contacts`, `pages` |
+| `entries/` | saving an entry from a form: `entry`, `entry_share`, `entry_form` (where the form starts), `payee_suggestions`, `usual_accounts`, `validation` | `ledger`, `contacts`, `pages` |
 | `data/` | `backup`, `data` (import and export), `erase`, `cash_flow` and `flatten` (older files) | `ledger`, `contacts` |
 | `sync/` | `sync` (the change feed), `phone` (the changes a phone sends) | `ledger`, `budget`, `contacts`, `entries` |
 | `access/` | `api_token`, `oauth_grant` | nothing |

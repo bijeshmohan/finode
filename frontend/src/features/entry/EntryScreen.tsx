@@ -12,7 +12,8 @@ import { useGoBack } from "../../hooks/trail";
 import { BackLink } from "../../components/BackLink";
 import { Icon } from "../../components/Icon";
 import { SwitchMark } from "../../components/Switch";
-import { type EntryKind, KIND_NAMES, KindDot, KindSheet } from "../../components/KindSheet";
+import { Chips } from "../../components/Chips";
+import { KIND_NAMES } from "../../components/KindDot";
 import { DateChip } from "../../components/lines/DateChip";
 import { canSwap, isAccount, type Kind, labelOf, withContact } from "../../components/lines/kinds";
 import { type BillShare, layOut, linesBody, type LinesState } from "../../components/lines/layout";
@@ -95,6 +96,13 @@ function billOf(form: EntryFormView): BillShare {
   return { mine, owed: allocation(form.total ?? "", [mine], 8).left };
 }
 
+// The switch under the top bar, in the owner's order, words only (2027-01-02). An entry that is none of the three
+// (a refund, money between every account) has none chosen.
+const SWITCH: readonly { value: Kind; label: string }[] = (["income", "expense", "transfer"] as const).map((kind) => ({
+  value: kind,
+  label: KIND_NAMES[kind],
+}));
+
 const shareable = (kind: Kind) => kind === "expense" || kind === "income";
 
 interface ScreenProps {
@@ -103,15 +111,13 @@ interface ScreenProps {
   transactionId?: string;
   /** Where to go after saving or deleting (inside the app only). */
   back?: string | null;
-  /** The kind chosen on the + sheet, when it differs from where the form starts. */
-  startKind?: EntryKind | null;
 }
 
 function firstChoice(rows: RowState[]): string | null {
   return rows.find((r) => r.choice !== null)?.choice ?? null;
 }
 
-export function EntryScreen({ form, transactionId, back = null, startKind = null }: ScreenProps) {
+export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
   const grouping = useGrouping();
   const places = usePlaces();
   const goBack = useGoBack();
@@ -121,12 +127,8 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
   const submit = useSubmitOnce(save);
   const rowName = useRowName();
   const groups = form.groups;
-  const [state, update] = useState<EntryState>(() => {
-    const start = startState(form, grouping, places);
-    return startKind && startKind !== start.kind ? withKindChosen(start, startKind, groups) : start;
-  });
+  const [state, update] = useState<EntryState>(() => startState(form, grouping, places));
   const [problem, setProblem] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [splitting, setSplitting] = useState(false);
   const [payeeOpen, setPayeeOpen] = useState(false);
@@ -177,6 +179,12 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       mode: shareable(after.kind) && shareable(before.kind) ? before.mode : "simple",
       payeeContact: withContact ? before.payeeContact : null,
     };
+  };
+
+  const chooseKind = (kind: Kind) => {
+    if (kind === state.kind) return;
+    setTyping(null);
+    update((now) => kindChanged(withKindChosen(now, kind, groups), now));
   };
 
   const nobody = state.kind === "expense" && state.expenseShare.contacts.length === 0;
@@ -278,7 +286,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
       .filter((r) => isAccount(r.choice, groups))
       .map((r) => ({ key: r.key, name: String(labelOf(r.choice, groups)), date: r.postedOn ?? state.date })),
   );
-  const kindName = state.kind === "other" ? "Other" : KIND_NAMES[state.kind];
   const date = (
     <DateChip
       short
@@ -325,6 +332,17 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         setSheet(state.related ? "related" : "find");
       },
     },
+    ...(state.kind === "other"
+      ? []
+      : [
+          {
+            icon: "accounts" as const,
+            label: "Offer every account",
+            onPick: () => {
+              chooseKind("other");
+            },
+          },
+        ]),
   ];
 
   return (
@@ -333,19 +351,9 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
         <BackLink className={bold.round} to={back ? safeNext(back) : "/transactions"} aria-label="Close">
           <Icon name="close" />
         </BackLink>
-        <button
-          type="button"
-          className={bold.kind}
-          aria-haspopup="dialog"
-          aria-label={`Kind: ${kindName}`}
-          onClick={() => {
-            setAsking(true);
-          }}
-        >
-          {state.kind !== "other" && <KindDot kind={state.kind} small />}
-          {kindName}
-          <Icon name="caret" />
-        </button>
+      </div>
+      <div className={bold.kind}>
+        <Chips label="Kind" options={SWITCH} value={state.kind} onChange={chooseKind} />
       </div>
       <h1 className="sr-only">{editing ? "Edit transaction" : "New transaction"}</h1>
       <form
@@ -365,6 +373,7 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           typing={typing}
           onTyping={setTyping}
           accountTypes={form.account_types}
+          usual={form.usual_accounts}
           autoFocus={!editing && state.total === ""}
           hideSides={split && !bill}
           shared={
@@ -657,18 +666,6 @@ export function EntryScreen({ form, transactionId, back = null, startKind = null
           }}
         />
       )}
-
-      <KindSheet
-        open={asking}
-        current={state.kind}
-        onClose={() => {
-          setAsking(false);
-        }}
-        onPick={(kind) => {
-          setTyping(null);
-          update((now) => kindChanged(withKindChosen(now, kind, groups), now));
-        }}
-      />
     </div>
   );
 }

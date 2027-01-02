@@ -205,10 +205,9 @@ describe("a category's page", () => {
     await screen.findByRole("heading", { level: 1, name: "Food" });
     const tabs = screen.getByRole("navigation", { name: "Tab bar" });
     await userEvent.click(within(tabs).getByRole("button", { name: "New transaction" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Expense" }));
     await waitFor(() => {
       expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
-        "/transactions/new?category=x&back=/categories/x&kind=expense",
+        "/transactions/new?category=x&back=/categories/x",
       );
     });
   });

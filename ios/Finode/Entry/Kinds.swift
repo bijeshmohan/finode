@@ -55,3 +55,15 @@ func optionOf(_ id: String?, _ groups: [PickGroup]) -> PickOption? {
     guard let id else { return nil }
     return groups.lazy.compactMap { g in g.options.first { $0.id == id } }.first
 }
+
+private let usualShown = 3
+
+/// The accounts a side offers in one tap: the ones usually chosen there, without what the entry already has (`used`).
+func usualOn(_ kind: Kind, _ part: Part, _ usual: UsualAccounts?, used: [String], _ groups: [PickGroup]) -> [PickOption] {
+    let ids = switch kind {
+    case .expense: usual?.expense
+    case .income: usual?.income
+    case .transfer: part == .from ? usual?.transferFrom : usual?.transferTo
+    }
+    return Array((ids ?? []).filter { !used.contains($0) }.compactMap { optionOf($0, groups) }.prefix(usualShown))
+}

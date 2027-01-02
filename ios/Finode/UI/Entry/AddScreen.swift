@@ -8,8 +8,6 @@ struct AddScreen: View {
     var editId: String? = nil
     /// A new entry started from somewhere (Pay bill: pay and amount).
     var ask: [String: String] = [:]
-    /// The kind picked from the + sheet (2026-12-13).
-    var startKind: Kind? = nil
     let onSaved: () -> Void
     @State private var form: Load<EntryFormView> = .loading
     @State private var attempt = 0
@@ -28,7 +26,7 @@ struct AddScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Tokens.bg)
-            .navigationTitle(editId == nil ? "New entry" : "Edit entry")
+            .navigationTitle(editId == nil ? "" : "Edit entry")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -68,7 +66,7 @@ extension AddScreen {
                 }
             }
         } else {
-            EntryEditor(api: api, books: books, form: view, sharedWith: ask["mode"] == "split" ? ask["with"] : nil, startKind: startKind,
+            EntryEditor(api: api, books: books, form: view, sharedWith: ask["mode"] == "split" ? ask["with"] : nil,
                         onSaved: onSaved, reload: reload)
         }
     }
@@ -97,7 +95,7 @@ private struct EntryEditor: View {
     let reload: () -> Void
 
     init(api: Api, books: Books, form: EntryFormView, editId: String? = nil, seen: String? = nil, sharedWith: String? = nil,
-         startKind: Kind? = nil, onSaved: @escaping () -> Void, reload: @escaping () -> Void) {
+         onSaved: @escaping () -> Void, reload: @escaping () -> Void) {
         self.api = api
         self.books = books
         self.form = form
@@ -105,10 +103,7 @@ private struct EntryEditor: View {
         self.seen = seen
         self.onSaved = onSaved
         self.reload = reload
-        var card = started(form, places: books.places)
-        // The kind picked from the + sheet wins over the one a blank form names (the bug Bijesh hit twice, 2026-12-13).
-        if let startKind, editId == nil { card.turn(startKind, form.groups) }
-        _card = State(initialValue: card)
+        _card = State(initialValue: started(form, places: books.places))
         _date = State(initialValue: Day(form.date)?.localDate ?? Date())
         _payee = State(initialValue: form.payee ?? "")
         _note = State(initialValue: form.comment ?? "")
@@ -126,7 +121,6 @@ private struct EntryEditor: View {
         _othersReceived = State(initialValue: !income.received.isEmpty)
     }
 
-    @Environment(\.colorScheme) private var scheme
     @State private var card: EntryCard
     @State private var date: Date
     @State private var payee: String
@@ -247,10 +241,10 @@ private struct EntryEditor: View {
     // MARK: The page
 
     /// A plain form (2026-12-25, the owner's choice, project files record-page-slip/) in the app's own colours, all of it
-    /// Apple's parts: a sheet with Close, the kind (a menu, with its round mark, the page's only colour) and ✓ at the top;
-    /// the amount large, with + Payee right under it; then the system's grouped list of labelled rows. What the entry does
-    /// not say yet waits in the bar at the bottom, which rides above the keyboard. The number pad shows only while an
-    /// amount is typed.
+    /// Apple's parts: a sheet with Close and ✓ at the top, and under them the switch for the kind (2027-01-02; under the
+    /// bar as in Calendar's New Event, since Apple keeps it out of a toolbar); the amount large, with + Payee right under
+    /// it; then the system's grouped list of labelled rows. What the entry does not say yet waits in the bar at the
+    /// bottom. The number pad shows only while an amount is typed, and above it then the accounts usually chosen.
     private var page: some View {
         ScrollViewReader { scroll in
             List {
@@ -260,6 +254,15 @@ private struct EntryEditor: View {
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .id("top")
+                } header: {
+                    // The section's header, not a row: iOS cuts a section's rows to the shape of a card.
+                    Picker("Kind", selection: Binding(get: { kind }, set: turn)) {
+                        ForEach([Kind.income, .expense, .transfer]) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .textCase(nil)
+                    .padding(.bottom, 12)
+                    .listRowInsets(EdgeInsets())
                 }
                 Section {
                     rows(canOutside ? [.from, .to] : nil)
@@ -290,14 +293,15 @@ private struct EntryEditor: View {
         .animation(.snappy(duration: 0.25), value: dating)
         .animation(.snappy(duration: 0.25), value: outside)
         .toolbar { bar }
-        // Its tools ride above the keyboard then, with Next or Done.
+        // Above the keyboard stands what comes next: the accounts usually chosen until one is, then the tools and Done.
         .toolbarVisibility(writing == nil ? .automatic : .hidden, for: .bottomBar)
         .keyboardBar(writing != nil) {
-            tools
-            Spacer()
             if writing == "amount", let open = openAccount {
-                Button("Next") { pick(open, nil) }.accessibilityHint("Choose the account")
+                UsualAccountsBar(usual: usualOn(kind, open, form.usualAccounts, used: (card.from + card.to).map(\.choice), groups), groups: groups,
+                                 onPick: { card.choose($0, open, row: nil) }, onAll: { pick(open, nil) })
             } else {
+                tools
+                Spacer()
                 Button("Done") { writing = nil }
             }
         }
@@ -311,7 +315,6 @@ private struct EntryEditor: View {
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .principal) { kindMenu }
         ToolbarItem(placement: .confirmationAction) {
             // Filled once there is an amount: a filled one that is off has a white ✓ on pale glass, which can't be seen.
             let ready = !card.total.isEmpty
@@ -327,26 +330,6 @@ private struct EntryEditor: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItemGroup(placement: .bottomBar) { tools }
         ToolbarSpacer(.flexible, placement: .bottomBar)
-    }
-
-    private var kindMenu: some View {
-        Menu {
-            ForEach([Kind.income, .transfer, .expense]) { k in
-                Button { turn(k) } label: {
-                    Label { Text(k.label) } icon: { Image(uiImage: k.menuMark(scheme)).renderingMode(.original) }
-                }
-            }
-        } label: {
-            HStack(spacing: 7) {
-                KindDot(kind: kind)
-                Text(kind.label).font(.headline)
-                Image(systemName: "chevron.down").font(.caption.weight(.bold))
-            }
-            .foregroundStyle(Tokens.text)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Kind: \(kind.label)")
     }
 
     /// What the entry does not say yet. Once said it is a row, and gone from here; what few entries need is behind "…".
@@ -381,7 +364,7 @@ private struct EntryEditor: View {
 
     private var canOutside: Bool { laid.contact && !isShared }
 
-    /// The first account still to choose: where Next goes from the amount.
+    /// The first account still to choose: whose usual ones are offered while the amount is typed.
     private var openAccount: Part? { [Part.from, .to].first { $0 != categoryPart(kind) && card[$0].isEmpty } }
 
     /// The number pad and the keyboard are only for what is being typed: anything else puts them away.

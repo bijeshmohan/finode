@@ -109,6 +109,7 @@ from ..services.budget.budget import BudgetError
 from ..services.budget.envelope import ZERO, EnvelopeError
 from ..services.entries.entry_form import EditStart, EntryStart, edit_start, new_start
 from ..services.entries.entry_share import expense_create, expense_start, income_create, income_start
+from ..services.entries.usual_accounts import usual_accounts
 from ..services.entries.validation import validation_message
 from ..services.ledger import cards
 from ..services.ledger.account import nearest
@@ -486,6 +487,9 @@ def entry_form(
         account_types=_account_types(),
         envelopes=[EnvelopeOption(id=i, label=name, balance=balance) for i, name, balance in offered],
         envelope_rows=held,
+        usual_accounts=usual_accounts(
+            transactions, posting_groups(tree, order=accounts.type_order()), today=local_today()
+        ),
     )
 
 

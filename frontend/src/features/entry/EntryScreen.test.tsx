@@ -19,6 +19,9 @@ async function screenWith(form: EntryFormView = view(), answers: Answers = SAVED
   return rendered;
 }
 
+const chosenKind = () =>
+  screen.getAllByRole("radio").find((kind) => kind.getAttribute("aria-checked") === "true")?.textContent;
+
 async function choose(side: string, label: string) {
   await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${side}`) }));
   await userEvent.click(await screen.findByRole("button", { name: new RegExp(label) }));
@@ -49,10 +52,12 @@ describe("the Add screen", () => {
     });
   });
 
-  it("tapping the chosen kind again offers every account", async () => {
+  it("offers every account from the menu, and the switch then has none of the three chosen", async () => {
     await screenWith();
-    await pickKind("Expense");
-    expect(screen.getByRole("button", { name: "Kind: Other" })).toBeInTheDocument();
+    await pickKind("Expense"); // the one it has: nothing changes
+    expect(chosenKind()).toBe("Expense");
+    await fromMenu("Offer every account");
+    expect(chosenKind()).toBeUndefined();
     await userEvent.click(screen.getByRole("button", { name: /^From/ }));
     expect(await screen.findByRole("heading", { name: "Contacts" })).toBeInTheDocument();
   });
@@ -438,10 +443,12 @@ describe("the form (2026-12-25)", () => {
     });
   });
 
-  it("opens in the kind chosen on the + sheet, in the app's own colours with the kind's mark", async () => {
-    renderInApp(<EntryScreen form={view()} startKind="income" />, { ...SIGNED_IN, ...SAVED });
-    expect(await screen.findByRole("button", { name: "Kind: Income" })).toBeInTheDocument();
-    expect(document.querySelector("[data-kind]")).toHaveAttribute("data-kind", "income");
+  it("has a switch in the owner's order, in words alone, on the kind the form starts with", async () => {
+    await screenWith(view({ kind: "income" }));
+    const kinds = within(screen.getByRole("radiogroup", { name: "Kind" })).getAllByRole("radio");
+    expect(kinds.map((kind) => kind.textContent)).toEqual(["Income", "Expense", "Transfer"]);
+    expect(chosenKind()).toBe("Income");
+    expect(document.querySelector("[data-kind]")).toBeNull();
   });
 
   it("types the amount on the phone's own number pad, which the rows' amounts ask for too", async () => {
@@ -562,7 +569,7 @@ describe("where an entry goes back to, and what it says", () => {
     expect(await screen.findByText("Transaction updated")).toBeInTheDocument();
     expect(await bodySent(fetch)).toMatchObject({ total: "900.00", share: { kind: "expense" } });
     await pickKind("Income");
-    expect(screen.getByRole("button", { name: "Kind: Income" })).toBeInTheDocument();
+    expect(chosenKind()).toBe("Income");
   });
 
   it("a split across categories waits for the share, and says why it can't be worked out", async () => {
@@ -623,7 +630,7 @@ describe("a currency with no sign of its own", () => {
 describe("any account on either side", () => {
   it("a new one made from the To side starts as spending, and from the From side as an account", async () => {
     await screenWith();
-    await pickKind("Expense");
+    await fromMenu("Offer every account");
     for (const [side, title] of [
       ["To", "New category"],
       ["From", "New account"],
@@ -634,5 +641,65 @@ describe("any account on either side", () => {
       expect(await screen.findByRole("dialog", { name: title })).toBeInTheDocument();
       fireEvent(screen.getByRole("dialog", { name: title }), new Event("cancel", { cancelable: true }));
     }
+  });
+});
+
+describe("the usual accounts", () => {
+  const usual_accounts = {
+    expense: [ids.card, ids.bank, ids.fund, ids.loan],
+    income: [ids.bank],
+    transfer_from: [ids.bank, ids.card],
+    transfer_to: [ids.bank, ids.fund, ids.home, ids.card],
+  };
+  const usual = (side: string) => within(screen.getByRole("group", { name: `Usual accounts, ${side}` }));
+  const offered = (side: string) =>
+    usual(side)
+      .getAllByRole("button")
+      .map((account) => account.textContent);
+
+  it("an expense is an amount, an account and Save", async () => {
+    const { fetch } = await screenWith(view({ usual_accounts }));
+    await userEvent.type(screen.getByLabelText("Amount"), "30");
+    expect(offered("From"), "three, and nothing is chosen for the person").toEqual(["Visa", "Bank", "Index fund"]);
+    await userEvent.click(usual("From").getByRole("button", { name: "Visa" }));
+    expect(screen.queryByRole("group", { name: "Usual accounts, From" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Visa");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => {
+      expect(calledPaths(fetch)).toContain("/api/entries");
+    });
+    expect(await bodySent(fetch)).toMatchObject({ rows: [{ choice: ids.card, side: "credit" }, { side: "debit" }] });
+  });
+
+  it("All opens the whole list", async () => {
+    await screenWith(view({ usual_accounts }));
+    await userEvent.click(screen.getByRole("button", { name: "From: All accounts" }));
+    const list = await screen.findByRole("dialog", { name: "From" });
+    await userEvent.click(within(list).getByRole("button", { name: /Home loan/ }));
+    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Home loan");
+  });
+
+  it("a transfer offers them on both sides, never the one the other side has", async () => {
+    await screenWith(view({ usual_accounts, kind: "transfer" }));
+    expect([offered("From"), offered("To")]).toEqual([
+      ["Bank", "Visa"],
+      ["Bank", "Index fund", "Home loan"],
+    ]);
+    await userEvent.click(usual("From").getByRole("button", { name: "Bank" }));
+    expect(offered("To")).toEqual(["Index fund", "Home loan", "Visa"]);
+  });
+
+  it("the account goes along between an expense and an income", async () => {
+    await screenWith(view({ usual_accounts }));
+    await userEvent.click(usual("From").getByRole("button", { name: "Visa" }));
+    await pickKind("Income");
+    expect(screen.getByRole("button", { name: /^Into/ })).toHaveTextContent("Visa");
+    await pickKind("Expense");
+    expect(screen.getByRole("button", { name: /^From/ })).toHaveTextContent("Visa");
+  });
+
+  it("one that no picker knows of is left out", async () => {
+    await screenWith(view({ usual_accounts: { ...usual_accounts, income: ["gone"] }, kind: "income" }));
+    expect(screen.queryByRole("group", { name: "Usual accounts, Into" })).toBeNull();
   });
 });

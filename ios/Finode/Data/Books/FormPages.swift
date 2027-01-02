@@ -20,6 +20,8 @@ struct FormPages {
 
     private static let mostNames = 6
     private static let mostContacts = 8
+    private static let usualDays = 90
+    private static let mostUsual = 4
     private static let blank = [FormRow()]
     private static let own: Set<String> = ["Assets", "Liabilities"]
     private static let lent: Set<String> = ["loan", "borrowing"]
@@ -34,7 +36,44 @@ struct FormPages {
         form?.envelopes = envelopes(editing: entryId, used: entryId == nil ? [] : Set(held.map(\.envelopeId)))
         let offered = Set(form?.envelopes?.map(\.id) ?? [])
         form?.envelopeRows = held.filter { offered.contains($0.envelopeId) }
+        form?.usualAccounts = usual()
         return form
+    }
+
+    /// What each account with a type did in the last three months (services/entries/usual_accounts.py), and the accounts to
+    /// offer for it: the ones used most first (of two, the one used last), then the budget's others as the picker lists them.
+    private func usual() -> UsualAccounts {
+        let since = today.days(-FormPages.usualDays).iso, until = today.iso
+        var uses: [String: [String: (count: Int, last: String)]] = [:]
+        for entry in ledger.entriesById.values where entry.date >= since && entry.date <= until {
+            let lines = ledger.lines(of: entry.id)
+            func on(_ root: String, debit: Bool) -> Bool { lines.contains { $0.debit == debit && ledger.root($0.accountId) == root } }
+            let typed = lines.filter { ledger.accounts[$0.accountId]?.type != nil }
+            let moved = typed.count == lines.count
+            for line in typed {
+                let did: String
+                if moved {
+                    did = line.debit ? "to" : "from"
+                } else if line.debit ? on("Income", debit: false) : on("Expenses", debit: true) {
+                    did = line.debit ? "income" : "expense"
+                } else {
+                    continue
+                }
+                let before = uses[did]?[line.accountId]
+                uses[did, default: [:]][line.accountId] = ((before?.count ?? 0) + 1, max(before?.last ?? "", entry.date))
+            }
+        }
+        let open = ledger.typeOrder.flatMap { type in
+            byName(ledger.accounts.values.filter { $0.type == type && $0.contactId == nil && $0.closedOn == nil }, \.name)
+        }
+        func ranked(_ did: String) -> [String] {
+            let of = uses[did] ?? [:]
+            let used = open.enumerated().compactMap { at, account in of[account.id].map { (id: account.id, use: $0, at: at) } }
+                .sorted { ($1.use.count, $1.use.last, $0.at) < ($0.use.count, $0.use.last, $1.at) }
+            let rest = open.filter { of[$0.id] == nil && AccountTypes.budget.contains($0.type ?? "") }
+            return Array((used.map(\.id) + rest.map(\.id)).prefix(FormPages.mostUsual))
+        }
+        return UsualAccounts(expense: ranked("expense"), income: ranked("income"), transferFrom: ranked("from"), transferTo: ranked("to"))
     }
 
     /// What an entry's envelopes paid (or got back), most first.

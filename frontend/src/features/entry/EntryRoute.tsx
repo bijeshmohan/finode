@@ -1,5 +1,6 @@
 // The Add and Edit addresses: /transactions/new (blank, or ?account=, ?category=, ?repeat=, ?related=, ?pay=&amount=,
-// ?move=&with=, ?mode=split&with=, and ?kind= from the + sheet) and /transactions/:id/edit, each with an optional ?back=. Loads where the form starts and opens it.
+// ?move=&with=, ?mode=split&with=) and /transactions/:id/edit, each with an optional ?back=. Loads where the form starts
+// and opens it.
 import { Navigate, useParams, useSearchParams } from "react-router";
 
 import { LoadError } from "../../components/LoadError";
@@ -31,10 +32,6 @@ export function EntryRoute() {
   }
   const form = useEntryForm(query);
   const back = params.get("back");
-  // The kind chosen on the + sheet (?kind=); the server's form says where the entry starts.
-  const asked = params.get("kind");
-  const startKind =
-    !transactionId && (asked === "expense" || asked === "income" || asked === "transfer") ? asked : null;
 
   if (form.isError)
     return (
@@ -53,7 +50,6 @@ export function EntryRoute() {
       form={form.data}
       {...(transactionId ? { transactionId } : {})}
       back={back}
-      startKind={startKind}
     />
   );
 }

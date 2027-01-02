@@ -12,7 +12,7 @@ import { useToday } from "../../hooks/session";
 import { CategoryIcon, IconTile, iconTint } from "../CategoryIcon";
 import { Figure } from "../Figure";
 import { Icon } from "../Icon";
-import { type EntryKind, KIND_NAMES, KindDot } from "../KindSheet";
+import { type EntryKind, KIND_NAMES, KindDot } from "../KindDot";
 import { SignedAmount } from "../SignedAmount";
 import { dateChip, shortDate } from "../../lib/dates";
 import type { Sign } from "../../lib/money";

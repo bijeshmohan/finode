@@ -55,9 +55,11 @@ struct EntryCard: Equatable {
         }
     }
 
-    /// Another kind: what it does not offer is unchosen, and the envelopes with it (the money goes another way).
+    /// Another kind: what it does not offer is unchosen, and the envelopes with it (the money goes another way). Between an
+    /// expense and an income the account goes along: it was paid from, and is now paid into.
     mutating func turn(_ next: Kind, _ groups: [PickGroup]) {
         guard next != kind else { return }
+        if kind != .transfer, next != .transfer { (from, to) = (next == .expense ? to : [], next == .income ? from : []) }
         kind = next
         for part in [Part.from, .to] {
             let options = Set(offered(side(next, part), groups).flatMap { $0.options.map(\.id) })

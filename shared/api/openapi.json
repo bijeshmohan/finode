@@ -4488,6 +4488,9 @@
               }
             ],
             "title": "Total"
+          },
+          "usual_accounts": {
+            "$ref": "#/components/schemas/UsualAccounts"
           }
         },
         "required": [
@@ -4510,7 +4513,8 @@
           "groups",
           "account_types",
           "envelopes",
-          "envelope_rows"
+          "envelope_rows",
+          "usual_accounts"
         ],
         "title": "EntryFormView",
         "type": "object"
@@ -11295,6 +11299,51 @@
           "icon"
         ],
         "title": "UpcomingRead",
+        "type": "object"
+      },
+      "UsualAccounts": {
+        "description": "The accounts the person usually picks for each kind of entry, most used first: offered in one tap, none chosen.",
+        "properties": {
+          "expense": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Expense",
+            "type": "array"
+          },
+          "income": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Income",
+            "type": "array"
+          },
+          "transfer_from": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Transfer From",
+            "type": "array"
+          },
+          "transfer_to": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Transfer To",
+            "type": "array"
+          }
+        },
+        "required": [
+          "expense",
+          "income",
+          "transfer_from",
+          "transfer_to"
+        ],
+        "title": "UsualAccounts",
         "type": "object"
       },
       "ValidationError": {

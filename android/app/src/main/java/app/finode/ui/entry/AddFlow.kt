@@ -4,9 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,23 +32,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedSuggestionChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFloatingActionButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.ToggleFloatingActionButton
-import androidx.compose.material3.ToggleFloatingActionButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -67,19 +61,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -88,93 +75,37 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.finode.data.api.PickOption
 import app.finode.entry.Kind
 import app.finode.money.formatMoney
+import app.finode.ui.accounts.TypeIcon
 import app.finode.ui.components.AmountField
 import app.finode.ui.components.Books
 import app.finode.ui.components.Done
 import app.finode.ui.components.FigureFont
 import app.finode.ui.components.FinIcon
+import app.finode.ui.components.KindToggle
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.Open
 import app.finode.ui.components.Saving
 import app.finode.ui.components.isDarkLook
 import app.finode.ui.components.kindDot
 
-/** The kind's glyph in the + menu (shared/icons/icons.json). */
-internal val Kind.glyph: String
+/** The kind's glyph on its round mark (shared/icons/icons.json). */
+private val Kind.glyph: String
     get() = when (this) {
         Kind.EXPENSE -> "money-out"
         Kind.INCOME -> "money-in"
         Kind.TRANSFER -> "between"
     }
 
-/** The + on every page (2026-12-24, Material's FAB menu, in place of a sheet): it opens Income, Transfer and Expense right
- * above it, Expense nearest the thumb, and a pick opens the Add page of that kind. Holding it goes straight to
- * Expense. */
+/** The + on every page: straight to a new entry, which starts as an expense (the owner's choice, 2027-01-02, in place of
+ * the menu of kinds); its page has the switch for the others. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AddMenu(modifier: Modifier = Modifier, onPick: (Kind) -> Unit) {
+fun AddButton(onAdd: () -> Unit) {
     val t = LocalTokens.current
-    val haptics = LocalHapticFeedback.current
-    var open by remember { mutableStateOf(false) }
-    val pick by rememberUpdatedState(onPick)
-    // Registered as the menu opens, so that Back closes it before the page under it.
-    if (open) BackHandler { open = false }
-    FloatingActionButtonMenu(
-        expanded = open,
-        modifier = modifier,
-        button = {
-            ToggleFloatingActionButton(
-                checked = open,
-                onCheckedChange = { open = it },
-                modifier = Modifier
-                    .semantics {
-                        stateDescription = if (open) "Open" else "Closed"
-                        onLongClick("Add an expense") {
-                            pick(Kind.EXPENSE)
-                            true
-                        }
-                    }
-                    .onHold {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        pick(Kind.EXPENSE)
-                    },
-                containerColor = ToggleFloatingActionButtonDefaults.containerColor(t.text, t.text),
-                containerSize = ToggleFloatingActionButtonDefaults.containerSizeMedium(),
-                containerCornerRadius = ToggleFloatingActionButtonDefaults.containerCornerRadiusMedium(),
-            ) {
-                val closing = checkedProgress > 0.5f
-                FinIcon(if (closing) "close" else "plus", size = if (closing) 20.dp else 28.dp, tint = t.onInk, label = if (open) "Close" else "New transaction")
-            }
-        },
-    ) {
-        listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { kind ->
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    open = false
-                    onPick(kind)
-                },
-                text = { Text(kind.label) },
-                icon = { FinIcon(kind.glyph) },
-            )
-        }
-    }
-}
-
-/** A press that lasts, seen before the button under it sees the finger lift, so that lifting is not a tap. Material's
- * toggling button has no long press of its own. */
-private fun Modifier.onHold(held: () -> Unit): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        try {
-            withTimeout(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
-        } catch (_: PointerEventTimeoutCancellationException) {
-            held()
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                event.changes.forEach { it.consume() }
-            } while (event.changes.any { it.pressed })
-        }
+    MediumFloatingActionButton(onClick = onAdd, containerColor = t.text, contentColor = t.onInk) {
+        FinIcon("plus", size = 28.dp, tint = t.onInk, label = "New transaction")
     }
 }
 
@@ -186,13 +117,16 @@ internal fun typedFigure(amount: String, books: Books): String {
     return if ("." in amount) grouped + "." + amount.substringAfter(".") else grouped
 }
 
+private val SWITCH = listOf(Kind.INCOME, Kind.EXPENSE, Kind.TRANSFER)
+
 /** Something an entry may also say, on the toolbar or in its "…" menu. */
 internal data class MenuLine(val label: String, val icon: String, val onClick: () -> Unit)
 
 /** The record page (2026-12-25, the owner's choice, the plain form, project files record-page-slip/), Google's full-screen
- * form in the app's own colours: Close, the kind (a menu, with its round mark, the page's only colour) and Save at the top;
- * the [amount] large, with [payee] right under it; then the [cards] of labelled rows. What the entry does not say yet waits
- * on Material's floating toolbar: [tools], and the rest behind "…" ([menu]). */
+ * form in the app's own colours: Close and Save at the top, and under them the switch for the kind, words alone in the
+ * owner's order (2027-01-02); the [amount] large, with [payee] right under it; then the [cards] of labelled rows. What the
+ * entry does not say yet waits on Material's floating toolbar: [tools], and the rest behind "…" ([menu]); while the amount
+ * is typed the [usual] accounts stand there instead. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FormPage(
@@ -207,6 +141,7 @@ internal fun FormPage(
     onClose: () -> Unit,
     onKind: (Kind) -> Unit,
     onSave: () -> Unit,
+    usual: (@Composable (Modifier) -> Unit)?,
     amount: @Composable (room: Dp) -> Unit,
     payee: @Composable () -> Unit,
     cards: @Composable () -> Unit,
@@ -215,7 +150,7 @@ internal fun FormPage(
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().background(t.bg).then(modifier).imePadding()) {
         TopAppBar(
-            title = { KindMenu(kind, onKind) },
+            title = {},
             navigationIcon = { IconButton(onClick = onClose) { FinIcon("close", size = 24.dp, tint = t.text, label = "Close") } },
             actions = { Button(enabled = !saving, onClick = onSave, modifier = Modifier.padding(end = 12.dp)) { Text(if (saving) "Saving…" else "Save") } },
             windowInsets = WindowInsets(0),
@@ -225,9 +160,10 @@ internal fun FormPage(
             val room = maxWidth - 32.dp
             Column(
                 // The last row scrolls clear of the toolbar over it.
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 96.dp),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                KindToggle(SWITCH.map { it.key to it.label }, kind.key) { key -> onKind(SWITCH.first { it.key == key }) }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     amount(room)
                     payee()
@@ -245,7 +181,9 @@ internal fun FormPage(
                 }
                 cards()
             }
-            if (!quiet && (tools.isNotEmpty() || menu.isNotEmpty())) {
+            if (usual != null) {
+                usual(Modifier.align(Alignment.BottomCenter))
+            } else if (!quiet && (tools.isNotEmpty() || menu.isNotEmpty())) {
                 HorizontalFloatingToolbar(
                     expanded = true,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).semantics { contentDescription = "Add to this entry" },
@@ -269,31 +207,24 @@ internal fun KindDot(kind: Kind, size: Dp = 24.dp) {
     }
 }
 
-/** The kind with its mark and an arrow: a menu of the three. */
+/** The accounts usually picked ([usual]), a tap each, and the whole list behind All: over the number pad while the amount
+ * is typed, since an account is what comes next (the owner's choice, 2027-01-02). None is chosen for the person. */
 @Composable
-private fun KindMenu(kind: Kind, onKind: (Kind) -> Unit) {
+internal fun UsualAccountsRow(usual: List<PickOption>, modifier: Modifier, onPick: (String) -> Unit, onAll: () -> Unit) {
     val t = LocalTokens.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Kind: ${kind.label}" }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-            KindDot(kind)
-            Spacer(Modifier.width(8.dp))
-            Text(kind.label, color = t.text, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.width(4.dp))
-            FinIcon("caret", size = 20.dp, tint = t.text)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(Kind.INCOME, Kind.TRANSFER, Kind.EXPENSE).forEach { k ->
-                DropdownMenuItem(
-                    text = { Text(k.label) },
-                    leadingIcon = { KindDot(k) },
-                    onClick = {
-                        open = false
-                        onKind(k)
-                    },
+    val colors = SuggestionChipDefaults.elevatedSuggestionChipColors(containerColor = t.surface, labelColor = t.text)
+    Row(modifier.fillMaxWidth().background(t.bg).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            usual.forEach { account ->
+                ElevatedSuggestionChip(
+                    onClick = { onPick(account.id) },
+                    label = { Text(account.label) },
+                    icon = { TypeIcon(account.icon ?: "landmark", account.budget, size = 18.dp) },
+                    colors = colors,
                 )
             }
         }
+        ElevatedSuggestionChip(onClick = onAll, label = { Text("All") }, colors = colors, modifier = Modifier.semantics { contentDescription = "All accounts" })
     }
 }
 
@@ -320,7 +251,7 @@ private fun MoreMenu(lines: List<MenuLine>) {
 
 /** The amount, large, typed on the phone's number pad; a tap anywhere on it brings the pad back. */
 @Composable
-internal fun Figure(amount: String, onChange: (String) -> Unit, dense: Boolean, room: Dp, books: Books, wanted: Boolean, onFocus: () -> Unit, onNext: (() -> Unit)?) {
+internal fun Figure(amount: String, onChange: (String) -> Unit, dense: Boolean, room: Dp, books: Books, wanted: Boolean, onFocus: () -> Unit, onLeave: () -> Unit, onNext: (() -> Unit)?) {
     val t = LocalTokens.current
     val density = LocalDensity.current
     val figure = typedFigure(amount, books)
@@ -341,6 +272,7 @@ internal fun Figure(amount: String, onChange: (String) -> Unit, dense: Boolean, 
             style = TextStyle(color = t.text, fontFamily = FigureFont, fontFeatureSettings = "tnum", fontSize = size.text(), fontWeight = FontWeight.Bold),
             wanted = wanted,
             onFocus = onFocus,
+            onLeave = onLeave,
             onNext = onNext,
         )
     }

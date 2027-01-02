@@ -9,6 +9,7 @@ import { VIEWS } from "../../api/views";
 
 export type PickGroup = components["schemas"]["PickGroupRead"];
 export type FormRow = components["schemas"]["FormRow"];
+export type UsualAccounts = components["schemas"]["UsualAccounts"];
 export type AccountTypeOption = components["schemas"]["AccountTypeOption"];
 
 /** Make an account, a category or an envelope from a picker's "＋ New"; every view is refreshed, so the pickers list it. */

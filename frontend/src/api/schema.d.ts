@@ -4289,6 +4289,7 @@ export interface components {
             to_rows: components["schemas"]["FormRow"][];
             /** Total */
             total: string | null;
+            usual_accounts: components["schemas"]["UsualAccounts"];
         };
         /** EntryRow */
         EntryRow: {
@@ -7001,6 +7002,20 @@ export interface components {
             tint?: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * UsualAccounts
+         * @description The accounts the person usually picks for each kind of entry, most used first: offered in one tap, none chosen.
+         */
+        UsualAccounts: {
+            /** Expense */
+            expense: string[];
+            /** Income */
+            income: string[];
+            /** Transfer From */
+            transfer_from: string[];
+            /** Transfer To */
+            transfer_to: string[];
         };
         /** ValidationError */
         ValidationError: {

@@ -38,16 +38,47 @@ final class RecordJourney: Journey {
         same(["HDFC"], e.fromLines.map(\.name))
     }
 
-    /// The number pad is up as the page opens, and its Next leads on (it was not drawn there once).
-    func testANewEntryIsTypedAtOnceAndNextLeadsToTheAccount() async throws {
+    /// The number pad is up as the page opens, with the usual accounts above it: +, the account, Save.
+    func testAnExpenseIsThreeTaps() async throws {
+        try await household()
+        start()
+        tap("Add")
+        press("HDFC")
+        gone("All accounts")
+        shows("From: HDFC")
+        app.typeText("250")
+        tap("Save")
+        try await soon("saved") { try await books.newest().fromLines.map(\.name) == ["HDFC"] }
+        same("250", whole(try await books.newest().row.amount))
+    }
+
+    func testATransferIsAskedForOneSideAndThenTheOther() async throws {
+        try await household()
+        start()
+        add("Transfer")
+        press("HDFC")
+        shows("From: HDFC")
+        press("Visa")
+        shows("To: Visa")
+        app.typeText("500")
+        tap("Save")
+        try await soon("saved") { try await books.newest().toLines.map(\.name) == ["Visa"] }
+    }
+
+    /// The whole list is a tap behind the usual ones, and the account goes along to an income and back.
+    func testANewEntryIsTypedAtOnceAndAllLeadsToEveryAccount() async throws {
         try await household()
         start()
         add("Expense")
-        shows("Next")
+        shows("All accounts")
         XCTAssertTrue(app.keyboards.keys["."].exists)
         app.typeText("75.50")
-        press("Next")
+        press("All accounts")
         tap("Wallet", part: true)
+        tap("Income")
+        shows("Into: Wallet")
+        tap("Expense")
+        shows("From: Wallet")
         tap("Save")
         try await soon("saved") { try await books.newest().fromLines.map(\.name) == ["Wallet"] }
         same("75.50", String(try await books.newest().row.amount.prefix(5)))
@@ -83,7 +114,7 @@ final class RecordJourney: Journey {
         tap("Add a payee")
         type("Payee", "Bazaar")
         type("Amount", "1000")
-        tap("Next", "Select")
+        tap("All accounts", "Select")
         shows("0 selected")
         type("Search or add new", "nowhere")
         shows("No Results", part: true)
@@ -121,7 +152,7 @@ final class RecordJourney: Journey {
         start()
         add("Expense")
         type("Amount", "500")
-        tap("Kind: Expense", "Income", "Kind: Income", "Transfer")
+        tap("Income", "Transfer")
         tap("From: Account")
         tap("Visa", part: true)
         tap("To: Account")

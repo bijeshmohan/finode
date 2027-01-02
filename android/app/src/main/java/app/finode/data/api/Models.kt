@@ -209,6 +209,16 @@ data class EntryFormView(
     // How a bill or an income is shared, for its kind ([mode] `split`).
     @SerialName("expense_share") val expenseShare: Share = Share("expense", method = "equal", contacts = emptyList()),
     @SerialName("income_share") val incomeShare: Share = Share("income", contacts = emptyList()),
+    @SerialName("usual_accounts") val usualAccounts: UsualAccounts = UsualAccounts(),
+)
+
+/** The accounts the person usually picks for each kind of entry, most used first: offered in one tap, none chosen. */
+@Serializable
+data class UsualAccounts(
+    val expense: List<String> = emptyList(),
+    val income: List<String> = emptyList(),
+    @SerialName("transfer_from") val transferFrom: List<String> = emptyList(),
+    @SerialName("transfer_to") val transferTo: List<String> = emptyList(),
 )
 
 /** One row of an entry as the Add screen starts it: an account, a category or a contact, with its amount. */

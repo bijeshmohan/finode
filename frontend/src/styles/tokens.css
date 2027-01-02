@@ -96,9 +96,7 @@
   --tint-olive-ink: #5b6418;
   --tint-slate: #e9ebe6;
   --tint-slate-ink: #565b64;
-  /* The Add screen's kinds (2026-12-13, the owner's choice: a full page in the kind's bold colour, after Cash App): the
-     page, its ink, its Save button and the dot on the + sheet. Light fills the page with the colour; dark is a deep
-     shade of it, the bright colour kept for Save and the dot. */
+  /* A kind's round mark at the top of an entry's page (KindDot): the circle, and the arrow on it. */
   --expense-dot: #d6342a;
   --expense-dot-ink: #ffffff;
   --income-dot: #0c8446;

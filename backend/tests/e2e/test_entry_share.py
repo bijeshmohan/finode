@@ -179,12 +179,12 @@ def test_income_shared_with_a_contact(signed_in_page: Page, books, api: Api):
 
 
 def test_the_page_keeps_the_apps_own_colours_whatever_the_kind(signed_in_page: Page, books, api: Api):
-    """The kind's colour is only on its mark (the owner's choice, 2026-12-25)."""
+    """The owner's choice, 2026-12-25: no page of its own colour for a kind, and the switch is words alone (2027-01-02)."""
     page = signed_in_page
+    page.goto("/transactions/new")
     seen = set()
-    for kind in ("expense", "income", "transfer"):
-        page.goto(f"/transactions/new?kind={kind}")
-        mark = page.get_by_role("button", name=re.compile("^Kind: ")).locator("[data-kind]")
-        expect(mark).to_have_attribute("data-kind", kind)
+    for kind in ("Expense", "Income", "Transfer"):
+        pick_kind(page, kind)
+        expect(page.locator("main form [data-kind]")).to_have_count(0)
         seen.add(page.locator("main form").evaluate("(el) => getComputedStyle(el).color"))
     assert seen == {page.evaluate("getComputedStyle(document.body).color")}, seen

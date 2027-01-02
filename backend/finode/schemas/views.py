@@ -346,6 +346,15 @@ class EnvelopeOption(BaseModel):
     balance: Decimal
 
 
+class UsualAccounts(BaseModel):
+    """The accounts the person usually picks for each kind of entry, most used first: offered in one tap, none chosen."""
+
+    expense: list[UUID]
+    income: list[UUID]
+    transfer_from: list[UUID]
+    transfer_to: list[UUID]
+
+
 class EntryFormView(BaseModel):
     """Where the Add screen starts, and what its pickers offer."""
 
@@ -376,6 +385,7 @@ class EntryFormView(BaseModel):
     envelopes: list[EnvelopeOption]
     # The envelopes the entry starts with: the ones an edited or repeated entry has.
     envelope_rows: list[EnvelopePart]
+    usual_accounts: UsualAccounts
 
 
 class SharePreviewAsk(BaseModel):
