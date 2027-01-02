@@ -83,6 +83,7 @@ final class RecordJourney: Journey {
         chosen("Income")
         shows("Category: Salary")
         tap("Close")
+        back()
         go("Tags")
         tap("treat", part: true)
         tap("More", "Rename or merge")
@@ -90,7 +91,7 @@ final class RecordJourney: Journey {
         tap("Rename")
         try await soon("renamed") { try await books.tags().map(\.tag) == ["dinner-out"] }
         tap("Add")
-        shows("dinner-out", part: true)
+        shows("Tags: dinner-out")
         type("Amount", "60")
         tap("Account: Choose", "HDFC")
         tap("Save")

@@ -16,8 +16,8 @@ struct TagHere { let run: (String) -> Void }
 
 /// A new entry, and what it starts with (`AddScreen.ask`).
 private struct NewEntry: Identifiable {
-    let id = UUID()
     let ask: [String: String]
+    var id: [String: String] { ask }
 }
 
 extension EnvironmentValues {
