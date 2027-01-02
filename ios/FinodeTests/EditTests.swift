@@ -19,8 +19,9 @@ final class EditTests: XCTestCase {
     func testAnEnvelopeTheFormWasOpenedFromTakesTheWholeAmount() {
         var card = started(form("expense", [FormRow()], [FormRow()], envelopes: [EnvelopeStart(envelopeId: "fun")]))
         XCTAssertEqual(card, EntryCard(envelopes: [CardRow(choice: "fun")]))
+        card.from = [CardRow(choice: "bank")]
         card.total = "80"
-        XCTAssertEqual(layOut(card, cardGroups)[.envelopes].map(\.value), ["80"])
+        XCTAssertEqual(layOut(card, cardGroups).rows[.envelopes]?.map(\.value), ["80"])
     }
 
     func testASplitKeepsItsAmountsAndTheLastFollowsTheTotal() {
