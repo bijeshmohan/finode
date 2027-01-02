@@ -76,10 +76,10 @@ final class ContactsJourney: Journey {
         try await household()
         with("Asha")
         tap("Lend")
-        turn("Inside budget") // from a contact's page it starts outside
         type("Amount", "1000")
         tap("From: Account")
         tap("HDFC", part: true)
+        turn("Inside budget") // from a contact's page it starts outside; while an amount is typed its keys lie over this
         tap("Save")
         shows("Asha owes you", part: true)
         tap("Settle")
