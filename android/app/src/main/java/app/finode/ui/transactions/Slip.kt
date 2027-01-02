@@ -248,7 +248,8 @@ private fun Mark(mark: SlipMark, size: Dp) {
         }
         SlipMark.Envelope -> IconTile("mail", size, "slate")
         is SlipMark.Missing -> Box(Modifier.size(size).clip(CircleShape).dashedRing(t.faint), contentAlignment = Alignment.Center) {
-            FinIcon(if (mark.envelope) "mail" else "circle-dashed", size = size / 2, tint = t.muted)
+            // A category waiting to be chosen has the Categories tab's mark.
+            FinIcon(if (mark.envelope) "mail" else "tag", size = size / 2, tint = t.muted)
         }
     }
 }

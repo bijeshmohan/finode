@@ -194,19 +194,17 @@ private struct SlipMarkView: View {
             FinIcon(name: icon, size: 22, color: Tokens.tints[inBudget ? "blue" : "slate"]?.1 ?? Tokens.muted)
                 .frame(width: size, height: size)
         case .envelope:
-            letter.background(Tokens.tints["slate"]?.0 ?? Tokens.surface2, in: shape)
+            symbol("envelope").background(Tokens.tints["slate"]?.0 ?? Tokens.surface2, in: shape)
         case .missing(let envelope):
-            Group {
-                if envelope { letter } else { FinIcon(name: "circle-dashed", size: size / 2, color: Tokens.muted).frame(width: size, height: size) }
-            }
-            .overlay(shape.strokeBorder(Tokens.faint, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+            // The mark of the tab it is chosen from: Envelopes' or Categories'.
+            symbol(envelope ? "envelope" : "tag").overlay(shape.strokeBorder(Tokens.faint, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
         }
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.26, style: .continuous) }
 
-    private var letter: some View {
-        Image(systemName: "envelope")
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
             .font(.system(size: size * 0.43))
             .foregroundStyle(Tokens.tints["slate"]?.1 ?? Tokens.muted)
             .frame(width: size, height: size)

@@ -186,8 +186,8 @@ export function Slip({ details: d, onSplit, onOpen, actions }: SlipProps) {
     category.push({
       key: "left",
       icon: (
-        <IconTile dashed>
-          <CategoryIcon name="circle-dashed" size={20} />
+        <IconTile dashed tint="slate">
+          <Icon name="tag" />
         </IconTile>
       ),
       name: c.editable ? "a category" : "None yet",
