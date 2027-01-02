@@ -46,6 +46,20 @@ final class BudgetRowTests: XCTestCase {
         XCTAssertTrue(views(UISwitch.self, in: window).isEmpty)
     }
 
+    /// Temporary: prints the page for a look at it.
+    func testPrintsTheRecordPage() async throws {
+        for dark in [false, true] {
+            let window = try await show([:], try XCTUnwrap(answers[form]))
+            window.overrideUserInterfaceStyle = dark ? .dark : .light
+            try await Task.sleep(for: .milliseconds(1500))
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1.5
+            let picture = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            let text = Array(try XCTUnwrap(picture.jpegData(compressionQuality: 0.6)).base64EncodedString())
+            for at in stride(from: 0, to: text.count, by: 800) { print("PIC\(dark ? "D" : "L") \(String(format: "%04d", at / 800)) \(String(text[at..<min(at + 800, text.count)]))") }
+        }
+    }
+
     /// How many rows the form's list has.
     private func rows(_ window: UIWindow) -> Int {
         guard let list = views(UICollectionView.self, in: window).first else { return 0 }
