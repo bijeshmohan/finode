@@ -302,7 +302,6 @@ private struct EntryEditor: View {
         .animation(.snappy(duration: 0.25), value: outside)
         .toolbar { bar }
         .keyboardBar(writing != nil) {
-            Spacer()
             if writing == "amount", let open = openAccount {
                 Button("Next") { pick(open, nil) }.accessibilityHint("Choose the account")
             } else {
