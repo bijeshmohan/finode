@@ -79,7 +79,7 @@ final class TitleGapTests: XCTestCase {
         try await measure("Sync", SyncScreen(api: api, who: who).environment(\.synced, true))
     }
 
-    /// Lines of tags stand 8 points apart (the owner's choice, 2027-01-02): a second one adds its chip's 26 and those 8,
+    /// Lines of tags stand 8 points apart (the owner's choice, 2027-01-02): a second one adds its chip's 24 and those 8,
     /// and one line of tags is as tall as any other row. Two of these names do not fit on one line.
     func testASecondLineOfTagsStandsCloseToTheFirst() {
         let long = ["a-tag-as-long-as-nearly-a-line", "b-tag-as-long-as-nearly-a-line"]
@@ -87,7 +87,7 @@ final class TitleGapTests: XCTestCase {
         let one = slipHeight(categories: 1, tags: [long[0]], .large)
         let two = slipHeight(categories: 1, tags: long, .large)
         XCTAssertEqual(one - none, 53, accuracy: 1)
-        XCTAssertEqual(two - one, 34, accuracy: 1)
+        XCTAssertEqual(two - one, 32, accuracy: 0.5)
     }
 
     /// A row on an entry's page is as tall as one in the lists (the owner's choice, 2026-12-26), at larger text too.
