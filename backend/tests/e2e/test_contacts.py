@@ -68,7 +68,7 @@ def test_lend_from_a_contacts_page(signed_in_page: Page, api: Api, books):
     page.get_by_role("link", name="Lend", exact=True).click()
     page.wait_for_url("**/transactions/new**")
     page.get_by_label("Amount", exact=True).fill("500")
-    expect(side(page, "To")).to_contain_text("Alice")  # the short-hand filled the contact in
+    expect(side(page, "Into")).to_contain_text("Alice")  # the short-hand filled the contact in
     choose(page, "From", "Checking")
     # Lent from their page, it starts outside the budget (the owner's rule, 2026-12-30).
     expect(page.get_by_role("switch", name="Inside budget")).not_to_be_checked()
@@ -92,7 +92,7 @@ def test_borrow_from_a_contacts_page_can_be_put_inside_the_budget(signed_in_page
     page.get_by_role("link", name="Borrow", exact=True).click()
     page.wait_for_url("**/transactions/new**")
     page.get_by_label("Amount", exact=True).fill("500")
-    choose(page, "To", "Checking")
+    choose(page, "Into", "Checking")
     inside = page.get_by_role("switch", name="Inside budget")
     expect(inside).not_to_be_checked()
     expect(side(page, "Envelope")).to_contain_text("Unallocated")
@@ -120,7 +120,7 @@ def test_settle_opens_the_add_screen_with_what_is_owed(signed_in_page: Page, api
     expect(note(page)).to_have_text("Alice pays back 200 of the 500 owed to you.")
     page.get_by_label("Amount", exact=True).fill("800")
     expect(note(page)).to_contain_text("The other 300 is borrowed")
-    choose(page, "To", "Checking")
+    choose(page, "Into", "Checking")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(f"**/contacts/{who['id']}")
     expect(page.get_by_text("You owe Alice")).to_be_visible()
@@ -137,7 +137,7 @@ def test_lending_from_the_add_screen_with_a_transfer(signed_in_page: Page, api: 
     expect(note(page)).to_be_hidden()
     expect(note(page)).to_have_attribute("aria-live", "polite")
     choose(page, "From", "Checking")
-    choose(page, "To", "Alice")
+    choose(page, "Into", "Alice")
     expect(note(page)).to_be_hidden()  # a new loan: nothing is paid back
     expect(page.get_by_role("switch", name="Inside budget")).to_be_checked()
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
@@ -158,7 +158,7 @@ def test_an_expense_edited_into_a_loan_says_so(signed_in_page: Page, api: Api, b
     )
     page.goto(f"/transactions/{entry['id']}/edit")
     pick_kind(page, "Transfer")
-    choose(page, "To", "Alice")
+    choose(page, "Into", "Alice")
     expect(note(page)).to_be_hidden()  # a new loan: nothing is paid back
     expect(page.get_by_role("switch", name="Inside budget")).to_be_checked()
     page.get_by_role("button", name="Save changes").click()

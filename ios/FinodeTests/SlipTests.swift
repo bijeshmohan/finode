@@ -38,7 +38,7 @@ final class SlipTests: XCTestCase {
         let d = entry("expense", [hdfc(on: "2026-12-24")], [food, DetailLine(name: "Uncategorised", amount: "400.00")],
                       categories: onFood(total: "1000.00", left: "400.00"), envelopes: envelopes)
         XCTAssertEqual(said(d), [
-            "From: HDFC on 24 Dec",
+            "Account: HDFC on 24 Dec",
             "Category: Food [600.00]; Choose a category [400.00]",
             "Envelope: Eating out ₹2,058.40 left [700.00]; Home ₹250 short [300.00]",
         ])
@@ -57,7 +57,7 @@ final class SlipTests: XCTestCase {
     func testACardsBillComesOutOfCreditDuesAndAnOpeningBalanceOutOfUnallocated() {
         let card = DetailLine(name: "Visa", amount: "1000.00", accountId: "visa", icon: "credit-card", inBudget: true)
         let paid = EnvelopeSplit(direction: "none", flow: "0.00", split: "0.00", left: "0.00", parts: [], dues: "1000.00")
-        XCTAssertEqual(said(entry("transfer", [hdfc()], [card], envelopes: paid)), ["From: HDFC", "To: Visa", "Envelope: Credit Dues"])
+        XCTAssertEqual(said(entry("transfer", [hdfc()], [card], envelopes: paid)), ["From: HDFC", "Into: Visa", "Envelope: Credit Dues"])
 
         let opening = DetailLine(name: "Opening Balances", amount: "1000.00", accountId: "o", icon: "flag")
         let out = EnvelopeSplit(direction: "out", flow: "1000.00", split: "0.00", left: "1000.00", parts: [])
@@ -72,11 +72,11 @@ final class SlipTests: XCTestCase {
             SharedContact(contactId: "asha", name: "Asha", share: "400.00", direction: "receivable", outstanding: "400.00"),
         ])
         XCTAssertEqual(said(entry("expense", [hdfc()], [food, asha], categories: onFood(total: "600.00", left: "0.00"), shared: shared)),
-                       ["From: HDFC", "Category: Food [600.00]", "With: Asha owes you [400.00]"])
+                       ["Split: Asha owes you [400.00]", "Account: HDFC", "Category: Food [600.00]"])
 
         let epf = DetailLine(name: "EPF", amount: "200.00", accountId: "epf", icon: "trending-up", inBudget: false)
         XCTAssertEqual(said(entry("income", [DetailLine(name: "Salary", amount: "1000.00")], [hdfc("800.00"), epf])),
-                       ["Into: HDFC [800.00]; EPF [200.00]"])
+                       ["Account: HDFC [800.00]; EPF [200.00]"])
     }
 
     func testARelatedEntryIsNamedWithItsDayAndLedTo() {
@@ -84,6 +84,19 @@ final class SlipTests: XCTestCase {
         d.relatedTo = DetailRow(id: "bill", title: "Taj", amount: "1000.00", kind: "expense", date: "2026-12-01", icon: "")
         XCTAssertEqual(said(d).last, "Related: Taj 1 Dec [1000.00]")
         guard case .entry("bill") = slipGroups(d, today: today, money: { $0 }).last?.items[0].goal else { return XCTFail("It leads nowhere") }
+    }
+
+    func testRelatedRowsStandInOneCard() {
+        let shared = SharedWith(yourShare: "600.00", stillOwed: "400.00", contacts: [
+            SharedContact(contactId: "asha", name: "Asha", share: "400.00", direction: "receivable", outstanding: "400.00"),
+        ])
+        let out = EnvelopeSplit(direction: "out", flow: "1000.00", split: "0.00", left: "1000.00", parts: [])
+        var d = entry("expense", [hdfc()], [food], categories: onFood(total: "600.00", left: "0.00"), envelopes: out, shared: shared)
+        d.relatedTo = DetailRow(id: "bill", title: "Taj", amount: "1000.00", kind: "expense", date: "2026-12-01", icon: "")
+        func cards(_ d: TransactionDetails) -> [String] { slipGroups(d, today: today, money: { $0 }).map { "\($0.place) \($0.label)" } }
+        XCTAssertEqual(cards(d), ["top Split", "accounts Account", "accounts Category", "envelope Envelope", "related Related"])
+        let icici = DetailLine(name: "ICICI", amount: "1000.00", accountId: "icici", icon: "banknote", inBudget: true)
+        XCTAssertEqual(cards(entry("transfer", [hdfc()], [icici])), ["accounts From", "accounts Into"])
     }
 
     func testRowsStandCloserOnlyWhenAnEntryIsLong() {

@@ -57,11 +57,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.finode.data.api.Api
 import app.finode.data.api.ApiError
+import app.finode.data.api.ContactRef
 import app.finode.data.api.EntryForm
 import app.finode.data.api.EntryFormView
 import app.finode.data.api.IncomePreview
 import app.finode.data.api.PayeeSuggestions
-import app.finode.data.api.ContactRef
 import app.finode.data.api.PickGroup
 import app.finode.data.api.PickOption
 import app.finode.data.api.SharePreview
@@ -104,15 +104,15 @@ import app.finode.ui.components.FinIcon
 import app.finode.ui.components.GroupButton
 import app.finode.ui.components.LoadError
 import app.finode.ui.components.LocalTokens
-import app.finode.ui.components.amountPad
 import app.finode.ui.components.Open
 import app.finode.ui.components.Page
 import app.finode.ui.components.PickerSheet
 import app.finode.ui.components.Piece
+import app.finode.ui.components.amountPad
 import app.finode.ui.components.pieceColors
 import app.finode.ui.components.pieceShapes
-import app.finode.ui.envelopes.EnvelopeFormSheet
 import app.finode.ui.contacts.ContactFormSheet
+import app.finode.ui.envelopes.EnvelopeFormSheet
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -255,12 +255,10 @@ private fun EntryEditor(
     // The first person is being added, from the split sheet; then whether they were, until the form comes back with them.
     var meeting by remember { mutableStateOf(false) }
     var met by remember { mutableStateOf(false) }
-    // The payee is being typed, in its place under the amount.
+    // The payee is being typed, in its row.
     var naming by rememberSaveable { mutableStateOf(false) }
     // The Tags row shows what can be chosen.
     var tagging by rememberSaveable { mutableStateOf(false) }
-    // The note is being typed, in its own row.
-    var noting by remember { mutableStateOf(false) }
     // An income shared with contacts, set in its own sheet: each one's part, and what they received of it for you.
     val income = remember { startIncome(form) }
     var sharesIncome by rememberSaveable { mutableStateOf(income.contacts.isNotEmpty()) }
@@ -462,26 +460,6 @@ private fun EntryEditor(
         modifier = modifier,
         saving = saving,
         problem = problem,
-        quiet = naming,
-        // What the entry does not say yet. Once said it is a row, and gone from here.
-        tools = buildList {
-            if (!tagging && labels.isEmpty()) {
-                add(
-                    MenuLine("Tags", "hash") {
-                        rest()
-                        tagging = true
-                    },
-                )
-            }
-            if (!noting && note.isBlank()) {
-                add(
-                    MenuLine("Note", "list") {
-                        rest()
-                        noting = true
-                    },
-                )
-            }
-        },
         menu = buildList {
             if (kind == Kind.TRANSFER) {
                 add(
@@ -518,61 +496,65 @@ private fun EntryEditor(
                 onNext = open?.let { part -> { pick(part, null) } },
             )
         },
-        payee = {
-            val someone = if (canName) suggestions.contacts else emptyList()
-            fun take(name: String, who: ContactRef?): () -> Unit = {
-                pickedName = name
-                payee = name
-                if (who != null) contact = who
-                naming = false
-            }
-            PayeeLine(
-                payee, naming, laid.count >= DENSE_CARD,
-                suggested = suggestions.names.map { it to take(it, null) } + someone.map { "@" + it.name to take(it.name, it) },
-                onOpen = {
-                    tagging = false
-                    naming = true
-                },
-                onType = { payee = it },
-                onDone = { naming = false },
-            )
-            contact?.takeIf { canName && !naming }?.let { QuietLine("In ${it.name}'s activity, nothing owed", "close", action = "Take ${it.name} off") { contact = null } }
-        },
     ) {
         val shared = if (!canShare) null else if (!isShared) SharedWith(emptyList(), null, none = true) { shareWith() } else {
             val shares = worked?.expense?.shares.orEmpty().associate { it.contactId to it.shareAmount }
             val chosen = friends.filter { it.id in (if (sharesBill) bill.contacts else contacts) }
             SharedWith(chosen.map { it.label to shares[it.id] }, sharedNote(chosen.isEmpty(), worked, previewNote, draftShare, money), mine = worked?.expense?.userShare) { shareWith() }
         }
-        EntryCardView(
-            card, laid, groups, envelopes, books, shared, typing,
-            onAmount = { part, id, typed -> card = card.asDrawn(part, laid).changed(part, id) { it.copy(amount = typed) } },
-            onPick = { part, at -> pick(part, at.id.takeIf { at.choice != null }) },
-            inside = if (canOutside) !outside else null,
-            onInside = { outside = !it },
-        )
+        val someone = if (canName) suggestions.contacts else emptyList()
+        fun take(name: String, who: ContactRef?): () -> Unit = {
+            pickedName = name
+            payee = name
+            if (who != null) contact = who
+            naming = false
+        }
         FactsCard(
+            PayeeRow(
+                payee, naming,
+                suggested = suggestions.names.map { it to take(it, null) } + someone.map { "@" + it.name to take(it.name, it) },
+                contact = contact?.name?.takeIf { canName && !naming },
+                onOpen = {
+                    tagging = false
+                    naming = true
+                },
+                onType = { payee = it },
+                onDone = { naming = false },
+                onContactOff = { contact = null },
+            ),
             date = if (date == books.today) "Today" else dateChip(date, books.today),
             onDate = {
                 rest()
                 choosing = Choosing(null)
             },
-            tags = labels,
+            shared = shared,
+            money = money,
+        )
+        EntryCardView(
+            card, laid, groups, envelopes, books, typing,
+            onAmount = { part, id, typed -> card = card.asDrawn(part, laid).changed(part, id) { it.copy(amount = typed) } },
+            onPick = { part, at -> pick(part, at.id.takeIf { at.choice != null }) },
+            inside = if (canOutside) !outside else null,
+            onInside = { outside = !it },
+        )
+        NoteCard(note, { note = it }) {
+            naming = false
+            tagging = false
+        }
+        TagsCard(
+            labels,
             onTags = {
                 rest()
                 tagging = true
             },
-            tagRow = if (tagging) ({ TagRow(api, labels, { tags = it.joinToString(", ") }, payee) { rest() } }) else null,
-            note = note,
-            noting = noting,
-            onNote = { note = it },
-            onNoting = { noting = it },
-            related = related?.title,
-            onRelated = {
+            choosing = if (tagging) ({ TagRow(api, labels, { tags = it.joinToString(", ") }, payee) { rest() } }) else null,
+        )
+        related?.let {
+            RelatedCard(it.title) {
                 rest()
                 panel = Panel.RELATED
-            },
-        )
+            }
+        }
     }
     panel?.let { which ->
         val t = LocalTokens.current

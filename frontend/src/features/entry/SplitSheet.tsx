@@ -215,7 +215,7 @@ export function SplitPart({
   return (
     <section className={lines.group} aria-labelledby="split-with">
       <h2 id="split-with" className={lines.label}>
-        With
+        Split
       </h2>
       <div className={theirs.length > 1 ? `${lines.rows} ${lines.several}` : lines.rows}>
         {theirs.length === 0 && (
@@ -224,7 +224,7 @@ export function SplitPart({
               type="button"
               className={lines.pick}
               aria-haspopup={opens ? "dialog" : undefined}
-              aria-label="With: just me"
+              aria-label="Split: just me"
               onClick={onOpen}
             >
               <span className={lines.name}>Just me</span>
@@ -239,7 +239,7 @@ export function SplitPart({
                 type="button"
                 className={lines.pick}
                 aria-haspopup="dialog"
-                aria-label={index === 0 ? `With ${namesOf(theirs.map((q) => q.name))} ${says}`.trim() : p.name}
+                aria-label={index === 0 ? `Split with ${namesOf(theirs.map((q) => q.name))} ${says}`.trim() : p.name}
                 onClick={onOpen}
               >
                 <span className={lines.name}>{p.name}</span>

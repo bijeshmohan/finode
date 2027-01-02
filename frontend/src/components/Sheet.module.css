@@ -18,6 +18,10 @@
     overlay 0.25s allow-discrete,
     display 0.25s allow-discrete;
 }
+/* What stands in cards of its own (an entry's details) shows them on the page's ground. */
+.sheet:has([data-cards]) {
+  background: var(--bg);
+}
 .sheet[open] {
   opacity: 1;
   transform: none;

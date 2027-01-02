@@ -8,13 +8,13 @@ const titles = (kind: Parameters<typeof offered>[0], side: "credit" | "debit") =
 
 describe("what each kind offers", () => {
   it("an expense is paid from accounts and spent on categories", () => {
-    expect([KINDS.expense.credit.title, KINDS.expense.debit.title]).toEqual(["From", "Category"]);
+    expect([KINDS.expense.credit.title, KINDS.expense.debit.title]).toEqual(["Account", "Category"]);
     expect(titles("expense", "credit")).toEqual(["Cash", "Credit", "Reserve", "Loan"]);
     expect(titles("expense", "debit")).toEqual(["Expenses"]);
   });
 
   it("income is earned from categories and paid into accounts, the category last on screen", () => {
-    expect([KINDS.income.credit.title, KINDS.income.debit.title]).toEqual(["Category", "Into"]);
+    expect([KINDS.income.credit.title, KINDS.income.debit.title]).toEqual(["Category", "Account"]);
     expect(titles("income", "credit")).toEqual(["Income"]);
     expect(screenOrder("income")).toEqual(["debit", "credit"]);
     expect(screenOrder("expense")).toEqual(["credit", "debit"]);

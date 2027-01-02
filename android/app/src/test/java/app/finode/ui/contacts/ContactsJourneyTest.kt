@@ -196,7 +196,7 @@ class ContactsJourneyTest : Journey() {
         tap("Settle outside")
         chosen("Transfer")
         type("Amount", "500")
-        tap("To: Account")
+        tap("Into: Account")
         tap("HDFC")
         tap("Save")
         said("Saved")

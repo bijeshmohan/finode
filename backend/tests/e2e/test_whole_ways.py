@@ -54,7 +54,7 @@ def test_a_first_month_from_no_account_to_a_filled_and_spent_envelope(signed_in_
     page.goto("/")
     new_entry(page)
     page.get_by_label("Amount", exact=True).fill("1200")
-    choose(page, "From", "HDFC")
+    choose(page, "Account", "HDFC")
     choose(page, "Category", "Groceries")
     choose(page, "Envelope", "Food")
     save(page)

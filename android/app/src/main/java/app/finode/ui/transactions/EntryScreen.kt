@@ -30,7 +30,7 @@ import app.finode.ui.components.Open
 import app.finode.ui.components.PageList
 import kotlinx.coroutines.launch
 
-/** One entry: everything about it on one card ([SlipCard]), Edit and a menu with the rest above it; Delete asks first. */
+/** One entry: everything about it in cards of related rows ([SlipCard]), Edit and a menu with the rest above it; Delete asks first. */
 @Composable
 fun EntryScreen(api: Api, books: Books, id: String, modifier: Modifier, onBack: () -> Unit, open: Open, onDeleted: () -> Unit) {
     var asking by remember { mutableStateOf(false) }

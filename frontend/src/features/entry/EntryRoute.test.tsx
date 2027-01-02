@@ -41,7 +41,7 @@ describe("the Add and Edit addresses", () => {
         ];
       },
     });
-    expect(await screen.findByRole("button", { name: /^With Ada/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Split with Ada/ })).toBeInTheDocument();
     expect(asked[0]).toBe(`?with=${ids.ada}&mode=split`);
   });
 
@@ -50,7 +50,7 @@ describe("the Add and Edit addresses", () => {
       ...SIGNED_IN,
       "/api/views/entry-form": [200, view({ editing: true, mode: "split", contacts: [{ id: ids.ada, name: "Ada" }] })],
     });
-    expect(await screen.findByRole("button", { name: /^With/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Split/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
   });
 

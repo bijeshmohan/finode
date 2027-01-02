@@ -1,4 +1,4 @@
-// One transaction's details, in the sheet over a list: everything about it on one slip (Slip.tsx), with Edit and a "…"
+// One transaction's details, in the sheet over a list: everything about it in cards of related rows (Slip.tsx), with Edit and a "…"
 // menu (Repeat, Related, Delete) at its top. Splitting its categories or envelopes takes the slip's place
 // (features/sort). Delete asks first and is for good.
 import { useEffect, useState } from "react";
@@ -34,7 +34,7 @@ export function TransactionSheet({ id, onClose, onOpen }: SheetProps) {
       {details.data ? (
         <Content details={details.data} onClose={onClose} onOpen={onOpen} />
       ) : (
-        <div className={styles.placeholder} aria-hidden="true">
+        <div className={styles.placeholder} data-cards="" aria-hidden="true">
           <span />
           <span />
           <span />

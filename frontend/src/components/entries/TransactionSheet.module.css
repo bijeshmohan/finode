@@ -32,11 +32,12 @@
 }
 .placeholder span {
   display: block;
-  height: 1.25rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  height: 5.5rem;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 .placeholder span:first-child {
-  width: 60%;
-  height: 1.75rem;
+  height: 4.5rem;
+  margin-top: var(--bar-button);
 }

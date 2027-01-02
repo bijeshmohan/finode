@@ -97,9 +97,9 @@ class NoBooksJourneyTest : Journey() {
             compose.mainClock.advanceTimeBy(100)
             site.asked.any { it.first.startsWith("GET /api/transactions/payee-suggestions?payee=Ta") }
         }
-        tap("From: Account")
+        tap("Account: Choose")
         tap("HDFC", part = true)
-        tap("With: just me")
+        tap("Split: just me")
         tap("Bob")
         tap("Done")
         tap("Envelope: Optional")
@@ -121,7 +121,7 @@ class NoBooksJourneyTest : Journey() {
         tap("New transaction")
         type("Amount", "12")
         site.answers["POST /api/entries"] = 400 to """{"detail": "The day's limit is reached."}"""
-        tap("From", part = true)
+        tap("Account: Choose")
         tap("HDFC", part = true)
         tap("Save")
         shows("The day's limit is reached.")

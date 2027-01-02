@@ -1,50 +1,33 @@
 package app.finode.ui.entry
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFloatingActionButton
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -52,24 +35,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -78,7 +54,6 @@ import app.finode.entry.Kind
 import app.finode.money.formatMoney
 import app.finode.ui.components.AmountField
 import app.finode.ui.components.Books
-import app.finode.ui.components.Done
 import app.finode.ui.components.FigureFont
 import app.finode.ui.components.FinIcon
 import app.finode.ui.components.KindToggle
@@ -116,13 +91,13 @@ internal fun typedFigure(amount: String, books: Books): String {
 
 private val SWITCH = listOf(Kind.INCOME, Kind.EXPENSE, Kind.TRANSFER)
 
-/** Something an entry may also say, on the toolbar or in its "…" menu. */
+/** Something few entries need, in the "…" menu. */
 internal data class MenuLine(val label: String, val icon: String, val onClick: () -> Unit)
 
 /** The record page (2026-12-25, the owner's choice, the plain form, project files record-page-slip/), Google's full-screen
  * form in the app's own colours: Close and Save at the top, and under them the switch for the kind, words alone in the
- * owner's order (2027-01-02); the [amount] large, with [payee] right under it; then the [cards] of labelled rows. What the
- * entry does not say yet waits on Material's floating toolbar: [tools], and the rest behind "…" ([menu]). */
+ * owner's order (2027-01-02); the [amount] large; then the [cards] of related rows. What few entries need is behind "…" at
+ * the top ([menu]), which is there only when it has something. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FormPage(
@@ -130,15 +105,11 @@ internal fun FormPage(
     modifier: Modifier,
     saving: Boolean,
     problem: String?,
-    /** Nothing waits while the payee is typed. */
-    quiet: Boolean,
-    tools: List<MenuLine>,
     menu: List<MenuLine>,
     onClose: () -> Unit,
     onKind: (Kind) -> Unit,
     onSave: () -> Unit,
     amount: @Composable (room: Dp) -> Unit,
-    payee: @Composable () -> Unit,
     cards: @Composable () -> Unit,
 ) {
     val t = LocalTokens.current
@@ -147,22 +118,21 @@ internal fun FormPage(
         TopAppBar(
             title = {},
             navigationIcon = { IconButton(onClick = onClose) { FinIcon("close", size = 24.dp, tint = t.text, label = "Close") } },
-            actions = { Button(enabled = !saving, onClick = onSave, modifier = Modifier.padding(end = 12.dp)) { Text(if (saving) "Saving…" else "Save") } },
+            actions = {
+                if (menu.isNotEmpty()) MoreMenu(menu)
+                Button(enabled = !saving, onClick = onSave, modifier = Modifier.padding(end = 12.dp)) { Text(if (saving) "Saving…" else "Save") }
+            },
             windowInsets = WindowInsets(0),
             colors = TopAppBarDefaults.topAppBarColors(containerColor = t.bg),
         )
         BoxWithConstraints(Modifier.weight(1f)) {
             val room = maxWidth - 32.dp
             Column(
-                // The last row scrolls clear of the toolbar over it.
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 KindToggle(SWITCH.map { it.key to it.label }, kind.key) { key -> onKind(SWITCH.first { it.key == key }) }
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    amount(room)
-                    payee()
-                }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { amount(room) }
                 problem?.let {
                     LaunchedEffect(it) { scroll.animateScrollTo(0) }
                     Text(
@@ -175,17 +145,6 @@ internal fun FormPage(
                     )
                 }
                 cards()
-            }
-            if (!quiet && (tools.isNotEmpty() || menu.isNotEmpty())) {
-                HorizontalFloatingToolbar(
-                    expanded = true,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).semantics { contentDescription = "Add to this entry" },
-                ) {
-                    tools.forEach { tool ->
-                        IconButton(onClick = tool.onClick) { FinIcon(tool.icon, size = 24.dp, tint = LocalContentColor.current, label = tool.label) }
-                    }
-                    if (menu.isNotEmpty()) MoreMenu(menu)
-                }
             }
         }
     }
@@ -246,88 +205,6 @@ internal fun Figure(amount: String, onChange: (String) -> Unit, dense: Boolean, 
             onFocus = onFocus,
             onNext = onNext,
         )
-    }
-}
-
-/** The payee has one place, right under the amount (the owner's choice, 2026-12-24): + Payee, which turns into the field,
- * which turns into the name; a tap changes it. */
-@Composable
-internal fun PayeeLine(
-    payee: String,
-    naming: Boolean,
-    dense: Boolean,
-    /** The names paid before as they are typed, or after an "@" the contacts, each with what taking it does. */
-    suggested: List<Pair<String, () -> Unit>>,
-    onOpen: () -> Unit,
-    onType: (String) -> Unit,
-    onDone: () -> Unit,
-) {
-    val t = LocalTokens.current
-    when {
-        naming -> PayeeField(payee, suggested, onType, onDone)
-        payee.isEmpty() -> FilledTonalButton(
-            onClick = onOpen,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.filledTonalButtonColors(containerColor = t.container, contentColor = t.text),
-            contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-            modifier = Modifier.height(if (dense) 32.dp else 40.dp).semantics { contentDescription = "Add a payee" },
-        ) {
-            FinIcon("plus", size = 18.dp, tint = t.text)
-            Spacer(Modifier.width(6.dp))
-            Text("Payee", style = MaterialTheme.typography.titleSmall)
-        }
-        else -> Text(
-            payee,
-            color = t.text,
-            style = if (dense) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Change the payee", onClick = onOpen).padding(horizontal = 12.dp, vertical = if (dense) 2.dp else 6.dp),
-        )
-    }
-}
-
-/** The payee being typed, where its name will stand. Leaving it any way at all closes it: Done, a name taken, Back, or the
- * keyboard put away. */
-@Composable
-private fun PayeeField(payee: String, suggested: List<Pair<String, () -> Unit>>, onType: (String) -> Unit, onDone: () -> Unit) {
-    val t = LocalTokens.current
-    val focus = remember { FocusRequester() }
-    val done by rememberUpdatedState(onDone)
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    BackHandler { onDone() }
-    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(keyboard) {
-        if (keyboard) shown = true else if (shown) done()
-    }
-    val words = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
-    TextField(
-        value = payee,
-        onValueChange = onType,
-        placeholder = { Text("Payee", style = words, modifier = Modifier.fillMaxWidth()) },
-        textStyle = words,
-        singleLine = true,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Payee" },
-    )
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        suggested.forEach { (name, take) ->
-            SuggestionChip(
-                onClick = take,
-                label = { Text(name) },
-                colors = SuggestionChipDefaults.suggestionChipColors(containerColor = t.container, labelColor = t.text),
-                border = null,
-            )
-        }
     }
 }
 

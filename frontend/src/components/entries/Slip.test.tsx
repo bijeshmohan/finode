@@ -65,7 +65,7 @@ describe("an entry's slip", () => {
         ],
       },
     });
-    const names = within(await group("With"));
+    const names = within(await group("Split"));
     expect(await names.findByText(/^you owe them ₹200$/)).toBeInTheDocument();
     expect(names.getByRole("link", { name: /Bina/ })).toHaveTextContent(/you owe them(?! ₹)/);
     expect(names.getByRole("link", { name: /Chitra/ })).toHaveTextContent("nothing owed");
@@ -131,6 +131,57 @@ describe("an entry's slip", () => {
   it("an entry related to an earlier one names that one", async () => {
     show({ related_to: row({ id: "first", title: "Bought", kind: "transfer" }) });
     expect(within(await group("Related")).getByRole("button", { name: /Bought/ })).toBeInTheDocument();
+  });
+});
+
+describe("the cards of an entry (2027-01-02)", () => {
+  /** The cards from the top, each by the names of its rows. */
+  const cards = () =>
+    [...document.querySelectorAll("[data-cards] > [class*=card]")].map((card) =>
+      card.matches("section")
+        ? [card.getAttribute("aria-label")]
+        : [...card.querySelectorAll("section")].map((part) => part.getAttribute("aria-label")),
+    );
+
+  it("an expense: who shared it stays with the payee, the note has no label", async () => {
+    const part = { category_id: "f", name: "Food", icon: "utensils", tint: null, amount: "597.00" };
+    show({
+      from_lines: [line({ name: "HDFC", icon: "banknote" })],
+      to_lines: [line({ name: "Food", account_id: null })],
+      categories: { ...details().categories, parts: [part], left: "0.00" },
+      envelopes: { ...details().envelopes, left: "597.00", direction: "out" },
+      shared_with: {
+        your_share: "300.00",
+        still_owed: "297.00",
+        contacts: [
+          {
+            contact_id: "a",
+            name: "Asha",
+            share: "297.00",
+            direction: "receivable",
+            outstanding: "297.00",
+            settled_on: null,
+          },
+        ],
+      },
+      comment: "Dinner after the match",
+      tags: ["friends"],
+      related: [row({ id: "refund", title: "Refund", kind: "income" })],
+    });
+    expect(await group("Note")).toHaveTextContent(/^Dinner after the match$/);
+    expect(cards()).toEqual([["Split"], ["Account", "Category"], ["Envelope"], ["Note"], ["Tags"], ["Related"]]);
+  });
+
+  it("a transfer reads From, then Into; what it has nothing to say about has no card", async () => {
+    show({
+      row: row({ kind: "transfer" }),
+      from_lines: [line({ name: "HDFC", icon: "banknote" })],
+      to_lines: [line({ name: "ICICI", account_id: "i", icon: "banknote" })],
+      categories: { ...details().categories, parts: [], left: "0.00" },
+      envelopes: { ...details().envelopes, parts: [], left: "0.00", dues: "0.00", direction: "none" },
+    });
+    await group("From");
+    expect(cards()).toEqual([[], ["From", "Into"]]);
   });
 });
 

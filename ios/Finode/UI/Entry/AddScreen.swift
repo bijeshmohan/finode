@@ -155,14 +155,12 @@ private struct EntryEditor: View {
     // Money lent to or borrowed from a contact kept outside the budget.
     @State private var outside: Bool
     @State private var panel: Panel?
-    /// The payee is being typed, in its place under the amount.
+    /// The payee is being typed, in its row.
     @State private var naming = false
     /// The payee's field has had the keyboard for a moment: until then iOS can take the focus back by itself.
     @State private var settled = false
     /// The Tags row shows what can be chosen.
     @State private var tagging = false
-    /// The note is being typed, in its own row.
-    @State private var noting = false
     /// The calendar is open under the day.
     @State private var dating = false
     /// The page's width, for the size of the amount.
@@ -211,8 +209,7 @@ private struct EntryEditor: View {
             .onChange(of: writing) { before, now in
                 // Leaving the payee's field any way at all closes it.
                 if before == "payee", now != "payee", settled || now != nil { naming = false }
-                if before == "note", now != "note" { noting = false }
-                if now == "amount" || now == "payee" { tagging = false }
+                if now == "amount" || now == "payee" || now == "note" { tagging = false }
             }
             .onChange(of: known) { _, _ in takeMade() }
             .task(id: previewKey) { await askPreview() }
@@ -242,9 +239,9 @@ private struct EntryEditor: View {
 
     /// A plain form (2026-12-25, the owner's choice, project files record-page-slip/) in the app's own colours, all of it
     /// Apple's parts: a sheet with Close and ✓ at the top, and under them the switch for the kind (2027-01-02; under the
-    /// bar as in Calendar's New Event, since Apple keeps it out of a toolbar); the amount large, with + Payee right under
-    /// it; then the system's grouped list of labelled rows. What the entry does not say yet waits in the bar at the
-    /// bottom, which rides above the keyboard. The number pad shows only while an amount is typed.
+    /// bar as in Calendar's New Event, since Apple keeps it out of a toolbar); the amount large; then the system's
+    /// grouped list, a card for each group of related rows (2027-01-02, project files record-page-cards/). What few
+    /// entries need is behind "…" at the top. The number pad shows only while an amount is typed.
     private var page: some View {
         ScrollViewReader { scroll in
             List {
@@ -264,22 +261,33 @@ private struct EntryEditor: View {
                     .padding(.bottom, 12)
                     .listRowInsets(EdgeInsets())
                 }
-                Section {
-                    rows(canOutside ? [.from, .to] : nil)
-                }
-                // Money with a contact (the owner's choice, 2026-12-30): where it is kept, and outside the budget what paid it.
-                if canOutside {
+                Section { facts }
+                Section { rows([.from, .to]) }
+                if canOutside || partsShown(kind, laid).contains(.envelopes) {
                     Section {
-                        Toggle("Inside budget", isOn: Binding(get: { !outside }, set: { outside = !$0 })).switchGreen()
-                            .frame(minHeight: 52)
-                            .formRow(ends: true)
+                        // Money with a contact (the owner's choice, 2026-12-30): where it is kept; outside the budget an
+                        // envelope paid it.
+                        if canOutside {
+                            Toggle("Inside budget", isOn: Binding(get: { !outside }, set: { outside = !$0 })).switchGreen()
+                                .frame(minHeight: 52)
+                                .formRow(ends: true)
+                        }
                         rows([.envelopes])
                     }
                 }
-                Section { facts }
+                Section { noteField }
+                Section { tagsRow }
+                if let related {
+                    Section {
+                        said("Related", related.title) {
+                            rest()
+                            panel = .related
+                        }
+                    }
+                }
             }
             .listStyle(.insetGrouped)
-            .listSectionSpacing(16)
+            .listSectionSpacing(14)
             .environment(\.defaultMinListRowHeight, 30)
             .contentMargins(.top, 0, for: .scrollContent)
             .scrollContentBackground(.hidden)
@@ -293,10 +301,7 @@ private struct EntryEditor: View {
         .animation(.snappy(duration: 0.25), value: dating)
         .animation(.snappy(duration: 0.25), value: outside)
         .toolbar { bar }
-        // Its tools ride above the keyboard then, with Next or Done.
-        .toolbarVisibility(writing == nil ? .automatic : .hidden, for: .bottomBar)
         .keyboardBar(writing != nil) {
-            tools
             Spacer()
             if writing == "amount", let open = openAccount {
                 Button("Next") { pick(open, nil) }.accessibilityHint("Choose the account")
@@ -308,13 +313,18 @@ private struct EntryEditor: View {
         .task { if editId == nil, card.total.isEmpty { writing = "amount" } }
     }
 
-    private func rows(_ only: [Part]?) -> some View {
-        FormRows(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, shared: shared, only: only, writing: $writing,
+    private func rows(_ only: [Part]) -> some View {
+        FormRows(card: card, laid: laid, groups: groups, envelopes: envelopes, books: books, only: only, writing: $writing,
                  amount: rowAmount) { part, row in pick(part, row.choice == nil ? nil : row.id) }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .confirmationAction) {
+        // What few entries need; not there when there is none of it.
+        if kind == .transfer || !postings.isEmpty {
+            ToolbarItem(placement: .topBarTrailing) { more }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             // Filled once there is an amount: a filled one that is off has a white ✓ on pale glass, which can't be seen.
             let ready = !card.total.isEmpty
             Group {
@@ -326,39 +336,21 @@ private struct EntryEditor: View {
             }
                 .accessibilityLabel(saving ? "Saving" : "Save")
         }
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItemGroup(placement: .bottomBar) { tools }
-        ToolbarSpacer(.flexible, placement: .bottomBar)
     }
 
-    /// What the entry does not say yet. Once said it is a row, and gone from here; what few entries need is behind "…".
-    @ViewBuilder private var tools: some View {
-        if !tagging, tags.isEmpty {
-            Button("Tags", systemImage: "number") {
-                rest()
-                tagging = true
+    private var more: some View {
+        Menu("More", systemImage: "ellipsis") {
+            if kind == .transfer {
+                Button("Swap From and To", systemImage: "arrow.up.arrow.down") { card.swap() }
             }
-        }
-        if !noting, note.isEmpty {
-            Button("Note", systemImage: "text.alignleft") {
-                rest()
-                noting = true
-            }
-        }
-        if kind == .transfer || !postings.isEmpty {
-            Menu("More", systemImage: "ellipsis") {
-                if kind == .transfer {
-                    Button("Swap From and To", systemImage: "arrow.up.arrow.down") { card.swap() }
-                }
-                if !postings.isEmpty {
-                    Button("Posting day", systemImage: "calendar") {
-                        rest()
-                        panel = .posting
-                    }
+            if !postings.isEmpty {
+                Button("Posting day", systemImage: "calendar") {
+                    rest()
+                    panel = .posting
                 }
             }
-            .menuOrder(.fixed)
         }
+        .menuOrder(.fixed)
     }
 
     private var canOutside: Bool { laid.contact && !isShared }
@@ -388,7 +380,7 @@ private struct EntryEditor: View {
         // As large as its digits leave room for; a comma or a point is under half a digit wide.
         let digits = typedFigure(card.total, books.grouping).reduce(0.0) { $0 + ($1.isNumber ? 1 : 0.4) }
         let size = min(small ? 48 : 64, room / (0.64 * max(digits, 1) + 0.6))
-        return VStack(spacing: small ? 0 : 4) {
+        return VStack(spacing: 4) {
             HStack(alignment: .top, spacing: 2) {
                 if books.currency == "INR" {
                     Text("₹").font(.bigFigure(size * 0.42, weight: .semibold)).foregroundStyle(Tokens.muted).padding(.top, size * 0.12)
@@ -403,15 +395,6 @@ private struct EntryEditor: View {
             // A tap beside the figure is one on it.
             .contentShape(Rectangle())
             .onTapGesture { writing = "amount" }
-            payeeLine(small)
-            if let contact, canName, !naming {
-                Button { self.contact = nil } label: {
-                    Label("In \(contact.name)'s activity, nothing owed", systemImage: "xmark.circle").font(.subheadline).foregroundStyle(Tokens.muted)
-                        .frame(minHeight: 32)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Take \(contact.name) off")
-            }
             if let problem {
                 Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.danger).multilineTextAlignment(.center).padding(.top, 4)
             }
@@ -419,32 +402,9 @@ private struct EntryEditor: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// The payee has one place: + Payee, which turns into the field, which turns into the name (a tap changes it).
-    @ViewBuilder private func payeeLine(_ small: Bool) -> some View {
-        if naming {
-            payeeField
-        } else if payee.isEmpty {
-            Button { naming = true } label: { HStack(spacing: 6) { Image(systemName: "plus"); Text("Payee") } }
-                .font(.callout.weight(.semibold))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(small ? .small : .regular)
-                .foregroundStyle(Tokens.text)
-                .accessibilityLabel("Add a payee")
-        } else {
-            Button { naming = true } label: {
-                Text(payee).font(small ? .headline : .title3.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(1)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: small ? 30 : 38)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Payee: \(payee)")
-        }
-    }
-
-    /// The form's last card: the day, then the tags, the note and the related entry, once said.
+    /// The form's first card: who, when, and who shares it.
     @ViewBuilder private var facts: some View {
+        payeeRows
         FormLine(label: "Date") {
             // The system's calendar opens under the row, as in Reminders.
             Button(dateLabel) {
@@ -466,50 +426,88 @@ private struct EntryEditor: View {
                 .onChange(of: date) { _, _ in dating = false }
                 .formRow(ends: true)
         }
+        if let shared { SplitRows(shared: shared, books: books) }
+    }
+
+    /// The payee has one place: "Optional", which turns into the field, which turns into the name (a tap changes it).
+    @ViewBuilder private var payeeRows: some View {
+        let gift = naming || !canName ? nil : contact
+        if naming {
+            payeeField
+        } else {
+            Button { naming = true } label: {
+                FormLine(label: "Payee") {
+                    Text(payee.isEmpty ? "Optional" : payee).font(payee.isEmpty ? .body : .body.weight(.semibold))
+                        .foregroundStyle(payee.isEmpty ? Tokens.faint : Tokens.text).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(payee.isEmpty ? "Add a payee" : "Payee: \(payee)")
+            .formRow(ends: gift == nil)
+        }
+        if let gift {
+            Button { contact = nil } label: {
+                FormLine(label: nil, several: true) {
+                    Label("In \(gift.name)'s activity, nothing owed", systemImage: "xmark.circle").font(.footnote).foregroundStyle(Tokens.muted)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Take \(gift.name) off")
+            .formRow(starts: false, ends: true)
+        }
+    }
+
+    /// The note is its card: as tall as two rows and taller once its text asks for more, with no label. Its text is plain
+    /// and in an ordinary weight (the owner's choice, 2027-01-02).
+    private var noteField: some View {
+        TextField("Note", text: $note, prompt: Text("Add a note").foregroundStyle(Tokens.faint), axis: .vertical)
+            .font(.body)
+            .foregroundStyle(Tokens.text)
+            .submitLabel(.done)
+            .focused($writing, equals: "note")
+            .accessibilityLabel("Note")
+            // A field of several lines takes Return as a new one: here it ends the note.
+            .onChange(of: note) { _, now in
+                guard now.hasSuffix("\n") else { return }
+                note = String(now.dropLast())
+                writing = nil
+            }
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            // The whole card takes the tap, not only its first line.
+            .contentShape(Rectangle())
+            .onTapGesture { writing = "note" }
+            .formRow(ends: true)
+    }
+
+    /// The tags, in a card under the note.
+    @ViewBuilder private var tagsRow: some View {
         if tagging {
             FormLine(label: "Tags") { TagRow(api: api, tags: $tags, payee: payee) { rest() }.padding(.vertical, 7) }
                 .formRow(ends: true)
-        } else if !tags.isEmpty {
-            said("Tags", tags.joined(separator: ", ")) {
+        } else {
+            said("Tags", tags.isEmpty ? nil : tags.joined(separator: ", "), open: "Add tags") {
                 rest()
                 tagging = true
             }
         }
-        if noting || !note.isEmpty {
-            FormLine(label: "Note") {
-                TextField("Note", text: $note, prompt: Text("Note").foregroundStyle(Tokens.faint), axis: .vertical)
-                    .font(.body.weight(.semibold))
-                    .lineLimit(1...4)
-                    .submitLabel(.done)
-                    .focused($writing, equals: "note")
-                    // A field of several lines takes Return as a new one: here it ends the note.
-                    .onChange(of: note) { _, now in
-                        guard now.hasSuffix("\n") else { return }
-                        note = String(now.dropLast())
-                        writing = nil
-                    }
-                    .onAppear { if noting { writing = "note" } }
-            }
-            .formRow(ends: true)
-        }
-        if let related {
-            said("Related", related.title) {
-                rest()
-                panel = .related
-            }
-        }
     }
 
-    private func said(_ label: String, _ text: String, action: @escaping () -> Void) -> some View {
+    /// A row that says something and opens what changes it; `open`: what a tap does while it says nothing.
+    private func said(_ label: String, _ text: String?, open: String = "", action: @escaping () -> Void) -> some View {
         Button(action: action) {
             FormLine(label: label) {
-                Text(text).font(.body.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(1)
-                Spacer(minLength: 0)
+                Text(text ?? "Optional").font(text == nil ? .body : .body.weight(.semibold))
+                    .foregroundStyle(text == nil ? Tokens.faint : Tokens.text).lineLimit(1)
+                Spacer(minLength: 4)
+                RowChevron()
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(label): \(text)")
+        .accessibilityLabel(text.map { "\(label): \($0)" } ?? open)
         .formRow(ends: true)
     }
 
@@ -517,9 +515,9 @@ private struct EntryEditor: View {
     private var dateLabel: String { day == books.today ? "Today" : shortDate(day, today: books.today) }
 
     /// Who shares the entry, and what is still asked for or what an income leaves you.
-    private var shared: WithContacts? {
+    private var shared: SplitContacts? {
         guard canShare else { return nil }
-        guard isShared else { return WithContacts(none: true) { shareWith() } }
+        guard isShared else { return SplitContacts(none: true) { shareWith() } }
         let chosen = friends.filter { (sharesBill ? bill.contacts : contacts).contains($0.id) }
         let shares = worked?.expense?.shares ?? []
         var note: String?
@@ -530,8 +528,8 @@ private struct EntryEditor: View {
         } else if worked?.expense == nil {
             if let previewNote { note = previewNote } else if case .missing(let what) = draftShare { note = what }
         }
-        return WithContacts(contacts: chosen.map { one in (one.label, shares.first { $0.contactId == one.id }?.shareAmount) }, note: note,
-                          mine: worked?.expense?.userShare) { shareWith() }
+        return SplitContacts(contacts: chosen.map { one in (one.label, shares.first { $0.contactId == one.id }?.shareAmount) }, note: note,
+                             mine: worked?.expense?.userShare) { shareWith() }
     }
 
     /// A row's own amount.
@@ -648,17 +646,16 @@ private struct EntryEditor: View {
     }
 
     /// The payee being typed, where its name will stand, and under it the names paid before, or after an "@" the contacts.
-    private var payeeField: some View {
-        VStack(spacing: 12) {
+    @ViewBuilder private var payeeField: some View {
+        let offered = canName ? suggestions.contacts : []
+        let nothing = suggestions.names.isEmpty && offered.isEmpty
+        FormLine(label: "Payee") {
             TextField("Payee", text: $payee, prompt: Text("Payee").foregroundStyle(Tokens.faint))
-                .font(.title3.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(Tokens.text)
-                .multilineTextAlignment(.center)
                 .submitLabel(.done)
                 .focused($writing, equals: "payee")
                 .onSubmit { naming = false }
-                .frame(minHeight: 38)
-                .padding(.horizontal, 20)
                 .task {
                     // The focus a field asks for as it comes is sometimes dropped at once: it is asked for again, and
                     // only leaving the field after that closes it.
@@ -671,18 +668,17 @@ private struct EntryEditor: View {
                     }
                     settled = true
                 }
-            let offeredContacts = canName ? suggestions.contacts : []
-            if !suggestions.names.isEmpty || !offeredContacts.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(suggestions.names, id: \.self) { name in payeeChip(name) { take(name, nil) } }
-                        ForEach(offeredContacts, id: \.id) { p in payeeChip("@" + p.name) { take(p.name, p) } }
-                    }
-                    .padding(.horizontal, 16)
+        }
+        .formRow(ends: nothing)
+        if !nothing {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(suggestions.names, id: \.self) { name in payeeChip(name) { take(name, nil) } }
+                    ForEach(offered, id: \.id) { p in payeeChip("@" + p.name) { take(p.name, p) } }
                 }
-                .scrollClipDisabled()
-                .defaultScrollAnchor(.center, for: .alignment)
+                .padding(.bottom, 10)
             }
+            .formRow(starts: false, ends: true)
         }
     }
 

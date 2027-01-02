@@ -11,13 +11,14 @@
   display: flex;
   flex-direction: column;
 }
-/* Close at the left; the switch for the kind stands under it, at the top of the page. */
+/* Close at the left, the "…" at the right; the switch for the kind stands under them, at the top of the page. */
 .top {
   position: sticky;
   top: 0;
   z-index: 2;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   width: 100%;
   max-width: 32rem;
   margin: 0 auto;
@@ -62,35 +63,7 @@
   padding: 0 var(--space-4) var(--space-8);
 }
 
-/* The payee has one place, right under the amount: + Payee, the field or the name, centred and bare. */
-.payee {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  text-align: center;
-}
-.payee > div {
-  align-self: stretch;
-}
-.payee input {
-  align-self: center;
-  max-width: 16rem;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  text-align: center;
-  font-size: var(--text-xl);
-  font-weight: 600;
-}
-.payee input:focus,
-.payee input:focus-visible {
-  outline: none;
-  background: transparent;
-  box-shadow: inset 0 -2px 0 var(--muted); /* a quiet underline instead of a box */
-}
-/* The second card: the date, and what else the entry says, each once it is said. */
-.date,
+/* A row's own words, where no picker draws them: the date, the tags, a related entry. */
 .fact {
   display: flex;
   align-items: center;
@@ -101,8 +74,7 @@
   min-width: 0;
   max-width: 100%;
 }
-.said,
-.note {
+.said {
   flex: 1;
   overflow: hidden;
   min-width: 0;
@@ -117,38 +89,48 @@
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.said {
   cursor: pointer;
 }
-.note:focus,
-.note:focus-visible {
-  outline: none;
-  box-shadow: inset 0 -2px 0 var(--muted);
+.open {
+  color: var(--muted);
+  font-weight: 450;
 }
-/* What is not said yet: a quiet line of words under the cards. */
-.add {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  padding: 0 var(--space-2);
-}
-.add > button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
+.undo {
   min-height: var(--tap);
+  margin-left: auto;
   padding: 0;
   border: 0;
   background: none;
   color: var(--muted);
   font: inherit;
+  font-size: var(--text-md);
   font-weight: 550;
   cursor: pointer;
 }
-.add > button :global(.icon) {
-  width: 1.15rem;
-  height: 1.15rem;
+/* The note: a card as tall as two rows, taller once its text asks for more. */
+.note {
+  field-sizing: content;
+  display: block;
+  flex: none;
+  width: 100%;
+  min-height: calc(2 * var(--row-h));
+  padding-block: var(--space-3-5);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-input);
+  font-weight: 400;
+  line-height: 1.4;
+  resize: none;
+}
+.note::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.note:focus,
+.note:focus-visible {
+  border-color: var(--muted);
+  outline: none;
+  box-shadow: none;
 }
 /* Where money with a contact is kept: the whole row turns its switch. */
 .inside {

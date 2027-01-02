@@ -19,7 +19,7 @@ def choose(page: Page, title: str, label: str):
 
 
 def type_payee(page: Page, name: str):
-    """Open the payee's field with "+ Payee" (or its name, once it has one) and type it."""
+    """Open the payee's field with a tap on its row and type it."""
     field = page.get_by_label("Payee", exact=True)
     if not field.count():
         page.locator("main").get_by_role("button", name=re.compile("^(Add a payee$|Payee: )")).click()
@@ -27,12 +27,8 @@ def type_payee(page: Page, name: str):
 
 
 def from_menu(page: Page, label: str):
-    """Say something more: its own button under the cards, else a line of the "…" menu."""
+    """Open a line of the "…" menu: what few entries need."""
     expect(page.get_by_role("button", name="More", exact=True)).to_be_visible()  # the form is there
-    own = page.get_by_role("group", name="Add to this entry").get_by_role("button", name=label, exact=True)
-    if own.count():
-        own.click()
-        return
     page.get_by_role("button", name="More", exact=True).click()
     page.get_by_role("group", name="More to add").get_by_role("button", name=label, exact=True).click()
 
@@ -50,11 +46,11 @@ def test_the_kind_buttons_narrow_the_pickers(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
     # The category and the envelope can be said while recording, and need not be (2026-12-24).
-    assert offered(page, "From") == ["Cash", "Credit"]
+    assert offered(page, "Account") == ["Cash", "Credit"]
     assert offered(page, "Category") == ["Expense categories"]
     expect(side(page, "Envelope")).to_contain_text("Optional")
     pick_kind(page, "Income")
-    assert offered(page, "Into") == ["Cash", "Credit"]
+    assert offered(page, "Account") == ["Cash", "Credit"]
     assert offered(page, "Category") == ["Income categories"]
     expect(side(page, "Envelope")).to_contain_text("Unallocated")
     pick_kind(page, "Transfer")
@@ -75,8 +71,8 @@ def test_the_plus_opens_an_expense(signed_in_page: Page, books, api: Api):
     expect_kind(page, "Expense")
     expect(page.get_by_label("Amount", exact=True)).to_be_focused()
     page.keyboard.type("250")
-    expect(side(page, "From")).to_contain_text("Account")
-    choose(page, "From", "Visa")
+    expect(side(page, "Account")).to_contain_text("Choose")
+    choose(page, "Account", "Visa")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     [entry] = [t for t in api.get("/transactions/") if t["postings"][0]["amount"] == "250.00"]
@@ -89,18 +85,18 @@ def test_the_plus_opens_an_expense(signed_in_page: Page, books, api: Api):
 def test_a_choice_survives_a_kind_that_still_offers_it(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    choose(page, "From", "Checking")
+    choose(page, "Account", "Checking")
     pick_kind(page, "Transfer")
     expect(side(page, "From")).to_contain_text("Checking")
     pick_kind(page, "Expense")
-    expect(side(page, "From")).to_contain_text("Checking")
+    expect(side(page, "Account")).to_contain_text("Checking")
 
 
 def test_saving_an_expense(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("250")
-    choose(page, "From", "Checking")
+    choose(page, "Account", "Checking")
     type_payee(page, "DMart")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
@@ -118,7 +114,7 @@ def test_a_sip_into_an_investment_is_a_plain_transfer(signed_in_page: Page, book
     pick_kind(page, "Transfer")
     page.get_by_label("Amount", exact=True).fill("500")
     choose(page, "From", "Checking")
-    choose(page, "To", "Index fund")
+    choose(page, "Into", "Index fund")
     expect(side(page, "What for")).to_have_count(0)
     type_payee(page, "Monthly SIP")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
@@ -136,10 +132,10 @@ def test_swapping_from_and_to_keeps_a_transfer_and_an_expense_has_no_swap(signed
     page.keyboard.press("Escape")
     pick_kind(page, "Transfer")
     choose(page, "From", "Checking")
-    choose(page, "To", "Cash")
+    choose(page, "Into", "Cash")
     from_menu(page, "Swap From and To")
     expect(side(page, "From")).to_contain_text("Cash")
-    expect(side(page, "To")).to_contain_text("Checking")
+    expect(side(page, "Into")).to_contain_text("Checking")
     expect_kind(page, "Transfer")
 
 
@@ -197,7 +193,7 @@ def test_a_payee_chip_fills_the_payee_only_and_closes_the_field(signed_in_page: 
     expect(page.get_by_label("Payee", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Add a payee")).to_have_count(0)
     expect(chips(page)).to_have_count(0)
-    expect(side(page, "From")).to_contain_text("Account")
+    expect(side(page, "Account")).to_contain_text("Choose")
 
 
 def test_the_chips_narrow_as_you_type(signed_in_page: Page, books, api: Api):
@@ -255,7 +251,7 @@ def test_add_related_opens_the_form_linked_and_saves_the_link(signed_in_page: Pa
     page.get_by_label("Amount", exact=True).fill("1000")
     from_menu(page, "Offer every account")
     choose(page, "From", "Groceries")
-    choose(page, "To", "Visa")
+    choose(page, "Into", "Visa")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     assert any(t.get("related_id") == first["id"] for t in api.get("/transactions/"))
@@ -285,8 +281,8 @@ def test_an_account_is_chosen_in_a_sheet_and_the_other_side_is_greyed(signed_in_
     page.goto("/transactions/new")
     pick_kind(page, "Transfer")
     choose(page, "From", "Checking")
-    side(page, "To").click()
-    sheet = page.get_by_role("dialog", name="To")
+    side(page, "Into").click()
+    sheet = page.get_by_role("dialog", name="Into")
     expect(sheet.get_by_role("button", name=re.compile("Checking"))).to_be_disabled()
     expect(sheet.get_by_role("button", name=re.compile("Cash"))).to_be_enabled()
 
@@ -294,9 +290,9 @@ def test_an_account_is_chosen_in_a_sheet_and_the_other_side_is_greyed(signed_in_
 def test_the_chosen_account_is_bold(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    choose(page, "From", "Checking")
-    side(page, "From").click()
-    chosen = page.get_by_role("dialog", name="From").get_by_role("button", name=re.compile("Checking"))
+    choose(page, "Account", "Checking")
+    side(page, "Account").click()
+    chosen = page.get_by_role("dialog", name="Account").get_by_role("button", name=re.compile("Checking"))
     expect(chosen).to_have_attribute("aria-pressed", "true")
     assert int(chosen.evaluate("e => getComputedStyle(e).fontWeight")) >= 600
 
@@ -304,10 +300,10 @@ def test_the_chosen_account_is_bold(signed_in_page: Page, books):
 def test_pressing_an_option_keeps_the_search_focused_so_the_sheet_does_not_move(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    side(page, "From").click()
-    search = page.get_by_role("dialog", name="From").get_by_label("Search or add new")
+    side(page, "Account").click()
+    search = page.get_by_role("dialog", name="Account").get_by_label("Search or add new")
     search.click()
-    option = page.get_by_role("dialog", name="From").get_by_role("button", name=re.compile("Checking"))
+    option = page.get_by_role("dialog", name="Account").get_by_role("button", name=re.compile("Checking"))
     box = option.bounding_box()
     assert box
     page.mouse.move(box["x"] + 5, box["y"] + 5)
@@ -320,12 +316,11 @@ def test_choosing_tags_and_making_a_new_one(signed_in_page: Page, books, api: Ap
     page = signed_in_page
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("12")
-    choose(page, "From", "Checking")
-    from_menu(page, "Note")
+    choose(page, "Account", "Checking")
     page.get_by_label("Note", exact=True).fill("lunch #work")
     page.keyboard.press("Enter")
     expect(page.get_by_label("Note", exact=True)).to_have_value("lunch #work")
-    from_menu(page, "Tags")
+    page.get_by_role("button", name="Add tags").click()
     page.get_by_role("button", name="Find or add a tag").click()
     page.get_by_label("Find or create a tag").fill("2026 goa")
     expect(page.get_by_text("A tag starts with a letter")).to_be_visible()
@@ -372,7 +367,7 @@ def test_repeat_and_edit_from_the_sheet(signed_in_page: Page, books, api: Api):
     page.wait_for_url(re.compile(r"/transactions/new\?repeat="))
     expect(page.get_by_label("Amount", exact=True)).to_have_value("1,286")
     expect(page.get_by_role("button", name="Payee: DMart")).to_be_visible()
-    expect(side(page, "From")).to_contain_text("Checking")
+    expect(side(page, "Account")).to_contain_text("Checking")
     page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
     page.wait_for_url(re.compile(r"/transactions(\?|$)"))
     assert len([t for t in api.get("/transactions/") if t["payee"] == "DMart"]) == 2
@@ -385,14 +380,14 @@ def test_repeat_and_edit_from_the_sheet(signed_in_page: Page, books, api: Api):
 def test_a_new_account_can_be_made_from_the_sheet(signed_in_page: Page, books, api: Api):
     page = signed_in_page
     page.goto("/transactions/new")
-    side(page, "From").click()
-    page.get_by_role("dialog", name="From").get_by_role("button", name="＋ New account").click()
+    side(page, "Account").click()
+    page.get_by_role("dialog", name="Account").get_by_role("button", name="＋ New account").click()
     sheet = page.get_by_role("dialog", name="New account")
     expect(sheet).to_be_visible()
     sheet.get_by_label("Name").fill("Kotak")
     sheet.get_by_role("button", name="Add account").click()
     expect(sheet).to_have_count(0)
-    expect(side(page, "From")).to_contain_text("Kotak")
+    expect(side(page, "Account")).to_contain_text("Kotak")
     assert any(a["name"] == "Kotak" for a in api.get("/accounts/"))
 
 
@@ -458,10 +453,10 @@ def tile(page: Page, title: str):
 def test_an_empty_row_is_words_only_and_a_chosen_one_has_its_icon(signed_in_page: Page, books):
     page = signed_in_page
     page.goto("/transactions/new")
-    expect(side(page, "From")).to_contain_text("Account")
-    expect(side(page, "From").locator("svg")).to_have_count(0)
-    choose(page, "From", "Checking")
-    expect(tile(page, "From")).to_have_attribute("data-icon", "banknote")
+    expect(side(page, "Account")).to_contain_text("Choose")
+    expect(side(page, "Account").locator("svg")).to_have_count(0)
+    choose(page, "Account", "Checking")
+    expect(tile(page, "Account")).to_have_attribute("data-icon", "banknote")
     choose(page, "Category", "Groceries")
     expect(tile(page, "Category")).to_have_attribute("data-icon", re.compile("."))
 
@@ -472,7 +467,7 @@ def test_a_category_and_an_envelope_are_chosen_while_recording(signed_in_page: P
     api.post("/envelopes/moves", to_envelope_id=food["id"], amount="1000")
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("300")
-    choose(page, "From", "Checking")
+    choose(page, "Account", "Checking")
     choose(page, "Category", "Groceries")
     choose(page, "Envelope", "Eating")
     expect(side(page, "Envelope")).to_contain_text(re.compile("Eating .*700 left"))
@@ -490,7 +485,7 @@ def test_the_page_fits_a_phone_without_scrolling_with_several_rows(signed_in_pag
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto("/transactions/new")
     page.get_by_label("Amount", exact=True).fill("1000")
-    choose(page, "From", "Checking")
+    choose(page, "Account", "Checking")
     choose_several(page, "Category", "Groceries", "Rent")
     for box in (page.locator("main"), page.get_by_test_id("entry-card")):
         assert box.evaluate("e => e.scrollWidth <= e.clientWidth"), "nothing scrolls sideways"

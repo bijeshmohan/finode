@@ -148,7 +148,7 @@ final class ContactsJourney: Journey {
         tap("Settle outside")
         chosen("Transfer")
         type("Amount", "500")
-        tap("To: Account")
+        tap("Into: Account")
         tap("HDFC", part: true)
         tap("Save")
         try await soon("settled outside") { try await whole(contact("Asha").receivableOutside ?? "") == "1500" }
@@ -182,7 +182,7 @@ final class ContactsJourney: Journey {
         tap("Lend", "Close")
         tap("Borrow", "Close")
         tap("Expense")
-        shows("With Asha", part: true)
+        shows("Split with Asha", part: true)
         tap("Close")
     }
 }

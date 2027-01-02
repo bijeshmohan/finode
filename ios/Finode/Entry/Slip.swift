@@ -1,7 +1,7 @@
 import Foundation
 
-// Everything about one entry on a single slip (2026-12-23, the owner's pick, direction A of project files
-// transaction-page/): a group per fact with a quiet label at the left. What each row says is worked out here, as the
+// Everything about one entry, in the cards of related rows that it is recorded in (2027-01-02, project files
+// transaction-page/cards/): a group per fact with a quiet label at the left. What each row says is worked out here, as the
 // web's Slip.tsx and Android's Slip.kt do; UI/Transactions/SlipCard.swift draws it.
 
 /// What leads a row.
@@ -43,8 +43,12 @@ struct SlipItem: Equatable {
     }
 }
 
+/// The card a group stands in: under the entry's first line, with the accounts, or one of its own.
+enum SlipPlace { case top, accounts, envelope, related }
+
 struct SlipGroup: Equatable, Identifiable {
     let label: String
+    let place: SlipPlace
     var items: [SlipItem]
     var id: String { label }
 }
@@ -79,7 +83,8 @@ func standing(_ p: SharedContact, today: String, money: (String) -> String) -> S
     return (payable ? "you paid " : "paid ") + shortDate(day, today: today)
 }
 
-/// The slip's groups in their order. `money` writes an amount with its currency.
+/// The slip's groups, card by card in their order; the note and the tags stand between the last two. `money` writes an
+/// amount with its currency.
 func slipGroups(_ d: TransactionDetails, today: String, money: (String) -> String) -> [SlipGroup] {
     let kind = d.row.kind
     // A line without an account is a category's or what waits for one: the Category group says those.
@@ -143,14 +148,16 @@ func slipGroups(_ d: TransactionDetails, today: String, money: (String) -> Strin
         guard items.count == 1, let only = items.first, let amount = only.amount, money(size(amount)) == money(d.row.amount) else { return items }
         return [SlipItem(mark: only.mark, name: only.name, sub: only.sub, goal: only.goal)]
     }
-    let accounts = [SlipGroup(label: "From", items: needed(fromItems)), SlipGroup(label: kind == "income" ? "Into" : "To", items: needed(toItems))]
-    // Money in reads the other way round: where it went first, then where it came from.
-    let groups = (kind == "income" ? accounts.reversed() : accounts) + [
-        SlipGroup(label: "Category", items: needed(category)), SlipGroup(label: "Envelope", items: needed(envelope)),
-        SlipGroup(label: "With", items: with), SlipGroup(label: "Related", items: related),
+    // An expense's and an income's own account comes first; a transfer reads From, then Into.
+    let paid = SlipGroup(label: kind == "expense" ? "Account" : "From", place: .accounts, items: needed(fromItems))
+    let reached = SlipGroup(label: kind == "income" ? "Account" : "Into", place: .accounts, items: needed(toItems))
+    let groups = [SlipGroup(label: "Split", place: .top, items: with)] + (kind == "income" ? [reached, paid] : [paid, reached]) + [
+        SlipGroup(label: "Category", place: .accounts, items: needed(category)),
+        SlipGroup(label: "Envelope", place: .envelope, items: needed(envelope)),
+        SlipGroup(label: "Related", place: .related, items: related),
     ]
     return groups.filter { !$0.items.isEmpty }.map { group in
-        SlipGroup(label: group.label, items: group.items.map { item in
+        SlipGroup(label: group.label, place: group.place, items: group.items.map { item in
             var item = item
             item.amount = item.amount.map(size)
             return item

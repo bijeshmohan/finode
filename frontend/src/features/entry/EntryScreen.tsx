@@ -1,7 +1,7 @@
-// The Add / Edit screen, a form (the owner's choice, 2026-12-25): what kind of entry, the amount with + Payee right under
-// it, a card with a labelled part for the accounts, the categories and the envelopes (components/lines/Lines), and a card
-// with the date and whatever else was said. What is not said yet waits in a quiet line under them. The server decides
-// what the choices record (services/entries/entry.py); this screen only sends them.
+// The Add / Edit screen, a form (the owner's choice, 2026-12-25): what kind of entry, the amount, and a card for each group
+// of related rows (2027-01-02, project files record-page-cards/): payee, date and split; account and category, or a
+// transfer's From and Into; envelope (components/lines/Lines); the note; the tags. What few entries need is behind the
+// "…" at the top. The server decides what the choices record (services/entries/entry.py); this screen only sends them.
 import { useEffect, useRef, useState } from "react";
 
 import { messageOf } from "../../api/messages";
@@ -129,7 +129,6 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
   const groups = form.groups;
   const [state, update] = useState<EntryState>(() => startState(form, grouping, places));
   const [problem, setProblem] = useState<string | null>(null);
-  const [noteOpen, setNoteOpen] = useState(false);
   const [splitting, setSplitting] = useState(false);
   const [payeeOpen, setPayeeOpen] = useState(false);
   const [tagging, setTagging] = useState(false);
@@ -351,6 +350,7 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
         <BackLink className={bold.round} to={back ? safeNext(back) : "/transactions"} aria-label="Close">
           <Icon name="close" />
         </BackLink>
+        <EntryMenu items={menu} />
       </div>
       <div className={bold.kind}>
         <Chips label="Kind" options={SWITCH} value={state.kind} onChange={chooseKind} />
@@ -375,38 +375,8 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
           accountTypes={form.account_types}
           autoFocus={!editing && state.total === ""}
           hideSides={split && !bill}
-          shared={
-            shareable(state.kind) && (
-              <SplitPart
-                share={bill ? state.expenseShare : null}
-                opens={state.kind === "expense"}
-                contacts={form.contacts}
-                total={amount}
-                onOpen={() => {
-                  if (state.kind === "expense") setSplitting(true);
-                  else chooseMode("split");
-                }}
-              />
-            )
-          }
-          budget={
-            contact && (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={!outside}
-                className={`${lineStyles.group} ${bold.inside}`}
-                onClick={() => {
-                  change({ outside: !outside });
-                }}
-              >
-                Inside budget
-                <SwitchMark />
-              </button>
-            )
-          }
-          afterTotal={
-            <div className={bold.payee}>
+          facts={
+            <>
               <PayeeField
                 value={state.payee}
                 onChange={(payee) => {
@@ -426,7 +396,57 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
                   setPayeeOpen(false);
                 }}
               />
-            </div>
+              <div className={lineStyles.group}>
+                <span className={lineStyles.label}>Date</span>
+                <div className={`${lineStyles.rows} ${bold.fact}`}>{date}</div>
+              </div>
+              {split && !bill ? (
+                <div className={lineStyles.group}>
+                  <span className={lineStyles.label}>Split</span>
+                  <div className={`${lineStyles.rows} ${bold.fact}`}>
+                    <span className={lineStyles.name}>With contacts</span>
+                    <button
+                      type="button"
+                      className={bold.undo}
+                      onClick={() => {
+                        chooseMode("simple");
+                      }}
+                    >
+                      {"Don't split"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                shareable(state.kind) && (
+                  <SplitPart
+                    share={bill ? state.expenseShare : null}
+                    opens={state.kind === "expense"}
+                    contacts={form.contacts}
+                    total={amount}
+                    onOpen={() => {
+                      if (state.kind === "expense") setSplitting(true);
+                      else chooseMode("split");
+                    }}
+                  />
+                )
+              )}
+            </>
+          }
+          budget={
+            contact && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!outside}
+                className={`${lineStyles.group} ${bold.inside}`}
+                onClick={() => {
+                  change({ outside: !outside });
+                }}
+              >
+                Inside budget
+                <SwitchMark />
+              </button>
+            )
           }
           below={
             <>
@@ -458,69 +478,56 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
           }
         />
 
-        <div className={lineStyles.card}>
+        {/* The note is its card: no label, its text from the card's edge and in an ordinary weight (the owner's choice). */}
+        <textarea
+          className={`${lineStyles.card} ${bold.note}`}
+          rows={3}
+          maxLength={200}
+          aria-label="Note"
+          placeholder="Add a note"
+          enterKeyHint="done"
+          value={state.comment}
+          onChange={(event) => {
+            change({ comment: event.target.value.replace(/\s*\n\s*/g, " ") }); // a note is one line, pasted or not
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== "Escape") return;
+            event.preventDefault(); // Enter ends the note, it does not save the entry
+            event.currentTarget.blur();
+          }}
+        />
+
+        <section ref={tagsRow} className={lineStyles.card} aria-label="The tags">
           <div className={lineStyles.group}>
-            <span className={lineStyles.label}>Date</span>
-            <div className={`${lineStyles.rows} ${bold.date}`}>{date}</div>
-          </div>
-          {(tagging || state.tags.length > 0) && (
-            <section ref={tagsRow} className={lineStyles.group} aria-label="The tags">
-              <span className={lineStyles.label}>Tags</span>
-              <div className={`${lineStyles.rows} ${bold.fact}`}>
-                {tagging ? (
-                  <TagRow
-                    tags={state.tags}
-                    payee={state.payee}
-                    onTags={(tags) => {
-                      change({ tags });
-                    }}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className={bold.said}
-                    aria-label={`Tags: ${state.tags.join(", ")}`}
-                    onClick={() => {
-                      setTagging(true);
-                    }}
-                  >
-                    {state.tags.join(", ")}
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
-          {(noteOpen || state.comment !== "") && (
-            <section className={lineStyles.group} aria-label="The note">
-              <span className={lineStyles.label}>Note</span>
-              <div className={`${lineStyles.rows} ${bold.fact}`}>
-                <input
-                  className={bold.note}
-                  type="text"
-                  maxLength={200}
-                  aria-label="Note"
-                  enterKeyHint="done"
-                  value={state.comment}
-                  // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the row opens because the person asked to type in it
-                  autoFocus={noteOpen}
-                  onChange={(event) => {
-                    setNoteOpen(true); // emptied while typing, the row stays until it is left
-                    change({ comment: event.target.value });
-                  }}
-                  onBlur={() => {
-                    setNoteOpen(false);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" && event.key !== "Escape") return;
-                    event.preventDefault(); // Enter ends the note, it does not save the entry
-                    event.currentTarget.blur();
+            <span className={lineStyles.label}>Tags</span>
+            <div className={`${lineStyles.rows} ${bold.fact}`}>
+              {tagging ? (
+                <TagRow
+                  tags={state.tags}
+                  payee={state.payee}
+                  onTags={(tags) => {
+                    change({ tags });
                   }}
                 />
-              </div>
-            </section>
-          )}
-          {state.related && (
-            <section className={lineStyles.group} aria-label="Related">
+              ) : (
+                <button
+                  type="button"
+                  className={state.tags.length > 0 ? bold.said : `${bold.said} ${bold.open}`}
+                  aria-label={state.tags.length > 0 ? `Tags: ${state.tags.join(", ")}` : "Add tags"}
+                  onClick={() => {
+                    setTagging(true);
+                  }}
+                >
+                  {state.tags.length > 0 ? state.tags.join(", ") : "Optional"}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {state.related && (
+          <section className={lineStyles.card} aria-label="Related">
+            <div className={lineStyles.group}>
               <span className={lineStyles.label}>Related</span>
               <div className={`${lineStyles.rows} ${bold.fact}`}>
                 <button
@@ -535,47 +542,9 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
                   {rowName(state.related)}
                 </button>
               </div>
-            </section>
-          )}
-        </div>
-
-        {/* What the entry may also say, until it does. */}
-        <div className={bold.add} role="group" aria-label="Add to this entry">
-          {split && state.kind === "income" && (
-            <button
-              type="button"
-              onClick={() => {
-                chooseMode("simple");
-              }}
-            >
-              <Icon name="user" />
-              {"Don't split"}
-            </button>
-          )}
-          {!tagging && state.tags.length === 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setTagging(true);
-              }}
-            >
-              <Icon name="hash" />
-              Tags
-            </button>
-          )}
-          {!noteOpen && state.comment === "" && (
-            <button
-              type="button"
-              onClick={() => {
-                setNoteOpen(true);
-              }}
-            >
-              <Icon name="list" />
-              Note
-            </button>
-          )}
-          <EntryMenu items={menu} />
-        </div>
+            </div>
+          </section>
+        )}
 
         {/* Always in the page, hidden while empty: a live region that appears with its text is not read out. */}
         <p className={styles.contactNote} data-testid="contact-note" aria-live="polite" hidden={!note}>

@@ -70,7 +70,7 @@ What a screen says when it has nothing to show (the owner's choice after an audi
   - **Contacts, with everyone archived**, says "Everyone is archived" with **Show archived** (the server's `has_archived`), never "No contacts yet". The web has no + there, so a second quiet button is **Add contact**.
   - **A tag's list in a quiet month** is a category's quiet month: "The last goa-trip transaction was on 25 November.", Go to November, staying on the tag (`nearest`, which a list narrowed to one tag and nothing else has too).
   - **Sorting an entry with no envelope to name** has **New envelope** in the sheet itself; the one made is chosen for the whole of the entry, and Save keeps it.
-  - **With on the phones' Add page stands there before there is anyone to share with**: it opens a sheet with **Add contact**, and whoever is added is ticked right away.
+  - **Split on the phones' Add page stands there before there is anyone to share with**: it opens a sheet with **Add contact**, and whoever is added is ticked right away.
   - **A search in a picker with no match** says so when nothing can be made of what was typed: "No match for “x”.", on the iPhone Apple's own `ContentUnavailableView.search`.
   - **The Left to spend widget before a budget and with nothing spent** says "No budget yet", with no month and no ₹0; once something is spent it says how much.
 - **An action that can't be finished is not offered**: Merge shows only once there is another envelope.

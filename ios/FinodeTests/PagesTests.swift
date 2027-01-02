@@ -147,7 +147,7 @@ final class PagesTests: XCTestCase {
 
     // MARK: An entry
 
-    func testAnEntryWithEverythingOnItIsOnOneCard() async throws {
+    func testAnEntryWithEverythingOnItIsDrawn() async throws {
         let day = DetailRow(id: "e", title: "Big Bazaar", amount: "1000.00", kind: "expense", date: "2026-09-09", icon: "")
         let shared = SharedWith(yourShare: "600.00", stillOwed: "400.00", contacts: [
             SharedContact(contactId: "asha", name: "Asha", share: "400.00", direction: "receivable", outstanding: "400.00"),

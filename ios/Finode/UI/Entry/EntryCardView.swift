@@ -46,10 +46,10 @@ struct FormLine<Content: View>: View {
     }
 }
 
-/// The contacts an entry is shared with, as the form's With part, right before what it was for, since that is said of one's
-/// own share only (the owner's choice, 2026-12-25): "Just me" (`none`) until some are chosen, then each with their share
+/// The contacts an entry is shared with, as the form's Split row, before what it was for, since that is said of one's own
+/// share only (the owner's choice, 2026-12-25): "Just me" (`none`) until some are chosen, then each with their share
 /// once the server has worked it out and one's own (`mine`), or `note`, what is still asked for.
-struct WithContacts {
+struct SplitContacts {
     var contacts: [(name: String, share: String?)] = []
     var note: String?
     var mine: String?
@@ -57,18 +57,93 @@ struct WithContacts {
     let open: () -> Void
 }
 
-/// What the record page is about (2026-12-25, the owner's choice, the plain form, project files record-page-slip/): the
-/// accounts, who shares it, the category and the envelope, labelled rows of the system's list; several of one part have an
-/// amount each, typed on the phone's number pad, and the last takes the rest. What the rows come to is Entry/Card.swift's.
+/// A chevron as the system's list draws it, for the form's rows that open something.
+struct RowChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.faint).accessibilityHidden(true)
+    }
+}
+
+/// What a part says of its rows, under them.
+private struct UnderRows: View {
+    let words: String
+    let color: Color
+    let ends: Bool
+
+    var body: some View {
+        FormLine(label: nil, several: true) { Text(words).font(.footnote).foregroundStyle(color).padding(.bottom, 6) }
+            .formRow(starts: false, ends: ends)
+    }
+}
+
+/// Who shares the entry: a row for each, or "Just me".
+struct SplitRows: View {
+    let shared: SplitContacts
+    let books: Books
+
+    private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
+
+    @ViewBuilder var body: some View {
+        let several = shared.contacts.count + (shared.note == nil ? 0 : 1) > 1
+        if shared.none {
+            Button(action: shared.open) {
+                FormLine(label: "Split") {
+                    Text("Just me").foregroundStyle(Tokens.faint)
+                    Spacer(minLength: 4)
+                    RowChevron()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Split: just me")
+            .formRow(ends: true)
+        }
+        ForEach(Array(shared.contacts.enumerated()), id: \.offset) { i, contact in
+            Button(action: shared.open) {
+                FormLine(label: i == 0 ? "Split" : nil, several: several) {
+                    Text(contact.name).font(.body.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let share = contact.share { Text(money(share)).font(.figure(.body, weight: .semibold)).foregroundStyle(Tokens.text) }
+                    if !several { RowChevron() }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Split with \(contact.name)" + (contact.share.map { ", \(money($0))" } ?? ""))
+            .formRow(starts: i == 0, ends: i == shared.contacts.count - 1 && shared.note == nil && shared.mine == nil)
+        }
+        if let note = shared.note {
+            Button(action: shared.open) {
+                FormLine(label: shared.contacts.isEmpty ? "Split" : nil, several: several) {
+                    Text(note).font(.subheadline).foregroundStyle(Tokens.muted)
+                    Spacer(minLength: 4)
+                    if !several { RowChevron() }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .formRow(starts: shared.contacts.isEmpty, ends: shared.mine == nil)
+        }
+        if let mine = shared.mine { UnderRows(words: "Your share \(money(mine))", color: Tokens.text, ends: true) }
+    }
+}
+
+/// What the record page is about, a card for each group of related rows (2027-01-02, the owner's choice, project files
+/// record-page-cards/): the account with the category, or a transfer's From and Into; then the envelope. Labelled rows of
+/// the system's list; several of one part have an amount each, typed on the phone's number pad, and the last takes the
+/// rest. What the rows come to is Entry/Card.swift's.
 struct FormRows: View {
     let card: EntryCard
     let laid: CardLayout
     let groups: [PickGroup]
     let envelopes: [PickOption]
     let books: Books
-    let shared: WithContacts?
-    /// The parts drawn here; nil: all the form has. Money with a contact has its envelopes in a card of their own.
-    let only: [Part]?
+    /// The parts of this card, as far as the entry has them.
+    let only: [Part]
     let writing: FocusState<String?>.Binding
     let amount: (Part, UUID) -> Binding<String>
     let pick: (Part, LaidRow) -> Void
@@ -76,15 +151,10 @@ struct FormRows: View {
     private func money(_ amount: String) -> String { withCurrency(formatMoney(amount, books.grouping), books.currency) }
 
     var body: some View {
-        let parts = partsShown(card.kind, laid).filter { only?.contains($0) ?? true }
-        ForEach(parts) { part in
-            group(part, last: part == parts.last)
-            // The contacts stand after the accounts: an expense or an income has one part of those.
-            if part == parts.first, let shared { with(shared) }
-        }
+        ForEach(partsShown(card.kind, laid).filter(only.contains)) { group($0) }
     }
 
-    @ViewBuilder private func group(_ part: Part, last: Bool) -> some View {
+    @ViewBuilder private func group(_ part: Part) -> some View {
         let rows = laid.rows[part] ?? []
         let title = side(card.kind, part).title
         let over = laid.over(part)
@@ -93,70 +163,12 @@ struct FormRows: View {
             line(row, part, title: title, several: rows.count > 1, first: row.id == rows.first?.id)
                 .formRow(starts: row.id == rows.first?.id, ends: row.id == rows.last?.id && over == nil && !scaled)
         }
-        if scaled { said("Scaled to your \(money(laid.whole[part] ?? "")) share", Tokens.muted, ends: over == nil) }
+        if scaled { UnderRows(words: "Scaled to your \(money(laid.whole[part] ?? "")) share", color: Tokens.muted, ends: over == nil) }
         if let over {
             Text("\(money(over)) over").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.danger)
                 .frame(maxWidth: .infinity, minHeight: 30, alignment: .trailing)
                 .formRow(starts: false, ends: true)
         }
-    }
-
-    @ViewBuilder private func with(_ shared: WithContacts) -> some View {
-        let several = shared.contacts.count + (shared.note == nil ? 0 : 1) > 1
-        if shared.none {
-            Button(action: shared.open) {
-                FormLine(label: "With") {
-                    Text("Just me").foregroundStyle(Tokens.faint)
-                    Spacer(minLength: 4)
-                    chevron
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("With: just me")
-            .formRow(ends: true)
-        }
-        ForEach(Array(shared.contacts.enumerated()), id: \.offset) { i, contact in
-            Button(action: shared.open) {
-                FormLine(label: i == 0 ? "With" : nil, several: several) {
-                    Text(contact.name).font(.body.weight(.semibold)).foregroundStyle(Tokens.text).lineLimit(1)
-                    Spacer(minLength: 4)
-                    if let share = contact.share { Text(money(share)).font(.figure(.body, weight: .semibold)).foregroundStyle(Tokens.text) }
-                    if !several { chevron }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("With \(contact.name)" + (contact.share.map { ", \(money($0))" } ?? ""))
-            .formRow(starts: i == 0, ends: i == shared.contacts.count - 1 && shared.note == nil && shared.mine == nil)
-        }
-        if let note = shared.note {
-            Button(action: shared.open) {
-                FormLine(label: shared.contacts.isEmpty ? "With" : nil, several: several) {
-                    Text(note).font(.subheadline).foregroundStyle(Tokens.muted)
-                    Spacer(minLength: 4)
-                    if !several { chevron }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .formRow(starts: shared.contacts.isEmpty, ends: shared.mine == nil)
-        }
-        if let mine = shared.mine { said("Your share \(money(mine))", Tokens.text, ends: true) }
-    }
-
-    /// What a part says of its rows, under them.
-    private func said(_ words: String, _ color: Color, ends: Bool) -> some View {
-        FormLine(label: nil, several: true) { Text(words).font(.footnote).foregroundStyle(color).padding(.bottom, 6) }
-            .formRow(starts: false, ends: ends)
-    }
-
-    private var chevron: some View {
-        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Tokens.faint).accessibilityHidden(true)
     }
 
     private func line(_ row: LaidRow, _ part: Part, title: String, several: Bool, first: Bool) -> some View {
@@ -210,7 +222,7 @@ struct FormRows: View {
             } else if (several || partly) && !row.value.isEmpty {
                 Text(money(row.value)).font(.figure(.body, weight: .semibold)).foregroundStyle(settled ? Tokens.text : Tokens.faint).fixedSize()
             } else if !several {
-                chevron
+                RowChevron()
             }
         }
     }
@@ -226,7 +238,8 @@ struct FormRows: View {
     private func open(_ part: Part, several: Bool) -> String {
         if part == .envelopes { return laid.way == .into ? "Unallocated" : several ? "No envelope" : "Optional" }
         if part == categoryPart(card.kind) { return several ? "No category" : "Optional" }
-        return "Account"
+        // Under its own label the word would be said twice.
+        return side(card.kind, part).title == "Account" ? "Choose" : "Account"
     }
 
     /// A category's own tile, else a plain sign: an account's type in the budget's blue or the rest's grey, the one

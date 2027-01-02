@@ -80,13 +80,14 @@ final class TitleGapTests: XCTestCase {
     }
 
     /// Lines of tags stand 8 points apart (the owner's choice, 2027-01-02): a second one adds its chip's 24 and those 8,
-    /// and one line of tags is as tall as any other row. Two of these names do not fit on one line.
+    /// and one line of tags is as tall as any other row, in a card 12 below the one before it. Two of these
+    /// names do not fit on one line.
     func testASecondLineOfTagsStandsCloseToTheFirst() {
         let long = ["a-tag-as-long-as-nearly-a-line", "b-tag-as-long-as-nearly-a-line"]
         let none = slipHeight(categories: 1, .large)
         let one = slipHeight(categories: 1, tags: [long[0]], .large)
         let two = slipHeight(categories: 1, tags: long, .large)
-        XCTAssertEqual(one - none, 53, accuracy: 1)
+        XCTAssertEqual(one - none, 64, accuracy: 1)
         XCTAssertEqual(two - one, 32, accuracy: 0.5)
     }
 
@@ -191,7 +192,7 @@ final class TitleGapTests: XCTestCase {
         return px[(first * width)..<((first + Int(8 * picture.scale)) * width)].count { $0 < 60 }
     }
 
-    /// How tall an entry's card is with this many categories.
+    /// How tall an entry's cards are with this many categories.
     private func slipHeight(categories: Int, tags: [String] = [], _ size: DynamicTypeSize) -> CGFloat {
         let parts = (0..<categories).map { CategoryPart(categoryId: "\($0)", name: "Food", icon: "utensils", amount: "10.00") }
         let entry = TransactionDetails(

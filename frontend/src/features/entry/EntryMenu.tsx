@@ -1,5 +1,5 @@
-// The "…" at the end of what an entry may also say: what few entries need, a line each. It opens over the page, above its
-// button, in the usual look.
+// The "…" at the top of the page: what few entries need, a line each. It opens over the page, under its button, in the
+// usual look.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -15,7 +15,7 @@ export interface MenuItem {
 export function EntryMenu({ items }: { items: MenuItem[] }) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ left: number; bottom: number } | null>(null);
+  const [at, setAt] = useState<{ right: number; top: number } | null>(null);
   const open = at !== null;
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export function EntryMenu({ items }: { items: MenuItem[] }) {
         onClick={() => {
           const box = button.current?.getBoundingClientRect();
           /* v8 ignore else -- @preserve: the button is drawn when it is pressed */
-          if (box) setAt({ left: box.left, bottom: window.innerHeight - box.top + 8 });
+          if (box) setAt({ right: document.documentElement.clientWidth - box.right, top: box.bottom + 8 });
         }}
       >
         <Icon name="more" />
