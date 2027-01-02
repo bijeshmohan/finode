@@ -31,9 +31,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -208,17 +211,21 @@ private fun SlipRow(item: SlipItem, books: Books, height: Dp, open: Open, split:
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Mark(item.mark, if (height < 44.dp) 26.dp else 30.dp)
-        Text(
-            // The name with its few quiet words after it, wrapping as one line of text.
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = if (missing) t.muted else t.text, fontWeight = if (missing) FontWeight.Normal else FontWeight.Medium)) {
-                    append(item.name)
-                }
-                item.sub?.let { withStyle(SpanStyle(color = t.muted, fontSize = 13.sp)) { append("  $it") } }
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
+        if (missing && tap != null) {
+            Box(Modifier.weight(1f).clearAndSetSemantics { text = AnnotatedString(item.name) }) { Pill("Choose", FontWeight.SemiBold) }
+        } else {
+            Text(
+                // The name with its few quiet words after it, wrapping as one line of text.
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = if (missing) t.muted else t.text, fontWeight = if (missing) FontWeight.Normal else FontWeight.Medium)) {
+                        append(item.name)
+                    }
+                    item.sub?.let { withStyle(SpanStyle(color = t.muted, fontSize = 13.sp)) { append("  $it") } }
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+        }
         item.amount?.let {
             Text(
                 signedMoney(it, books.grouping, books.currency, item.sign),
@@ -228,7 +235,6 @@ private fun SlipRow(item: SlipItem, books: Books, height: Dp, open: Open, split:
                 maxLines = 1,
             )
         }
-        if (missing && tap != null) Pill("Choose", FontWeight.SemiBold)
     }
 }
 
@@ -242,7 +248,8 @@ private fun Mark(mark: SlipMark, size: Dp) {
         }
         SlipMark.Envelope -> IconTile("mail", size, "slate")
         is SlipMark.Missing -> Box(Modifier.size(size).clip(CircleShape).dashedRing(t.faint), contentAlignment = Alignment.Center) {
-            FinIcon(if (mark.envelope) "mail" else "circle-dashed", size = size / 2, tint = t.muted)
+            // A category waiting to be chosen has the Categories tab's mark.
+            FinIcon(if (mark.envelope) "mail" else "tag", size = size / 2, tint = t.muted)
         }
     }
 }

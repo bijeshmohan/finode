@@ -2,6 +2,8 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import icons from "@shared/icons/icons.json";
+
 import { type Answers, renderInApp, SIGNED_IN } from "../../test/render";
 import { details, line, row } from "../../test/transactions";
 import type { Details } from "./queries";
@@ -75,7 +77,10 @@ describe("an entry's slip", () => {
 
   it("what has no category yet is chosen from here", async () => {
     const { onSplit } = show({ categories: waits("597.00") });
-    await userEvent.click(within(await group("Category")).getByRole("button", { name: /None yet/ }));
+    const choose = within(await group("Category")).getByRole("button", { name: "Choose a category" });
+    // The Categories tab's tag.
+    expect(icons.tag).toContain(choose.querySelector("path")?.getAttribute("d"));
+    await userEvent.click(choose);
     expect(onSplit).toHaveBeenCalledExactlyOnceWith("categories");
   });
 
@@ -83,6 +88,8 @@ describe("an entry's slip", () => {
     show({ categories: { ...waits("597.00"), editable: false, reason: "Change it on the bill." } });
     const category = within(await group("Category"));
     expect(category.getByText("Change it on the bill.")).toBeInTheDocument();
+    expect(category.getByText("None yet")).toBeInTheDocument();
+    expect(category.queryByText(/Choose/)).toBeNull();
     expect(category.queryByRole("button")).toBeNull();
   });
 

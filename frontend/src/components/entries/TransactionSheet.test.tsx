@@ -96,7 +96,7 @@ describe("TransactionSheet", () => {
     expect(within(from).getByRole("link")).toHaveTextContent(/^HDFCon 20 Nov$/);
     const category = screen.getByRole("region", { name: "Category" });
     expect(within(category).getByRole("button", { name: /^Food/ })).toHaveTextContent(/^Food\D*70$/);
-    expect(within(category).getByRole("button", { name: /^None yet/ })).toHaveTextContent(/30Choose$/);
+    expect(within(category).getByRole("button", { name: /^Choose a category/ })).toHaveTextContent(/30$/);
     const envelope = screen.getByRole("region", { name: "Envelope" });
     expect(within(envelope).getByRole("button")).toHaveTextContent(/^Eating out.*250 short$/);
     expect(screen.queryByRole("region", { name: "To" })).not.toBeInTheDocument();

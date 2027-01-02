@@ -149,15 +149,6 @@ struct SlipCard: View {
     private func inside(_ item: SlipItem, _ fit: SlipFit) -> some View {
         HStack(spacing: 10) {
             SlipMarkView(mark: item.mark, size: fit == .closest ? 26 : 30)
-            name(item, weight: fit == .list ? .regular : .medium).font(fit == .list ? .body : .subheadline)
-            Spacer(minLength: 0)
-            if let amount = item.amount {
-                Text(signedMoney(amount, books.grouping, books.currency, item.sign))
-                    .font(.figure(fit == .list ? .callout : .subheadline))
-                    .foregroundStyle(item.sign == .incoming ? Tokens.positive : Tokens.text)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
             if item.missing, item.goal != nil {
                 Text("Choose")
                     .font(.footnote.weight(.semibold))
@@ -165,6 +156,17 @@ struct SlipCard: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
                     .background(Tokens.surface2, in: Capsule())
+                    .fixedSize()
+                    .accessibilityLabel(item.name)
+            } else {
+                name(item, weight: fit == .list ? .regular : .medium).font(fit == .list ? .body : .subheadline)
+            }
+            Spacer(minLength: 0)
+            if let amount = item.amount {
+                Text(signedMoney(amount, books.grouping, books.currency, item.sign))
+                    .font(.figure(fit == .list ? .callout : .subheadline))
+                    .foregroundStyle(item.sign == .incoming ? Tokens.positive : Tokens.text)
+                    .lineLimit(1)
                     .fixedSize()
             }
         }
@@ -192,19 +194,17 @@ private struct SlipMarkView: View {
             FinIcon(name: icon, size: 22, color: Tokens.tints[inBudget ? "blue" : "slate"]?.1 ?? Tokens.muted)
                 .frame(width: size, height: size)
         case .envelope:
-            letter.background(Tokens.tints["slate"]?.0 ?? Tokens.surface2, in: shape)
+            symbol("envelope").background(Tokens.tints["slate"]?.0 ?? Tokens.surface2, in: shape)
         case .missing(let envelope):
-            Group {
-                if envelope { letter } else { FinIcon(name: "circle-dashed", size: size / 2, color: Tokens.muted).frame(width: size, height: size) }
-            }
-            .overlay(shape.strokeBorder(Tokens.faint, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+            // The mark of the tab it is chosen from: Envelopes' or Categories'.
+            symbol(envelope ? "envelope" : "tag").overlay(shape.strokeBorder(Tokens.faint, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
         }
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.26, style: .continuous) }
 
-    private var letter: some View {
-        Image(systemName: "envelope")
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
             .font(.system(size: size * 0.43))
             .foregroundStyle(Tokens.tints["slate"]?.1 ?? Tokens.muted)
             .frame(width: size, height: size)

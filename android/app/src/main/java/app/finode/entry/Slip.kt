@@ -85,7 +85,7 @@ private fun categoryItems(d: TransactionDetails): List<SlipItem> {
     val goal = SlipGoal.SplitCategories.takeIf { c.editable }
     val chosen = c.parts.map { SlipItem(SlipMark.Tile(it.icon.ifEmpty { "circle-dashed" }, it.tint), it.name, amount = it.amount, goal = goal) }
     if (signOf(c.left) != Sign.IN) return chosen
-    return chosen + SlipItem(SlipMark.Missing(envelope = false), "None yet", amount = c.left, goal = goal)
+    return chosen + SlipItem(SlipMark.Missing(envelope = false), if (c.editable) "Choose a category" else "None yet", amount = c.left, goal = goal)
 }
 
 private fun envelopeItems(d: TransactionDetails, money: (String) -> String): List<SlipItem> {
@@ -101,7 +101,7 @@ private fun envelopeItems(d: TransactionDetails, money: (String) -> String): Lis
             add(
                 SlipItem(
                     if (settled) SlipMark.Envelope else SlipMark.Missing(envelope = true),
-                    if (settled) "Unallocated" else "None yet",
+                    if (settled) "Unallocated" else "Choose an envelope",
                     amount = e.left,
                     goal = SlipGoal.SplitEnvelopes,
                 ),
