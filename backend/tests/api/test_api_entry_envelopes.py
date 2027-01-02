@@ -99,6 +99,23 @@ def test_the_form_offers_what_each_envelope_holds_without_the_entry_being_edited
     assert {e["label"]: Decimal(e["balance"]) for e in repeat["envelopes"]} == {"Eating": 700, "Rent": 1000}
 
 
+def test_a_form_from_an_envelopes_page_has_it_chosen_with_no_amount_yet(client, root_accounts):
+    b = books(client, root_accounts)
+
+    def rows(**params):
+        form = client.get("/api/views/entry-form", params=params).json()
+        return form["kind"], form["envelope_rows"]
+
+    assert rows(envelope=b["Eating"]) == ("expense", [{"envelope_id": b["Eating"], "amount": None}])
+    made = save(client, expense(b, envelopes={"Rent": "300"}))
+    assert [r["envelope_id"] for r in rows(repeat=made, envelope=b["Eating"])[1]] == [b["Rent"]], (
+        "a repeat keeps its own"
+    )
+    assert client.post(f"/api/envelopes/{b['Eating']}/close").status_code == 200
+    assert rows(envelope=b["Eating"]) == ("expense", []), "a closed envelope takes nothing"
+    assert rows(envelope=made) == ("expense", []), "nor does what is not the person's"
+
+
 def test_a_shared_bill_takes_envelopes_for_the_owners_share(client, root_accounts):
     b = books(client, root_accounts)
     ada = client.post("/api/contacts/", json={"name": "Ada"}).json()["id"]

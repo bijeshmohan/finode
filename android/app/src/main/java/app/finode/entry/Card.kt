@@ -60,14 +60,17 @@ data class EntryCard(
     fun changed(part: Part, row: String, change: (CardRow) -> CardRow): EntryCard = with(part, this[part].map { if (it.id == row) change(it) else it })
 
     /** Another kind: what it does not offer is unchosen, and the envelopes with it (the money goes another way). Between
-     * an expense and an income the account goes along: it was paid from, and is now paid into. */
+     * an expense and an income the account goes along: it was paid from, and is now paid into. So does a transfer's, where
+     * the new kind has it on the other side and that side is empty. */
     fun turned(next: Kind, groups: List<PickGroup>): EntryCard {
         if (next == kind) return this
         if (kind == Kind.EXPENSE && next == Kind.INCOME) return copy(kind = next, from = emptyList(), to = from, envelopes = emptyList(), typedFor = emptyMap())
         if (kind == Kind.INCOME && next == Kind.EXPENSE) return copy(kind = next, from = to, to = emptyList(), envelopes = emptyList(), typedFor = emptyMap())
         fun kept(part: Part): List<CardRow> {
             val options = offered(side(next, part), groups).flatMapTo(mutableSetOf()) { g -> g.options.map { it.id } }
-            return this[part].filter { it.choice in options }
+            val own = this[part].filter { it.choice in options }
+            if (own.isNotEmpty() || next == Kind.TRANSFER || part == categoryPart(next)) return own
+            return this[if (part == Part.FROM) Part.TO else Part.FROM].filter { it.choice in options }
         }
         return copy(kind = next, from = kept(Part.FROM), to = kept(Part.TO), envelopes = emptyList(), typedFor = emptyMap())
     }

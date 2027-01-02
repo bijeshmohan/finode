@@ -3,7 +3,7 @@ import XCTest
 
 final class EditTests: XCTestCase {
     private func form(_ kind: String, _ from: [FormRow], _ to: [FormRow], total: String? = nil, mode: String = "simple",
-                      contact: String? = nil, envelopes: [EnvelopePartBody] = []) -> EntryFormView {
+                      contact: String? = nil, envelopes: [EnvelopeStart] = []) -> EntryFormView {
         EntryFormView(date: "2026-12-08", groups: cardGroups, kind: kind, total: total, fromRows: from, toRows: to, mode: mode, contactPage: contact,
                       envelopes: [PickOption(id: "fun", label: "Fun", balance: "100"), PickOption(id: "home", label: "Home", balance: "0")],
                       envelopeRows: envelopes)
@@ -11,15 +11,22 @@ final class EditTests: XCTestCase {
 
     func testAnExpenseStartsWithItsAccountCategoryEnvelopeAndAmount() {
         let start = editStart(form("expense", [FormRow(choice: "bank", amount: "120.00000000")], [FormRow(choice: "food", amount: "120.00000000")],
-                                   total: "120.00000000", envelopes: [EnvelopePartBody(envelopeId: "fun", amount: "120.00")]))
+                                   total: "120.00000000", envelopes: [EnvelopeStart(envelopeId: "fun", amount: "120.00")]))
         XCTAssertEqual(start, .ready(EntryCard(total: "120", from: [CardRow(choice: "bank")], to: [CardRow(choice: "food")],
                                                envelopes: [CardRow(choice: "fun")])))
+    }
+
+    func testAnEnvelopeTheFormWasOpenedFromTakesTheWholeAmount() {
+        var card = started(form("expense", [FormRow()], [FormRow()], envelopes: [EnvelopeStart(envelopeId: "fun")]))
+        XCTAssertEqual(card, EntryCard(envelopes: [CardRow(choice: "fun")]))
+        card.total = "80"
+        XCTAssertEqual(layOut(card, cardGroups)[.envelopes].map(\.value), ["80"])
     }
 
     func testASplitKeepsItsAmountsAndTheLastFollowsTheTotal() {
         let start = editStart(form("expense", [FormRow(choice: "bank", amount: "100")],
                                    [FormRow(choice: "food", amount: "60"), FormRow(choice: "emi", amount: "40")], total: "100",
-                                   envelopes: [EnvelopePartBody(envelopeId: "fun", amount: "30.50")]))
+                                   envelopes: [EnvelopeStart(envelopeId: "fun", amount: "30.50")]))
         XCTAssertEqual(start, .ready(EntryCard(total: "100", from: [CardRow(choice: "bank")], to: [CardRow(choice: "food", amount: "60"), CardRow(choice: "emi")],
                                                envelopes: [CardRow(choice: "fun", amount: "30.50")])))
     }
@@ -40,7 +47,7 @@ final class EditTests: XCTestCase {
     /// Its category and envelope are of your own share, and stay as they are until the share changes.
     func testASharedBillStartsWithWhoSharesItAndYourOwnShare() throws {
         var shared = form("expense", [FormRow(choice: "bank", amount: "900.00")], [FormRow(choice: "food", amount: "200.00"), FormRow(choice: "emi", amount: "100.00")],
-                          total: "900.00", mode: "split", envelopes: [EnvelopePartBody(envelopeId: "fun", amount: "300.00")])
+                          total: "900.00", mode: "split", envelopes: [EnvelopeStart(envelopeId: "fun", amount: "300.00")])
         shared.expenseShare = Share(kind: "expense", method: "shares", selfValue: "1.00", contacts: [ShareContact(contactId: "asha", value: "2.500")])
         guard case .ready(let card) = editStart(shared) else { return XCTFail("it is changed here") }
         XCTAssertEqual(card.to.map(\.amount), ["200", ""])

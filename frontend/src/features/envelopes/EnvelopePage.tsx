@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { useCurrency, useGrouping } from "../../hooks/currency";
+import { useNewEntryHere } from "../../hooks/newEntry";
 import { useToday } from "../../hooks/session";
 import { Figure } from "../../components/Figure";
 import form from "../../components/Forms.module.css";
@@ -282,6 +283,9 @@ export function EnvelopePage() {
   const { envelopeId = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const query = useEnvelope(envelopeId, params.get("month") ?? "");
+  // A closed envelope takes nothing, and Credit Dues fills and empties itself.
+  const takes = query.data !== undefined && !query.data.closed && !query.data.system;
+  useNewEntryHere(takes ? `/transactions/new?envelope=${envelopeId}&back=/envelopes/${envelopeId}` : null);
   return (
     <>
       <InBar>

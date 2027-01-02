@@ -173,6 +173,16 @@ class CardTest {
     }
 
     @Test
+    fun aTransfersOnlyAccountGoesAlongToTheSideTheNewKindHasItOn() {
+        val into = EntryCard(Kind.TRANSFER, "30", to = listOf(row("bank")))
+        assertEquals(EntryCard(total = "30", from = listOf(row("bank"))), into.turned(Kind.EXPENSE, CARD_GROUPS))
+        assertEquals(EntryCard(Kind.INCOME, "30", to = listOf(row("bank"))), into.swapped().turned(Kind.INCOME, CARD_GROUPS))
+        val both = into.copy(from = listOf(row("card")))
+        assertEquals(listOf(row("card")), both.turned(Kind.EXPENSE, CARD_GROUPS).from)
+        assertEquals(listOf(row("bank")), both.turned(Kind.INCOME, CARD_GROUPS).to)
+    }
+
+    @Test
     fun tickingSeveralKeepsWhatWasTyped() {
         fun rows(card: EntryCard) = card.to.map { "${it.choice} ${it.amount}" }
         val card = EntryCard(total = "100", to = listOf(row("food", "60"), row("emi")))

@@ -3,7 +3,10 @@ test_row_category.py and test_tags.py for what the Simple form does)."""
 
 import re
 
+import pytest
 from playwright.sync_api import Page, expect
+
+from finode.clock import local_today
 
 from ..books import leg
 from .conftest import Api, expect_kind, new_entry, pick_kind
@@ -502,3 +505,41 @@ def choose_several(page: Page, title: str, *labels: str):
             option.click()
     sheet.get_by_role("button", name="Done").click()
     expect(sheet).to_have_count(0)
+
+
+@pytest.mark.parametrize("place", ["account", "category", "envelope", "tag"])
+def test_the_plus_fills_in_the_page_it_is_tapped_on_and_comes_back_to_it(
+    signed_in_page: Page, books, api: Api, place: str
+):
+    page = signed_in_page
+    envelope = api.post("/envelopes/", name="Eating out")
+    api.post(
+        "/transactions/",
+        payee="Market",
+        date=str(local_today()),
+        tags=["goa-trip"],
+        postings=[leg(books["food"], "debit", "10"), leg(books["checking"], "credit", "10")],
+    )
+    address, heading, row = {
+        "account": (f"/accounts/{books['checking']['id']}", "Checking", ("Account", "Checking")),
+        "category": (f"/categories/{books['food']['id']}", "Groceries", ("Category", "Groceries")),
+        "envelope": (f"/envelopes/{envelope['id']}", "Eating out", ("Envelope", "Eating out")),
+        "tag": (
+            f"/transactions?month={local_today():%Y-%m}&tag=goa-trip",
+            "Transactions",
+            ("Tags: goa-trip", "goa-trip"),
+        ),
+    }[place]
+    page.goto(address)
+    expect(page.get_by_role("heading", level=1, name=heading)).to_be_visible()
+    if place == "tag":
+        expect(page.get_by_role("link", name="Remove the tag filter")).to_be_visible()
+    new_entry(page)
+    expect(side(page, row[0])).to_contain_text(row[1])
+    page.get_by_label("Amount", exact=True).fill("75")
+    if place != "account":
+        choose(page, "Account", "Checking")
+    page.get_by_role("button", name=re.compile(r"^Save( |$)")).click()
+    page.wait_for_url(f"**{address}")
+    saved = api.get("/transactions/")[0]
+    assert saved["tags"] == (["goa-trip"] if place == "tag" else [])

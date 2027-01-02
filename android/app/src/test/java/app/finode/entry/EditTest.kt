@@ -1,7 +1,7 @@
 package app.finode.entry
 
 import app.finode.data.api.EntryFormView
-import app.finode.data.api.EnvelopePartBody
+import app.finode.data.api.EnvelopeStart
 import app.finode.data.api.FormRow
 import app.finode.data.api.PickOption
 import app.finode.data.api.Share
@@ -17,7 +17,7 @@ class EditTest {
         total: String? = null,
         mode: String = "simple",
         contact: String? = null,
-        envelopes: List<EnvelopePartBody> = emptyList(),
+        envelopes: List<EnvelopeStart> = emptyList(),
     ) = EntryFormView(
         "2026-12-08", CARD_GROUPS, kind = kind, total = total, fromRows = from, toRows = to, mode = mode, contactPage = contact,
         envelopes = listOf(PickOption("fun", "Fun", balance = "100"), PickOption("home", "Home", balance = "0")), envelopeRows = envelopes,
@@ -33,10 +33,17 @@ class EditTest {
             ready(
                 form(
                     "expense", listOf(FormRow("bank", "120.00000000")), listOf(FormRow("food", "120.00000000")), total = "120.00000000",
-                    envelopes = listOf(EnvelopePartBody("fun", "120.00")),
+                    envelopes = listOf(EnvelopeStart("fun", "120.00")),
                 ),
             ),
         )
+    }
+
+    @Test
+    fun anEnvelopeTheFormWasOpenedFromTakesTheWholeAmount() {
+        val card = ready(form("expense", listOf(FormRow()), listOf(FormRow()), envelopes = listOf(EnvelopeStart("fun"))))
+        assertEquals(EntryCard(envelopes = listOf(row("fun"))), card)
+        assertEquals("80", layOut(card.copy(total = "80", from = listOf(row("bank"))), CARD_GROUPS).rows.getValue(Part.ENVELOPES).single().value)
     }
 
     @Test
@@ -46,7 +53,7 @@ class EditTest {
             ready(
                 form(
                     "expense", listOf(FormRow("bank", "100")), listOf(FormRow("food", "60"), FormRow("emi", "40")), total = "100",
-                    envelopes = listOf(EnvelopePartBody("fun", "30.50")),
+                    envelopes = listOf(EnvelopeStart("fun", "30.50")),
                 ),
             ),
         )
@@ -76,7 +83,7 @@ class EditTest {
     fun aSharedBillStartsWithWhoSharesItAndYourOwnShare() {
         val shared = form(
             "expense", listOf(FormRow("bank", "900.00")), listOf(FormRow("food", "200.00"), FormRow("emi", "100.00")), total = "900.00", mode = "split",
-            envelopes = listOf(EnvelopePartBody("fun", "300.00")),
+            envelopes = listOf(EnvelopeStart("fun", "300.00")),
         ).copy(expenseShare = Share("expense", method = "shares", selfValue = "1.00", contacts = listOf(ShareContact("asha", value = "2.500"))))
         val card = (editStart(shared) as EditStart.Ready).card
         assertEquals(

@@ -33,6 +33,7 @@ struct TransactionsScreen: View {
     @State private var barsFrom: Double?
     @State private var upcomingOpen = false
     @Environment(\.record) private var record
+    @Environment(\.tagHere) private var tagHere
 
     private var thisMonth: String { String(books.today.prefix(7)) }
 
@@ -81,6 +82,7 @@ struct TransactionsScreen: View {
             if let now {
                 if filter.tag == called { filter.tag = now }
                 renamed = now
+                tagHere.run(now)
                 changed()
             } else {
                 changed()
@@ -94,6 +96,7 @@ struct TransactionsScreen: View {
         }
         .onAppear {
             if !started { filter.tag = tag; started = true }
+            if let called { tagHere.run(called) }
         }
         .task(id: "\(place)-\(shown)-\(changes)-\(attempt)-\(started)") {
             guard started else { return }

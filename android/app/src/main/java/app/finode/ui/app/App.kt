@@ -175,9 +175,11 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val t = LocalTokens.current
-    // The + opens the Add page, full screen, as an expense (the owner's choice, 2027-01-02). Closing or saving it comes
-    // back to the tab.
-    val startAdd: () -> Unit = { stack = RECORD }
+    // What the tag whose page is on screen is called now: it was opened by the name it had then.
+    var tagHere by rememberSaveable { mutableStateOf("") }
+    // The + opens the Add page, full screen, as an expense (the owner's choice, 2027-01-02), with the page on screen filled
+    // in. Closing or saving it comes back to that page.
+    val startAdd: () -> Unit = { stack = (pages + newEntryOn(page, tagHere)).joinToString("|") }
     val pageRoute = (page ?: "").substringBefore("/")
     // Add and Edit fill the screen: no navigation bar and no + over them.
     val bare = pageRoute == "add" || pageRoute == "edit"
@@ -195,7 +197,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
     val shortcut by Shortcuts.pending.collectAsState()
     LaunchedEffect(shortcut) {
         when (shortcut) {
-            "add" -> startAdd()
+            "add" -> stack = RECORD
             "budgets" -> { stack = ""; tab = Tab.BUDGETS }
             "transactions" -> { stack = ""; tab = Tab.TRANSACTIONS }
             else -> return@LaunchedEffect
@@ -346,7 +348,7 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
                     stack = ""
                     done(message)
                 }
-                "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id, done = done)
+                "tag" -> TransactionsScreen(api, books, changes, modifier, open, back, tag = id, done = done, onTag = { tagHere = it })
                 "entry" -> key(changes) { EntryScreen(api, books, id, modifier, back, open) { saved("Deleted") } }
                 // A new entry: from the +, or started from somewhere (Pay bill: "add/pay=<card>&amount=<bill>").
                 "add" -> AddScreen(api, books, full, ask = askOf(id), onBack = back, open = open, onSaved = saved)
@@ -378,6 +380,18 @@ private fun Tabs(api: Api, books: Books, who: Who, signedIn: Boolean, onProfileC
 
 /** The pages the + is not over: there is nothing to record from them. */
 private val ALONE = setOf("settings", "sync", "two-step", "sign-in")
+
+/** The Add page as the + opens it over [page]: an account's, a category's, an envelope's or a tag's page is filled in (the
+ * owner's rule, 2027-01-02). The form leaves out what it does not offer: a closed one, or Credit Dues. [tag]: what the tag
+ * whose page it is is called now. */
+internal fun newEntryOn(page: String?, tag: String): String {
+    val (kind, id) = page.orEmpty().let { it.substringBefore("/") to it.substringAfter("/", "") }
+    return when (kind) {
+        "account", "category", "envelope" -> "$RECORD/$kind=$id"
+        "tag" -> "$RECORD/tag=$tag"
+        else -> RECORD
+    }
+}
 
 /** "pay=1&amount=2" as the entry form's query. */
 internal fun askOf(query: String): Map<String, String> =

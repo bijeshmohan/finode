@@ -308,6 +308,22 @@ def test_a_form_from_an_account_and_from_categories(client, books):
     assert earning["kind"] == "income" and earning["from_rows"][0]["choice"] == books["salary"]["id"]
 
 
+def test_a_form_from_a_closed_category_is_blank(client, books):
+    for name in ("food", "salary"):
+        assert client.post(f"/api/categories/{books[name]['id']}/close").status_code == 200
+        blank = form_view(client, category=books[name]["id"])
+        rows = blank["from_rows"] + blank["to_rows"]
+        assert blank["kind"] == "expense" and [r["choice"] for r in rows] == [None, None]
+
+
+@pytest.mark.parametrize(
+    ("asked", "tags"), [("goa-trip", ["goa-trip"]), ("#Goa Trip", ["goa-trip"]), ("2-bad", []), ("", [])]
+)
+def test_a_form_from_a_tag(client, books, asked, tags):
+    seen = form_view(client, tag=asked)
+    assert seen["tags"] == tags and seen["kind"] == "expense", "what cannot be a tag is left out"
+
+
 def test_repeat_and_related(client, books):
     made = spend(client, books, amount="597", payee="Swiggy", comment="dinner", tags=["food"])
     again = form_view(client, repeat=made["id"])

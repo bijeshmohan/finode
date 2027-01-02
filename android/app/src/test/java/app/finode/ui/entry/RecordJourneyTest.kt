@@ -25,6 +25,106 @@ class RecordJourneyTest : Journey() {
         chosen(kind)
     }
 
+    /** The + tapped on a page has it filled in, and comes back to it (the owner's rule, 2027-01-02). */
+    @Test
+    fun `the + on an account's page has the account, which goes along to another kind`() {
+        household()
+        start()
+        tap("Accounts")
+        tap("Visa", part = true)
+        tap("New transaction")
+        chosen("Expense")
+        shows("Account: Visa")
+        tap("Income")
+        shows("Account: Visa")
+        tap("Transfer")
+        shows("To: Visa")
+        tap("Expense")
+        type("Amount", "250")
+        tap("Save")
+        said("Saved")
+        shows("Spent so far", part = true)
+        assertEquals("250.00", read { newest() }.row.amount?.removePrefix("-"))
+    }
+
+    @Test
+    fun `the + on a category's page has the category, an income's as an income`() {
+        household()
+        start()
+        tap("Categories")
+        tap("Fuel", part = true)
+        tap("New transaction")
+        chosen("Expense")
+        shows("Category: Fuel")
+        tap("Close")
+        shows("Fuel")
+        back()
+        tap("Income")
+        tap("Salary", part = true)
+        tap("New transaction")
+        chosen("Income")
+        shows("Category: Salary")
+    }
+
+    @Test
+    fun `the + on an envelope's page has the envelope, which takes the whole amount`() {
+        household()
+        start()
+        tap("Food", part = true)
+        tap("New transaction")
+        shows("Envelope: Food", part = true)
+        type("Amount", "300")
+        tap("Account: Choose")
+        tap("HDFC")
+        shows("Envelope: Food", part = true)
+        tap("Save")
+        said("Saved")
+        shows("₹700", part = true)
+        assertEquals("700.00", read { envelopes() }.rows.first { it.name == "Food" }.balance)
+    }
+
+    @Test
+    fun `the + on a tag's page has the tag, by the name it was just given too`() {
+        household { spend("Taj", "900", tags = listOf("treat")) }
+        start()
+        tap("Menu")
+        tap("Tags")
+        tap("treat", part = true)
+        tap("View entries")
+        tap("New transaction")
+        shows("Tags: treat")
+        tap("Close")
+        tap("More")
+        tap("Rename or merge")
+        type("Name", "dinner out")
+        tap("Rename")
+        said("Tag renamed")
+        tap("New transaction")
+        shows("Tags: dinner-out")
+    }
+
+    @Test
+    fun `the + on a closed account's page, or an entry's, has nothing filled in`() {
+        household {
+            newAccount(NewAccount("Old", "assets.cash"))
+            accountAction(accountId("Old"), "close")
+            spend("Taj", "900")
+        }
+        start()
+        tap("Accounts")
+        tap("Load more")
+        tap("Old", part = true)
+        tap("New transaction")
+        shows("Account: Choose")
+        tap("Close")
+        tap("Transactions")
+        tap("Taj", part = true)
+        tap("New transaction")
+        shows("Account: Choose")
+        tap("Close")
+        shows("Taj", part = true)
+    }
+
     @Test
     fun `the + opens an expense, and nothing but its account is asked for`() {
         household()

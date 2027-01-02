@@ -3,7 +3,7 @@ package app.finode.data.books
 import app.finode.data.api.DetailRow
 import app.finode.data.api.EntryForm
 import app.finode.data.api.EntryFormView
-import app.finode.data.api.EnvelopePartBody
+import app.finode.data.api.EnvelopeStart
 import app.finode.data.api.FormRow
 import app.finode.data.api.PayeeSuggestions
 import app.finode.data.api.ContactRef
@@ -11,6 +11,7 @@ import app.finode.data.api.PickGroup
 import app.finode.data.api.PickOption
 import app.finode.data.api.Share
 import app.finode.data.api.ShareContact
+import app.finode.entry.TagRules
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -33,14 +34,15 @@ class FormPages(
         val held = spent(entryId ?: ask["repeat"])
         val offered = envelopes(entryId, if (entryId == null) emptySet() else held.mapTo(mutableSetOf()) { it.envelopeId })
         val ids = offered.mapTo(mutableSetOf()) { it.id }
-        return form.copy(envelopes = offered, envelopeRows = held.filter { it.envelopeId in ids })
+        val from = ask["envelope"]?.takeIf { entryId == null && ask["repeat"] == null && it in ids }
+        return form.copy(envelopes = offered, envelopeRows = if (from != null) listOf(EnvelopeStart(from)) else held.filter { it.envelopeId in ids })
     }
 
     /** What an entry's envelopes paid (or got back), most first. */
-    private fun spent(entryId: String?): List<EnvelopePartBody> = if (entryId == null) emptyList() else ledger.legs
+    private fun spent(entryId: String?): List<EnvelopeStart> = if (entryId == null) emptyList() else ledger.legs
         .filter { it.move.entryId == entryId && ledger.envelopes[it.envelopeId]?.let { e -> e.systemKey == null } == true }
         .sortedWith(compareByDescending<Leg> { it.amount.abs() }.thenBy { ledger.envelopes.getValue(it.envelopeId).name.lowercase() })
-        .map { EnvelopePartBody(it.envelopeId, it.amount.abs().toPlainString()) }
+        .map { EnvelopeStart(it.envelopeId, it.amount.abs().toPlainString()) }
 
     /** The open envelopes (and the closed ones the entry being changed uses), A to Z, each with what it holds today
      * without that entry. */
@@ -184,7 +186,7 @@ class FormPages(
             to = contact.contact.id.takeIf { !paysYou }
             if (move == "settle") total = (if (paysYou) receivable else payable).toPlainString()
         }
-        ask["category"]?.let(ledger.accounts::get)?.takeIf(ledger::isCategory)?.let {
+        ask["category"]?.let(ledger.accounts::get)?.takeIf { ledger.isCategory(it) && it.closedOn == null }?.let {
             if (ledger.root(it.id) == "Expenses") {
                 to = it.id
             } else {
@@ -196,6 +198,7 @@ class FormPages(
         return blank.copy(
             kind = if (split) "expense" else kind,
             total = total,
+            tags = ask["tag"]?.takeIf(TagRules::isTag)?.let { listOf(TagRules.clean(it)) }.orEmpty(),
             related = ask["related"]?.let { related(it) ?: return null },
             fromRows = listOf(FormRow(from)),
             toRows = listOf(FormRow(to)),

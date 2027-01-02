@@ -34,16 +34,17 @@ struct FormPages {
         form?.envelopes = envelopes(editing: entryId, used: entryId == nil ? [] : Set(held.map(\.envelopeId)))
         let offered = Set(form?.envelopes?.map(\.id) ?? [])
         form?.envelopeRows = held.filter { offered.contains($0.envelopeId) }
+        if entryId == nil, ask["repeat"] == nil, let one = ask["envelope"], offered.contains(one) { form?.envelopeRows = [EnvelopeStart(envelopeId: one)] }
         return form
     }
 
     /// What an entry's envelopes paid (or got back), most first.
-    private func spent(_ entryId: String?) -> [EnvelopePartBody] {
+    private func spent(_ entryId: String?) -> [EnvelopeStart] {
         guard let entryId else { return [] }
         return ledger.legs.filter { $0.move.transactionId == entryId }
             .compactMap { leg in ledger.envelopes[leg.envelopeId].flatMap { $0.systemKey == nil ? ($0.name.lowercased(), abs(leg.amount), $0.id) : nil } }
             .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : inOrder($0.0, $1.0) }
-            .map { EnvelopePartBody(envelopeId: $0.2, amount: amountText($0.1)) }
+            .map { EnvelopeStart(envelopeId: $0.2, amount: amountText($0.1)) }
     }
 
     /// The open envelopes (and the closed ones the entry being changed uses), A to Z, each with what it holds today
@@ -176,7 +177,7 @@ struct FormPages {
             to = paysYou ? nil : kept.id
             if move == "settle" { form.total = amountText(paysYou ? receivable : payable) }
         }
-        if let category = ask["category"].flatMap({ ledger.accounts[$0] }), isCategory(category) {
+        if let category = ask["category"].flatMap({ ledger.accounts[$0] }), isCategory(category), category.closedOn == nil {
             if ledger.root(category.id) == "Expenses" {
                 to = category.id
             } else {
@@ -184,6 +185,7 @@ struct FormPages {
                 form.kind = "income"
             }
         }
+        if let tag = ask["tag"], TagRules.isTag(tag) { form.tags = [TagRules.clean(tag)] }
         if ask["mode"] == "split" {
             form.mode = "split"
             form.kind = "expense"

@@ -66,6 +66,7 @@ from ..schemas.views import (
     EnvelopeMonth,
     EnvelopeOption,
     EnvelopeRowRead,
+    EnvelopeStart,
     EnvelopesView,
     EnvelopeView,
     FilterChoice,
@@ -416,9 +417,11 @@ def entry_form(
     with_contact: UUID | None = Query(default=None, alias="with"),
     mode: str = "",
     outside: bool = False,
+    envelope: UUID | None = None,
+    tag: str = "",
 ):
-    """Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from an `account` or a
-    `category`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
+    """Where the Add screen starts (`transaction_id` to edit; otherwise blank, or opened from the page of an `account`, a
+    `category`, an `envelope` or a `tag`, as a `repeat`, `related` to an entry, to `pay` a card with `amount`, to `move` money `with` a person,
     inside the budget or `outside` it, or with `mode=split` to share a bill `with` a person), and what its pickers offer: the accounts by type with their
     balances and budget flags, the contacts, the categories, the envelopes, and where a new account or category can go."""
     try:
@@ -441,6 +444,7 @@ def entry_form(
                 move,
                 with_contact,
                 outside,
+                tag,
             )
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
@@ -452,6 +456,9 @@ def entry_form(
     used = transaction.postings if transaction is not None else ()
     payee_contact = edit.payee_contact if edit else None
     offered, held = envelopes.choices(transaction, repeat)
+    starts = [EnvelopeStart(envelope_id=p.envelope_id, amount=p.amount) for p in held]
+    if edit is None and repeat is None:
+        starts = [EnvelopeStart(envelope_id=i, amount=None) for i, _, _ in offered if i == envelope]
     return EntryFormView(
         editing=edit is not None,
         kind="expense"
@@ -485,7 +492,7 @@ def entry_form(
         ),
         account_types=_account_types(),
         envelopes=[EnvelopeOption(id=i, label=name, balance=balance) for i, name, balance in offered],
-        envelope_rows=held,
+        envelope_rows=starts,
     )
 
 

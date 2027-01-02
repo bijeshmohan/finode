@@ -156,6 +156,16 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(card, EntryCard(total: "30", from: [row("bank")]))
     }
 
+    func testATransfersOnlyAccountGoesAlongToTheSideTheNewKindHasItOn() {
+        func turned(_ card: EntryCard, _ kind: Kind) -> EntryCard { var next = card; next.turn(kind, cardGroups); return next }
+        let into = EntryCard(kind: .transfer, total: "30", to: [row("bank")]), outOf = EntryCard(kind: .transfer, total: "30", from: [row("bank")])
+        XCTAssertEqual(turned(into, .expense), EntryCard(total: "30", from: [row("bank")]))
+        XCTAssertEqual(turned(outOf, .income), EntryCard(kind: .income, total: "30", to: [row("bank")]))
+        let both = EntryCard(kind: .transfer, total: "30", from: [row("card")], to: [row("bank")])
+        XCTAssertEqual(turned(both, .expense).from, [row("card")])
+        XCTAssertEqual(turned(both, .income).to, [row("bank")])
+    }
+
     func testTickingSeveralKeepsWhatWasTyped() {
         var card = EntryCard(total: "100", to: [row("food", "60"), row("emi")])
         card.tick(["food", "rent", "emi"], .to)

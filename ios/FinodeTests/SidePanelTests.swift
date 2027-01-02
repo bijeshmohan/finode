@@ -49,6 +49,21 @@ final class SidePanelTests: XCTestCase {
         XCTAssertEqual(at.place, .contacts)
     }
 
+    // MARK: - What the + fills in
+
+    func testThePlusFillsInThePageOnScreen() {
+        func fills(_ path: [Page], tag: String? = nil) -> [String: String] { Whereabouts(tab: .accounts, paths: [.accounts: path]).fillsIn(tag: tag) }
+        XCTAssertEqual(fills([]), [:])
+        XCTAssertEqual(fills([.account("a")]), ["account": "a"])
+        XCTAssertEqual(fills([.category("c")]), ["category": "c"])
+        XCTAssertEqual(fills([.envelope("e")]), ["envelope": "e"])
+        XCTAssertEqual(fills([.mainTags, .tag("treat")]), ["tag": "treat"])
+        XCTAssertEqual(fills([.tag("treat")], tag: "dinner-out"), ["tag": "dinner-out"], "A tag renamed on its page")
+        XCTAssertEqual(fills([.account("a")], tag: "dinner-out"), ["account": "a"])
+        XCTAssertEqual(fills([.account("a"), .entry("t")]), [:], "An entry's page is not the account's")
+        XCTAssertEqual(Whereabouts(tab: .budgets, paths: [.accounts: [.account("a")]]).fillsIn(tag: nil), [:], "Another tab's page is not on screen")
+    }
+
     // MARK: - On screen
 
     func testTheBarHasTheFourTabsAndAdd() async throws {

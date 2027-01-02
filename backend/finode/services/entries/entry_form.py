@@ -1,5 +1,5 @@
-"""Where the Add screen starts: the rows, the kind and the amount of a new entry (blank, from an account or a category, a
-repeat, a related entry, a card bill to pay, money to or from a contact) or of one being edited. The finode app's form
+"""Where the Add screen starts: the rows, the kind and the amount of a new entry (blank, from the page of an account, a
+category or a tag, a repeat, a related entry, a card bill to pay, money to or from a contact) or of one being edited. The finode app's form
 view (/api/views/entry-form) starts from here."""
 
 from collections.abc import Iterable, Mapping
@@ -12,6 +12,7 @@ from ...models.transaction import PostingSide
 from ...schemas.shared_expense import SharedExpenseRead
 from ...schemas.shared_income import SharedIncomeRead
 from ...schemas.transaction import PostingBase, PostingCreate, TransactionRead
+from ...tags import clean_name
 from ..contacts.contact import ContactService
 from ..contacts.expense_sharing import ExpenseSharingService
 from ..contacts.income_sharing import IncomeSharingService
@@ -73,6 +74,14 @@ def _amount(text: str) -> str:
         return ""
 
 
+def _tag(text: str) -> list[str]:
+    """The tag whose page the entry is started from; what cannot be a tag is left out."""
+    try:
+        return [clean_name(text)]
+    except ValueError:
+        return []
+
+
 def new_start(
     accounts: AccountService,
     categories: CategoryService,
@@ -87,8 +96,9 @@ def new_start(
     move: str = "",
     with_contact: UUID | None = None,
     outside: bool = False,
+    tag: str = "",
 ) -> EntryStart:
-    """A new entry: blank, or opened from an account or a category, as a repeat of an entry (dated today), related to
+    """A new entry: blank, or opened from an account, a category or a tag, as a repeat of an entry (dated today), related to
     one, to pay a card or loan, or to lend, borrow or settle with a contact (inside the budget, or `outside` it).
     LookupError for what is not the person's."""
     all_accounts = accounts.list()
@@ -135,7 +145,7 @@ def new_start(
         if move == "settle":
             total = str(receivable if pays_you else payable)
     chosen = categories.read(category) if category is not None else None
-    if chosen is not None:
+    if chosen is not None and chosen.closed_on is None:
         if chosen.kind == "expense":
             to_id = chosen.id
         else:
@@ -145,6 +155,7 @@ def new_start(
         total=total,
         from_rows=form_rows([], PostingSide.CREDIT, from_id),
         to_rows=form_rows([], PostingSide.DEBIT, to_id),
+        tags=_tag(tag),
         related=linked,
         outside=outside and move in ("lend", "borrow", "settle") and with_contact is not None,
     )

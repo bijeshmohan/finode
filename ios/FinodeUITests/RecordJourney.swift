@@ -59,6 +59,44 @@ final class RecordJourney: Journey {
         same("75.50", String(try await books.newest().row.amount.prefix(5)))
     }
 
+    /// The + tapped on a page has it filled in, and comes back to it (the owner's rule, 2027-01-02).
+    func testThePlusFillsInTheAccountCategoryEnvelopeOrTagWhosePageItIsOn() async throws {
+        try await household { try await $0.spend("Taj", "900", tags: ["treat"]) }
+        start()
+        tap("Food", part: true)
+        tap("Add")
+        shows("Envelope: Food", part: true)
+        tap("Close")
+        back()
+        tab("Accounts")
+        tap("Visa", part: true)
+        tap("Add")
+        chosen("Expense")
+        shows("Account: Visa")
+        tap("Transfer")
+        shows("From: Visa")
+        tap("Close")
+        tab("Categories")
+        tap("Income")
+        tap("Salary", part: true)
+        tap("Add")
+        chosen("Income")
+        shows("Category: Salary")
+        tap("Close")
+        go("Tags")
+        tap("treat", part: true)
+        tap("More", "Rename or merge")
+        type("Name", "dinner out")
+        tap("Rename")
+        try await soon("renamed") { try await books.tags().map(\.tag) == ["dinner-out"] }
+        tap("Add")
+        shows("dinner-out", part: true)
+        type("Amount", "60")
+        tap("Account: Choose", "HDFC")
+        tap("Save")
+        try await soon("saved with the tag") { try await books.tags().first?.uses == 2 }
+    }
+
     func testYenHaveNoDecimals() async throws {
         try await begin("JPY") { api in
             try await api.newAccount(NewAccount(name: "Yucho", type: "assets.cash", balance: "9000", statementDay: nil, dueDay: nil))
