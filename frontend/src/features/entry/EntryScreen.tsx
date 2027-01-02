@@ -423,6 +423,7 @@ export function EntryScreen({ form, transactionId, back = null }: ScreenProps) {
                     opens={state.kind === "expense"}
                     contacts={form.contacts}
                     total={amount}
+                    preview={preview}
                     onOpen={() => {
                       if (state.kind === "expense") setSplitting(true);
                       else chooseMode("split");

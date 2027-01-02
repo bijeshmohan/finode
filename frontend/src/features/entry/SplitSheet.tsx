@@ -192,6 +192,7 @@ export function SplitPart({
   opens,
   contacts,
   total,
+  preview,
   onOpen,
 }: {
   /** null: nobody shares it. */
@@ -200,11 +201,12 @@ export function SplitPart({
   opens: boolean;
   contacts: EntryFormView["contacts"];
   total: string;
+  /** The page's own: asked once, or a second asking would take the answer off the page again for a moment. */
+  preview: ReturnType<typeof useSharePreview>;
   onOpen: () => void;
 }) {
   const cash = useSignedMoney();
   const ask = share && askOf(total, share);
-  const preview = useSharePreview(ask);
   const theirs = contacts.filter((p) => share?.contacts.some((q) => q.contactId === p.id));
   const bill = ask !== null && !preview.isError ? preview.data?.expense : undefined;
   const says = bill

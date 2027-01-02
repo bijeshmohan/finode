@@ -334,7 +334,7 @@ describe("a bill shared by several", () => {
   });
 
   it("a split the server refused is said on the page, and stops a save that needs its figures", async () => {
-    await screenWith(view({ contacts: CONTACTS }), {
+    const { fetch } = await screenWith(view({ contacts: CONTACTS }), {
       ...SAVED,
       "/api/views/entry-share-preview": [400, { detail: "the percentages add up to 90, not 100!" }],
     });
@@ -343,10 +343,13 @@ describe("a bill shared by several", () => {
     await choose("Envelope", "Eating");
     const sheet = await openSplit();
     await userEvent.click(sheet.getByRole("button", { name: "Ada" }));
+    expect(await sheet.findByText("the percentages add up to 90, not 100!", {}, { timeout: 2000 })).toBeInTheDocument();
     await userEvent.click(sheet.getByRole("button", { name: "Done" }));
     expect(
       await screen.findByText("the percentages add up to 90, not 100!", {}, { timeout: 2000 }),
     ).toBeInTheDocument();
+    // Once by the sheet, once by the page: asked again, the words would leave the page for a moment.
+    expect(calledPaths(fetch).filter((path) => path === "/api/views/entry-share-preview")).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("the percentages add up to 90, not 100!");
   });
