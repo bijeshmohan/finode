@@ -20,9 +20,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,11 +97,15 @@ fun SlipCard(d: TransactionDetails, books: Books, open: Open, split: (SplitWhat)
                 }
                 if (d.tags.isNotEmpty()) {
                     Fact("Tags", height) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            d.tags.forEach { tag ->
-                                Box(Modifier.heightIn(min = height).clickable { open("tag/$tag") }, contentAlignment = Alignment.Center) {
-                                    Pill(tag, FontWeight.Medium)
-                                }
+                        // Material's chip keeps 48dp for itself, which would part two lines of tags: here it is only as
+                        // tall as it looks, and Compose still takes a tap just beside it.
+                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(vertical = (height - SuggestionChipDefaults.Height) / 2),
+                            ) {
+                                d.tags.forEach { tag -> TagChip(tag) { open("tag/$tag") } }
                             }
                         }
                     }
@@ -182,14 +190,26 @@ private fun Words(text: String, height: Dp) {
     }
 }
 
+/** Material's suggestion chip in the soft blue tint (the owner's choice, 2027-01-02), so a tag is not taken for Choose. */
 @Composable
-private fun Pill(text: String, weight: FontWeight) {
+private fun TagChip(name: String, onClick: () -> Unit) {
+    val (ground, ink) = LocalTokens.current.tints.getValue("blue")
+    SuggestionChip(
+        onClick = onClick,
+        label = { Text(name) },
+        colors = SuggestionChipDefaults.suggestionChipColors(containerColor = ground, labelColor = ink),
+        border = null,
+    )
+}
+
+@Composable
+private fun ChoosePill() {
     val t = LocalTokens.current
     Text(
-        text,
+        "Choose",
         color = t.text,
         style = MaterialTheme.typography.bodyMedium,
-        fontWeight = weight,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(t.containerHigh).padding(horizontal = 12.dp, vertical = 5.dp),
     )
@@ -212,7 +232,7 @@ private fun SlipRow(item: SlipItem, books: Books, height: Dp, open: Open, split:
     ) {
         Mark(item.mark, if (height < 44.dp) 26.dp else 30.dp)
         if (missing && tap != null) {
-            Box(Modifier.weight(1f).clearAndSetSemantics { text = AnnotatedString(item.name) }) { Pill("Choose", FontWeight.SemiBold) }
+            Box(Modifier.weight(1f).clearAndSetSemantics { text = AnnotatedString(item.name) }) { ChoosePill() }
         } else {
             Text(
                 // The name with its few quiet words after it, wrapping as one line of text.

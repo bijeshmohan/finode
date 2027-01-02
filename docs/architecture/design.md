@@ -6,7 +6,7 @@ finode looks the way it does on purpose: **calm, minimal and quick to enter**. T
 
 1. **Phones first.** Every page is one column that works on a phone; from 60rem up a fixed sidebar replaces the top bar and tab bar and the column is centred in the space beside it. Nothing floats over the page.
 2. **Fewer boxes.** Removing something or adding whitespace is preferred to adding a border, badge or card. A box earns its place only when it groups things that need telling apart.
-3. **Colour means money.** Green and red appear only for money coming in or going out (and for an envelope gone short or an error). Actions are plain ink (`#16181d` in light, off-white in dark), with no brand colour, and so are the progress bars. The other colours are quiet marks: a category's soft tint, blue for the budget and grey for the rest beside the account types, and a kind's own round mark (Expense red, Income green, Transfer yellow), and violet for tags.
+3. **Colour means money.** Green and red appear only for money coming in or going out (and for an envelope gone short or an error). Actions are plain ink (`#16181d` in light, off-white in dark), with no brand colour, and so are the progress bars. The other colours are quiet marks: a category's soft tint, blue for the budget and grey for the rest beside the account types, and a kind's own round mark (Expense red, Income green, Transfer yellow), soft blue for the tags on an entry's page and violet for a tag's name on the Tags page.
 4. **One of each part.** There is one switcher, one row, one tile, one sheet, one empty state. New pages reuse them; they do not draw their own.
 5. **Calm motion.** Short, quiet transitions that explain a change (a chip gliding, a sheet rising). All of it switches off under `prefers-reduced-motion`.
 6. **Nothing is lost on a failed save.** Forms are never cleared on an error, and the page says the entry is still there.
@@ -21,7 +21,7 @@ The tokens are CSS variables in `frontend/src/styles/tokens.css`, loaded first b
 | Lines | `--border`, `--field-border` (stronger in dark so empty fields show), `--tile-border` |
 | Action | `--accent`, `--accent-hover`, `--accent-soft`, `--on-accent` |
 | Meaning | `--positive`, `--negative`, `--danger`, `--danger-soft`, `--warn`, `--warn-soft` |
-| Marks | `--tint-*` (category tiles, the budget's blue and grey), `--auto` (violet: tags), `--expense-dot`, `--income-dot`, `--transfer-dot` (the kinds) |
+| Marks | `--tint-*` (category tiles, the budget's blue and grey, an entry's tags in blue), `--auto` (violet: a tag's name on the Tags page), `--expense-dot`, `--income-dot`, `--transfer-dot` (the kinds) |
 | Shape and size | `--radius` (14px, cards and sheets), `--radius-sm` and `--radius-button` (10px, fields and buttons), `--tap` (44px), `--topbar-h`, `--tabbar-h`, `--sidebar-w` |
 | Type, space, motion | `--text-*` (one type scale), `--space-*` (one spacing scale), `--motion-*` and `--ease-out` |
 
